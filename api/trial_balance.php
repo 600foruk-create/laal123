@@ -4,7 +4,7 @@ require_once 'db_config.php';
 require_once 'account_ledger.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
-$company_id = $_GET['company_id'] ?? $_POST['company_id'] ?? 1;
+$company_id = intval($_GET['company_id'] ?? ($_POST['company_id'] ?? 1));
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     $from_date = $_GET['from_date'] ?? null;
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     if ($filter_type === 'main') {
         $sql .= "INNER JOIN coa_sub cs ON cl.sub_id = cs.id ";
     }
-    $sql .= "WHERE cl.company_id = ?";
+    $sql .= "WHERE (cl.company_id = ? OR cl.company_id = 0 OR cl.company_id IS NULL)";
     
     $params = [$company_id];
 

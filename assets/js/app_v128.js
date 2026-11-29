@@ -15713,7 +15713,16 @@ window.importCoaExcel = async function(event) {
     });
 };
 
-window.exportCustomerExcel = function(customFileName) {
+window.exportCustomerExcel = async function(customFileName) {
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('customer_export', {
+            title: 'Customer Export Authorization',
+            subtitle: 'Customer data export karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) return;
+    }
+
     const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
     const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
 
@@ -15993,8 +16002,23 @@ window.importCustomerExcel = async function(event) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const authCheck = await window.checkAdminOrPromptSecurityPin('Customer Excel import');
-    if (!authCheck.authorized) {
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    let pinToken = null;
+    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+    const userId = parseInt(session.user_id || session.id || 0, 10);
+
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('customer_import', {
+            title: 'Customer Import Authorization',
+            subtitle: 'Customers database me import karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) {
+            event.target.value = '';
+            return;
+        }
+        pinToken = window._lastActionPinToken || null;
+    } else {
+        alert('Security verification system dastiyab nahi hai.');
         event.target.value = '';
         return;
     }
@@ -16166,9 +16190,9 @@ window.importCustomerExcel = async function(event) {
                         const formData = new FormData();
                         formData.append('action', 'import_customers_excel');
                         formData.append('company_id', coId);
-                        formData.append('current_user_id', authCheck.userId);
-                        if (authCheck.pinToken) {
-                            formData.append('pin_token', authCheck.pinToken);
+                        formData.append('current_user_id', userId);
+                        if (pinToken) {
+                            formData.append('pin_token', pinToken);
                         }
                         formData.append('mode', (chunkIndex === 0) ? selectedMode : 'merge');
                         formData.append('chunk_index', chunkIndex);
@@ -16235,7 +16259,16 @@ window.importCustomerExcel = async function(event) {
 };
 
 // --- VENDORS EXCEL IMPORT/EXPORT ---
-window.exportVendorExcel = function(customFileName) {
+window.exportVendorExcel = async function(customFileName) {
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('vendor_export', {
+            title: 'Vendor Export Authorization',
+            subtitle: 'Vendor data export karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) return;
+    }
+
     const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
     const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
 
@@ -16419,8 +16452,23 @@ window.importVendorExcel = async function(event) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const authCheck = await window.checkAdminOrPromptSecurityPin('Vendor Excel import');
-    if (!authCheck.authorized) {
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    let pinToken = null;
+    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+    const userId = parseInt(session.user_id || session.id || 0, 10);
+
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('vendor_import', {
+            title: 'Vendor Import Authorization',
+            subtitle: 'Vendors database me import karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) {
+            event.target.value = '';
+            return;
+        }
+        pinToken = window._lastActionPinToken || null;
+    } else {
+        alert('Security verification system dastiyab nahi hai.');
         event.target.value = '';
         return;
     }
@@ -16652,9 +16700,9 @@ window.importVendorExcel = async function(event) {
                         const formData = new FormData();
                         formData.append('action', 'import_vendors_excel');
                         formData.append('company_id', coId);
-                        formData.append('current_user_id', authCheck.userId);
-                        if (authCheck.pinToken) {
-                            formData.append('pin_token', authCheck.pinToken);
+                        formData.append('current_user_id', userId);
+                        if (pinToken) {
+                            formData.append('pin_token', pinToken);
                         }
                         formData.append('mode', (chunkIndex === 0) ? selectedMode : 'merge');
                         formData.append('chunk_index', chunkIndex);
