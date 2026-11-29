@@ -71,6 +71,9 @@
                 <input type="checkbox" id="appr_fbr_toggle_chk" onchange="window.ApprovalDeskModule.toggleFbrApprovalSetting(this)" style="cursor: pointer; width: 15px; height: 15px;">
                 <span><i class="fas fa-shield-alt" style="color: #2563eb; margin-right: 2px;"></i> Require Admin Approval before FBR Submission</span>
             </label>
+            <button type="button" id="appr_bulk_approve_btn" onclick="window.ApprovalDeskModule.bulkApprove()" style="display: none; background: #10b981; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(16,185,129,0.3);">
+                <i class="fas fa-check-double"></i> Bulk Approve Selected (<span id="appr_selected_count">0</span>)
+            </button>
             <button type="button" onclick="window.ApprovalDeskModule.loadData()" style="background: #0284c7; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                 <i class="fas fa-sync-alt"></i> Refresh
             </button>
@@ -82,6 +85,9 @@
         <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
             <thead>
                 <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; z-index: 10;">
+                    <th style="padding: 10px 8px; text-align: center; width: 34px;">
+                        <input type="checkbox" id="appr_select_all_chk" onchange="window.ApprovalDeskModule.toggleSelectAll(this)" title="Select All Pending Vouchers" style="cursor: pointer; width: 14px; height: 14px;">
+                    </th>
                     <th style="padding: 10px 12px; text-align: left; color: #475569;">#</th>
                     <th style="padding: 10px 12px; text-align: left; color: #475569;">Date</th>
                     <th style="padding: 10px 12px; text-align: left; color: #475569;">Voucher / Ref #</th>
@@ -94,7 +100,7 @@
                 </tr>
             </thead>
             <tbody id="appr_tbody">
-                <tr><td colspan="9" style="text-align: center; padding: 30px; color: #94a3b8;">Loading transactions...</td></tr>
+                <tr><td colspan="10" style="text-align: center; padding: 30px; color: #94a3b8;">Loading transactions...</td></tr>
             </tbody>
         </table>
     </div>
@@ -180,6 +186,102 @@ window.ApprovalDeskModule = {
     pendingItems: [],
     targetRejectId: null,
     currentViewItem: null,
+    selectedIds: new Set(),
+
+    toggleSelectAll: function(masterChk) {
+        const isChecked = masterChk ? masterChk.checked : false;
+        const rowCheckboxes = document.querySelectorAll('.appr-row-chk');
+        rowCheckboxes.forEach(chk => {
+            chk.checked = isChecked;
+            const val = parseInt(chk.value);
+            if (isChecked) {
+                this.selectedIds.add(val);
+            } else {
+                this.selectedIds.delete(val);
+            }
+        });
+        this.updateBulkButton();
+    },
+
+    onRowCheckboxChange: function() {
+        this.selectedIds.clear();
+        const rowCheckboxes = document.querySelectorAll('.appr-row-chk');
+        let allChecked = rowCheckboxes.length > 0;
+        rowCheckboxes.forEach(chk => {
+            if (chk.checked) {
+                this.selectedIds.add(parseInt(chk.value));
+            } else {
+                allChecked = false;
+            }
+        });
+        const masterChk = document.getElementById('appr_select_all_chk');
+        if (masterChk) {
+            masterChk.checked = allChecked;
+        }
+        this.updateBulkButton();
+    },
+
+    updateBulkButton: function() {
+        const btn = document.getElementById('appr_bulk_approve_btn');
+        const countSpan = document.getElementById('appr_selected_count');
+        const cnt = this.selectedIds.size;
+        if (countSpan) countSpan.textContent = cnt;
+        if (btn) {
+            btn.style.display = cnt > 0 ? 'inline-flex' : 'none';
+        }
+    },
+
+    bulkApprove: async function() {
+        const cnt = this.selectedIds.size;
+        if (cnt === 0) return;
+
+        if (!confirm(`Are you sure you want to approve all ${cnt} selected transactions at once?`)) {
+            return;
+        }
+
+        const btn = document.getElementById('appr_bulk_approve_btn');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Approving ${cnt} transactions...`;
+        }
+
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
+        const curUserId = session.user_id || 1;
+
+        try {
+            const res = await fetch(`api/approval_desk.php?action=bulk_approve&company_id=${companyId}&current_user_id=${curUserId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    ids: Array.from(this.selectedIds),
+                    company_id: companyId,
+                    current_user_id: curUserId
+                })
+            });
+            const data = await res.json();
+
+            if (data.status === 'success') {
+                alert(data.message || `Successfully approved ${cnt} transactions!`);
+                this.selectedIds.clear();
+                this.updateBulkButton();
+                const masterChk = document.getElementById('appr_select_all_chk');
+                if (masterChk) masterChk.checked = false;
+                this.loadData();
+            } else {
+                alert(data.error || 'Failed to bulk approve.');
+            }
+        } catch (err) {
+            alert('Server error: ' + err.message);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    },
 
     init: function() {
         this.loadData();
@@ -209,9 +311,14 @@ window.ApprovalDeskModule = {
     },
 
     loadData: async function() {
+        this.selectedIds.clear();
+        this.updateBulkButton();
+        const masterChk = document.getElementById('appr_select_all_chk');
+        if (masterChk) masterChk.checked = false;
+
         const tbody = document.getElementById('appr_tbody');
         if (!tbody) return;
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px; color: #94a3b8;"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 30px; color: #94a3b8;"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>';
 
         const moduleSel = document.getElementById('appr_module_select');
         const userSel = document.getElementById('appr_user_select');
@@ -340,7 +447,7 @@ window.ApprovalDeskModule = {
         if (!tbody) return;
 
         if (!items || items.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 35px; color: #94a3b8;">
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 35px; color: #94a3b8;">
                 <i class="fas fa-check-circle" style="font-size: 32px; color: #10b981; margin-bottom: 8px; display: block;"></i>
                 No records found matching this filter.
             </td></tr>`;
@@ -371,8 +478,16 @@ window.ApprovalDeskModule = {
                 `;
             }
 
+            const isPending = (it.approval_status === 'pending');
+            const isChecked = this.selectedIds.has(parseInt(it.id));
+
             return `
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f1f5f9; ${isChecked ? 'background: #f0fdf4;' : ''}">
+                    <td style="padding: 10px 8px; text-align: center;">
+                        ${isPending ? `
+                            <input type="checkbox" class="appr-row-chk" value="${it.id}" ${isChecked ? 'checked' : ''} onchange="window.ApprovalDeskModule.onRowCheckboxChange()" style="cursor: pointer; width: 14px; height: 14px;">
+                        ` : '<span style="color: #cbd5e1; font-size: 11px;">-</span>'}
+                    </td>
                     <td style="padding: 10px 12px; color: #94a3b8;">${idx + 1}</td>
                     <td style="padding: 10px 12px; color: #334155; font-weight: 600;">${it.txn_date || '-'}</td>
                     <td style="padding: 10px 12px; font-weight: 700; color: #1e3a8a;">

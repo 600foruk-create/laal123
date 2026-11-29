@@ -1281,9 +1281,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN cnic VARCHAR(50) DEFAULT NULL AFTER ntn_cnic"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN buyer_type_id INT DEFAULT NULL AFTER cust_tax_type_id"); } catch(PDOException $e) {}
 
-        // Server-Side Pre-Import Backup Snapshot if replace mode or requested
+        $chunkIndex = intval($_POST['chunk_index'] ?? 0);
+        $totalChunks = intval($_POST['total_chunks'] ?? 1);
+        $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
+
+        // Server-Side Pre-Import Backup Snapshot if replace mode or requested (only on first chunk)
         $snapshotInfo = null;
-        if ($mode === 'replace' || !empty($_POST['create_snapshot'])) {
+        if (($chunkIndex === 0) && ($mode === 'replace' || !empty($_POST['create_snapshot']))) {
             $snapshotInfo = createImportBackupSnapshot($pdo, 'Customers', $mode, $company_id, $reqUserId, $reqUsername);
         }
 
@@ -1717,11 +1721,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // 6. Handle Replace Mode (preserve any customer used in transactions/invoices!)
-            if ($mode === 'replace') {
+            if ($mode === 'replace' && $chunkIndex === 0) {
                 foreach (array_keys($existingCustomerIds) as $oldId) {
                     if (!isset($processedCoaIds[$oldId])) {
                         if (isset($usedCustomerIds[$oldId])) {
-                            // Invoices/transactions exist â€” PRESERVE!
+                            // Invoices/transactions exist — PRESERVE!
                             $preservedCount++;
                         } else {
                             // Safe to delete
@@ -1743,19 +1747,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'preserved_invoice_customers' => $preservedCount,
                 'types_created' => $typesCreatedCount,
                 'mode' => $mode,
+                'chunk_index' => $chunkIndex,
+                'total_chunks' => $totalChunks,
                 'snapshot' => $snapshotInfo
             ];
 
-            // Activity Log Audit Trail
-            logActivity(
-                'Customers',
-                'IMPORT',
-                $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : '0',
-                "Excel Import ({$mode}): {$customersCreatedCount} created, {$customersUpdatedCount} updated" . ($customersDeletedCount ? ", {$customersDeletedCount} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
-                $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
-                $summary,
-                ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
-            );
+            // Activity Log Audit Trail (log on single chunk or final batch)
+            if ($chunkIndex === 0 || $chunkIndex === ($totalChunks - 1)) {
+                $batchNote = ($totalChunks > 1) ? " [Batch " . ($chunkIndex + 1) . "/{$totalChunks}]" : "";
+                logActivity(
+                    'Customers',
+                    'IMPORT',
+                    $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : ($passedSnapshotId ? strval($passedSnapshotId) : '0'),
+                    "Excel Import ({$mode}){$batchNote}: {$customersCreatedCount} created, {$customersUpdatedCount} updated" . ($customersDeletedCount ? ", {$customersDeletedCount} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
+                    $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
+                    $summary,
+                    ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
+                );
+            }
 
             sendResponse([
                 'status' => 'success',
@@ -1811,19 +1820,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             sendResponse(['status' => 'error', 'message' => 'Invalid data format or empty rows.'], 400);
         }
 
-        // Server-Side Pre-Import Backup Snapshot if replace mode
-        if ($mode === 'replace') {
-            try {
-                $backupDir = __DIR__ . '/../storage/backups';
-                if (!is_dir($backupDir)) { @mkdir($backupDir, 0755, true); }
-                $snapFile = $backupDir . '/pre_replace_vendors_' . date('Y_m_d_His') . '.json';
-                $snapStmt = $pdo->prepare("SELECT v.*, cl.code, cl.name FROM vendors v LEFT JOIN coa_list cl ON v.coa_list_id = cl.id WHERE v.company_id = ?");
-                $snapStmt->execute([$company_id]);
-                $snapData = $snapStmt->fetchAll(PDO::FETCH_ASSOC);
-                if (!empty($snapData)) {
-                    @file_put_contents($snapFile, json_encode($snapData, JSON_UNESCAPED_UNICODE));
-                }
-            } catch (Exception $e) {}
+        $chunkIndex = intval($_POST['chunk_index'] ?? 0);
+        $totalChunks = intval($_POST['total_chunks'] ?? 1);
+        $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
+
+        // Server-Side Pre-Import Backup Snapshot if replace mode (only on first chunk)
+        $snapshotInfo = null;
+        if (($chunkIndex === 0) && ($mode === 'replace' || !empty($_POST['create_snapshot']))) {
+            $snapshotInfo = createImportBackupSnapshot($pdo, 'Vendors', $mode, $company_id, $reqUserId, $reqUsername);
         }
 
         $normClean = function($str) {
@@ -2087,7 +2091,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // In Replace All mode, delete unreferenced vendors that were not in the import file
-            if ($mode === 'replace') {
+            if ($mode === 'replace' && $chunkIndex === 0) {
                 $protected_vend_codes = ['21001001'];
                 foreach ($existingVendorIds as $eId => $eVal) {
                     if (!isset($processedCoaIds[$eId])) {
@@ -2114,19 +2118,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'preserved_invoice_vendors' => $preservedCount,
                 'types_created' => $typesCreatedCount,
                 'mode' => $mode,
+                'chunk_index' => $chunkIndex,
+                'total_chunks' => $totalChunks,
                 'snapshot' => $snapshotInfo
             ];
 
-            // Activity Log Audit Trail
-            logActivity(
-                'Vendors',
-                'IMPORT',
-                $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : '0',
-                "Excel Import ({$mode}): {$vendorsCreatedCount} created, {$vendorsUpdatedCount} updated" . ($vendorsDeletedCount ? ", {$vendorsDeletedCount} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
-                $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
-                $summary,
-                ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
-            );
+            // Activity Log Audit Trail (log on single chunk or final batch)
+            if ($chunkIndex === 0 || $chunkIndex === ($totalChunks - 1)) {
+                $batchNote = ($totalChunks > 1) ? " [Batch " . ($chunkIndex + 1) . "/{$totalChunks}]" : "";
+                logActivity(
+                    'Vendors',
+                    'IMPORT',
+                    $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : ($passedSnapshotId ? strval($passedSnapshotId) : '0'),
+                    "Excel Import ({$mode}){$batchNote}: {$vendorsCreatedCount} created, {$vendorsUpdatedCount} updated" . ($vendorsDeletedCount ? ", {$vendorsDeletedCount} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
+                    $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
+                    $summary,
+                    ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
+                );
+            }
 
             sendResponse([
                 'status' => 'success',
@@ -2182,9 +2191,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             sendResponse(['status' => 'error', 'message' => 'Invalid data format or empty rows.'], 400);
         }
 
-        // Server-Side Pre-Import Backup Snapshot if replace mode or requested
+        $chunkIndex = intval($_POST['chunk_index'] ?? 0);
+        $totalChunks = intval($_POST['total_chunks'] ?? 1);
+        $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
+
+        // Server-Side Pre-Import Backup Snapshot if replace mode or requested (only on first chunk)
         $snapshotInfo = null;
-        if ($mode === 'replace' || !empty($_POST['create_snapshot'])) {
+        if (($chunkIndex === 0) && ($mode === 'replace' || !empty($_POST['create_snapshot']))) {
             $snapshotInfo = createImportBackupSnapshot($pdo, 'Chart of Accounts', $mode, $company_id, $reqUserId, $reqUsername);
         }
 
@@ -2343,19 +2356,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'mains_created' => $mainsCreated,
                 'subs_created' => $subsCreated,
                 'mode' => $mode,
+                'chunk_index' => $chunkIndex,
+                'total_chunks' => $totalChunks,
                 'snapshot' => $snapshotInfo
             ];
 
-            // Activity Log Audit Trail
-            logActivity(
-                'Chart of Accounts',
-                'IMPORT',
-                $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : '0',
-                "Excel Import ({$mode}): {$accountsCreated} created, {$accountsUpdated} updated" . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
-                $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
-                $summary,
-                ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
-            );
+            // Activity Log Audit Trail (log on single chunk or final batch)
+            if ($chunkIndex === 0 || $chunkIndex === ($totalChunks - 1)) {
+                $batchNote = ($totalChunks > 1) ? " [Batch " . ($chunkIndex + 1) . "/{$totalChunks}]" : "";
+                logActivity(
+                    'Chart of Accounts',
+                    'IMPORT',
+                    $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : ($passedSnapshotId ? strval($passedSnapshotId) : '0'),
+                    "Excel Import ({$mode}){$batchNote}: {$accountsCreated} created, {$accountsUpdated} updated" . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
+                    $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
+                    $summary,
+                    ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
+                );
+            }
 
             sendResponse([
                 'status' => 'success',

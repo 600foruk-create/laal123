@@ -311,6 +311,78 @@ if ($action === 'approve') {
     }
 }
 
+// 3b. BULK APPROVE TRANSACTIONS (ADMIN ONLY)
+if ($action === 'bulk_approve') {
+    if (!$isAdmin) {
+        sendResponse(['error' => 'Admin access required'], 403);
+    }
+
+    $ids = $input['ids'] ?? [];
+    if (!is_array($ids) || empty($ids)) {
+        sendResponse(['error' => 'No approval IDs provided for bulk approval.'], 400);
+    }
+
+    $sanitizedIds = array_filter(array_map('intval', $ids));
+    if (empty($sanitizedIds)) {
+        sendResponse(['error' => 'Invalid approval IDs.'], 400);
+    }
+
+    $approvedCount = 0;
+
+    $pdo->beginTransaction();
+    try {
+        $selStmt = $pdo->prepare("SELECT * FROM transaction_approvals WHERE id = ? AND company_id = ? FOR UPDATE");
+        $upStmt = $pdo->prepare("
+            UPDATE transaction_approvals SET
+                approval_status = 'approved',
+                reviewed_by_user_id = ?,
+                reviewed_by_username = ?,
+                reviewed_at = NOW(),
+                updated_at = NOW()
+            WHERE id = ?
+        ");
+        $fbrUpStmt = $pdo->prepare("UPDATE fbr_digital_invoices SET workflow_status = 'Approved' WHERE id = ? AND company_id = ?");
+
+        foreach ($sanitizedIds as $aid) {
+            $selStmt->execute([$aid, $company_id]);
+            $record = $selStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$record) continue;
+
+            if ($record['approval_status'] === 'approved') {
+                continue;
+            }
+
+            $upStmt->execute([$currentUserId, $currentUsername, $aid]);
+            safeSetTransactionPostStatus($record['module_name'], $record['record_id'], $company_id, 1);
+
+            if ($record['module_name'] === 'Digital Invoice') {
+                try {
+                    $fbrUpStmt->execute([$record['record_id'], $company_id]);
+                } catch (Exception $eDi) {}
+            }
+
+            $approvedCount++;
+        }
+
+        $pdo->commit();
+
+        if ($approvedCount > 0) {
+            logActivity('Approval Desk', 'BULK_APPROVE', $approvedCount, "Admin bulk approved {$approvedCount} transactions");
+        }
+
+        sendResponse([
+            'status' => 'success',
+            'approved_count' => $approvedCount,
+            'message' => "Successfully approved {$approvedCount} transaction(s)!"
+        ]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        sendResponse(['error' => 'Bulk approval failed: ' . $e->getMessage()], 500);
+    }
+}
+
 // 4. REJECT TRANSACTION (ADMIN ONLY)
 if ($action === 'reject') {
     if (!$isAdmin) {

@@ -14329,6 +14329,221 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
         };
 
+        // =========================================================================
+        // MARHALA C: BIG DATA EXCEL CHUNKED IMPORT WITH 0-100% LIVE PROGRESS BAR MODAL
+        // =========================================================================
+        window.executeChunkedImport = async function(config) {
+            const {
+                title = 'Importing Data',
+                moduleName = 'Records',
+                rows = [],
+                chunkSize = 500,
+                apiUrl = '',
+                formDataBuilder = null,
+                onComplete = null
+            } = config;
+
+            if (!Array.isArray(rows) || rows.length === 0) {
+                alert('No data rows found to import.');
+                return;
+            }
+
+            const totalRows = rows.length;
+            const totalChunks = Math.ceil(totalRows / chunkSize);
+
+            const aggregated = {
+                total_rows: totalRows,
+                total_chunks: totalChunks,
+                chunks_completed: 0,
+                created: 0,
+                updated: 0,
+                deleted: 0,
+                preserved: 0,
+                types_created: 0,
+                categories_created: 0,
+                brands_created: 0,
+                mains_created: 0,
+                subs_created: 0,
+                snapshot: null
+            };
+
+            const overlay = document.createElement('div');
+            overlay.id = 'chunkedImportModalOverlay';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.8);backdrop-filter:blur(4px);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px;';
+
+            overlay.innerHTML = `
+                <div style="background:#ffffff;border-radius:14px;width:520px;max-width:95%;box-shadow:0 25px 50px -12px rgba(0,0,0,0.4);border:1px solid #cbd5e1;overflow:hidden;">
+                    <div style="background:linear-gradient(135deg, #1F4E79 0%, #0d2b45 100%);padding:18px 24px;color:white;display:flex;align-items:center;justify-content:space-between;">
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <div style="width:38px;height:38px;border-radius:8px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:18px;">
+                                <i class="fas fa-file-import fa-spin" id="chunkModalSpinner"></i>
+                            </div>
+                            <div>
+                                <h3 style="margin:0;font-size:16px;font-weight:700;letter-spacing:-0.2px;">${title}</h3>
+                                <p style="margin:2px 0 0;font-size:12px;opacity:0.85;">Total ${totalRows.toLocaleString()} ${moduleName} &bull; ${totalChunks} ${totalChunks === 1 ? 'Batch' : 'Batches'}</p>
+                            </div>
+                        </div>
+                        <span id="chunkModalPercentBadge" style="background:rgba(255,255,255,0.2);padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:0.5px;">0%</span>
+                    </div>
+
+                    <div style="padding:22px 24px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <span id="chunkModalStatusText" style="font-size:13px;font-weight:600;color:#334155;">Initializing batch import...</span>
+                            <span id="chunkModalBatchCounter" style="font-size:12px;font-weight:600;color:#64748b;">0 / ${totalChunks}</span>
+                        </div>
+
+                        <div style="width:100%;height:14px;background:#e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:18px;position:relative;box-shadow:inset 0 1px 2px rgba(0,0,0,0.1);">
+                            <div id="chunkModalProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg, #1F4E79 0%, #38bdf8 100%);border-radius:10px;transition:width 0.3s ease;"></div>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;margin-bottom:18px;">
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Rows Handled</div>
+                                <div id="chunkModalRowsCount" style="font-size:18px;font-weight:700;color:#0f172a;margin-top:2px;">0</div>
+                            </div>
+                            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:11px;color:#16a34a;font-weight:600;text-transform:uppercase;">Created</div>
+                                <div id="chunkModalCreatedCount" style="font-size:18px;font-weight:700;color:#15803d;margin-top:2px;">0</div>
+                            </div>
+                            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:11px;color:#2563eb;font-weight:600;text-transform:uppercase;">Updated</div>
+                                <div id="chunkModalUpdatedCount" style="font-size:18px;font-weight:700;color:#1d4ed8;margin-top:2px;">0</div>
+                            </div>
+                        </div>
+
+                        <div id="chunkModalErrorBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px;border-radius:8px;font-size:12px;line-height:1.4;margin-bottom:16px;"></div>
+
+                        <div id="chunkModalFooter" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                            <button type="button" id="chunkModalCancelBtn" style="padding:8px 16px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+
+            const progressBar = overlay.querySelector('#chunkModalProgressBar');
+            const percentBadge = overlay.querySelector('#chunkModalPercentBadge');
+            const statusText = overlay.querySelector('#chunkModalStatusText');
+            const batchCounter = overlay.querySelector('#chunkModalBatchCounter');
+            const rowsCount = overlay.querySelector('#chunkModalRowsCount');
+            const createdCount = overlay.querySelector('#chunkModalCreatedCount');
+            const updatedCount = overlay.querySelector('#chunkModalUpdatedCount');
+            const errorBox = overlay.querySelector('#chunkModalErrorBox');
+            const footer = overlay.querySelector('#chunkModalFooter');
+            const cancelBtn = overlay.querySelector('#chunkModalCancelBtn');
+            const spinner = overlay.querySelector('#chunkModalSpinner');
+
+            let isCancelled = false;
+            cancelBtn.onclick = () => {
+                if (confirm('Kya aap baqi bache batches ka import rokna chahte hain?')) {
+                    isCancelled = true;
+                    statusText.innerText = 'Import cancelled by user.';
+                    cancelBtn.disabled = true;
+                }
+            };
+
+            let snapshotId = 0;
+            let handledRows = 0;
+
+            for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
+                if (isCancelled) break;
+
+                const start = cIdx * chunkSize;
+                const end = Math.min(start + chunkSize, totalRows);
+                const chunkRows = rows.slice(start, end);
+
+                statusText.innerText = `Processing Batch ${cIdx + 1} of ${totalChunks} (Rows ${start + 1} to ${end})...`;
+                batchCounter.innerText = `${cIdx + 1} / ${totalChunks}`;
+
+                try {
+                    const formData = (typeof formDataBuilder === 'function')
+                        ? formDataBuilder(chunkRows, cIdx, totalChunks, snapshotId)
+                        : new FormData();
+
+                    if (!formData.has('chunk_index')) formData.append('chunk_index', cIdx);
+                    if (!formData.has('total_chunks')) formData.append('total_chunks', totalChunks);
+                    if (snapshotId && !formData.has('snapshot_id')) formData.append('snapshot_id', snapshotId);
+
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const textData = await res.text();
+                    let resData;
+                    try {
+                        resData = JSON.parse(textData);
+                    } catch (pErr) {
+                        console.error('Batch response parse error:', textData);
+                        throw new Error(`Server returned invalid JSON on batch ${cIdx + 1}: ${textData.slice(0, 150)}`);
+                    }
+
+                    if (resData.status !== 'success') {
+                        throw new Error(resData.error || resData.message || `Failed on batch ${cIdx + 1}`);
+                    }
+
+                    const sum = resData.summary || {};
+                    if (sum.snapshot && sum.snapshot.id) {
+                        snapshotId = sum.snapshot.id;
+                        aggregated.snapshot = sum.snapshot;
+                    }
+
+                    handledRows += chunkRows.length;
+                    aggregated.chunks_completed++;
+                    aggregated.created += (sum.items_created || sum.customers_created || sum.vendors_created || sum.accounts_created || 0);
+                    aggregated.updated += (sum.items_updated || sum.customers_updated || sum.vendors_updated || sum.accounts_updated || 0);
+                    aggregated.deleted += (sum.items_deleted || sum.customers_deleted || sum.vendors_deleted || 0);
+                    aggregated.preserved += (sum.preserved_active_items || sum.preserved_invoice_customers || sum.preserved_invoice_vendors || 0);
+                    aggregated.types_created += (sum.types_created || 0);
+                    aggregated.categories_created += (sum.categories_created || sum.mains_created || 0);
+                    aggregated.brands_created += (sum.brands_created || sum.subs_created || 0);
+
+                    const pct = Math.round((handledRows / totalRows) * 100);
+                    progressBar.style.width = `${pct}%`;
+                    percentBadge.innerText = `${pct}%`;
+                    rowsCount.innerText = handledRows.toLocaleString();
+                    createdCount.innerText = aggregated.created.toLocaleString();
+                    updatedCount.innerText = aggregated.updated.toLocaleString();
+
+                } catch (err) {
+                    console.error(`Chunk ${cIdx + 1} error:`, err);
+                    errorBox.style.display = 'block';
+                    errorBox.innerHTML = `<strong>Error in Batch ${cIdx + 1}:</strong> ${err.message || err}`;
+                    spinner.className = 'fas fa-exclamation-triangle';
+                    spinner.style.color = '#ef4444';
+                    statusText.innerText = 'Import encountered an error.';
+                    cancelBtn.innerText = 'Close';
+                    cancelBtn.onclick = () => overlay.remove();
+                    return;
+                }
+            }
+
+            progressBar.style.width = '100%';
+            progressBar.style.background = '#16a34a';
+            percentBadge.innerText = '100%';
+            percentBadge.style.background = '#16a34a';
+            statusText.innerText = isCancelled ? 'Import stopped.' : 'Import Completed Successfully!';
+            statusText.style.color = '#16a34a';
+            spinner.className = 'fas fa-check-circle';
+            spinner.style.color = '#22c55e';
+            cancelBtn.style.display = 'none';
+
+            const doneBtn = document.createElement('button');
+            doneBtn.type = 'button';
+            doneBtn.innerText = 'OK / Finish';
+            doneBtn.style.cssText = 'padding:9px 24px;background:#16a34a;color:white;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;';
+            doneBtn.onmouseover = () => doneBtn.style.background = '#15803d';
+            doneBtn.onmouseout = () => doneBtn.style.background = '#16a34a';
+            doneBtn.onclick = () => {
+                overlay.remove();
+                if (typeof onComplete === 'function') {
+                    onComplete(aggregated);
+                }
+            };
+            footer.appendChild(doneBtn);
+        };
+
         window.importInvExcel = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -14595,87 +14810,70 @@ document.addEventListener('DOMContentLoaded', async () => {
                             }
                         }
                         
-                        const loadingDiv = document.createElement('div');
-                        loadingDiv.id = 'invImportLoader';
-                        loadingDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1e293b;color:#f8fafc;padding:24px 36px;z-index:999999;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 15px 30px rgba(0,0,0,0.4);border:1px solid #334155;text-align:center;display:flex;align-items:center;gap:15px;';
-                        loadingDiv.innerHTML = '<i class=\"fas fa-spinner fa-spin\" style=\"font-size:24px;color:#38bdf8;\"></i><span>' + (selectedMode === 'replace' ? 'Replacing inventory with new file, please wait...' : 'Importing and syncing inventory data, please wait...') + '</span>';
-                        document.body.appendChild(loadingDiv);
-                        
                         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                         const company_id = window.companyData ? window.companyData.id : (session.company_id || 1);
-                        
-                        const formData = new FormData();
-                        formData.append('action', 'import_inventory_excel');
-                        formData.append('company_id', company_id);
-                        formData.append('current_user_id', authCheck.userId);
-                        if (authCheck.pinToken) {
-                            formData.append('pin_token', authCheck.pinToken);
-                        }
-                        formData.append('replace_mode', selectedMode === 'replace' ? '1' : '0');
-                        formData.append('data', JSON.stringify(combinedRows));
-                        
-                        const res = await fetch(`api/inventory.php?action=import_inventory_excel&company_id=${company_id}`, {
-                            method: 'POST',
-                            body: formData
-                        });
-                        
-                        const textData = await res.text();
-                        let resData;
-                        try {
-                            resData = JSON.parse(textData);
-                        } catch(err) {
-                            console.error('Raw response:', textData);
-                            throw new Error('Invalid server response: ' + textData.slice(0, 100));
-                        }
-                        
-                        const curLoader = document.getElementById('invImportLoader');
-                        if (curLoader) curLoader.remove();
-                        event.target.value = ''; // Reset input
-                        
-                        if (resData.status === 'success') {
-                            const sum = resData.summary || {};
-                            let msg = `✅ Inventory Import Successful!\n` +
-                                      `----------------------------------------\n`;
-                            if (sum.replace_mode) {
-                                msg += `• Mode                 : REPLACED ALL (Old Inventory Removed)\n` +
-                                       `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
-                                       `• New Items Created    : ${sum.items_created || 0}\n` +
-                                       `• Items Updated        : ${sum.items_updated || 0}\n` +
-                                       (sum.items_deleted ? `• Old Items Deleted    : ${sum.items_deleted}\n` : '') +
-                                       (sum.items_archived ? `• Old Items Archived   : ${sum.items_archived}\n` : '') +
-                                       `• Main Categories Added: ${sum.mains_created || 0}\n` +
-                                       `• Sub Categories Added : ${sum.subs_created || 0}\n` +
-                                       `• Brands Added         : ${sum.brands_created || 0}\n`;
-                            } else {
-                                msg += `• Mode                 : Merge / Update Only\n` +
-                                       `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
-                                       `• New Items Created    : ${sum.items_created || 0}\n` +
-                                       `• Items Updated        : ${sum.items_updated || 0}\n` +
-                                       `• Main Categories Added: ${sum.mains_created || 0}\n` +
-                                       `• Sub Categories Added : ${sum.subs_created || 0}\n` +
-                                       `• Brands Added         : ${sum.brands_created || 0}\n`;
-                            }
-                            if (resData.row_errors && resData.row_errors.length > 0) {
-                                msg += `\n⚠️ Errors on ${resData.row_errors.length} item(s):\n` +
-                                       resData.row_errors.slice(0, 5).join('\n') + '\n';
-                            }
-                            msg += `----------------------------------------\nChart of Inventory has been reloaded.`;
-                            alert(msg);
+                        event.target.value = '';
 
-                            // Refresh brands dropdown and tree view
-                            if (typeof window.loadInvBrands === 'function') {
-                                window.loadInvBrands();
+                        await window.executeChunkedImport({
+                            title: 'Chart of Inventory Import',
+                            moduleName: 'Items',
+                            rows: combinedRows,
+                            chunkSize: 500,
+                            apiUrl: `api/inventory.php?action=import_inventory_excel&company_id=${company_id}`,
+                            formDataBuilder: (chunkRows, chunkIndex, totalChunks, snapshotId) => {
+                                const formData = new FormData();
+                                formData.append('action', 'import_inventory_excel');
+                                formData.append('company_id', company_id);
+                                formData.append('current_user_id', authCheck.userId);
+                                if (authCheck.pinToken) {
+                                    formData.append('pin_token', authCheck.pinToken);
+                                }
+                                formData.append('replace_mode', (chunkIndex === 0 && selectedMode === 'replace') ? '1' : '0');
+                                formData.append('chunk_index', chunkIndex);
+                                formData.append('total_chunks', totalChunks);
+                                if (snapshotId) {
+                                    formData.append('snapshot_id', snapshotId);
+                                }
+                                formData.append('data', JSON.stringify(chunkRows));
+                                return formData;
+                            },
+                            onComplete: (sum) => {
+                                let msg = `✅ Inventory Import Successful!\n` +
+                                          `----------------------------------------\n`;
+                                if (selectedMode === 'replace') {
+                                    msg += `• Mode                 : REPLACED ALL (Old Inventory Removed)\n` +
+                                           `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
+                                           `• New Items Created    : ${sum.created || 0}\n` +
+                                           `• Items Updated        : ${sum.updated || 0}\n` +
+                                           (sum.deleted ? `• Old Items Deleted    : ${sum.deleted}\n` : '') +
+                                           (sum.preserved ? `• Active Items Kept     : ${sum.preserved}\n` : '') +
+                                           `• Main Categories Added: ${sum.categories_created || 0}\n` +
+                                           `• Sub Categories Added : ${sum.brands_created || 0}\n`;
+                                } else {
+                                    msg += `• Mode                 : Merge / Update Only\n` +
+                                           `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
+                                           `• New Items Created    : ${sum.created || 0}\n` +
+                                           `• Items Updated        : ${sum.updated || 0}\n` +
+                                           `• Main Categories Added: ${sum.categories_created || 0}\n` +
+                                           `• Sub Categories Added : ${sum.brands_created || 0}\n`;
+                                }
+                                if (sum.snapshot) {
+                                    msg += `\n🛡️ Safety Snapshot Archive: ${sum.snapshot.file_name || 'Created in database'}\n`;
+                                }
+                                msg += `----------------------------------------\nChart of Inventory has been reloaded.`;
+                                alert(msg);
+
+                                if (typeof window.loadInvBrands === 'function') {
+                                    window.loadInvBrands();
+                                }
+                                selectedInvMainId = null;
+                                selectedInvSubId = null;
+                                selectedInvItemId = null;
+                                if (typeof window.initChartOfInventoryView === 'function') {
+                                    window.initChartOfInventoryView();
+                                }
                             }
-                            // Reset active selection so freshly imported inventory opens cleanly from the top
-                            selectedInvMainId = null;
-                            selectedInvSubId = null;
-                            selectedInvItemId = null;
-                            if (typeof window.initChartOfInventoryView === 'function') {
-                                window.initChartOfInventoryView();
-                            }
-                        } else {
-                            alert('Import Error: ' + (resData.error || resData.message || 'Unknown error'));
-                        }
+                        });
                     } catch (error) {
                         event.target.value = '';
                         const curLoader = document.getElementById('invImportLoader');
@@ -14838,51 +15036,48 @@ window.importCoaExcel = async function(event) {
                     return;
                 }
                 
-                const loadingDiv = document.createElement('div');
-                loadingDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:white;padding:20px 40px;z-index:999999;border-radius:8px;font-size:18px;font-weight:bold;box-shadow:0 4px 15px rgba(0,0,0,0.5);';
-                loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:10px;"></i> Importing data, please wait...';
-                document.body.appendChild(loadingDiv);
-                
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const company_id = window.companyData ? window.companyData.id : (session.company_id || 1);
-                
-                const formData = new FormData();
-                formData.append('action', 'import_coa_excel');
-                formData.append('company_id', company_id);
-                formData.append('current_user_id', authCheck.userId);
-                if (authCheck.pinToken) {
-                    formData.append('pin_token', authCheck.pinToken);
-                }
-                formData.append('data', JSON.stringify(jsonData));
-                
-                const res = await fetch('api/maintain.php', {
-                    method: 'POST',
-                    body: formData
-                });
-                
-                const textData = await res.text();
-                let resData;
-                try {
-                    resData = JSON.parse(textData);
-                } catch(err) {
-                    console.error('Raw response:', textData);
-                    throw new Error('Invalid server response');
-                }
-                
-                loadingDiv.remove();
-                event.target.value = ''; // Reset input
-                
-                if (resData.status === 'success') {
-                    alert('Import successful! Imported/Updated records.');
-                    if (typeof window.onMainAccountSelect === 'function' && coaMain.length > 0) {
-                        // refresh
-                        location.reload();
-                    } else {
+                event.target.value = '';
+
+                await window.executeChunkedImport({
+                    title: 'Chart of Accounts Import',
+                    moduleName: 'Accounts',
+                    rows: jsonData,
+                    chunkSize: 500,
+                    apiUrl: `api/maintain.php?action=import_coa_excel&company_id=${company_id}`,
+                    formDataBuilder: (chunkRows, chunkIndex, totalChunks, snapshotId) => {
+                        const formData = new FormData();
+                        formData.append('action', 'import_coa_excel');
+                        formData.append('company_id', company_id);
+                        formData.append('current_user_id', authCheck.userId);
+                        if (authCheck.pinToken) {
+                            formData.append('pin_token', authCheck.pinToken);
+                        }
+                        formData.append('mode', 'merge');
+                        formData.append('chunk_index', chunkIndex);
+                        formData.append('total_chunks', totalChunks);
+                        if (snapshotId) {
+                            formData.append('snapshot_id', snapshotId);
+                        }
+                        formData.append('data', JSON.stringify(chunkRows));
+                        return formData;
+                    },
+                    onComplete: (sum) => {
+                        let msg = `✅ Chart of Accounts Import Successful!\n` +
+                                  `----------------------------------------\n` +
+                                  `• Total Rows Processed : ${sum.total_rows}\n` +
+                                  `• Accounts Created     : ${sum.created}\n` +
+                                  `• Accounts Updated     : ${sum.updated}\n` +
+                                  `• Main Types Created   : ${sum.categories_created}\n` +
+                                  `• Sub Types Created    : ${sum.brands_created}\n`;
+                        if (sum.snapshot) {
+                            msg += `\n🛡️ Safety Snapshot Archive: ${sum.snapshot.file_name || 'Created in database'}\n`;
+                        }
+                        alert(msg);
                         location.reload();
                     }
-                } else {
-                    alert('Error: ' + (resData.error || resData.message || 'Unknown error'));
-                }
+                });
             } catch (error) {
                 event.target.value = '';
                 const loaders = document.querySelectorAll('div');
@@ -15335,82 +15530,74 @@ window.importCustomerExcel = async function(event) {
                     }
                 }
 
-                const loadingDiv = document.createElement('div');
-                loadingDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:white;padding:22px 42px;z-index:999999;border-radius:8px;font-size:16px;font-weight:600;box-shadow:0 4px 15px rgba(0,0,0,0.5);display:flex;align-items:center;gap:12px;';
-                loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin fa-lg"></i> Importing customers, please wait...';
-                document.body.appendChild(loadingDiv);
-
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
-
-                const formData = new FormData();
-                formData.append('action', 'import_customers_excel');
-                formData.append('company_id', coId);
-                formData.append('current_user_id', authCheck.userId);
-                if (authCheck.pinToken) {
-                    formData.append('pin_token', authCheck.pinToken);
-                }
-                formData.append('mode', selectedMode);
-                formData.append('data', JSON.stringify(combinedRows));
-
-                const res = await fetch(`api/maintain.php?action=import_customers_excel&company_id=${coId}`, {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const textData = await res.text();
-                loadingDiv.remove();
                 event.target.value = '';
 
-                let resData;
-                try {
-                    resData = JSON.parse(textData);
-                } catch(err) {
-                    console.error('Customer Import raw response:', textData);
-                    alert('Server error: ' + (textData.substring(0, 300) || 'Empty response from server.'));
-                    return;
-                }
+                await window.executeChunkedImport({
+                    title: 'Customers Import',
+                    moduleName: 'Customers',
+                    rows: combinedRows,
+                    chunkSize: 500,
+                    apiUrl: `api/maintain.php?action=import_customers_excel&company_id=${coId}`,
+                    formDataBuilder: (chunkRows, chunkIndex, totalChunks, snapshotId) => {
+                        const formData = new FormData();
+                        formData.append('action', 'import_customers_excel');
+                        formData.append('company_id', coId);
+                        formData.append('current_user_id', authCheck.userId);
+                        if (authCheck.pinToken) {
+                            formData.append('pin_token', authCheck.pinToken);
+                        }
+                        formData.append('mode', (chunkIndex === 0) ? selectedMode : 'merge');
+                        formData.append('chunk_index', chunkIndex);
+                        formData.append('total_chunks', totalChunks);
+                        if (snapshotId) {
+                            formData.append('snapshot_id', snapshotId);
+                        }
+                        formData.append('data', JSON.stringify(chunkRows));
+                        return formData;
+                    },
+                    onComplete: async (sum) => {
+                        let msg = `🎉 Customer Import Kamyab Raha!\n\n`;
+                        if (selectedMode === 'replace') {
+                            msg += `• Mode                          : Replace All (Sync)\n` +
+                                   `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
+                                   `• Customers Created             : ${sum.created || 0}\n` +
+                                   `• Customers Updated             : ${sum.updated || 0}\n` +
+                                   `• Invoice Customers Preserved   : ${sum.preserved || 0}\n` +
+                                   `• Unused Customers Deleted      : ${sum.deleted || 0}\n` +
+                                   `• Customer Types Created        : ${sum.types_created || 0}\n`;
+                        } else {
+                            msg += `• Mode                          : Merge / Update Only\n` +
+                                   `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
+                                   `• Customers Created             : ${sum.created || 0}\n` +
+                                   `• Customers Updated             : ${sum.updated || 0}\n` +
+                                   `• Customer Types Created        : ${sum.types_created || 0}\n`;
+                        }
+                        if (sum.snapshot) {
+                            msg += `\n🛡️ Safety Snapshot Archive: ${sum.snapshot.file_name || 'Created in database'}\n`;
+                        }
+                        alert(msg);
 
-                if (resData.status === 'success') {
-                    const sum = resData.summary || {};
-                    let msg = `🎉 Customer Import Kamyab Raha!\n\n`;
-                    if (selectedMode === 'replace') {
-                        msg += `• Mode                          : Replace All (Sync)\n` +
-                               `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
-                               `• Customers Created             : ${sum.customers_created || 0}\n` +
-                               `• Customers Updated             : ${sum.customers_updated || 0}\n` +
-                               `• Invoice Customers Preserved   : ${sum.preserved_invoice_customers || 0}\n` +
-                               `• Unused Customers Deleted      : ${sum.customers_deleted || 0}\n` +
-                               `• Customer Types Created        : ${sum.types_created || 0}\n`;
-                    } else {
-                        msg += `• Mode                          : Merge / Update Only\n` +
-                               `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
-                               `• Customers Created             : ${sum.customers_created || 0}\n` +
-                               `• Customers Updated             : ${sum.customers_updated || 0}\n` +
-                               `• Customer Types Created        : ${sum.types_created || 0}\n`;
-                    }
-                    alert(msg);
+                        try {
+                            const [subRes, listRes] = await Promise.all([
+                                fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${coId}`),
+                                fetch(`api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=${coId}`)
+                            ]);
+                            if (subRes.ok) coaSub = await subRes.json();
+                            if (listRes.ok) coaList = await listRes.json();
+                        } catch(reErr) {
+                            console.warn('Re-fetching coa data error:', reErr);
+                        }
 
-                    try {
-                        const [subRes, listRes] = await Promise.all([
-                            fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${coId}`),
-                            fetch(`api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=${coId}`)
-                        ]);
-                        if (subRes.ok) coaSub = await subRes.json();
-                        if (listRes.ok) coaList = await listRes.json();
-                    } catch(reErr) {
-                        console.warn('Re-fetching coa data error:', reErr);
+                        if (typeof initCustomersView === 'function') {
+                            initCustomersView();
+                        }
+                        if (typeof refreshActiveModulesDependencies === 'function') {
+                            refreshActiveModulesDependencies();
+                        }
                     }
-
-                    if (typeof initCustomersView === 'function') {
-                        initCustomersView();
-                    }
-                    if (typeof refreshActiveModulesDependencies === 'function') {
-                        refreshActiveModulesDependencies();
-                    }
-                } else {
-                    alert('Import Error: ' + (resData.message || resData.error || 'Unknown error occurred.'));
-                }
+                });
             } catch (err) {
                 event.target.value = '';
                 const loaders = document.querySelectorAll('div');
@@ -15829,82 +16016,74 @@ window.importVendorExcel = async function(event) {
                     }
                 }
 
-                const loadingDiv = document.createElement('div');
-                loadingDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:white;padding:22px 42px;z-index:999999;border-radius:8px;font-size:16px;font-weight:600;box-shadow:0 4px 15px rgba(0,0,0,0.5);display:flex;align-items:center;gap:12px;';
-                loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin fa-lg"></i> Importing vendors, please wait...';
-                document.body.appendChild(loadingDiv);
-
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
-
-                const formData = new FormData();
-                formData.append('action', 'import_vendors_excel');
-                formData.append('company_id', coId);
-                formData.append('current_user_id', authCheck.userId);
-                if (authCheck.pinToken) {
-                    formData.append('pin_token', authCheck.pinToken);
-                }
-                formData.append('mode', selectedMode);
-                formData.append('data', JSON.stringify(combinedRows));
-
-                const res = await fetch(`api/maintain.php?action=import_vendors_excel&company_id=${coId}`, {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const textData = await res.text();
-                loadingDiv.remove();
                 event.target.value = '';
 
-                let resData;
-                try {
-                    resData = JSON.parse(textData);
-                } catch(err) {
-                    console.error('Vendor Import raw response:', textData);
-                    alert('Server error: ' + (textData.substring(0, 300) || 'Empty response from server.'));
-                    return;
-                }
+                await window.executeChunkedImport({
+                    title: 'Vendors / Suppliers Import',
+                    moduleName: 'Vendors',
+                    rows: combinedRows,
+                    chunkSize: 500,
+                    apiUrl: `api/maintain.php?action=import_vendors_excel&company_id=${coId}`,
+                    formDataBuilder: (chunkRows, chunkIndex, totalChunks, snapshotId) => {
+                        const formData = new FormData();
+                        formData.append('action', 'import_vendors_excel');
+                        formData.append('company_id', coId);
+                        formData.append('current_user_id', authCheck.userId);
+                        if (authCheck.pinToken) {
+                            formData.append('pin_token', authCheck.pinToken);
+                        }
+                        formData.append('mode', (chunkIndex === 0) ? selectedMode : 'merge');
+                        formData.append('chunk_index', chunkIndex);
+                        formData.append('total_chunks', totalChunks);
+                        if (snapshotId) {
+                            formData.append('snapshot_id', snapshotId);
+                        }
+                        formData.append('data', JSON.stringify(chunkRows));
+                        return formData;
+                    },
+                    onComplete: async (sum) => {
+                        let msg = `🎉 Vendor Import Kamyab Raha!\n\n`;
+                        if (selectedMode === 'replace') {
+                            msg += `• Mode                          : Replace All (Sync)\n` +
+                                   `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
+                                   `• Vendors Created               : ${sum.created || 0}\n` +
+                                   `• Vendors Updated               : ${sum.updated || 0}\n` +
+                                   `• Invoice Vendors Preserved     : ${sum.preserved || 0}\n` +
+                                   `• Unused Vendors Deleted        : ${sum.deleted || 0}\n` +
+                                   `• Vendor Types Created          : ${sum.types_created || 0}\n`;
+                        } else {
+                            msg += `• Mode                          : Merge / Update Only\n` +
+                                   `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
+                                   `• Vendors Created               : ${sum.created || 0}\n` +
+                                   `• Vendors Updated               : ${sum.updated || 0}\n` +
+                                   `• Vendor Types Created          : ${sum.types_created || 0}\n`;
+                        }
+                        if (sum.snapshot) {
+                            msg += `\n🛡️ Safety Snapshot Archive: ${sum.snapshot.file_name || 'Created in database'}\n`;
+                        }
+                        alert(msg);
 
-                if (resData.status === 'success') {
-                    const sum = resData.summary || {};
-                    let msg = `🎉 Vendor Import Kamyab Raha!\n\n`;
-                    if (selectedMode === 'replace') {
-                        msg += `• Mode                          : Replace All (Sync)\n` +
-                               `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
-                               `• Vendors Created               : ${sum.vendors_created || 0}\n` +
-                               `• Vendors Updated               : ${sum.vendors_updated || 0}\n` +
-                               `• Invoice Vendors Preserved     : ${sum.preserved_invoice_vendors || 0}\n` +
-                               `• Unused Vendors Deleted        : ${sum.vendors_deleted || 0}\n` +
-                               `• Vendor Types Created          : ${sum.types_created || 0}\n`;
-                    } else {
-                        msg += `• Mode                          : Merge / Update Only\n` +
-                               `• Total Rows Processed          : ${sum.total_rows || combinedRows.length}\n` +
-                               `• Vendors Created               : ${sum.vendors_created || 0}\n` +
-                               `• Vendors Updated               : ${sum.vendors_updated || 0}\n` +
-                               `• Vendor Types Created          : ${sum.types_created || 0}\n`;
-                    }
-                    alert(msg);
+                        try {
+                            const [subRes, listRes] = await Promise.all([
+                                fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${coId}`),
+                                fetch(`api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=${coId}`)
+                            ]);
+                            if (subRes.ok) coaSub = await subRes.json();
+                            if (listRes.ok) coaList = await listRes.json();
+                        } catch(reErr) {
+                            console.warn('Re-fetching coa data error:', reErr);
+                        }
 
-                    try {
-                        const [subRes, listRes] = await Promise.all([
-                            fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${coId}`),
-                            fetch(`api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=${coId}`)
-                        ]);
-                        if (subRes.ok) coaSub = await subRes.json();
-                        if (listRes.ok) coaList = await listRes.json();
-                    } catch(reErr) {
-                        console.warn('Re-fetching coa data error:', reErr);
+                        if (typeof initVendorsView === 'function') {
+                            initVendorsView();
+                        }
+                        if (typeof refreshActiveModulesDependencies === 'function') {
+                            refreshActiveModulesDependencies();
+                        }
                     }
-
-                    if (typeof initVendorsView === 'function') {
-                        initVendorsView();
-                    }
-                    if (typeof refreshActiveModulesDependencies === 'function') {
-                        refreshActiveModulesDependencies();
-                    }
-                } else {
-                    alert('Import Error: ' + (resData.message || resData.error || 'Unknown error occurred.'));
-                }
+                });
             } catch (err) {
                 event.target.value = '';
                 const loaders = document.querySelectorAll('div');

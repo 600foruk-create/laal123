@@ -1344,10 +1344,13 @@ try {
             };
 
             $replaceMode = (isset($_POST['replace_mode']) && ($_POST['replace_mode'] === '1' || $_POST['replace_mode'] === 'true'));
+            $chunkIndex = intval($_POST['chunk_index'] ?? 0);
+            $totalChunks = intval($_POST['total_chunks'] ?? 1);
+            $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
 
-            // Server-Side Pre-Import Backup Snapshot if replace mode or requested
+            // Server-Side Pre-Import Backup Snapshot if replace mode or requested (only on first chunk)
             $snapshotInfo = null;
-            if ($replaceMode || !empty($_POST['create_snapshot'])) {
+            if (($chunkIndex === 0) && ($replaceMode || !empty($_POST['create_snapshot']))) {
                 $snapshotInfo = createImportBackupSnapshot($pdo, 'Inventory Items', $replaceMode ? 'replace' : 'merge', $company_id, $reqUserId, $reqUsername);
             }
 
@@ -1812,7 +1815,7 @@ try {
                 $itemsArchived = 0;
                 $itemsPreserved = 0;
 
-                if ($replaceMode && !empty($importedItemIds)) {
+                if ($replaceMode && $chunkIndex === 0 && !empty($importedItemIds)) {
                     $importedItemIds = array_values(array_unique(array_filter($importedItemIds)));
                     $inClause = implode(',', array_map('intval', $importedItemIds));
 
@@ -1895,19 +1898,24 @@ try {
                     'subs_created' => $subsCreated,
                     'brands_created' => $brandsCreated,
                     'replace_mode' => $replaceMode,
+                    'chunk_index' => $chunkIndex,
+                    'total_chunks' => $totalChunks,
                     'snapshot' => $snapshotInfo
                 ];
 
-                // Activity Log Audit Trail
-                logActivity(
-                    'Inventory Items',
-                    'IMPORT',
-                    $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : '0',
-                    "Excel Import (" . ($replaceMode ? 'replace' : 'merge') . "): {$itemsCreated} created, {$itemsUpdated} updated" . ($itemsDeleted ? ", {$itemsDeleted} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
-                    $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
-                    $summary,
-                    ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
-                );
+                // Activity Log Audit Trail (log on single chunk or final batch)
+                if ($chunkIndex === 0 || $chunkIndex === ($totalChunks - 1)) {
+                    $batchNote = ($totalChunks > 1) ? " [Batch " . ($chunkIndex + 1) . "/{$totalChunks}]" : "";
+                    logActivity(
+                        'Inventory Items',
+                        'IMPORT',
+                        $snapshotInfo ? strval($snapshotInfo['snapshot_id']) : ($passedSnapshotId ? strval($passedSnapshotId) : '0'),
+                        "Excel Import (" . ($replaceMode ? 'replace' : 'merge') . "){$batchNote}: {$itemsCreated} created, {$itemsUpdated} updated" . ($itemsDeleted ? ", {$itemsDeleted} replaced" : "") . ($snapshotInfo ? " [Snapshot #{$snapshotInfo['snapshot_id']}]" : ""),
+                        $snapshotInfo ? ['snapshot_file' => $snapshotInfo['file_path'], 'records_before' => $snapshotInfo['records_count']] : null,
+                        $summary,
+                        ['company_id' => $company_id, 'user_id' => $reqUserId, 'username' => $reqUsername]
+                    );
+                }
 
                 echo json_encode([
                     'status' => 'success',
