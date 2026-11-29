@@ -7,7 +7,15 @@ header("Pragma: no-cache");
 header("Expires: 0");
 
 $action = $_GET['action'] ?? '';
-$company_id = $_GET['company_id'] ?? $_SESSION['company_id'] ?? 1;
+$company_id = intval($_GET['company_id'] ?? ($_POST['company_id'] ?? ($_SESSION['company_id'] ?? 0)));
+if ($company_id <= 0) {
+    try {
+        $firstC = $pdo->query("SELECT id FROM companies ORDER BY id ASC LIMIT 1")->fetchColumn();
+        $company_id = $firstC ? intval($firstC) : 1;
+    } catch (Exception $e) {
+        $company_id = 1;
+    }
+}
 
 // MIGRATION: Ensure coa_opening_balances table exists
 try {
@@ -2197,6 +2205,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $totalChunks = intval($_POST['total_chunks'] ?? 1);
         $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
 
+        // Resolve Company ID strictly to guarantee foreign key integrity with companies table
+        $reqCompanyId = intval($_POST['company_id'] ?? ($_GET['company_id'] ?? ($company_id ?? 0)));
+        $validCompanyId = 0;
+
+        if ($reqCompanyId > 0) {
+            try {
+                $cCheck = $pdo->prepare("SELECT id FROM companies WHERE id = ? LIMIT 1");
+                $cCheck->execute([$reqCompanyId]);
+                if ($cCheck->fetchColumn()) {
+                    $validCompanyId = $reqCompanyId;
+                }
+            } catch (Exception $e) {}
+        }
+
+        if (!$validCompanyId) {
+            try {
+                $cStmt = $pdo->query("SELECT company_id FROM coa_main WHERE company_id IS NOT NULL AND company_id > 0 LIMIT 1");
+                $existingCoId = $cStmt ? intval($cStmt->fetchColumn()) : 0;
+                if ($existingCoId > 0) {
+                    $cCheck = $pdo->prepare("SELECT id FROM companies WHERE id = ? LIMIT 1");
+                    $cCheck->execute([$existingCoId]);
+                    if ($cCheck->fetchColumn()) {
+                        $validCompanyId = $existingCoId;
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        if (!$validCompanyId) {
+            try {
+                $firstComp = $pdo->query("SELECT id FROM companies ORDER BY id ASC LIMIT 1")->fetchColumn();
+                if ($firstComp) {
+                    $validCompanyId = intval($firstComp);
+                }
+            } catch (Exception $e) {}
+        }
+
+        if (!$validCompanyId) {
+            try {
+                $pdo->exec("INSERT IGNORE INTO companies (id, name) VALUES (1, 'Main Company')");
+                $validCompanyId = 1;
+            } catch (Exception $e) {
+                $validCompanyId = 1;
+            }
+        }
+        $company_id = $validCompanyId;
+
         // Server-Side Pre-Import Backup Snapshot (always created on first chunk for safety)
         $snapshotInfo = null;
         if ($chunkIndex === 0) {
@@ -2225,34 +2280,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $pdo->beginTransaction();
         try {
-            // Preload COA Main
+            // Preload COA Main: prioritize active company_id, then any existing accounts
             $mainCache = [];
-            $mStmt = $pdo->prepare("SELECT id, code, name FROM coa_main WHERE company_id = ? OR company_id = 0 OR company_id IS NULL");
+            $mStmt = $pdo->prepare("SELECT id, code, name FROM coa_main ORDER BY (company_id = ?) DESC");
             $mStmt->execute([$company_id]);
             while ($mRow = $mStmt->fetch(PDO::FETCH_ASSOC)) {
-                $mainCache[$normClean($mRow['code'])] = $mRow;
-                $mainCache['name_' . $normClean($mRow['name'])] = $mRow;
+                $codeKey = $normClean($mRow['code']);
+                $nameKey = 'name_' . $normClean($mRow['name']);
+                if (!isset($mainCache[$codeKey])) $mainCache[$codeKey] = $mRow;
+                if (!isset($mainCache[$nameKey])) $mainCache[$nameKey] = $mRow;
             }
 
             // Preload COA Sub
             $subCache = [];
-            $sStmt = $pdo->prepare("SELECT id, main_id, code, name FROM coa_sub WHERE company_id = ? OR company_id = 0 OR company_id IS NULL");
+            $sStmt = $pdo->prepare("SELECT id, main_id, code, name FROM coa_sub ORDER BY (company_id = ?) DESC");
             $sStmt->execute([$company_id]);
             while ($sRow = $sStmt->fetch(PDO::FETCH_ASSOC)) {
-                $subCache[$normClean($sRow['code'])] = $sRow;
-                $subCache[$sRow['main_id'] . '_' . $normClean($sRow['name'])] = $sRow;
+                $codeKey = $normClean($sRow['code']);
+                $nameKey = $sRow['main_id'] . '_' . $normClean($sRow['name']);
+                if (!isset($subCache[$codeKey])) $subCache[$codeKey] = $sRow;
+                if (!isset($subCache[$nameKey])) $subCache[$nameKey] = $sRow;
             }
 
             // Preload COA List
             $listCache = [];
-            $lStmt = $pdo->prepare("SELECT id, sub_id, code, name FROM coa_list WHERE company_id = ? OR company_id = 0 OR company_id IS NULL");
+            $lStmt = $pdo->prepare("SELECT id, sub_id, code, name FROM coa_list ORDER BY (company_id = ?) DESC");
             $lStmt->execute([$company_id]);
             while ($lRow = $lStmt->fetch(PDO::FETCH_ASSOC)) {
-                $listCache[$normClean($lRow['code'])] = $lRow;
-                $listCache[$lRow['sub_id'] . '_' . $normClean($lRow['name'])] = $lRow;
+                $codeKey = $normClean($lRow['code']);
+                $nameKey = $lRow['sub_id'] . '_' . $normClean($lRow['name']);
+                if (!isset($listCache[$codeKey])) $listCache[$codeKey] = $lRow;
+                if (!isset($listCache[$nameKey])) $listCache[$nameKey] = $lRow;
             }
 
-            $insertMainStmt = $pdo->prepare("INSERT INTO coa_main (company_id, code, name) VALUES (?, ?, ?)");
+            // Determine if component column exists in coa_main
+            $hasComponentCol = true;
+            try {
+                $cColChk = $pdo->query("SHOW COLUMNS FROM coa_main LIKE 'component'");
+                $hasComponentCol = (bool)$cColChk->fetch();
+            } catch (Exception $e) {}
+
+            if ($hasComponentCol) {
+                $insertMainStmt = $pdo->prepare("INSERT INTO coa_main (company_id, code, name, component) VALUES (?, ?, ?, ?)");
+            } else {
+                $insertMainStmt = $pdo->prepare("INSERT INTO coa_main (company_id, code, name) VALUES (?, ?, ?)");
+            }
             $insertSubStmt = $pdo->prepare("INSERT INTO coa_sub (company_id, main_id, code, name) VALUES (?, ?, ?, ?)");
             $insertListStmt = $pdo->prepare("INSERT INTO coa_list (company_id, sub_id, code, name) VALUES (?, ?, ?, ?)");
             $updateListStmt = $pdo->prepare("UPDATE coa_list SET name = ?, sub_id = ? WHERE id = ?");
@@ -2263,12 +2335,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $subsCreated = 0;
 
             foreach ($rows as $row) {
-                $mainCode = $getVal($row, 'Main Account Code', 'Main Code', 'main_code', 'main');
-                $mainName = $getVal($row, 'Main Account Name', 'Main Name', 'main_name');
-                $subCode = $getVal($row, 'Sub Account Code', 'Sub Code', 'sub_code', 'sub');
-                $subName = $getVal($row, 'Sub Account Name', 'Sub Name', 'sub_name');
-                $accCode = $getVal($row, 'Account Code', 'AccountCode', 'code');
-                $accName = $getVal($row, 'Account Name', 'AccountName', 'name');
+                $mainCode = $getVal($row, 'Main Code', 'Main Type Code', 'Main Account Code', 'main_code', 'main');
+                $mainName = $getVal($row, 'Main Name', 'Main Account Type', 'Main Type', 'Main Account Name', 'main_name');
+                $subCode = $getVal($row, 'Sub Code', 'Sub Account Code', 'Sub Type Code', 'sub_code', 'sub');
+                $subName = $getVal($row, 'Sub Name', 'Sub Account Type', 'Sub Type', 'Sub Account Name', 'sub_name');
+                $accCode = $getVal($row, 'Account Code', 'AccountCode', 'code', 'account_code');
+                $accName = $getVal($row, 'Account Name', 'AccountName', 'name', 'account_name', 'Customer Name', 'Vendor Name', 'Title');
+                $mComp = $getVal($row, 'Component', 'Financial Statements Component', 'component') ?: 'current assets';
 
                 if (empty($mainCode) && empty($mainName) && empty($subCode) && empty($accCode) && empty($accName)) {
                     continue;
@@ -2285,7 +2358,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!empty($mainCode) || !empty($mainName)) {
                     $mCode = $mainCode ?: '900';
                     $mName = $mainName ?: ('Account ' . $mCode);
-                    $insertMainStmt->execute([$company_id, $mCode, $mName]);
+                    if ($hasComponentCol) {
+                        $insertMainStmt->execute([$company_id, $mCode, $mName, $mComp]);
+                    } else {
+                        $insertMainStmt->execute([$company_id, $mCode, $mName]);
+                    }
                     $mainId = intval($pdo->lastInsertId());
                     $newM = ['id' => $mainId, 'code' => $mCode, 'name' => $mName];
                     $mainCache[$normClean($mCode)] = $newM;

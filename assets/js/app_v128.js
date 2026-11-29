@@ -15101,7 +15101,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                         }
                         
                         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-                        const company_id = window.companyData ? window.companyData.id : (session.company_id || 1);
+                        let resolvedCoId = 1;
+                if (window.companyData && window.companyData.id) {
+                    resolvedCoId = window.companyData.id;
+                } else if (session && session.company_id) {
+                    resolvedCoId = session.company_id;
+                } else {
+                    try {
+                        const c = JSON.parse(localStorage.getItem('softifyx_company') || '{}');
+                        if (c && c.id) resolvedCoId = c.id;
+                    } catch(e) {}
+                }
+                const company_id = resolvedCoId;
                         event.target.value = '';
 
                         await window.executeChunkedImport({
@@ -15637,7 +15648,18 @@ window.importCoaExcel = async function(event) {
                     return;
                 }
 
-                const company_id = window.companyData ? window.companyData.id : (session.company_id || 1);
+                let resolvedCoId = 1;
+                if (window.companyData && window.companyData.id) {
+                    resolvedCoId = window.companyData.id;
+                } else if (session && session.company_id) {
+                    resolvedCoId = session.company_id;
+                } else {
+                    try {
+                        const c = JSON.parse(localStorage.getItem('softifyx_company') || '{}');
+                        if (c && c.id) resolvedCoId = c.id;
+                    } catch(e) {}
+                }
+                const company_id = resolvedCoId;
                 event.target.value = '';
 
                 await window.executeChunkedImport({
