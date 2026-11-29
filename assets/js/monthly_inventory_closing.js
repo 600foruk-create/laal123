@@ -368,7 +368,12 @@
                             <span style="font-size: 10.5px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">${it.group}</span>
                         </td>
                         <td style="padding: 5px 6px; text-align: center; color: #64748b; border-right: 1px solid #f1f5f9;">${it.unit}</td>
-                        <td style="padding: 5px 8px; text-align: right; color: #475569; border-right: 1px solid #f1f5f9;">${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td style="padding: 4px 8px; text-align: right; color: #334155; border-right: 1px solid #f1f5f9;" title="Valuation Basis: ${it.rate_source || 'Cost'}">
+                            <div style="display: flex; flex-direction: column; align-items: flex-end;">
+                                <span style="font-weight: 700; color: #1e293b;">${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                <span style="font-size: 9px; color: #475569; background: #f1f5f9; padding: 0px 4px; border-radius: 3px; font-weight: 600; white-space: nowrap;">${it.rate_source || 'Cost'}</span>
+                            </div>
+                        </td>
                         
                         <!-- 3 Multi-Unit System Stock Columns -->
                         <td style="padding: 5px 6px; text-align: right; font-weight: 600; color: #0369a1; background: #f8fafc; border-right: 1px solid #f1f5f9;">
