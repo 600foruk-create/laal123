@@ -44,9 +44,10 @@
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const companyId = session.company_id || 1;
                 
-                const [depRes, setRes] = await Promise.all([
+                const [depRes, setRes, valSetRes] = await Promise.all([
                     fetch(`api/material_issue_notes.php?action=get_dependencies&_t=${ts}`),
-                    fetch(`api/settings.php?action=get_setting&key=default_min_mode&company_id=${companyId}`)
+                    fetch(`api/settings.php?action=get_setting&key=default_min_mode&company_id=${companyId}`),
+                    fetch(`api/settings.php?action=get_setting&key=default_min_valuation_method&company_id=${companyId}`)
                 ]);
                 const json = await depRes.json();
                 
@@ -55,6 +56,18 @@
                     this.data.defaultMode = setData.value || 'job';
                 } catch(e) {
                     this.data.defaultMode = 'job';
+                }
+
+                try {
+                    const valSetData = await valSetRes.json();
+                    if (valSetData && valSetData.value) {
+                        this.data.defaultValuationMethod = valSetData.value;
+                        localStorage.setItem('default_min_valuation_method', valSetData.value);
+                    } else {
+                        this.data.defaultValuationMethod = localStorage.getItem('default_min_valuation_method') || 'last_purchase';
+                    }
+                } catch(e) {
+                    this.data.defaultValuationMethod = localStorage.getItem('default_min_valuation_method') || 'last_purchase';
                 }
                 
                 this.data.locations = json.locations || [];
@@ -122,6 +135,13 @@
             if (dateContainer) {
                 dateContainer.style.display = (method === 'avg_purchase') ? 'flex' : 'none';
             }
+
+            // Sync default checkbox with current selection
+            const defCheck = document.getElementById('min_set_default_val');
+            const currentDef = this.data.defaultValuationMethod || localStorage.getItem('default_min_valuation_method') || 'last_purchase';
+            if (defCheck) {
+                defCheck.checked = (method === currentDef);
+            }
             
             const isFormula = document.getElementById('min_use_formula') ? document.getElementById('min_use_formula').checked : false;
             const formulaId = document.getElementById('min_formula_id') ? document.getElementById('min_formula_id').value : '';
@@ -129,6 +149,57 @@
                 this.loadFormulaItems();
             } else {
                 await this.applyValuationRatesToGrid(method);
+            }
+        },
+
+        saveDefaultValuationMethod: function() {
+            const valSelect = document.getElementById('min_valuation_method');
+            const defCheck = document.getElementById('min_set_default_val');
+            if (!valSelect || !defCheck) return;
+
+            const selectedMethod = valSelect.value;
+            const methodLabels = {
+                'last_purchase': 'Last Purchase',
+                'avg_purchase': 'Average Price',
+                'min_purchase': 'Minimum Price',
+                'max_purchase': 'Maximum Price'
+            };
+
+            if (defCheck.checked) {
+                this.data.defaultValuationMethod = selectedMethod;
+                localStorage.setItem('default_min_valuation_method', selectedMethod);
+
+                // Persist via settings API
+                try {
+                    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                    const companyId = session.company_id || 1;
+                    fetch('api/settings.php?action=save_setting', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            company_id: companyId,
+                            key: 'default_min_valuation_method',
+                            value: selectedMethod
+                        })
+                    }).catch(() => {});
+                } catch(e) {}
+            } else {
+                // If unchecked, revert default to standard last_purchase
+                this.data.defaultValuationMethod = 'last_purchase';
+                localStorage.setItem('default_min_valuation_method', 'last_purchase');
+                try {
+                    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                    const companyId = session.company_id || 1;
+                    fetch('api/settings.php?action=save_setting', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            company_id: companyId,
+                            key: 'default_min_valuation_method',
+                            value: 'last_purchase'
+                        })
+                    }).catch(() => {});
+                } catch(e) {}
             }
         },
 
@@ -864,6 +935,21 @@
             this.data.is_posted = 0;
             this.updateCancellationUI();
             this.updatePostedUI();
+
+            // Apply Default Valuation Method on New / Reset Form
+            const defaultVal = this.data.defaultValuationMethod || localStorage.getItem('default_min_valuation_method') || 'last_purchase';
+            const valSelect = document.getElementById('min_valuation_method');
+            const defCheck = document.getElementById('min_set_default_val');
+            if (valSelect) {
+                valSelect.value = defaultVal;
+            }
+            if (defCheck) {
+                defCheck.checked = true;
+            }
+            const dateContainer = document.getElementById('min_valuation_dates');
+            if (dateContainer) {
+                dateContainer.style.display = (defaultVal === 'avg_purchase') ? 'flex' : 'none';
+            }
 
             const tbody = document.querySelector('#min_grid tbody');
             if (tbody) {
