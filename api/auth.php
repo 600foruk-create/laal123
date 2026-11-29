@@ -144,7 +144,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'excel_import', 'excel_export', 
             'coa_export', 'coa_import', 
             'customer_export', 'customer_import', 
-            'vendor_export', 'vendor_import'
+            'vendor_export', 'vendor_import',
+            'marketing_brochure'
         ];
         if (!$auth['is_main_admin'] && !in_array($scope, $allowedPartyScopes, true)) {
             sendResponse(['status' => 'error', 'error' => 'Forbidden: Only Main Administrator can authorize Security PIN.'], 403);

@@ -3878,6 +3878,31 @@ document.addEventListener('click', function(e) {
                     }
                 }
 
+                // Security Check: Marketing Brochure is PIN protected
+                if (url && url.includes('marketing_brochure.html')) {
+                    if (typeof window.promptMasterSecurityPin === 'function') {
+                        const pinOk = await window.promptMasterSecurityPin('marketing_brochure', {
+                            title: 'Marketing Brochure Authorization',
+                            subtitle: 'Software Marketing Brochure dekhne ya download karne ke liye 4-Digit Master Security PIN darj karein:'
+                        });
+                        if (!pinOk) return;
+                    }
+                }
+
+                if (url && (url.includes('user_guide.html') || url.includes('factory_brochure.html') || url.includes('marketing_brochure.html'))) {
+                    isWide = true;
+                    if (url.includes('user_guide.html')) {
+                        titleIcon = 'fa-book-reader';
+                        titleText = 'ERP User Guide (صارفین کی رہنمائی)';
+                    } else if (url.includes('factory_brochure.html')) {
+                        titleIcon = 'fa-industry';
+                        titleText = 'Factory Product Brochure (پائپ کیٹلاگ)';
+                    } else if (url.includes('marketing_brochure.html')) {
+                        titleIcon = 'fa-briefcase';
+                        titleText = 'Software Marketing Brochure (کمرشل بروشر)';
+                    }
+                }
+
                 // IMPORTANT: Normalize module tracking for rights enforcement
                 const activeModuleKey = moduleName || titleText;
                 
