@@ -15221,88 +15221,379 @@ document.addEventListener('click', function(event) {
     }
 });
 
-window.exportCoaExcel = function() {
+window.showCoaExportModal = function() {
+    const modalId = 'coaExportScopeModal';
+    const existing = document.getElementById(modalId);
+    if (existing) existing.remove();
+
+    const currentSelectedMain = (document.getElementById('mainAccountType') && document.getElementById('mainAccountType').value.trim()) 
+        ? document.getElementById('mainAccountType').value.trim() 
+        : 'Currently Selected';
+    const currentCode = (document.getElementById('mainTypeCode') && document.getElementById('mainTypeCode').value.trim()) 
+        ? document.getElementById('mainTypeCode').value.trim() 
+        : '';
+
+    const modalDiv = document.createElement('div');
+    modalDiv.id = modalId;
+    modalDiv.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999999;font-family:\'Segoe UI\',sans-serif;';
+    modalDiv.innerHTML = `
+        <div style="background:#ffffff;border-radius:12px;width:530px;max-width:94%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+                <div style="width:44px;height:44px;border-radius:10px;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;font-size:22px;">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                </div>
+                <div>
+                    <h3 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Export Chart of Accounts</h3>
+                    <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Aap kis Account Type ka data export karna chahte hain?</p>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('customers');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#eff6ff';this.style.borderColor='#3b82f6'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-users"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#1e3a8a;">1. Customers Only (Code 120)</div>
+                            <div style="font-size:11px;color:#64748b;">Walk-in, Cash & Credit Customers (COA_Customers.xlsx)</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-arrow-down" style="color:#3b82f6;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('suppliers');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#f0fdf4';this.style.borderColor='#22c55e'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-truck"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#14532d;">2. Suppliers / Vendors Only (Code 210)</div>
+                            <div style="font-size:11px;color:#64748b;">Raw Material, Packaging & Trade Creditors (COA_Suppliers.xlsx)</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-arrow-down" style="color:#22c55e;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('banks');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#fff7ed';this.style.borderColor='#f97316'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:#ffedd5;color:#c2410c;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-university"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#7c2d12;">3. Cash & Bank Accounts Only</div>
+                            <div style="font-size:11px;color:#64748b;">Petty Cash, Meezan, HBL, Bank Accounts (COA_Cash_Banks.xlsx)</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-arrow-down" style="color:#f97316;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('expenses');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#faf5ff';this.style.borderColor='#a855f7'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:#f3e8ff;color:#7e22ce;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-receipt"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#581c87;">4. Expenses Accounts Only</div>
+                            <div style="font-size:11px;color:#64748b;">Factory, Operating, Admin & Utility Expenses (COA_Expenses.xlsx)</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-arrow-down" style="color:#a855f7;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('selected');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#fdf4ff';this.style.borderColor='#ec4899'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:#fce7f3;color:#be185d;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-mouse-pointer"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#831843;">5. Selected Main Account: ${currentSelectedMain} ${currentCode ? '(' + currentCode + ')' : ''}</div>
+                            <div style="font-size:11px;color:#64748b;">Sirf screen par muntakhib karda Main Account Type</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-arrow-down" style="color:#ec4899;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); exportCoaExcel('all');" style="width:100%;padding:12px 14px;background:#0f172a;color:#ffffff;border:none;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);" onmouseover="this.style.background='#1e293b'" onmouseout="this.style.background='#0f172a'">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:32px;height:32px;border-radius:6px;background:rgba(255,255,255,0.15);color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-layer-group"></i></span>
+                        <div>
+                            <div style="font-weight:700;color:#f8fafc;">6. All Account Types (Full Master Backup)</div>
+                            <div style="font-size:11px;color:#94a3b8;">Chart_of_Accounts_Full_Master.xlsx (Complete COA)</div>
+                        </div>
+                    </div>
+                    <i class="fas fa-download" style="color:#38bdf8;"></i>
+                </button>
+            </div>
+
+            <button type="button" onclick="document.getElementById('${modalId}').remove();" style="width:100%;padding:9px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+                Cancel (Khatam Karein)
+            </button>
+        </div>
+    `;
+    document.body.appendChild(modalDiv);
+};
+
+window.exportCoaExcel = async function(accountScope) {
+    if (!accountScope) {
+        if (typeof window.showCoaExportModal === 'function') {
+            window.showCoaExportModal();
+            return;
+        }
+        accountScope = 'all';
+    }
+
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('coa_export', {
+            title: 'Chart of Accounts Export PIN Verification',
+            subtitle: 'Financial data export karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) return;
+    }
+
+    const scope = (accountScope || 'all').trim().toLowerCase();
     const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-    const coId = session.company_id || 1;
+    const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
 
     if (typeof coaMain === 'undefined' || !coaMain || coaMain.length === 0) {
         alert('No Chart of Accounts data to export.');
         return;
     }
 
-    fetch('api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=' + coId)
-        .then(res => res.json())
-        .then(allAccountsData => {
-            loadSheetJS(() => {
-                const data = [];
+    let filteredMains = [...coaMain];
+    let fileSuffix = 'Full_Master';
 
-                coaMain.forEach(main => {
-                    const subs = (typeof coaSub !== 'undefined' ? coaSub : []).filter(s => s.main_id == main.id);
-                    if (subs.length === 0) {
+    if (scope === 'customers') {
+        filteredMains = coaMain.filter(m => String(m.code).trim() === '120' || /customer/i.test(m.name));
+        fileSuffix = 'Customers';
+    } else if (scope === 'suppliers' || scope === 'vendors') {
+        filteredMains = coaMain.filter(m => String(m.code).trim() === '210' || /supplier|vendor|creditor/i.test(m.name));
+        fileSuffix = 'Suppliers';
+    } else if (scope === 'banks' || scope === 'cash') {
+        filteredMains = coaMain.filter(m => /cash|bank/i.test(m.name) || (m.component && /asset/i.test(m.component) && /cash|bank/i.test(m.name)));
+        fileSuffix = 'Cash_and_Banks';
+    } else if (scope === 'expenses') {
+        filteredMains = coaMain.filter(m => /expense|cost of sale/i.test(m.name) || (m.component && /expense|cost of sale/i.test(m.component)));
+        fileSuffix = 'Expenses';
+    } else if (scope === 'selected') {
+        const selCode = document.getElementById('mainTypeCode') ? document.getElementById('mainTypeCode').value.trim() : '';
+        if (selCode) {
+            filteredMains = coaMain.filter(m => String(m.code).trim() === selCode);
+            if (filteredMains.length > 0) {
+                fileSuffix = (filteredMains[0].name || 'Selected').replace(/[^a-zA-Z0-9_-]/g, '_');
+            }
+        }
+        if (!filteredMains.length) {
+            alert('Pehle screen par koi Main Account Type select karein.');
+            return;
+        }
+    }
+
+    if (filteredMains.length === 0) {
+        alert(`Muntakhib karda category (${scope}) ka koi account dastiyab nahi hai.`);
+        return;
+    }
+
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'coaExportLoader';
+    loadingDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.9);color:white;padding:20px 40px;z-index:999999;border-radius:10px;font-size:16px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,0.5);display:flex;align-items:center;gap:14px;';
+    loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin fa-lg" style="color:#38bdf8;"></i> Exporting Chart of Accounts to Excel, please wait...';
+    document.body.appendChild(loadingDiv);
+
+    try {
+        const res = await fetch('api/maintain.php?action=get_coa_list&sub_id=ALL&company_id=' + coId);
+        const allAccountsData = await res.json();
+        if (loadingDiv && loadingDiv.parentNode) loadingDiv.remove();
+
+        loadSheetJS(() => {
+            const data = [];
+            filteredMains.forEach(main => {
+                const subs = (typeof coaSub !== 'undefined' ? coaSub : []).filter(s => s.main_id == main.id);
+                if (subs.length === 0) {
+                    data.push({
+                        'Main Code': main.code, 'Main Name': main.name, 'Component': main.component || '',
+                        'Sub Code': '', 'Sub Name': '',
+                        'Account Code': '', 'Account Name': ''
+                    });
+                }
+                subs.forEach(sub => {
+                    const accounts = allAccountsData.filter(i => i.sub_id == sub.id);
+                    if (accounts.length === 0) {
                         data.push({
                             'Main Code': main.code, 'Main Name': main.name, 'Component': main.component || '',
-                            'Sub Code': '', 'Sub Name': '',
+                            'Sub Code': sub.code, 'Sub Name': sub.name,
                             'Account Code': '', 'Account Name': ''
                         });
                     }
-                    subs.forEach(sub => {
-                        const accounts = allAccountsData.filter(i => i.sub_id == sub.id);
-                        if (accounts.length === 0) {
-                            data.push({
-                                'Main Code': main.code, 'Main Name': main.name, 'Component': main.component || '',
-                                'Sub Code': sub.code, 'Sub Name': sub.name,
-                                'Account Code': '', 'Account Name': ''
-                            });
-                        }
-                        accounts.forEach(acc => {
-                            data.push({
-                                'Main Code': main.code, 'Main Name': main.name, 'Component': main.component || '',
-                                'Sub Code': sub.code, 'Sub Name': sub.name,
-                                'Account Code': acc.code, 'Account Name': acc.name
-                            });
+                    accounts.forEach(acc => {
+                        data.push({
+                            'Main Code': main.code, 'Main Name': main.name, 'Component': main.component || '',
+                            'Sub Code': sub.code, 'Sub Name': sub.name,
+                            'Account Code': acc.code, 'Account Name': acc.name
                         });
                     });
                 });
-
-                const ws = XLSX.utils.json_to_sheet(data);
-                window.styleExcelHeaderRow(ws);
-                const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, ws, 'Accounts');
-                XLSX.writeFile(wb, 'Chart_of_Accounts.xlsx');
             });
-        })
-        .catch(() => {
-            alert('Failed to fetch accounts for export.');
+
+            if (data.length === 0) {
+                alert('Muntakhib karda accounts me koi record nahi mila.');
+                return;
+            }
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            if (typeof window.styleExcelHeaderRow === 'function') {
+                window.styleExcelHeaderRow(ws);
+            }
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Accounts');
+            XLSX.writeFile(wb, `Chart_of_Accounts_${fileSuffix}.xlsx`);
         });
+    } catch (err) {
+        if (loadingDiv && loadingDiv.parentNode) loadingDiv.remove();
+        alert('Failed to fetch accounts for export: ' + err.message);
+    }
 };
 
-window.downloadCoaSampleTemplate = function() {
+window.showCoaSampleTemplateModal = function() {
+    const modalId = 'coaSampleTemplateModal';
+    const existing = document.getElementById(modalId);
+    if (existing) existing.remove();
+
+    const modalDiv = document.createElement('div');
+    modalDiv.id = modalId;
+    modalDiv.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999999;font-family:\'Segoe UI\',sans-serif;';
+    modalDiv.innerHTML = `
+        <div style="background:#ffffff;border-radius:12px;width:500px;max-width:92%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+                <div style="width:44px;height:44px;border-radius:10px;background:#e0f2fe;color:#0284c7;display:flex;align-items:center;justify-content:center;font-size:22px;">
+                    <i class="fas fa-file-download"></i>
+                </div>
+                <div>
+                    <h3 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Sample Template Download</h3>
+                    <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Konsa sample template download karna chahte hain?</p>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); downloadCoaSampleTemplate('customers');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onmouseover="this.style.background='#eff6ff';this.style.borderColor='#3b82f6'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <span style="font-weight:700;color:#1e3a8a;"><i class="fas fa-users" style="margin-right:8px;color:#3b82f6;"></i> Customers Template</span>
+                    <i class="fas fa-download" style="color:#3b82f6;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); downloadCoaSampleTemplate('suppliers');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onmouseover="this.style.background='#f0fdf4';this.style.borderColor='#22c55e'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <span style="font-weight:700;color:#14532d;"><i class="fas fa-truck" style="margin-right:8px;color:#22c55e;"></i> Suppliers / Vendors Template</span>
+                    <i class="fas fa-download" style="color:#22c55e;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); downloadCoaSampleTemplate('banks');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onmouseover="this.style.background='#fff7ed';this.style.borderColor='#f97316'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <span style="font-weight:700;color:#7c2d12;"><i class="fas fa-university" style="margin-right:8px;color:#f97316;"></i> Cash & Banks Template</span>
+                    <i class="fas fa-download" style="color:#f97316;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); downloadCoaSampleTemplate('expenses');" style="width:100%;padding:11px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onmouseover="this.style.background='#faf5ff';this.style.borderColor='#a855f7'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                    <span style="font-weight:700;color:#581c87;"><i class="fas fa-receipt" style="margin-right:8px;color:#a855f7;"></i> Expenses Template</span>
+                    <i class="fas fa-download" style="color:#a855f7;"></i>
+                </button>
+
+                <button type="button" onclick="document.getElementById('${modalId}').remove(); downloadCoaSampleTemplate('all');" style="width:100%;padding:12px 14px;background:#0f172a;color:#ffffff;border:none;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);" onmouseover="this.style.background='#1e293b'" onmouseout="this.style.background='#0f172a'">
+                    <span style="font-weight:700;color:#f8fafc;"><i class="fas fa-layer-group" style="margin-right:8px;color:#38bdf8;"></i> Full Master COA Template</span>
+                    <i class="fas fa-download" style="color:#38bdf8;"></i>
+                </button>
+            </div>
+
+            <button type="button" onclick="document.getElementById('${modalId}').remove();" style="width:100%;padding:9px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+                Cancel (Khatam Karein)
+            </button>
+        </div>
+    `;
+    document.body.appendChild(modalDiv);
+};
+
+window.downloadCoaSampleTemplate = function(templateScope = 'all') {
+    const scope = (templateScope || 'all').trim().toLowerCase();
     loadSheetJS(() => {
-        const sampleRows = [
-            {
-                'Main Code': '10', 'Main Name': 'CURRENT ASSETS', 'Component': 'ASSETS',
-                'Sub Code': '1001', 'Sub Name': 'CASH AND BANK BALANCES',
-                'Account Code': '1001001', 'Account Name': 'Petty Cash Main Office'
-            },
-            {
-                'Main Code': '10', 'Main Name': 'CURRENT ASSETS', 'Component': 'ASSETS',
-                'Sub Code': '1001', 'Sub Name': 'CASH AND BANK BALANCES',
-                'Account Code': '1001002', 'Account Name': 'Meezan Bank Ltd Current A/C'
-            },
-            {
-                'Main Code': '20', 'Main Name': 'CURRENT LIABILITIES', 'Component': 'LIABILITIES',
-                'Sub Code': '2001', 'Sub Name': 'TRADE CREDITORS',
-                'Account Code': '2001001', 'Account Name': 'Trade Creditors - Local'
-            }
-        ];
+        let sampleRows = [];
+        let fileName = 'Chart_of_Accounts_Sample_Template.xlsx';
+
+        if (scope === 'customers') {
+            fileName = 'Customers_Sample_Template.xlsx';
+            sampleRows = [
+                {
+                    'Main Code': '120', 'Main Name': 'CUSTOMERS', 'Component': 'current assets',
+                    'Sub Code': '12001', 'Sub Name': 'CASH CUSTOMERS',
+                    'Account Code': '12001001', 'Account Name': 'Walk-in (Cash) Customer'
+                },
+                {
+                    'Main Code': '120', 'Main Name': 'CUSTOMERS', 'Component': 'current assets',
+                    'Sub Code': '12002', 'Sub Name': 'CREDIT CUSTOMERS',
+                    'Account Code': '12002001', 'Account Name': 'Al-Madina Traders'
+                }
+            ];
+        } else if (scope === 'suppliers' || scope === 'vendors') {
+            fileName = 'Suppliers_Sample_Template.xlsx';
+            sampleRows = [
+                {
+                    'Main Code': '210', 'Main Name': 'SUPPLIERS', 'Component': 'Current Liabilities',
+                    'Sub Code': '21001', 'Sub Name': 'RAW MATERIAL SUPPLIERS',
+                    'Account Code': '21001001', 'Account Name': 'Engro Polymers & Chemicals'
+                },
+                {
+                    'Main Code': '210', 'Main Name': 'SUPPLIERS', 'Component': 'Current Liabilities',
+                    'Sub Code': '21002', 'Sub Name': 'LOCAL VENDORS',
+                    'Account Code': '21002001', 'Account Name': 'Pak Packaging Material'
+                }
+            ];
+        } else if (scope === 'banks' || scope === 'cash') {
+            fileName = 'Cash_Banks_Sample_Template.xlsx';
+            sampleRows = [
+                {
+                    'Main Code': '10', 'Main Name': 'CURRENT ASSETS', 'Component': 'current assets',
+                    'Sub Code': '1001', 'Sub Name': 'CASH AND BANK BALANCES',
+                    'Account Code': '1001001', 'Account Name': 'Petty Cash Main Factory'
+                },
+                {
+                    'Main Code': '10', 'Main Name': 'CURRENT ASSETS', 'Component': 'current assets',
+                    'Sub Code': '1001', 'Sub Name': 'CASH AND BANK BALANCES',
+                    'Account Code': '1001002', 'Account Name': 'Meezan Bank Ltd Current A/C'
+                }
+            ];
+        } else if (scope === 'expenses') {
+            fileName = 'Expenses_Sample_Template.xlsx';
+            sampleRows = [
+                {
+                    'Main Code': '50', 'Main Name': 'OPERATING EXPENSES', 'Component': 'Operating Expenses',
+                    'Sub Code': '5001', 'Sub Name': 'FACTORY OVERHEADS',
+                    'Account Code': '5001001', 'Account Name': 'Factory Electricity Bill (LESCO)'
+                },
+                {
+                    'Main Code': '50', 'Main Name': 'OPERATING EXPENSES', 'Component': 'Operating Expenses',
+                    'Sub Code': '5002', 'Sub Name': 'SALARIES & WAGES',
+                    'Account Code': '5002001', 'Account Name': 'Factory Staff Salaries'
+                }
+            ];
+        } else {
+            sampleRows = [
+                {
+                    'Main Code': '10', 'Main Name': 'CURRENT ASSETS', 'Component': 'current assets',
+                    'Sub Code': '1001', 'Sub Name': 'CASH AND BANK BALANCES',
+                    'Account Code': '1001001', 'Account Name': 'Petty Cash Main Office'
+                },
+                {
+                    'Main Code': '120', 'Main Name': 'CUSTOMERS', 'Component': 'current assets',
+                    'Sub Code': '12001', 'Sub Name': 'CASH CUSTOMERS',
+                    'Account Code': '12001001', 'Account Name': 'Walk-in Customer'
+                },
+                {
+                    'Main Code': '210', 'Main Name': 'SUPPLIERS', 'Component': 'Current Liabilities',
+                    'Sub Code': '21001', 'Sub Name': 'RAW MATERIAL SUPPLIERS',
+                    'Account Code': '21001001', 'Account Name': 'Engro Polymers'
+                },
+                {
+                    'Main Code': '50', 'Main Name': 'OPERATING EXPENSES', 'Component': 'Operating Expenses',
+                    'Sub Code': '5001', 'Sub Name': 'FACTORY OVERHEADS',
+                    'Account Code': '5001001', 'Account Name': 'Factory Power & Fuel'
+                }
+            ];
+        }
 
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.json_to_sheet(sampleRows);
         if (typeof window.styleExcelHeaderRow === 'function') {
             window.styleExcelHeaderRow(ws);
         }
-        XLSX.utils.book_append_sheet(wb, ws, 'Accounts Template');
-        XLSX.writeFile(wb, 'Chart_of_Accounts_Sample_Template.xlsx');
+        XLSX.utils.book_append_sheet(wb, ws, 'COA Template');
+        XLSX.writeFile(wb, fileName);
     });
 };
 
@@ -15310,12 +15601,27 @@ window.importCoaExcel = async function(event) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const authCheck = await window.checkAdminOrPromptSecurityPin('Chart of Accounts Excel import');
-    if (!authCheck.authorized) {
+    // MANDATORY PIN CHECK: Admin and all users must enter 4-digit Master Security PIN
+    let pinToken = null;
+    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+    const userId = parseInt(session.user_id || session.id || 0, 10);
+
+    if (typeof window.promptMasterSecurityPin === 'function') {
+        const pinOk = await window.promptMasterSecurityPin('coa_import', {
+            title: 'Chart of Accounts Import Authorization',
+            subtitle: 'Accounts database me import karne ke liye 4-Digit Master Security PIN darj karein:'
+        });
+        if (!pinOk) {
+            event.target.value = '';
+            return;
+        }
+        pinToken = window._lastActionPinToken || null;
+    } else {
+        alert('Security verification system dastiyab nahi hai.');
         event.target.value = '';
         return;
     }
-    
+
     loadSheetJS(() => {
         const reader = new FileReader();
         reader.onload = async (e) => {
@@ -15324,14 +15630,13 @@ window.importCoaExcel = async function(event) {
                 const workbook = XLSX.read(data, {type: 'array'});
                 const firstSheet = workbook.SheetNames[0];
                 const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
-                
-                if(jsonData.length === 0) {
+
+                if (!jsonData || jsonData.length === 0) {
                     alert('No data found in the excel file.');
                     event.target.value = '';
                     return;
                 }
-                
-                const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+
                 const company_id = window.companyData ? window.companyData.id : (session.company_id || 1);
                 event.target.value = '';
 
@@ -15345,9 +15650,9 @@ window.importCoaExcel = async function(event) {
                         const formData = new FormData();
                         formData.append('action', 'import_coa_excel');
                         formData.append('company_id', company_id);
-                        formData.append('current_user_id', authCheck.userId);
-                        if (authCheck.pinToken) {
-                            formData.append('pin_token', authCheck.pinToken);
+                        formData.append('current_user_id', userId);
+                        if (pinToken) {
+                            formData.append('pin_token', pinToken);
                         }
                         formData.append('mode', 'merge');
                         formData.append('chunk_index', chunkIndex);
@@ -15377,7 +15682,7 @@ window.importCoaExcel = async function(event) {
                 event.target.value = '';
                 const loaders = document.querySelectorAll('div');
                 loaders.forEach(el => {
-                    if(el.innerHTML.includes('Importing data')) el.remove();
+                    if (el.innerHTML.includes('Importing data')) el.remove();
                 });
                 alert('An error occurred during import: ' + error.message);
             }

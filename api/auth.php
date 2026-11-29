@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'verify_action_pin') {
         $scope = trim((string)($data['scope'] ?? 'balance_sheet'));
         $auth = resolveMainAdministratorUser($pdo, intval($data['current_user_id'] ?? 0));
-        if (!$auth['is_main_admin'] && $scope !== 'excel_import') {
+        if (!$auth['is_main_admin'] && !in_array($scope, ['excel_import', 'excel_export', 'coa_export', 'coa_import'], true)) {
             sendResponse(['status' => 'error', 'error' => 'Forbidden: Only Main Administrator can authorize Security PIN.'], 403);
         }
         $pin = trim((string)($data['pin'] ?? ''));

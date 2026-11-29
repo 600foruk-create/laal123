@@ -2150,7 +2150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'import_coa_excel') {
-        // Security Check: Only Administrator or Master PIN authorized session can import Excel
+        // Security Check: Mandatory Master PIN verification for all users (including Administrator)
         $reqUserId = intval($_POST['current_user_id'] ?? ($_POST['user_id'] ?? ($_SESSION['user_id'] ?? 0)));
         $reqRole = strtoupper($_SESSION['role'] ?? '');
         $reqUsername = $_SESSION['username'] ?? '';
@@ -2170,12 +2170,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pinToken = trim((string)($_POST['pin_token'] ?? ''));
         $isPinAuthorized = false;
 
-        if (!$isAdmin && $pinToken !== '' && function_exists('validateSecurityActionPinToken')) {
-            $isPinAuthorized = validateSecurityActionPinToken($pdo, $pinToken, $reqUserId, 'excel_import');
+        // Security Policy: Chart of Accounts requires 4-digit Master Security PIN for all users (including Administrator)
+        if ($pinToken !== '' && function_exists('validateSecurityActionPinToken')) {
+            $isPinAuthorized = validateSecurityActionPinToken($pdo, $pinToken, $reqUserId, 'excel_import')
+                            || validateSecurityActionPinToken($pdo, $pinToken, $reqUserId, 'coa_import');
         }
 
-        if (!$isAdmin && !$isPinAuthorized) {
-            sendResponse(['status' => 'error', 'message' => 'Unauthorized: Excel import karne ki ijazat sirf Administrator ko hai.'], 403);
+        if (!$isPinAuthorized) {
+            sendResponse(['status' => 'error', 'message' => 'Unauthorized: Chart of Accounts me Excel import karne ke liye 4-Digit Master Security PIN tasdeeq lazmi hai.'], 403);
         }
 
         $rows = null;
@@ -2195,9 +2197,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $totalChunks = intval($_POST['total_chunks'] ?? 1);
         $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
 
-        // Server-Side Pre-Import Backup Snapshot if replace mode or requested (only on first chunk)
+        // Server-Side Pre-Import Backup Snapshot (always created on first chunk for safety)
         $snapshotInfo = null;
-        if (($chunkIndex === 0) && ($mode === 'replace' || !empty($_POST['create_snapshot']))) {
+        if ($chunkIndex === 0) {
             $snapshotInfo = createImportBackupSnapshot($pdo, 'Chart of Accounts', $mode, $company_id, $reqUserId, $reqUsername);
         }
 
