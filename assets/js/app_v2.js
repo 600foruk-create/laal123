@@ -1194,14 +1194,27 @@ document.addEventListener('click', function(e) {
                                 <div style="font-size:11px; color:#dbeafe; margin-top:2px;">Main Administrator Authorization Required</div>
                             </div>
                         </div>
-                        <div style="padding:18px; text-align:center;">
-                            <div style="font-size:12.5px; color:#334155; margin-bottom:12px; font-weight:600;">${subtitle}</div>
-                            <input type="password" id="masterPinGateInput" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••"
-                                style="width:100%; text-align:center; font-size:24px; letter-spacing:14px; font-weight:800; padding:10px 12px; border:2px solid #3b82f6; border-radius:8px; color:#0f172a; outline:none;">
+                        <div style="padding:20px; text-align:center;">
+                            <div style="font-size:13px; color:#334155; margin-bottom:14px; font-weight:600;">${subtitle}</div>
+                            <div style="position:relative; width:100%; max-width:240px; margin:0 auto;">
+                                <input type="password" id="masterPinGateInput" name="master_pin_gate_code" inputmode="numeric" maxlength="4" autocomplete="new-password" data-lpignore="true" value="" placeholder=""
+                                    style="width:100%; text-align:center; font-size:26px; letter-spacing:14px; font-weight:800; padding:10px 42px 10px 18px; border:2px solid #3b82f6; border-radius:8px; color:#0f172a; outline:none; box-sizing:border-box; background:#ffffff;">
+                                <button type="button" id="masterPinToggleEyeBtn" title="Show / Hide PIN"
+                                    style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:#64748b; font-size:16px; cursor:pointer; padding:6px; display:flex; align-items:center; justify-content:center;">
+                                    <i class="fas fa-eye" id="masterPinEyeIcon"></i>
+                                </button>
+                            </div>
+                            <div id="masterPinSlotsIndicator" style="display:flex; justify-content:center; align-items:center; gap:12px; margin-top:14px;">
+                                <span class="pin-slot-circle" style="width:12px; height:12px; border-radius:50%; border:2px solid #cbd5e1; background:#ffffff; transition:all 0.15s ease;"></span>
+                                <span class="pin-slot-circle" style="width:12px; height:12px; border-radius:50%; border:2px solid #cbd5e1; background:#ffffff; transition:all 0.15s ease;"></span>
+                                <span class="pin-slot-circle" style="width:12px; height:12px; border-radius:50%; border:2px solid #cbd5e1; background:#ffffff; transition:all 0.15s ease;"></span>
+                                <span class="pin-slot-circle" style="width:12px; height:12px; border-radius:50%; border:2px solid #cbd5e1; background:#ffffff; transition:all 0.15s ease;"></span>
+                            </div>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:6px;">4 ہندسوں کا پن درج کریں (0-9)</div>
                             <div id="masterPinGateError" style="display:none; color:#dc2626; font-size:12px; font-weight:700; margin-top:10px;"></div>
-                            <div style="display:flex; gap:10px; margin-top:16px;">
-                                <button type="button" id="masterPinGateCancelBtn" style="flex:1; padding:9px 12px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; font-size:12.5px; cursor:pointer;">Cancel</button>
-                                <button type="button" id="masterPinGateSubmitBtn" style="flex:1.4; padding:9px 12px; border-radius:7px; border:none; background:#1e40af; color:#ffffff; font-weight:800; font-size:12.5px; cursor:pointer;"><i class="fas fa-lock-open"></i> Verify &amp; Open</button>
+                            <div style="display:flex; gap:10px; margin-top:18px;">
+                                <button type="button" id="masterPinGateCancelBtn" style="flex:1; padding:10px 12px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; font-size:12.5px; cursor:pointer;">Cancel</button>
+                                <button type="button" id="masterPinGateSubmitBtn" style="flex:1.4; padding:10px 12px; border-radius:7px; border:none; background:#1e40af; color:#ffffff; font-weight:800; font-size:12.5px; cursor:pointer;"><i class="fas fa-lock-open"></i> Verify &amp; Open</button>
                             </div>
                         </div>
                     </div>
@@ -1288,12 +1301,51 @@ document.addEventListener('click', function(e) {
                     }
                 };
 
+                const eyeBtn = document.getElementById('masterPinToggleEyeBtn');
+                const eyeIcon = document.getElementById('masterPinEyeIcon');
+                const slotCircles = overlay.querySelectorAll('.pin-slot-circle');
+
+                const updatePinSlots = () => {
+                    const val = inputEl ? inputEl.value : '';
+                    slotCircles.forEach((circle, idx) => {
+                        if (idx < val.length) {
+                            circle.style.background = '#1d4ed8';
+                            circle.style.borderColor = '#1d4ed8';
+                            circle.style.transform = 'scale(1.25)';
+                        } else {
+                            circle.style.background = '#ffffff';
+                            circle.style.borderColor = '#cbd5e1';
+                            circle.style.transform = 'scale(1)';
+                        }
+                    });
+                };
+
                 if (inputEl) {
+                    inputEl.value = '';
+                    updatePinSlots();
+                    // Clear any aggressive browser password autofill
+                    setTimeout(() => { if (inputEl) { inputEl.value = ''; updatePinSlots(); } }, 30);
+                    setTimeout(() => { if (inputEl) { inputEl.value = ''; updatePinSlots(); } }, 120);
+
                     inputEl.addEventListener('input', () => {
                         inputEl.value = inputEl.value.replace(/[^0-9]/g, '').slice(0, 4);
+                        updatePinSlots();
                     });
-                    setTimeout(() => inputEl.focus(), 40);
+                    setTimeout(() => inputEl.focus(), 50);
                 }
+
+                if (eyeBtn && eyeIcon && inputEl) {
+                    let isVisible = false;
+                    eyeBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        isVisible = !isVisible;
+                        inputEl.type = isVisible ? 'text' : 'password';
+                        eyeIcon.className = isVisible ? 'fas fa-eye-slash' : 'fas fa-eye';
+                        eyeIcon.style.color = isVisible ? '#1d4ed8' : '#64748b';
+                        inputEl.focus();
+                    });
+                }
+
                 if (cancelBtn) cancelBtn.addEventListener('click', () => finish(false));
                 if (submitBtn) submitBtn.addEventListener('click', submitPin);
                 document.addEventListener('keydown', onKeyDown, true);
