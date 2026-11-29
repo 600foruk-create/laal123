@@ -52,13 +52,14 @@
             <span id="micKpiTotalItems" style="font-size: 16px; font-weight: 800; color: #1e293b;">0</span>
         </div>
         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column;">
-            <span style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase;">System Stock (Calc)</span>
+            <span id="micKpiSysTitle" style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase;">System Stock (Calc)</span>
             <span id="micKpiSystemStock" style="font-size: 16px; font-weight: 800; color: #0369a1;">0.00</span>
             <span id="micKpiSystemUnits" style="font-size: 10px; color: #64748b; font-weight: 600; margin-top: 2px;">CTN: 0 | PCS: 0 | KGS: 0</span>
         </div>
         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column;">
-            <span style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase;">Physical Count (Actual)</span>
+            <span id="micKpiPhysTitle" style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase;">Physical Count (Actual)</span>
             <span id="micKpiPhysicalStock" style="font-size: 16px; font-weight: 800; color: #15803d;">0.00</span>
+            <span id="micKpiPhysicalUnits" style="font-size: 10px; color: #64748b; font-weight: 600; margin-top: 2px;">CTN: 0 | PCS: 0 | KGS: 0</span>
         </div>
         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column;">
             <span style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Variance (Diff)</span>
@@ -117,9 +118,9 @@
                         <th rowspan="2" style="padding: 6px 8px; width: 105px; text-align: right;">Closing Value</th>
                     </tr>
                     <tr style="color: #0369a1; font-weight: 700; background: #f0f9ff; font-size: 11px;">
-                        <th style="padding: 4px 6px; width: 65px; text-align: right; border-right: 1px solid #e0f2fe;">CTN</th>
-                        <th style="padding: 4px 6px; width: 65px; text-align: right; border-right: 1px solid #e0f2fe;">PCS</th>
-                        <th style="padding: 4px 6px; width: 75px; text-align: right; border-right: 1.5px solid #0284c7;">KGS</th>
+                        <th id="micThCol1" style="padding: 4px 6px; width: 65px; text-align: right; border-right: 1px solid #e0f2fe;" title="Cartons (Fittings) / Bags or Drums (Raw Material)">CTN / BAG</th>
+                        <th id="micThCol2" style="padding: 4px 6px; width: 65px; text-align: right; border-right: 1px solid #e0f2fe;" title="Pieces (Pipes & Fittings)">PCS</th>
+                        <th id="micThCol3" style="padding: 4px 6px; width: 75px; text-align: right; border-right: 1.5px solid #0284c7;" title="Weight in Kilograms">KGS</th>
                     </tr>
                 </thead>
                 <tbody id="micItemsTbody">

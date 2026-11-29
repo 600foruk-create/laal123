@@ -103,52 +103,185 @@
             if (btnReopen) btnReopen.style.display = isClosed ? 'flex' : 'none';
             if (btnAutoMatch) btnAutoMatch.style.display = isClosed ? 'none' : 'flex';
 
-            this.updateKPIs();
             this.renderTable();
+            this.filterTable();
+            this.updateKPIs();
         },
 
         updateKPIs: function() {
-            let totSys = 0;
-            let totCtn = 0;
-            let totPcs = 0;
-            let totKgs = 0;
-            let totPhys = 0;
-            let totVal = 0;
+            const selectedCat = document.getElementById('micCategoryFilter')?.value || 'all';
+
+            let totalFactoryKgs = 0;
+            let totalVal = 0;
+            let totalPhysKgs = 0;
+
+            let pipePcs = 0, pipeKgs = 0, pipePhysPcs = 0, pipePhysKgs = 0;
+            let rawBags = 0, rawDrums = 0, rawKgs = 0, rawPhysKgs = 0, rawPhysBags = 0;
+            let fitCtn = 0, fitPcs = 0, fitKgs = 0, fitPhysPcs = 0, fitPhysCtn = 0, fitPhysKgs = 0;
 
             this.data.items.forEach(it => {
-                totSys += Number(it.system_stock) || 0;
-                totCtn += Number(it.system_stock_ctn) || 0;
-                totPcs += Number(it.system_stock_pcs) || 0;
-                totKgs += Number(it.system_stock_kgs) || 0;
-                totPhys += Number(it.physical_stock) || 0;
-                totVal += (Number(it.physical_stock) || 0) * (Number(it.avg_rate) || 0);
+                const sysQty = Number(it.system_stock) || 0;
+                const sysCtn = Number(it.system_stock_ctn) || 0;
+                const sysPcs = Number(it.system_stock_pcs) || 0;
+                const sysKgs = Number(it.system_stock_kgs) || 0;
+                const physQty = (it.physical_stock !== undefined) ? Number(it.physical_stock) : sysQty;
+                const rate = Number(it.avg_rate) || 0;
+                const grp = it.group || 'Others';
+
+                totalVal += (physQty * rate);
+
+                let physKgs = 0;
+                let physPcs = 0;
+                let physCtn = 0;
+
+                const u = (it.unit || '').toLowerCase();
+                const wt = Number(it.unit_weight) || 0;
+                const ctnSize = Number(it.carton_size) || 1;
+
+                if (grp === 'PVC Pipes') {
+                    pipePcs += sysPcs;
+                    pipeKgs += sysKgs;
+                    totalFactoryKgs += sysKgs;
+
+                    if (u.includes('pc')) {
+                        physPcs = physQty;
+                        physKgs = (wt > 0) ? physQty * wt : sysKgs;
+                    } else {
+                        physKgs = physQty;
+                        physPcs = (wt > 0) ? Math.round(physQty / wt) : sysPcs;
+                    }
+                    pipePhysPcs += physPcs;
+                    pipePhysKgs += physKgs;
+                    totalPhysKgs += physKgs;
+                } else if (grp === 'Raw Material') {
+                    if (it.packing_type === 'Drum') {
+                        rawDrums += sysCtn;
+                    } else {
+                        rawBags += sysCtn;
+                    }
+                    rawKgs += sysKgs;
+                    totalFactoryKgs += sysKgs;
+
+                    physKgs = physQty;
+                    const packSize = wt > 0 ? wt : (it.packing_type === 'Drum' ? 200 : 25);
+                    physCtn = packSize > 0 ? (physQty / packSize) : 0;
+                    rawPhysKgs += physKgs;
+                    rawPhysBags += physCtn;
+                    totalPhysKgs += physKgs;
+                } else if (grp === 'Fittings') {
+                    fitCtn += sysCtn;
+                    fitPcs += sysPcs;
+                    fitKgs += sysKgs;
+                    totalFactoryKgs += sysKgs;
+
+                    physPcs = physQty;
+                    physCtn = ctnSize > 0 ? (physQty / ctnSize) : 0;
+                    physKgs = wt > 0 ? (physQty * wt) : sysKgs;
+                    fitPhysPcs += physPcs;
+                    fitPhysCtn += physCtn;
+                    fitPhysKgs += physKgs;
+                    totalPhysKgs += physKgs;
+                } else {
+                    totalFactoryKgs += sysKgs;
+                    totalPhysKgs += sysKgs;
+                }
             });
 
-            const totVar = totPhys - totSys;
-
             const kpiItems = document.getElementById('micKpiTotalItems');
+            const kpiSysTitle = document.getElementById('micKpiSysTitle');
             const kpiSys = document.getElementById('micKpiSystemStock');
             const kpiUnits = document.getElementById('micKpiSystemUnits');
+            const kpiPhysTitle = document.getElementById('micKpiPhysTitle');
             const kpiPhys = document.getElementById('micKpiPhysicalStock');
+            const kpiPhysUnits = document.getElementById('micKpiPhysicalUnits');
             const kpiVar = document.getElementById('micKpiTotalVariance');
             const kpiVal = document.getElementById('micKpiStockValuation');
 
             if (kpiItems) kpiItems.textContent = this.data.items.length;
-            if (kpiSys) kpiSys.textContent = Number(totSys).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (kpiUnits) {
-                kpiUnits.textContent = `CTN: ${Number(totCtn).toLocaleString('en-US', {maximumFractionDigits: 1})} | PCS: ${Number(totPcs).toLocaleString('en-US', {maximumFractionDigits: 0})} | KGS: ${Number(totKgs).toLocaleString('en-US', {maximumFractionDigits: 1})}`;
-            }
-            if (kpiPhys) kpiPhys.textContent = Number(totPhys).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            
-            if (kpiVar) {
-                const varText = (totVar > 0 ? '+' : '') + Number(totVar).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                kpiVar.textContent = varText;
-                kpiVar.style.color = Math.abs(totVar) < 0.01 ? '#16a34a' : (totVar < 0 ? '#dc2626' : '#d97706');
+
+            if (selectedCat === 'PVC Pipes') {
+                if (kpiSysTitle) kpiSysTitle.textContent = 'System Stock (PVC Pipes)';
+                if (kpiSys) kpiSys.textContent = `${Number(pipePcs).toLocaleString('en-US', {maximumFractionDigits: 0})} PCS`;
+                if (kpiUnits) kpiUnits.textContent = `Total Weight: ${Number(pipeKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+
+                if (kpiPhysTitle) kpiPhysTitle.textContent = 'Physical Count (PVC Pipes)';
+                if (kpiPhys) kpiPhys.textContent = `${Number(pipePhysPcs).toLocaleString('en-US', {maximumFractionDigits: 0})} PCS`;
+                if (kpiPhysUnits) {
+                    kpiPhysUnits.style.display = 'block';
+                    kpiPhysUnits.textContent = `Physical Weight: ${Number(pipePhysKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+                }
+
+                if (kpiVar) {
+                    const diffPcs = pipePhysPcs - pipePcs;
+                    const diffKg = pipePhysKgs - pipeKgs;
+                    const varText = (diffPcs > 0 ? '+' : '') + Number(diffPcs).toLocaleString('en-US', {maximumFractionDigits: 0}) + ` PCS (${Number(diffKg).toFixed(1)} KG)`;
+                    kpiVar.textContent = varText;
+                    kpiVar.style.color = Math.abs(diffPcs) < 0.01 ? '#16a34a' : (diffPcs < 0 ? '#dc2626' : '#d97706');
+                }
+            } else if (selectedCat === 'Raw Material') {
+                if (kpiSysTitle) kpiSysTitle.textContent = 'System Stock (Raw Material)';
+                const drumText = rawDrums > 0 ? ` + ${Number(rawDrums).toFixed(1)} Drm` : '';
+                if (kpiSys) kpiSys.textContent = `${Number(rawBags).toLocaleString('en-US', {maximumFractionDigits: 1})} BAGS${drumText}`;
+                if (kpiUnits) kpiUnits.textContent = `Total Weight: ${Number(rawKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+
+                if (kpiPhysTitle) kpiPhysTitle.textContent = 'Physical Count (Raw Material)';
+                if (kpiPhys) kpiPhys.textContent = `${Number(rawPhysBags).toLocaleString('en-US', {maximumFractionDigits: 1})} BAGS`;
+                if (kpiPhysUnits) {
+                    kpiPhysUnits.style.display = 'block';
+                    kpiPhysUnits.textContent = `Physical Weight: ${Number(rawPhysKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+                }
+
+                if (kpiVar) {
+                    const diffKg = rawPhysKgs - rawKgs;
+                    const varText = (diffKg > 0 ? '+' : '') + Number(diffKg).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' KGS';
+                    kpiVar.textContent = varText;
+                    kpiVar.style.color = Math.abs(diffKg) < 0.01 ? '#16a34a' : (diffKg < 0 ? '#dc2626' : '#d97706');
+                }
+            } else if (selectedCat === 'Fittings') {
+                if (kpiSysTitle) kpiSysTitle.textContent = 'System Stock (Fittings)';
+                if (kpiSys) kpiSys.textContent = `${Number(fitPcs).toLocaleString('en-US', {maximumFractionDigits: 0})} PCS`;
+                if (kpiUnits) kpiUnits.textContent = `CTN: ${Number(fitCtn).toLocaleString('en-US', {maximumFractionDigits: 1})} | Weight: ${Number(fitKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+
+                if (kpiPhysTitle) kpiPhysTitle.textContent = 'Physical Count (Fittings)';
+                if (kpiPhys) kpiPhys.textContent = `${Number(fitPhysPcs).toLocaleString('en-US', {maximumFractionDigits: 0})} PCS`;
+                if (kpiPhysUnits) {
+                    kpiPhysUnits.style.display = 'block';
+                    kpiPhysUnits.textContent = `CTN: ${Number(fitPhysCtn).toLocaleString('en-US', {maximumFractionDigits: 1})} | Weight: ${Number(fitPhysKgs).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 2})} KGS`;
+                }
+
+                if (kpiVar) {
+                    const diffPcs = fitPhysPcs - fitPcs;
+                    const diffKg = fitPhysKgs - fitKgs;
+                    const varText = (diffPcs > 0 ? '+' : '') + Number(diffPcs).toLocaleString('en-US', {maximumFractionDigits: 0}) + ` PCS (${Number(diffKg).toFixed(1)} KG)`;
+                    kpiVar.textContent = varText;
+                    kpiVar.style.color = Math.abs(diffPcs) < 0.01 ? '#16a34a' : (diffPcs < 0 ? '#dc2626' : '#d97706');
+                }
+            } else {
+                // All Categories / Combined
+                if (kpiSysTitle) kpiSysTitle.textContent = 'Factory Total Weight (Calc)';
+                if (kpiSys) kpiSys.textContent = `${Number(totalFactoryKgs).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KGS`;
+                if (kpiUnits) {
+                    kpiUnits.textContent = `Pipes: ${Number(pipePcs).toLocaleString()} Pcs | Raw: ${Number(rawBags).toFixed(0)} Bags | Fit: ${Number(fitCtn).toFixed(0)} Ctn`;
+                }
+
+                if (kpiPhysTitle) kpiPhysTitle.textContent = 'Factory Physical Weight';
+                if (kpiPhys) kpiPhys.textContent = `${Number(totalPhysKgs).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KGS`;
+                if (kpiPhysUnits) {
+                    kpiPhysUnits.style.display = 'block';
+                    kpiPhysUnits.textContent = `Pipes: ${Number(pipePhysPcs).toLocaleString()} Pcs | Raw: ${Number(rawPhysBags).toFixed(0)} Bags | Fit: ${Number(fitPhysCtn).toFixed(0)} Ctn`;
+                }
+
+                if (kpiVar) {
+                    const totVar = totalPhysKgs - totalFactoryKgs;
+                    const varText = (totVar > 0 ? '+' : '') + Number(totVar).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' KGS';
+                    kpiVar.textContent = varText;
+                    kpiVar.style.color = Math.abs(totVar) < 0.01 ? '#16a34a' : (totVar < 0 ? '#dc2626' : '#d97706');
+                }
             }
 
             if (kpiVal) {
                 const curr = window.globalCurrencySymbol || 'Rs.';
-                kpiVal.textContent = `${curr} ${Number(totVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                kpiVal.textContent = `${curr} ${Number(totalVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
             }
         },
 
@@ -190,9 +323,41 @@
                     ? 'background: #f1f5f9; border: 1px solid #cbd5e1; color: #475569;' 
                     : 'background: #fff; border: 1.5px solid #0284c7; color: #0f172a; box-shadow: 0 0 0 1px rgba(2,132,199,0.1);';
 
-                const ctnDisplay = (sysCtn !== 0) ? sysCtn.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
-                const pcsDisplay = (sysPcs !== 0) ? sysPcs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
-                const kgsDisplay = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                let ctnDisplay = '<span style="color:#cbd5e1;">-</span>';
+                let pcsDisplay = '<span style="color:#cbd5e1;">-</span>';
+                let kgsDisplay = '<span style="color:#cbd5e1;">-</span>';
+
+                const grp = it.group || 'Others';
+
+                if (grp === 'PVC Pipes') {
+                    // PVC Pipes: (PCS, KGS) - CTN is N/A
+                    ctnDisplay = '<span style="color:#cbd5e1;" title="Pipes are not packed in cartons">-</span>';
+                    pcsDisplay = (sysPcs !== 0) ? Number(sysPcs).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '<span style="color:#cbd5e1;">0</span>';
+                    kgsDisplay = (sysKgs !== 0) ? Number(sysKgs).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">0.00</span>';
+                } else if (grp === 'Raw Material') {
+                    // Raw Material: (BAG/DRM, KGS) - PCS is N/A
+                    const packLabel = (it.packing_type === 'Drum') ? 'Drm' : 'Bag';
+                    ctnDisplay = (sysCtn !== 0) ? `${Number(sysCtn).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} <small style="color:#64748b; font-weight: normal;">${packLabel}</small>` : '<span style="color:#cbd5e1;">-</span>';
+                    pcsDisplay = '<span style="color:#cbd5e1;" title="Raw Material is not measured in Pcs">-</span>';
+                    kgsDisplay = (sysKgs !== 0) ? Number(sysKgs).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">0.00</span>';
+                } else if (grp === 'Fittings') {
+                    // Fittings: (CTN, PCS, KGS)
+                    ctnDisplay = (sysCtn !== 0) ? Number(sysCtn).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                    pcsDisplay = (sysPcs !== 0) ? Number(sysPcs).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '<span style="color:#cbd5e1;">-</span>';
+                    kgsDisplay = (sysKgs !== 0) ? Number(sysKgs).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                } else {
+                    // Others (Packaging box, rolls, etc.)
+                    const u = (it.unit || '').toLowerCase();
+                    if (u.includes('kg')) {
+                        ctnDisplay = (sysCtn > 0) ? Number(sysCtn).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                        pcsDisplay = '<span style="color:#cbd5e1;">-</span>';
+                        kgsDisplay = (sysKgs !== 0) ? Number(sysKgs).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                    } else {
+                        ctnDisplay = (sysCtn > 0) ? Number(sysCtn).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                        pcsDisplay = (sysPcs !== 0) ? Number(sysPcs).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '<span style="color:#cbd5e1;">-</span>';
+                        kgsDisplay = (sysKgs > 0) ? Number(sysKgs).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span style="color:#cbd5e1;">-</span>';
+                    }
+                }
 
                 rows += `
                     <tr id="micRow_${idx}" class="mic-item-row" data-group="${it.group}" data-code="${(it.code || '').toLowerCase()}" data-name="${(it.name || '').toLowerCase()}" data-diff="${diff}" style="border-bottom: 1px solid #f1f5f9; ${rowBg}">
@@ -296,6 +461,29 @@
             const cat = document.getElementById('micCategoryFilter')?.value || 'all';
             const varFilter = document.getElementById('micVarianceFilter')?.value || 'all';
 
+            // Dynamically adapt table sub-headers
+            const th1 = document.getElementById('micThCol1');
+            const th2 = document.getElementById('micThCol2');
+            const th3 = document.getElementById('micThCol3');
+
+            if (cat === 'PVC Pipes') {
+                if (th1) { th1.textContent = '-'; th1.title = 'PVC Pipes are not packed in cartons'; th1.style.color = '#94a3b8'; }
+                if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Pipe Pieces'; th2.style.color = '#0284c7'; }
+                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Pipe Weight in Kilograms'; th3.style.color = '#0369a1'; }
+            } else if (cat === 'Raw Material') {
+                if (th1) { th1.textContent = 'BAG / DRM'; th1.title = 'Raw Material Packing: Bags (25kg) or Drums (200L)'; th1.style.color = '#0284c7'; }
+                if (th2) { th2.textContent = '-'; th2.title = 'Raw Material is not measured in Pieces'; th2.style.color = '#94a3b8'; }
+                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Raw Material Weight in Kilograms'; th3.style.color = '#0369a1'; }
+            } else if (cat === 'Fittings') {
+                if (th1) { th1.textContent = 'CTN'; th1.title = 'Total Fitting Cartons'; th1.style.color = '#0369a1'; }
+                if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Fitting Pieces'; th2.style.color = '#0284c7'; }
+                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Fitting Weight in Kilograms'; th3.style.color = '#0369a1'; }
+            } else {
+                if (th1) { th1.textContent = 'CTN / BAG'; th1.title = 'Cartons (Fittings) / Bags or Drums (Raw Material)'; th1.style.color = '#0369a1'; }
+                if (th2) { th2.textContent = 'PCS'; th2.title = 'Pieces'; th2.style.color = '#0284c7'; }
+                if (th3) { th3.textContent = 'KGS'; th3.title = 'Weight in Kilograms'; th3.style.color = '#0369a1'; }
+            }
+
             const rows = document.querySelectorAll('#micItemsTbody tr.mic-item-row');
             rows.forEach(tr => {
                 const code = tr.dataset.code || '';
@@ -312,6 +500,9 @@
 
                 tr.style.display = (matchSearch && matchCat && matchVar) ? '' : 'none';
             });
+
+            // Also refresh KPIs for the selected category view
+            this.updateKPIs();
         },
 
         openCloseModal: function() {
@@ -538,10 +729,50 @@
                 const sysCtn = Number(it.system_stock_ctn) || 0;
                 const sysPcs = Number(it.system_stock_pcs) || 0;
                 const sysKgs = Number(it.system_stock_kgs) || 0;
+                const grp = it.group || 'Others';
 
-                const ctnStr = (sysCtn !== 0) ? sysCtn.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '-';
-                const pcsStr = (sysPcs !== 0) ? sysPcs.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '-';
-                const kgsStr = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '-';
+                let ctnStr = '-';
+                let pcsStr = '-';
+                let kgsStr = '-';
+
+                let box1 = '<div style="border: 1px dashed #64748b; height: 18px; width: 50px; margin: 0 auto;"></div>';
+                let box2 = '<div style="border: 1px dashed #64748b; height: 18px; width: 50px; margin: 0 auto;"></div>';
+                let box3 = '<div style="border: 1px dashed #64748b; height: 18px; width: 60px; margin: 0 auto;"></div>';
+
+                if (grp === 'PVC Pipes') {
+                    // PVC Pipes: (PCS, KGS) - CTN is N/A
+                    ctnStr = '-';
+                    pcsStr = (sysPcs !== 0) ? sysPcs.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0';
+                    kgsStr = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0.0';
+                    box1 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                } else if (grp === 'Raw Material') {
+                    // Raw Material: (BAG/DRM, KGS) - PCS is N/A
+                    const packLabel = (it.packing_type === 'Drum') ? 'Drm' : 'Bag';
+                    ctnStr = (sysCtn !== 0) ? `${sysCtn.toLocaleString('en-US', { maximumFractionDigits: 1 })} ${packLabel}` : '-';
+                    pcsStr = '-';
+                    kgsStr = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0.0';
+                    box2 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                } else if (grp === 'Fittings') {
+                    // Fittings: (CTN, PCS, KGS)
+                    ctnStr = (sysCtn !== 0) ? sysCtn.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '-';
+                    pcsStr = (sysPcs !== 0) ? sysPcs.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '-';
+                    kgsStr = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '-';
+                } else {
+                    const u = (it.unit || '').toLowerCase();
+                    if (u.includes('kg')) {
+                        ctnStr = (sysCtn > 0) ? sysCtn.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '-';
+                        pcsStr = '-';
+                        kgsStr = (sysKgs !== 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '-';
+                        box2 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                        if (sysCtn <= 0) box1 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                    } else {
+                        ctnStr = (sysCtn > 0) ? sysCtn.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '-';
+                        pcsStr = (sysPcs !== 0) ? sysPcs.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '-';
+                        kgsStr = (sysKgs > 0) ? sysKgs.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '-';
+                        if (sysCtn <= 0) box1 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                        if (sysKgs <= 0) box3 = '<span style="color:#cbd5e1; font-size: 11px;">-</span>';
+                    }
+                }
 
                 printRows += `
                     <tr>
@@ -558,13 +789,13 @@
                         
                         <!-- Godown Count 3 Boxes -->
                         <td style="padding: 3px; text-align: center; border: 1px solid #cbd5e1; width: 60px;">
-                            <div style="border: 1px dashed #64748b; height: 18px; width: 50px; margin: 0 auto;"></div>
+                            ${box1}
                         </td>
                         <td style="padding: 3px; text-align: center; border: 1px solid #cbd5e1; width: 60px;">
-                            <div style="border: 1px dashed #64748b; height: 18px; width: 50px; margin: 0 auto;"></div>
+                            ${box2}
                         </td>
                         <td style="padding: 3px; text-align: center; border: 1px solid #cbd5e1; width: 70px;">
-                            <div style="border: 1px dashed #64748b; height: 18px; width: 60px; margin: 0 auto;"></div>
+                            ${box3}
                         </td>
                         
                         <td style="padding: 4px; border: 1px solid #cbd5e1; width: 80px;"></td>
@@ -611,10 +842,10 @@
                                 <th rowspan="2" style="width: 80px;">Remarks</th>
                             </tr>
                             <tr style="font-size: 9.5px;">
-                                <th style="width: 50px; background: #f0f9ff;">CTN</th>
+                                <th style="width: 55px; background: #f0f9ff;">CTN / BAG</th>
                                 <th style="width: 50px; background: #f0f9ff;">PCS</th>
                                 <th style="width: 65px; background: #e0f2fe;">KGS</th>
-                                <th style="width: 60px; background: #fef9c3;">CTN</th>
+                                <th style="width: 60px; background: #fef9c3;">CTN / BAG</th>
                                 <th style="width: 60px; background: #fef9c3;">PCS</th>
                                 <th style="width: 70px; background: #fef08a;">KGS</th>
                             </tr>

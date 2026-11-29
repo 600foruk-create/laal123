@@ -349,8 +349,10 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
         $sysCtn = 0.0;
         $sysPcs = 0.0;
         $sysKgs = 0.0;
+        $packingType = 'Ctn';
 
         if ($grp === 'Fittings') {
+            $packingType = 'Ctn';
             $sysPcs = $balance;
             if ($pcsPerCtn <= 0) {
                 $itemName = strtoupper($it['name']);
@@ -362,6 +364,9 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             if ($pcsPerCtn > 0) $sysCtn = round($balance / $pcsPerCtn, 2);
             if ($wtPerPc > 0) $sysKgs = round($balance * $wtPerPc, 2);
         } elseif ($grp === 'PVC Pipes') {
+            // Pipes are measured in PCS and KGS (Never Cartons)
+            $packingType = 'None';
+            $sysCtn = 0.0;
             $u = strtolower($it['unit'] ?: '');
             if (strpos($u, 'pc') !== false) {
                 $sysPcs = $balance;
@@ -370,19 +375,30 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
                 $sysKgs = $balance;
                 if ($wtPerPc > 0) $sysPcs = round($balance / $wtPerPc, 2);
             }
-            if ($pcsPerCtn > 0 && $sysPcs != 0) $sysCtn = round($sysPcs / $pcsPerCtn, 2);
         } elseif ($grp === 'Raw Material') {
+            // Raw Material is measured in BAGS (or DRUMS for 200L oil) and KGS (Never PCS)
+            $itemName = strtoupper($it['name'] . ' ' . ($it['sub_category'] ?: ''));
+            $isDrum = (strpos($itemName, 'OIL') !== false || strpos($itemName, '200L') !== false || strpos($itemName, 'DRUM') !== false);
+            $packingType = $isDrum ? 'Drum' : 'Bag';
+            
+            $sysPcs = 0.0;
             $sysKgs = $balance;
-            $kgPerBag = $wtPerPc > 0 ? $wtPerPc : 25.0; // standard 25 kg bag
-            if ($kgPerBag > 0) $sysCtn = round($balance / $kgPerBag, 2);
+            
+            $packSize = $wtPerPc > 0 ? $wtPerPc : ($isDrum ? 200.0 : 25.0);
+            if ($packSize > 0) {
+                $sysCtn = round($balance / $packSize, 2);
+            }
         } else {
+            // Others / Packaging / Service
+            $packingType = 'Ctn';
             $u = strtolower($it['unit'] ?: '');
             if (strpos($u, 'kg') !== false) {
                 $sysKgs = $balance;
-                if ($pcsPerCtn > 0) $sysCtn = round($balance / $pcsPerCtn, 2);
+                $sysPcs = 0.0;
+                if ($pcsPerCtn > 1) $sysCtn = round($balance / $pcsPerCtn, 2);
             } else {
                 $sysPcs = $balance;
-                if ($pcsPerCtn > 0) $sysCtn = round($balance / $pcsPerCtn, 2);
+                if ($pcsPerCtn > 1) $sysCtn = round($balance / $pcsPerCtn, 2);
                 if ($wtPerPc > 0) $sysKgs = round($balance * $wtPerPc, 2);
             }
         }
@@ -395,6 +411,7 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             'group' => $grp,
             'main_category' => $it['main_category'] ?: '',
             'sub_category' => $it['sub_category'] ?: '',
+            'packing_type' => $packingType,
             'system_stock' => round($balance, 2),
             'system_stock_ctn' => round($sysCtn, 2),
             'system_stock_pcs' => round($sysPcs, 2),
@@ -509,7 +526,14 @@ switch ($action) {
             $totKgs = 0.0;
             $totVal = 0.0;
             $rawKg = 0.0;
-            $fgKg = 0.0;
+            $rawBags = 0.0;
+            $rawDrums = 0.0;
+            $pipePcs = 0.0;
+            $pipeKg = 0.0;
+            $fitCtn = 0.0;
+            $fitPcs = 0.0;
+            $fitKg = 0.0;
+            $totalFactoryKg = 0.0;
 
             foreach ($items as &$it) {
                 $totSys += $it['system_stock'];
@@ -517,8 +541,29 @@ switch ($action) {
                 $totPcs += $it['system_stock_pcs'];
                 $totKgs += $it['system_stock_kgs'];
                 $totVal += $it['system_value'];
-                if ($it['group'] === 'Raw Material') $rawKg += $it['system_stock'];
-                if ($it['group'] === 'PVC Pipes' || $it['group'] === 'Fittings') $fgKg += $it['system_stock'];
+
+                $grp = $it['group'];
+                if ($grp === 'PVC Pipes') {
+                    $pipePcs += $it['system_stock_pcs'];
+                    $pipeKg += $it['system_stock_kgs'];
+                    $totalFactoryKg += $it['system_stock_kgs'];
+                } elseif ($grp === 'Raw Material') {
+                    if (($it['packing_type'] ?? '') === 'Drum') {
+                        $rawDrums += $it['system_stock_ctn'];
+                    } else {
+                        $rawBags += $it['system_stock_ctn'];
+                    }
+                    $rawKg += $it['system_stock_kgs'];
+                    $totalFactoryKg += $it['system_stock_kgs'];
+                } elseif ($grp === 'Fittings') {
+                    $fitCtn += $it['system_stock_ctn'];
+                    $fitPcs += $it['system_stock_pcs'];
+                    $fitKg += $it['system_stock_kgs'];
+                    $totalFactoryKg += $it['system_stock_kgs'];
+                } else {
+                    $totalFactoryKg += $it['system_stock_kgs'];
+                }
+
                 // Default physical = system
                 $it['physical_stock'] = $it['system_stock'];
                 $it['variance_qty'] = 0.0;
@@ -538,11 +583,20 @@ switch ($action) {
                     'total_system_ctn' => round($totCtn, 2),
                     'total_system_pcs' => round($totPcs, 2),
                     'total_system_kgs' => round($totKgs, 2),
+                    'total_factory_kgs' => round($totalFactoryKg, 2),
+                    'pipe_pcs' => round($pipePcs, 0),
+                    'pipe_kgs' => round($pipeKg, 2),
+                    'raw_bags' => round($rawBags, 1),
+                    'raw_drums' => round($rawDrums, 1),
+                    'raw_kgs' => round($rawKg, 2),
+                    'fit_ctn' => round($fitCtn, 1),
+                    'fit_pcs' => round($fitPcs, 0),
+                    'fit_kgs' => round($fitKg, 2),
                     'total_physical_qty' => round($totSys, 2),
                     'total_variance_qty' => 0.0,
                     'total_stock_value' => round($totVal, 2),
                     'total_raw_kg' => round($rawKg, 2),
-                    'total_fg_kg' => round($fgKg, 2)
+                    'total_fg_kg' => round($pipeKg + $fitKg, 2)
                 ],
                 'items' => $items
             ]);
@@ -636,6 +690,9 @@ switch ($action) {
                     'name' => $it['name'],
                     'unit' => $it['unit'],
                     'group' => $it['group'],
+                    'packing_type' => $it['packing_type'] ?? 'Ctn',
+                    'carton_size' => $it['carton_size'] ?? 0,
+                    'unit_weight' => $it['unit_weight'] ?? 0,
                     'system_stock' => $sysQty,
                     'system_stock_ctn' => $it['system_stock_ctn'] ?? 0,
                     'system_stock_pcs' => $it['system_stock_pcs'] ?? 0,
