@@ -14847,12 +14847,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                             rows.forEach((r, rIdx) => {
                                 rowIndexGlobal++;
-                                const mCode = getVal(r, 'Main Code', 'Main Category Code', 'MainCode', 'main_code');
-                                const mName = getVal(r, 'Main Name', 'Main Category Name', 'MainName', 'main_name');
-                                const sCode = getVal(r, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code');
-                                const sName = getVal(r, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name');
-                                const iCode = getVal(r, 'Item Code', 'Code', 'ItemCode', 'item_code');
-                                const iName = getVal(r, 'Item Name', 'Name', 'ItemName', 'item_name');
+                                const mCode = getVal(r, 'Main Code', 'Main Category Code', 'MainCode', 'main_code', 'Category Code', 'category_code');
+                                const mName = getVal(r, 'Main Name', 'Main Category Name', 'MainName', 'main_name', 'Category', 'category', 'Category Name', 'category_name');
+                                const sCode = getVal(r, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code', 'SubCategory Code', 'subcategory_code');
+                                const sName = getVal(r, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name', 'SubCategory', 'sub_category', 'Sub Category', 'sub_category_name');
+                                const iCode = getVal(r, 'Item Code', 'Code', 'ItemCode', 'item_code', 'Product Code', 'ProductCode', 'Item No', 'ItemNo', 'Item #', 'Part No', 'SKU', 'Barcode');
+                                const iName = getVal(r, 'Item Name', 'Name', 'ItemName', 'item_name', 'Product Name', 'ProductName', 'Product', 'Item Description', 'Description', 'Item', 'Items', 'Particulars', 'Title', 'Item Title', 'Details');
                                 const rate = getVal(r, 'Purchase Rate', 'Purchase Price', 'Cost Price', 'Sale Rate', 'Sale Price', 'Selling Price');
                                 const size = getVal(r, 'Pipe Size', 'Fitting Size', 'Size', 'size');
                                 const pLen = getVal(r, 'Pipe Length', 'Length', 'length');
@@ -14863,14 +14863,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 const spec = getVal(r, 'Grade/Spec', 'Grade Specification', 'grade_specification');
 
                                 // Skip pure empty rows
-                                if (!mCode && !mName && !sCode && !sName && !iCode && !iName && !size && !rate) return;
+                                if (!mCode && !mName && !sCode && !sName && !iCode && !iName && !size && !rate && !pCls && !sign) return;
 
                                 // Inject inferred category type if not present
                                 if (inferredCatType && !r['Category Type'] && !r['Main Category Type']) {
                                     r['Category Type'] = inferredCatType;
                                 }
 
-                                const hasItemDetails = iCode || iName || rate || size || pLen || pCls || sign || fType || mat || spec;
+                                const hasItemDetails = iCode || iName || rate || size || pLen || pCls || sign || fType || mat || spec || r['HS Code'] || r['hs_code'] || r['Description'] || r['description'];
 
                                 if (hasItemDetails) {
                                     // Cross-sheet deduplication (ONLY merge if the exact same item was exported across different sheets, e.g. All Inventory vs Pipes)

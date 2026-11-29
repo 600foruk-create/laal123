@@ -351,7 +351,7 @@ try {
             $query = "SELECT i.*, b.name as brand_name
                       FROM inv_items i
                       LEFT JOIN inv_brands b ON i.brand_id = b.id
-                      WHERE i.sub_id = :sub_id AND i.company_id = :company_id";
+                      WHERE i.sub_id = :sub_id AND (i.company_id = :company_id OR i.company_id = 0 OR i.company_id IS NULL)";
 
             if ($active_only) {
                 $query .= " AND (i.is_inactive = 0 OR i.is_inactive IS NULL) ";
@@ -402,7 +402,7 @@ try {
                     LEFT JOIN inv_brands b ON i.brand_id = b.id
                     LEFT JOIN inv_sub_categories s ON i.sub_id = s.id
                     LEFT JOIN inv_main_categories m ON s.main_id = m.id
-                    WHERE i.sub_id = ? AND i.company_id = ?
+                    WHERE i.sub_id = ? AND (i.company_id = ? OR i.company_id = 0 OR i.company_id IS NULL)
                 ");
                 $itemsStmt->execute([$id, $company_id]);
                 $items = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1476,8 +1476,8 @@ try {
                 $rowErrors = [];
 
                 foreach ($rows as $rIndex => $row) {
-                    $mainCode = $getVal($row, 'Main Code', 'Main Category Code', 'MainCode', 'main_code', 'Category', 'category');
-                    $mainName = $getVal($row, 'Main Name', 'Main Category Name', 'MainName', 'main_name', 'Category Name', 'category_name');
+                    $mainCode = $getVal($row, 'Main Code', 'Main Category Code', 'MainCode', 'main_code', 'Category Code', 'category_code', 'Category', 'category');
+                    $mainName = $getVal($row, 'Main Name', 'Main Category Name', 'MainName', 'main_name', 'Category Name', 'category_name', 'Category', 'category');
                     $category_type = $getVal($row, 'Category Type', 'Main Category Type', 'Type', 'category_type');
 
                     // If Main Category is missing, auto-infer from scoped category or row attributes
@@ -1569,8 +1569,8 @@ try {
                     }
 
                     // 2. Process Sub Category with intelligent matching
-                    $subCode = $getVal($row, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code', 'SubCategory', 'sub_category');
-                    $subName = $getVal($row, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name', 'SubCategory Name', 'sub_category_name');
+                    $subCode = $getVal($row, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code', 'SubCategory', 'sub_category', 'SubCategory Code', 'subcategory_code');
+                    $subName = $getVal($row, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name', 'SubCategory Name', 'sub_category_name', 'Sub Category', 'subcategory_name');
                     if (empty($subCode) && empty($subName)) {
                         if ($mainId) {
                             foreach ($subCache as $k => $sc) {
@@ -1654,17 +1654,8 @@ try {
                     }
 
                     // 4. Process Item
-                    $itemCode = $getVal($row, 'Item Code', 'Code', 'ItemCode', 'item_code');
-                    $itemName = $getVal($row, 'Item Name', 'Name', 'ItemName', 'item_name');
-
-                    // If Item Code is empty, check if other item fields exist to auto-generate code
-                    if (empty($itemCode)) {
-                        $hasDetails = (!empty($itemName) || $getVal($row, 'Purchase Rate', 'Purchase Price', 'Cost Price') !== '' || $getVal($row, 'Sale Rate', 'Sale Price', 'Selling Price') !== '' || $getVal($row, 'Size', 'Pipe Size') !== '');
-                        if (!$hasDetails) {
-                            // Pure category row without item details
-                            continue;
-                        }
-                    }
+                    $itemCode = $getVal($row, 'Item Code', 'Code', 'ItemCode', 'item_code', 'Product Code', 'ProductCode', 'Item No', 'ItemNo', 'Item #', 'Part No', 'SKU', 'Barcode');
+                    $itemName = $getVal($row, 'Item Name', 'Name', 'ItemName', 'item_name', 'Product Name', 'ProductName', 'Product', 'Item Description', 'Description', 'Item', 'Items', 'Particulars', 'Title', 'Item Title', 'Details');
 
                     $hsCode = $getVal($row, 'HS Code', 'HSCode', 'hs_code');
                     $description = $getVal($row, 'Description', 'description');
@@ -1717,16 +1708,46 @@ try {
                     $material = $getVal($row, 'Material', 'Raw Material', 'material') ?: null;
                     $grade_specification = $getVal($row, 'Grade/Spec', 'Grade Specification', 'Grade', 'grade_specification') ?: null;
 
-                    // Item Name auto-generation if blank
+                    // Comprehensive check if this row has item data
+                    $hasDetails = (
+                        !empty($itemCode) ||
+                        !empty($itemName) ||
+                        !empty($size) ||
+                        !empty($class) ||
+                        !empty($unit_weight) ||
+                        !empty($carton) ||
+                        !empty($fitting_type) ||
+                        !empty($material) ||
+                        !empty($grade_specification) ||
+                        !empty($length) ||
+                        $purchasePrice > 0 ||
+                        $sellingPrice > 0 ||
+                        !empty($hsCode) ||
+                        !empty($description)
+                    );
+
+                    if (!$hasDetails) {
+                        // Pure category skeleton row without item details
+                        continue;
+                    }
+
+                    // Item Name auto-generation if blank (matching standard ERP naming conventions)
                     if (empty($itemName)) {
                         if ($category_type === 'Pipes') {
-                            $parts = array_filter([$size, $pipe_sub_type ? $pipe_sub_type . ' Pipe' : 'Pipe', $class, $brandName]);
-                            $itemName = implode(' ', $parts);
+                            $cleanSubPrefix = preg_replace('/\-+$/', '', trim($subName));
+                            $weightStr = (!empty($unit_weight)) ? (is_numeric($unit_weight) ? number_format(floatval($unit_weight), 2, '.', '') . ' KG' : $unit_weight) : '';
+                            $specParts = array_filter([$class, $weightStr]);
+                            if (!empty($specParts)) {
+                                $itemName = $cleanSubPrefix . ' - ' . implode(' ', $specParts);
+                            } else {
+                                $parts = array_filter([$size, $pipe_sub_type ? $pipe_sub_type . ' Pipe' : 'Pipe', $class, $weightStr, $brandName]);
+                                $itemName = implode(' ', $parts);
+                            }
                         } elseif ($category_type === 'Fitting') {
-                            $parts = array_filter([$size, $fitting_type ?: 'Fitting', $class, $brandName]);
+                            $parts = array_filter([$subName, $fitting_type ?: 'Fitting', $size, $class, $carton ? "($carton)" : '', $brandName]);
                             $itemName = implode(' ', $parts);
                         } elseif ($category_type === 'Raw Material') {
-                            $parts = array_filter([$material, $grade_specification]);
+                            $parts = array_filter([$subName, $material, $grade_specification]);
                             $itemName = implode(' ', $parts);
                         }
                         if (empty($itemName)) {
@@ -1788,15 +1809,17 @@ try {
 
                     // If still empty code, auto-generate sequential code
                     if (empty($itemCode)) {
+                        $sCodeClean = preg_replace('/\-+$/', '', trim($subCode));
+                        if (empty($sCodeClean)) $sCodeClean = 'ITEM';
                         $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM inv_items WHERE sub_id = ? AND (company_id = ? OR company_id = 0 OR company_id IS NULL)");
                         $cntStmt->execute([$subId, $company_id]);
                         $seq = intval($cntStmt->fetchColumn()) + 1;
-                        $itemCode = $subCode . '-' . str_pad($seq, 3, '0', STR_PAD_LEFT);
+                        $itemCode = $sCodeClean . str_pad($seq, 3, '0', STR_PAD_LEFT);
                         $chkU = $pdo->prepare("SELECT 1 FROM inv_items WHERE code = ? AND (company_id = ? OR company_id = 0 OR company_id IS NULL)");
                         $chkU->execute([$itemCode, $company_id]);
                         while ($chkU->fetchColumn()) {
                             $seq++;
-                            $itemCode = $subCode . '-' . str_pad($seq, 3, '0', STR_PAD_LEFT);
+                            $itemCode = $sCodeClean . str_pad($seq, 3, '0', STR_PAD_LEFT);
                             $chkU->execute([$itemCode, $company_id]);
                         }
                     }
