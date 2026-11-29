@@ -13845,7 +13845,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         };
 
-        window.downloadInventorySampleTemplate = function() {
+        window.downloadInventorySampleTemplate = function(categoryType) {
+            const scope = (categoryType || 'all').trim().toLowerCase();
             loadSheetJS(() => {
                 const masterRows = [
                     {
@@ -13957,31 +13958,229 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const wb = XLSX.utils.book_new();
 
-                const wsAll = XLSX.utils.json_to_sheet(masterRows);
-                if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsAll);
-                XLSX.utils.book_append_sheet(wb, wsAll, 'All Inventory');
+                if (scope === 'pipes') {
+                    const wsPipes = XLSX.utils.json_to_sheet(pipesRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsPipes);
+                    XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
+                    XLSX.writeFile(wb, 'Pipes_Import_Sample_Template.xlsx');
+                } else if (scope === 'fitting' || scope === 'fittings') {
+                    const wsFitting = XLSX.utils.json_to_sheet(fittingRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsFitting);
+                    XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
+                    XLSX.writeFile(wb, 'Fittings_Import_Sample_Template.xlsx');
+                } else if (scope === 'raw material' || scope === 'raw') {
+                    const wsRaw = XLSX.utils.json_to_sheet(rawRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsRaw);
+                    XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
+                    XLSX.writeFile(wb, 'Raw_Material_Import_Sample_Template.xlsx');
+                } else if (scope === 'general') {
+                    const wsGeneral = XLSX.utils.json_to_sheet(generalRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsGeneral);
+                    XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
+                    XLSX.writeFile(wb, 'General_Import_Sample_Template.xlsx');
+                } else {
+                    const wsAll = XLSX.utils.json_to_sheet(masterRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsAll);
+                    XLSX.utils.book_append_sheet(wb, wsAll, 'All Inventory');
 
-                const wsPipes = XLSX.utils.json_to_sheet(pipesRows);
-                if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsPipes);
-                XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
+                    const wsPipes = XLSX.utils.json_to_sheet(pipesRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsPipes);
+                    XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
 
-                const wsFitting = XLSX.utils.json_to_sheet(fittingRows);
-                if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsFitting);
-                XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
+                    const wsFitting = XLSX.utils.json_to_sheet(fittingRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsFitting);
+                    XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
 
-                const wsRaw = XLSX.utils.json_to_sheet(rawRows);
-                if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsRaw);
-                XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
+                    const wsRaw = XLSX.utils.json_to_sheet(rawRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsRaw);
+                    XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
 
-                const wsGeneral = XLSX.utils.json_to_sheet(generalRows);
-                if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsGeneral);
-                XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
+                    const wsGeneral = XLSX.utils.json_to_sheet(generalRows);
+                    if (typeof window.styleExcelHeaderRow === 'function') window.styleExcelHeaderRow(wsGeneral);
+                    XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
 
-                XLSX.writeFile(wb, 'Inventory_Import_Sample_Template.xlsx');
+                    XLSX.writeFile(wb, 'Inventory_Import_Sample_Template.xlsx');
+                }
             });
         };
 
-        window.exportInvExcel = function(customFileName) {
+        window.showInvSampleTemplateModal = function() {
+            const modalId = 'invSampleScopeModal';
+            const existing = document.getElementById(modalId);
+            if (existing) existing.remove();
+
+            const modalDiv = document.createElement('div');
+            modalDiv.id = modalId;
+            modalDiv.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999999;font-family:\'Segoe UI\',sans-serif;';
+            modalDiv.innerHTML = `
+                <div style="background:#ffffff;border-radius:12px;width:500px;max-width:92%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
+                    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+                        <div style="width:44px;height:44px;border-radius:10px;background:#e0e7ff;color:#4f46e5;display:flex;align-items:center;justify-content:center;font-size:22px;">
+                            <i class="fas fa-file-download"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Download Sample Template</h3>
+                            <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Aap kis category ka Sample Excel Template chahte hain?</p>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                        <button type="button" onclick="downloadInventorySampleTemplate('Pipes'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#eff6ff';this.style.borderColor='#3b82f6'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-grip-lines"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#1e3a8a;">1. Pipes Template (Pipes Sample)</div>
+                                    <div style="font-size:11px;color:#64748b;">Columns: Pipe Size, Pipe Length, Pipe Class, Unit Wt</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#3b82f6;"></i>
+                        </button>
+
+                        <button type="button" onclick="downloadInventorySampleTemplate('Fitting'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#f0fdf4';this.style.borderColor='#22c55e'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-wrench"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#14532d;">2. PVC Fittings Template (Fittings Sample)</div>
+                                    <div style="font-size:11px;color:#64748b;">Columns: Fitting Type, Carton Sign, Pcs/Carton</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#22c55e;"></i>
+                        </button>
+
+                        <button type="button" onclick="downloadInventorySampleTemplate('Raw Material'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#fff7ed';this.style.borderColor='#f97316'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#ffedd5;color:#c2410c;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-cubes"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#7c2d12;">3. Raw Material Template (Resin & Chemicals)</div>
+                                    <div style="font-size:11px;color:#64748b;">Columns: Material, Grade/Spec, Unit KG</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#f97316;"></i>
+                        </button>
+
+                        <button type="button" onclick="downloadInventorySampleTemplate('General'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#faf5ff';this.style.borderColor='#a855f7'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#f3e8ff;color:#7e22ce;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-boxes"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#581c87;">4. General Items Template (General Goods)</div>
+                                    <div style="font-size:11px;color:#64748b;">Columns: Description, Unit, Qty/Piece, HS Code</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#a855f7;"></i>
+                        </button>
+
+                        <button type="button" onclick="downloadInventorySampleTemplate('all'); document.getElementById('${modalId}').remove();" style="width:100%;padding:13px 14px;background:#1e1b4b;color:#ffffff;border:none;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);" onmouseover="this.style.background='#312e81'" onmouseout="this.style.background='#1e1b4b'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:rgba(255,255,255,0.15);color:#a5b4fc;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-file-excel"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#f8fafc;">5. All Categories Template (Master 5-in-1 File)</div>
+                                    <div style="font-size:11px;color:#c7d2fe;">Multi-sheet template for all categories</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#a5b4fc;"></i>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="document.getElementById('${modalId}').remove();" style="width:100%;padding:9px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+                        Cancel (Khatam Karein)
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modalDiv);
+        };
+
+        window.showInvExportModal = function() {
+            const modalId = 'invExportScopeModal';
+            const existing = document.getElementById(modalId);
+            if (existing) existing.remove();
+
+            const modalDiv = document.createElement('div');
+            modalDiv.id = modalId;
+            modalDiv.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999999;font-family:\'Segoe UI\',sans-serif;';
+            modalDiv.innerHTML = `
+                <div style="background:#ffffff;border-radius:12px;width:500px;max-width:92%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
+                    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+                        <div style="width:44px;height:44px;border-radius:10px;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;font-size:22px;">
+                            <i class="fas fa-file-export"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Export Inventory To Excel</h3>
+                            <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Aap kis category ka data export karna chahte hain?</p>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                        <button type="button" onclick="exportInvExcel('Pipes'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#eff6ff';this.style.borderColor='#3b82f6'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-grip-lines"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#1e3a8a;">1. Pipes Only (Sirf Pipes)</div>
+                                    <div style="font-size:11px;color:#64748b;">Pipes_Inventory.xlsx (Size, Length, Class, Unit Wt)</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-arrow-down" style="color:#3b82f6;"></i>
+                        </button>
+
+                        <button type="button" onclick="exportInvExcel('Fitting'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#f0fdf4';this.style.borderColor='#22c55e'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-wrench"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#14532d;">2. PVC Fittings Only (Sirf Fittings)</div>
+                                    <div style="font-size:11px;color:#64748b;">Fittings_Inventory.xlsx (Fitting Type, Carton Sign, Pcs/Carton)</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-arrow-down" style="color:#22c55e;"></i>
+                        </button>
+
+                        <button type="button" onclick="exportInvExcel('Raw Material'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#fff7ed';this.style.borderColor='#f97316'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#ffedd5;color:#c2410c;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-cubes"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#7c2d12;">3. Raw Material Only (Sirf Raw Material)</div>
+                                    <div style="font-size:11px;color:#64748b;">Raw_Material_Inventory.xlsx (Resin, Chemicals, KG)</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-arrow-down" style="color:#f97316;"></i>
+                        </button>
+
+                        <button type="button" onclick="exportInvExcel('General'); document.getElementById('${modalId}').remove();" style="width:100%;padding:12px 14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#faf5ff';this.style.borderColor='#a855f7'" onmouseout="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:#f3e8ff;color:#7e22ce;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-boxes"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#581c87;">4. General Items Only (General Store)</div>
+                                    <div style="font-size:11px;color:#64748b;">General_Inventory.xlsx (Consumables, Tools, Hardware)</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-arrow-down" style="color:#a855f7;"></i>
+                        </button>
+
+                        <button type="button" onclick="exportInvExcel('all'); document.getElementById('${modalId}').remove();" style="width:100%;padding:13px 14px;background:#0f172a;color:#ffffff;border:none;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);" onmouseover="this.style.background='#1e293b'" onmouseout="this.style.background='#0f172a'">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="width:32px;height:32px;border-radius:6px;background:rgba(255,255,255,0.15);color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-layer-group"></i></span>
+                                <div>
+                                    <div style="font-weight:700;color:#f8fafc;">5. All Categories (Full Backup - 5 Sheets)</div>
+                                    <div style="font-size:11px;color:#94a3b8;">Chart_of_Inventory.xlsx (Master + Sub-Sheets Backup)</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-download" style="color:#38bdf8;"></i>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="document.getElementById('${modalId}').remove();" style="width:100%;padding:9px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+                        Cancel (Khatam Karein)
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modalDiv);
+        };
+
+        window.exportInvExcel = function(categoryScope, customFileName) {
+            // Backward compatibility if invoked directly with a filename string
+            if (typeof categoryScope === 'string' && (categoryScope.endsWith('.xlsx') || categoryScope.endsWith('.xls'))) {
+                customFileName = categoryScope;
+                categoryScope = 'all';
+            }
+            const scope = (categoryScope || 'all').trim().toLowerCase();
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             const coId = session.company_id || (window.companyData ? window.companyData.id : 1);
 
@@ -14259,67 +14458,115 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                         const wb = XLSX.utils.book_new();
 
-                        // 1. Master Sheet
-                        const wsAll = XLSX.utils.json_to_sheet(allData.length > 0 ? allData : [{
-                            'Main Code': 'FG-2', 'Main Name': 'U-PVC PIPES', 'Category Type': 'Pipes',
-                            'Sub Code': 'FG-201', 'Sub Name': '2"X10\' U-PVC PIPE -', 'Brand Name': 'Master',
-                            'Item Code': 'PIPE-001', 'Item Name': '1/2" PVC P 1/2"',
-                            'Description': '', 'HS Code': '', 'Rack No': '',
-                            'Unit': 'Pcs', 'Qty/Piece': 1, 'Purchase Rate': 300, 'Sale Rate': 400,
-                            'Size': '1/2"', 'Length': '13', 'Length Unit': 'Feet', 'Pipe Type': 'uPVC', 'Class': 'Class B',
-                            'Sign': '', 'Unit Weight (KG)': 1.200, 'Fitting Type': '', 'Sign (Carton)': '',
-                            'Material': '', 'Grade/Spec': '', 'Status': 'Active'
-                        }]);
-                        window.styleExcelHeaderRow(wsAll);
-                        XLSX.utils.book_append_sheet(wb, wsAll, 'All Inventory');
+                        if (scope === 'pipes') {
+                            const wsPipes = XLSX.utils.json_to_sheet(pipesData.length > 0 ? pipesData : [{
+                                'Main Code': 'FG-2', 'Main Name': 'U-PVC PIPES', 'Category Type': 'Pipes',
+                                'Sub Code': 'FG-201', 'Sub Name': '2"X10\' U-PVC PIPE -', 'Brand Name': 'Master',
+                                'Item Code': '', 'Item Name': '',
+                                'Pipe Size': '2"', 'Pipe Length': '10', 'Length Unit': 'Feet',
+                                'Pipe Type': 'uPVC', 'Pipe Class': 'Class B', 'Sign': '', 'Unit Weight (KG)': '',
+                                'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsPipes);
+                            XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
+                            XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'Pipes_Inventory.xlsx');
+                        } else if (scope === 'fitting' || scope === 'fittings') {
+                            const wsFitting = XLSX.utils.json_to_sheet(fittingData.length > 0 ? fittingData : [{
+                                'Main Code': 'SF-1', 'Main Name': 'SEASTONE FITTING', 'Category Type': 'Fitting',
+                                'Sub Code': 'SF-101', 'Sub Name': 'U-PVC ELBOW 45°', 'Brand Name': 'Master',
+                                'Item Code': '', 'Item Name': '',
+                                'Fitting Type': 'Elbow 45°', 'Fitting Size': '', 'Fitting Class': 'Class B',
+                                'Sign (Carton)': '', 'Pcs/Carton': 1, 'Weight/Piece (KG)': '', 'Carton Wt': '',
+                                'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsFitting);
+                            XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
+                            XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'Fittings_Inventory.xlsx');
+                        } else if (scope === 'raw material' || scope === 'raw') {
+                            const wsRaw = XLSX.utils.json_to_sheet(rawData.length > 0 ? rawData : [{
+                                'Main Code': 'RM-1', 'Main Name': 'RAW MATERIAL', 'Category Type': 'Raw Material',
+                                'Sub Code': 'RM-101', 'Sub Name': 'RAW MATERIAL',
+                                'Item Code': '', 'Item Name': '',
+                                'Material': '', 'Grade/Spec': '',
+                                'Unit': 'KG', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsRaw);
+                            XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
+                            XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'Raw_Material_Inventory.xlsx');
+                        } else if (scope === 'general') {
+                            const wsGeneral = XLSX.utils.json_to_sheet(generalData.length > 0 ? generalData : [{
+                                'Main Code': 'FG-1', 'Main Name': 'FINISH GOODS', 'Category Type': 'None',
+                                'Sub Code': 'FG-101', 'Sub Name': 'GENERAL GOODS', 'Brand Name': '',
+                                'Item Code': '', 'Item Name': '',
+                                'Description': '', 'Unit': 'Pcs', 'Qty/Piece': 1,
+                                'Purchase Rate': '', 'Sale Rate': '', 'HS Code': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsGeneral);
+                            XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
+                            XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'General_Inventory.xlsx');
+                        } else {
+                            // 1. Master Sheet
+                            const wsAll = XLSX.utils.json_to_sheet(allData.length > 0 ? allData : [{
+                                'Main Code': 'FG-2', 'Main Name': 'U-PVC PIPES', 'Category Type': 'Pipes',
+                                'Sub Code': 'FG-201', 'Sub Name': '2"X10\' U-PVC PIPE -', 'Brand Name': 'Master',
+                                'Item Code': 'PIPE-001', 'Item Name': '1/2" PVC P 1/2"',
+                                'Description': '', 'HS Code': '', 'Rack No': '',
+                                'Unit': 'Pcs', 'Qty/Piece': 1, 'Purchase Rate': 300, 'Sale Rate': 400,
+                                'Size': '1/2"', 'Length': '13', 'Length Unit': 'Feet', 'Pipe Type': 'uPVC', 'Class': 'Class B',
+                                'Sign': '', 'Unit Weight (KG)': 1.200, 'Fitting Type': '', 'Sign (Carton)': '',
+                                'Material': '', 'Grade/Spec': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsAll);
+                            XLSX.utils.book_append_sheet(wb, wsAll, 'All Inventory');
 
-                        // 2. Pipes Sheet
-                        const wsPipes = XLSX.utils.json_to_sheet(pipesData.length > 0 ? pipesData : [{
-                            'Main Code': 'FG-2', 'Main Name': 'U-PVC PIPES', 'Category Type': 'Pipes',
-                            'Sub Code': 'FG-201', 'Sub Name': '2"X10\' U-PVC PIPE -', 'Brand Name': 'Master',
-                            'Item Code': '', 'Item Name': '',
-                            'Pipe Size': '2"', 'Pipe Length': '10', 'Length Unit': 'Feet',
-                            'Pipe Type': 'uPVC', 'Pipe Class': 'Class B', 'Sign': '', 'Unit Weight (KG)': '',
-                            'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
-                        }]);
-                        window.styleExcelHeaderRow(wsPipes);
-                        XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
+                            // 2. Pipes Sheet
+                            const wsPipes = XLSX.utils.json_to_sheet(pipesData.length > 0 ? pipesData : [{
+                                'Main Code': 'FG-2', 'Main Name': 'U-PVC PIPES', 'Category Type': 'Pipes',
+                                'Sub Code': 'FG-201', 'Sub Name': '2"X10\' U-PVC PIPE -', 'Brand Name': 'Master',
+                                'Item Code': '', 'Item Name': '',
+                                'Pipe Size': '2"', 'Pipe Length': '10', 'Length Unit': 'Feet',
+                                'Pipe Type': 'uPVC', 'Pipe Class': 'Class B', 'Sign': '', 'Unit Weight (KG)': '',
+                                'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsPipes);
+                            XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipes');
 
-                        // 3. Fitting Sheet
-                        const wsFitting = XLSX.utils.json_to_sheet(fittingData.length > 0 ? fittingData : [{
-                            'Main Code': 'SF-1', 'Main Name': 'SEASTONE FITTING', 'Category Type': 'Fitting',
-                            'Sub Code': 'SF-101', 'Sub Name': 'U-PVC ELBOW 45°', 'Brand Name': 'Master',
-                            'Item Code': '', 'Item Name': '',
-                            'Fitting Type': 'Elbow 45°', 'Fitting Size': '', 'Fitting Class': 'Class B',
-                            'Sign (Carton)': '', 'Pcs/Carton': 1, 'Weight/Piece (KG)': '', 'Carton Wt': '',
-                            'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
-                        }]);
-                        window.styleExcelHeaderRow(wsFitting);
-                        XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
+                            // 3. Fitting Sheet
+                            const wsFitting = XLSX.utils.json_to_sheet(fittingData.length > 0 ? fittingData : [{
+                                'Main Code': 'SF-1', 'Main Name': 'SEASTONE FITTING', 'Category Type': 'Fitting',
+                                'Sub Code': 'SF-101', 'Sub Name': 'U-PVC ELBOW 45°', 'Brand Name': 'Master',
+                                'Item Code': '', 'Item Name': '',
+                                'Fitting Type': 'Elbow 45°', 'Fitting Size': '', 'Fitting Class': 'Class B',
+                                'Sign (Carton)': '', 'Pcs/Carton': 1, 'Weight/Piece (KG)': '', 'Carton Wt': '',
+                                'Unit': 'Pcs', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsFitting);
+                            XLSX.utils.book_append_sheet(wb, wsFitting, 'Fitting');
 
-                        // 4. Raw Material Sheet
-                        const wsRaw = XLSX.utils.json_to_sheet(rawData.length > 0 ? rawData : [{
-                            'Main Code': 'RM-1', 'Main Name': 'RAW MATERIAL', 'Category Type': 'Raw Material',
-                            'Sub Code': 'RM-101', 'Sub Name': 'RAW MATERIAL',
-                            'Item Code': '', 'Item Name': '',
-                            'Material': '', 'Grade/Spec': '',
-                            'Unit': 'KG', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
-                        }]);
-                        window.styleExcelHeaderRow(wsRaw);
-                        XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
+                            // 4. Raw Material Sheet
+                            const wsRaw = XLSX.utils.json_to_sheet(rawData.length > 0 ? rawData : [{
+                                'Main Code': 'RM-1', 'Main Name': 'RAW MATERIAL', 'Category Type': 'Raw Material',
+                                'Sub Code': 'RM-101', 'Sub Name': 'RAW MATERIAL',
+                                'Item Code': '', 'Item Name': '',
+                                'Material': '', 'Grade/Spec': '',
+                                'Unit': 'KG', 'Purchase Rate': '', 'Sale Rate': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsRaw);
+                            XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Material');
 
-                        // 5. General & Others Sheet
-                        const wsGeneral = XLSX.utils.json_to_sheet(generalData.length > 0 ? generalData : [{
-                            'Main Code': 'FG-1', 'Main Name': 'FINISH GOODS', 'Category Type': 'None',
-                            'Sub Code': 'FG-101', 'Sub Name': 'GENERAL GOODS', 'Brand Name': '',
-                            'Item Code': '', 'Item Name': '',
-                            'Description': '', 'Unit': 'Pcs', 'Qty/Piece': 1,
-                            'Purchase Rate': '', 'Sale Rate': '', 'HS Code': '', 'Rack No': '', 'Status': 'Active'
-                        }]);
-                        window.styleExcelHeaderRow(wsGeneral);
-                        XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
+                            // 5. General & Others Sheet
+                            const wsGeneral = XLSX.utils.json_to_sheet(generalData.length > 0 ? generalData : [{
+                                'Main Code': 'FG-1', 'Main Name': 'FINISH GOODS', 'Category Type': 'None',
+                                'Sub Code': 'FG-101', 'Sub Name': 'GENERAL GOODS', 'Brand Name': '',
+                                'Item Code': '', 'Item Name': '',
+                                'Description': '', 'Unit': 'Pcs', 'Qty/Piece': 1,
+                                'Purchase Rate': '', 'Sale Rate': '', 'HS Code': '', 'Rack No': '', 'Status': 'Active'
+                            }]);
+                            window.styleExcelHeaderRow(wsGeneral);
+                            XLSX.utils.book_append_sheet(wb, wsGeneral, 'General & Others');
 
-                        XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'Chart_of_Inventory.xlsx');
+                            XLSX.writeFile(wb, (typeof customFileName === 'string' && customFileName) ? customFileName : 'Chart_of_Inventory.xlsx');
+                        }
                     });
                 })
                 .catch(err => {
@@ -14718,8 +14965,23 @@ document.addEventListener('DOMContentLoaded', async () => {
                             return;
                         }
 
-                        // Helper function to prompt user for Import Mode (Replace vs Merge)
-                        const promptImportMode = (fileName, rowCount) => {
+                        // Auto-detect category scope from file name or sheet names
+                        let detectedCategory = 'ALL';
+                        const fnLower = (file.name || '').toLowerCase();
+                        const sheetListLower = (workbook.SheetNames || []).map(s => s.toLowerCase());
+
+                        if (fnLower.includes('pipe') || (sheetListLower.length === 1 && sheetListLower[0].includes('pipe'))) {
+                            detectedCategory = 'Pipes';
+                        } else if (fnLower.includes('fitting') || (sheetListLower.length === 1 && sheetListLower[0].includes('fitting'))) {
+                            detectedCategory = 'Fitting';
+                        } else if (fnLower.includes('raw') || (sheetListLower.length === 1 && sheetListLower[0].includes('raw'))) {
+                            detectedCategory = 'Raw Material';
+                        } else if (fnLower.includes('general') || (sheetListLower.length === 1 && sheetListLower[0].includes('general'))) {
+                            detectedCategory = 'General';
+                        }
+
+                        // Helper function to prompt user for Import Mode (Replace vs Merge) and Category Scope
+                        const promptImportMode = (fileName, rowCount, autoDetectedScope) => {
                             return new Promise((resolve) => {
                                 const modalId = 'invImportConfirmModal';
                                 const existing = document.getElementById(modalId);
@@ -14730,20 +14992,36 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 modalDiv.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999999;font-family:\'Segoe UI\',sans-serif;';
 
                                 modalDiv.innerHTML = `
-                                    <div style="background:#ffffff;border-radius:12px;width:480px;max-width:92%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
+                                    <div style="background:#ffffff;border-radius:12px;width:490px;max-width:92%;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.3);border:1px solid #cbd5e1;text-align:left;">
                                         <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
                                             <div style="width:44px;height:44px;border-radius:10px;background:#eff6ff;color:#1F4E79;display:flex;align-items:center;justify-content:center;font-size:22px;">
                                                 <i class="fas fa-file-excel"></i>
                                             </div>
                                             <div>
                                                 <h3 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Inventory Import Options</h3>
-                                                <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Aap is file ko kis tarah import karna chahte hain?</p>
+                                                <p style="margin:2px 0 0;font-size:13px;color:#64748b;">Target category aur import mode muntakhib karein:</p>
                                             </div>
                                         </div>
 
                                         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#334155;display:flex;justify-content:space-between;align-items:center;">
                                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;"><strong>File:</strong> ${fileName}</span>
                                             <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:12px;font-weight:600;font-size:12px;white-space:nowrap;">${rowCount} Rows</span>
+                                        </div>
+
+                                        <div style="margin-bottom: 14px;">
+                                            <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                                                <i class="fas fa-layer-group" style="color:#1F4E79;margin-right:4px;"></i> Target Category (Category Scope):
+                                            </label>
+                                            <select id="selImportCategoryScope" style="width:100%;padding:8px 12px;border:1.5px solid #94a3b8;border-radius:6px;font-size:13px;font-weight:600;color:#0f172a;background:#fff;cursor:pointer;">
+                                                <option value="ALL" ${autoDetectedScope === 'ALL' ? 'selected' : ''}>All Categories / Master File (Poora Inventory)</option>
+                                                <option value="Pipes" ${autoDetectedScope === 'Pipes' ? 'selected' : ''}>🔵 Pipes Only (Sirf Pipes)</option>
+                                                <option value="Fitting" ${autoDetectedScope === 'Fitting' ? 'selected' : ''}>🟢 PVC Fittings Only (Sirf Fittings)</option>
+                                                <option value="Raw Material" ${autoDetectedScope === 'Raw Material' ? 'selected' : ''}>🟠 Raw Material Only (Sirf Raw Material)</option>
+                                                <option value="General" ${autoDetectedScope === 'General' ? 'selected' : ''}>🟣 General Items Only (General Store)</option>
+                                            </select>
+                                            <div id="categoryScopeHelp" style="margin-top:6px;font-size:11px;color:#0369a1;background:#f0f9ff;border:1px solid #bae6fd;padding:6px 10px;border-radius:6px;line-height:1.4;">
+                                                <i class="fas fa-shield-alt" style="color:#0284c7;margin-right:4px;"></i> <b>Category-Wise Protection:</b> Agar aap category select karenge (maslan Pipes), to 'Replace All' par sirf us category ke items replace honge. Fittings, Raw Material aur General Items 100% mehfooz rahenge!
+                                            </div>
                                         </div>
 
                                         <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#1e3a8a;background:#eff6ff;padding:8px 12px;border-radius:6px;margin-bottom:14px;cursor:pointer;user-select:none;border:1px solid #bfdbfe;">
@@ -14754,8 +15032,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                                         <div style="display:flex;flex-direction:column;gap:10px;">
                                             <button type="button" id="btnOptReplace" style="width:100%;padding:13px 16px;background:#dc2626;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
                                                 <div>
-                                                    <div style="font-size:14px;font-weight:700;"><i class="fas fa-sync-alt" style="margin-right:6px;"></i> 1. Replace All (Purani Inventory Hatayein)</div>
-                                                    <div style="font-size:11px;opacity:0.9;margin-top:2px;font-weight:normal;">Purani inventory ko replace karega (Sirf is Excel file ka data show hoga).</div>
+                                                    <div style="font-size:14px;font-weight:700;"><i class="fas fa-sync-alt" style="margin-right:6px;"></i> 1. Replace All (Target Category Hatayein)</div>
+                                                    <div style="font-size:11px;opacity:0.9;margin-top:2px;font-weight:normal;">Target category ko replace karega (Doosri categories safe rahengi).</div>
                                                 </div>
                                                 <i class="fas fa-chevron-right" style="opacity:0.8;"></i>
                                             </button>
@@ -14763,7 +15041,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                             <button type="button" id="btnOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background='#1F4E79'">
                                                 <div>
                                                     <div style="font-size:14px;font-weight:700;"><i class="fas fa-plus-circle" style="margin-right:6px;"></i> 2. Merge / Update Only (Purana bhi rakhein)</div>
-                                                    <div style="font-size:11px;opacity:0.9;margin-top:2px;font-weight:normal;">Purani inventory barkarar rahegi, matching items update honge aur naye add honge.</div>
+                                                    <div style="font-size:11px;opacity:0.9;margin-top:2px;font-weight:normal;">Purana data barkarar rahega, matching items update aur naye add honge.</div>
                                                 </div>
                                                 <i class="fas fa-chevron-right" style="opacity:0.8;"></i>
                                             </button>
@@ -14778,12 +15056,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                                 document.getElementById('btnOptReplace').onclick = () => {
                                     const doBackup = document.getElementById('chkAutoBackupInv') ? document.getElementById('chkAutoBackupInv').checked : true;
+                                    const chosenScope = document.getElementById('selImportCategoryScope') ? document.getElementById('selImportCategoryScope').value : 'ALL';
                                     modalDiv.remove();
-                                    resolve({ mode: 'replace', backup: doBackup });
+                                    resolve({ mode: 'replace', backup: doBackup, categoryScope: chosenScope });
                                 };
                                 document.getElementById('btnOptMerge').onclick = () => {
+                                    const chosenScope = document.getElementById('selImportCategoryScope') ? document.getElementById('selImportCategoryScope').value : 'ALL';
                                     modalDiv.remove();
-                                    resolve({ mode: 'merge', backup: false });
+                                    resolve({ mode: 'merge', backup: false, categoryScope: chosenScope });
                                 };
                                 document.getElementById('btnOptCancel').onclick = () => {
                                     modalDiv.remove();
@@ -14792,19 +15072,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                             });
                         };
 
-                        const selectedResult = await promptImportMode(file.name, combinedRows.length);
+                        const selectedResult = await promptImportMode(file.name, combinedRows.length, detectedCategory);
                         if (!selectedResult || !selectedResult.mode) {
                             event.target.value = '';
                             return;
                         }
                         const selectedMode = selectedResult.mode;
+                        const selectedCategoryScope = selectedResult.categoryScope || 'ALL';
+
+                        // If scoped to a specific category, ensure rows have proper category_type
+                        if (selectedCategoryScope !== 'ALL') {
+                            combinedRows.forEach(r => {
+                                if (!r['Category Type'] && !r['Main Category Type']) {
+                                    r['Category Type'] = selectedCategoryScope;
+                                }
+                            });
+                        }
 
                         // Trigger Pre-Import Backup Snapshot if requested
                         if (selectedResult.backup) {
                             try {
                                 const now = new Date();
                                 const dStr = now.toISOString().slice(0, 10) + '_' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
-                                window.exportInvExcel(`Backup_Inventory_Before_Replace_${dStr}.xlsx`);
+                                window.exportInvExcel(selectedCategoryScope, `Backup_Inventory_Before_Replace_${dStr}.xlsx`);
                             } catch(bErr) {
                                 console.warn('Pre-import backup snapshot warning:', bErr);
                             }
@@ -14829,6 +15119,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                                     formData.append('pin_token', authCheck.pinToken);
                                 }
                                 formData.append('replace_mode', (chunkIndex === 0 && selectedMode === 'replace') ? '1' : '0');
+                                formData.append('scoped_category', selectedCategoryScope);
+                                formData.append('category_type', selectedCategoryScope);
                                 formData.append('chunk_index', chunkIndex);
                                 formData.append('total_chunks', totalChunks);
                                 if (snapshotId) {
@@ -14838,10 +15130,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 return formData;
                             },
                             onComplete: (sum) => {
+                                const catLabel = (selectedCategoryScope !== 'ALL') ? selectedCategoryScope : 'All Categories (Global)';
                                 let msg = `✅ Inventory Import Successful!\n` +
                                           `----------------------------------------\n`;
                                 if (selectedMode === 'replace') {
-                                    msg += `• Mode                 : REPLACED ALL (Old Inventory Removed)\n` +
+                                    msg += `• Mode                 : REPLACED ALL (Scoped)\n` +
+                                           `• Target Category      : ${catLabel}\n` +
                                            `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
                                            `• New Items Created    : ${sum.created || 0}\n` +
                                            `• Items Updated        : ${sum.updated || 0}\n` +
@@ -14851,6 +15145,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                            `• Sub Categories Added : ${sum.brands_created || 0}\n`;
                                 } else {
                                     msg += `• Mode                 : Merge / Update Only\n` +
+                                           `• Target Category      : ${catLabel}\n` +
                                            `• Total Rows Processed : ${sum.total_rows || combinedRows.length}\n` +
                                            `• New Items Created    : ${sum.created || 0}\n` +
                                            `• Items Updated        : ${sum.updated || 0}\n` +

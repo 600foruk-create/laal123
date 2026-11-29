@@ -266,12 +266,15 @@ try {
             exit;
 
         case 'get_inventory_tree':
-            // Fetch all categories and subcategories
-            $mains = $pdo->prepare("SELECT * FROM inv_main_categories WHERE company_id = ? ORDER BY code");
+            if (function_exists('ensureDefaultInventoryCategories')) {
+                ensureDefaultInventoryCategories($pdo, $company_id);
+            }
+            // Fetch all categories and subcategories with fallback for company_id = 0 or NULL
+            $mains = $pdo->prepare("SELECT * FROM inv_main_categories WHERE (company_id = ? OR company_id = 0 OR company_id IS NULL) ORDER BY code");
             $mains->execute([$company_id]);
             $main_list = $mains->fetchAll(PDO::FETCH_ASSOC);
 
-            $subs = $pdo->prepare("SELECT * FROM inv_sub_categories WHERE company_id = ? ORDER BY code");
+            $subs = $pdo->prepare("SELECT * FROM inv_sub_categories WHERE (company_id = ? OR company_id = 0 OR company_id IS NULL) ORDER BY code");
             $subs->execute([$company_id]);
             $sub_list = $subs->fetchAll(PDO::FETCH_ASSOC);
 
@@ -1347,6 +1350,7 @@ try {
             $chunkIndex = intval($_POST['chunk_index'] ?? 0);
             $totalChunks = intval($_POST['total_chunks'] ?? 1);
             $passedSnapshotId = intval($_POST['snapshot_id'] ?? 0);
+            $scopedCategoryType = trim((string)($_POST['category_type'] ?? $_POST['scoped_category'] ?? ''));
 
             // Server-Side Pre-Import Backup Snapshot if replace mode or requested (only on first chunk)
             $snapshotInfo = null;
@@ -1472,13 +1476,40 @@ try {
                 $rowErrors = [];
 
                 foreach ($rows as $rIndex => $row) {
-                    $mainCode = $getVal($row, 'Main Code', 'Main Category Code', 'MainCode', 'main_code');
-                    $mainName = $getVal($row, 'Main Name', 'Main Category Name', 'MainName', 'main_name');
+                    $mainCode = $getVal($row, 'Main Code', 'Main Category Code', 'MainCode', 'main_code', 'Category', 'category');
+                    $mainName = $getVal($row, 'Main Name', 'Main Category Name', 'MainName', 'main_name', 'Category Name', 'category_name');
+                    $category_type = $getVal($row, 'Category Type', 'Main Category Type', 'Type', 'category_type');
+
+                    // If Main Category is missing, auto-infer from scoped category or row attributes
+                    if (empty($mainCode) && empty($mainName)) {
+                        if (!empty($scopedCategoryType) && strcasecmp($scopedCategoryType, 'ALL') !== 0) {
+                            $targetCatLower = strtolower($scopedCategoryType);
+                            if (isset($mainCacheByType[$targetCatLower])) {
+                                $mainCode = $mainCacheByType[$targetCatLower]['code'];
+                                $mainName = $mainCacheByType[$targetCatLower]['name'];
+                                $category_type = $scopedCategoryType;
+                            } else {
+                                $mainCode = ($targetCatLower === 'pipes') ? '01' : (($targetCatLower === 'fitting') ? '02' : (($targetCatLower === 'raw material') ? '03' : '04'));
+                                $mainName = strtoupper($scopedCategoryType);
+                                $category_type = $scopedCategoryType;
+                            }
+                        } else {
+                            if (!empty($getVal($row, 'Pipe Size', 'Pipe Length', 'Pipe Class', 'Pipe Type'))) {
+                                $mainCode = '01'; $mainName = 'U-PVC PIPES'; $category_type = 'Pipes';
+                            } elseif (!empty($getVal($row, 'Fitting Type', 'Fitting Size', 'Carton Sign', 'Pcs/Carton'))) {
+                                $mainCode = '02'; $mainName = 'PVC FITTINGS'; $category_type = 'Fitting';
+                            } elseif (!empty($getVal($row, 'Material', 'Grade/Spec', 'Raw Material'))) {
+                                $mainCode = '03'; $mainName = 'RAW MATERIAL'; $category_type = 'Raw Material';
+                            }
+                        }
+                    }
                     if (empty($mainCode) && empty($mainName)) continue;
                     if (empty($mainCode)) $mainCode = $mainName;
                     if (empty($mainName)) $mainName = $mainCode;
 
-                    $category_type = $getVal($row, 'Category Type', 'Main Category Type', 'Type', 'category_type');
+                    if (empty($category_type) && !empty($scopedCategoryType) && strcasecmp($scopedCategoryType, 'ALL') !== 0) {
+                        $category_type = $scopedCategoryType;
+                    }
 
                     // 1. Process Main Category with intelligent matching
                     $cleanMainCode = $normClean($mainCode);
@@ -1538,8 +1569,23 @@ try {
                     }
 
                     // 2. Process Sub Category with intelligent matching
-                    $subCode = $getVal($row, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code');
-                    $subName = $getVal($row, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name');
+                    $subCode = $getVal($row, 'Sub Code', 'Sub Category Code', 'SubCode', 'sub_code', 'SubCategory', 'sub_category');
+                    $subName = $getVal($row, 'Sub Name', 'Sub Category Name', 'SubName', 'sub_name', 'SubCategory Name', 'sub_category_name');
+                    if (empty($subCode) && empty($subName)) {
+                        if ($mainId) {
+                            foreach ($subCache as $k => $sc) {
+                                if (intval($sc['main_id']) === $mainId) {
+                                    $subCode = $sc['code'];
+                                    $subName = $sc['name'];
+                                    break;
+                                }
+                            }
+                        }
+                        if (empty($subCode)) {
+                            $subCode = $mainCode . '01';
+                            $subName = 'General ' . $mainName;
+                        }
+                    }
                     if (empty($subCode) && empty($subName)) continue;
                     if (empty($subCode)) $subCode = $subName;
                     if (empty($subName)) $subName = $subCode;
@@ -1819,7 +1865,14 @@ try {
                     $importedItemIds = array_values(array_unique(array_filter($importedItemIds)));
                     $inClause = implode(',', array_map('intval', $importedItemIds));
 
-                    $stmtOld = $pdo->prepare("SELECT id, sub_id FROM inv_items WHERE (company_id = ? OR company_id = 0 OR company_id IS NULL) AND id NOT IN ($inClause)");
+                    // Category Scoped Protection:
+                    $scopeCond = "";
+                    if (!empty($scopedCategoryType) && strcasecmp($scopedCategoryType, 'ALL') !== 0) {
+                        $scopeEsc = $pdo->quote(strtolower($scopedCategoryType));
+                        $scopeCond = " AND (LOWER(category_type) = $scopeEsc OR sub_id IN (SELECT id FROM inv_sub_categories WHERE main_id IN (SELECT id FROM inv_main_categories WHERE LOWER(category_type) = $scopeEsc)))";
+                    }
+
+                    $stmtOld = $pdo->prepare("SELECT id, sub_id FROM inv_items WHERE (company_id = ? OR company_id = 0 OR company_id IS NULL) AND id NOT IN ($inClause) $scopeCond");
                     $stmtOld->execute([$company_id]);
                     $oldItems = $stmtOld->fetchAll(PDO::FETCH_ASSOC);
 
@@ -1875,14 +1928,21 @@ try {
                         }
                     }
 
-                    // Clean up ONLY old sub-categories and main categories that were NOT imported and have zero items
+                    // Clean up ONLY old sub-categories and main categories that were NOT imported, have zero items, AND match scope
                     try {
                         $keepSubClause = !empty($importedSubIds) ? "AND id NOT IN (" . implode(',', array_map('intval', array_keys($importedSubIds))) . ")" : "";
-                        $pdo->exec("DELETE FROM inv_sub_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL) $keepSubClause AND id NOT IN (SELECT DISTINCT sub_id FROM inv_items WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL))");
+                        $subScopeClause = (!empty($scopedCategoryType) && strcasecmp($scopedCategoryType, 'ALL') !== 0) ? " AND main_id IN (SELECT id FROM inv_main_categories WHERE LOWER(category_type) = " . $pdo->quote(strtolower($scopedCategoryType)) . ")" : "";
+                        $pdo->exec("DELETE FROM inv_sub_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL) $keepSubClause $subScopeClause AND id NOT IN (SELECT DISTINCT sub_id FROM inv_items WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL))");
 
                         $keepMainClause = !empty($importedMainIds) ? "AND id NOT IN (" . implode(',', array_map('intval', array_keys($importedMainIds))) . ")" : "";
-                        $pdo->exec("DELETE FROM inv_main_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL) $keepMainClause AND id NOT IN (SELECT DISTINCT main_id FROM inv_sub_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL))");
+                        $mainScopeClause = (!empty($scopedCategoryType) && strcasecmp($scopedCategoryType, 'ALL') !== 0) ? " AND LOWER(category_type) = " . $pdo->quote(strtolower($scopedCategoryType)) : "";
+                        $pdo->exec("DELETE FROM inv_main_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL) $keepMainClause $mainScopeClause AND id NOT IN (SELECT DISTINCT main_id FROM inv_sub_categories WHERE (company_id = $company_id OR company_id = 0 OR company_id IS NULL))");
                     } catch(Exception $e) {}
+
+                    // Re-ensure default category backbone is always intact
+                    if (function_exists('ensureDefaultInventoryCategories')) {
+                        ensureDefaultInventoryCategories($pdo, $company_id);
+                    }
                 }
 
                 $pdo->commit();

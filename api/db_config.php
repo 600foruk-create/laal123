@@ -1078,6 +1078,35 @@ function resolveBranchWarehouseId($pdo, $company_id, $branch_id = 0) {
 }
 
 /**
+ * Ensures standard default inventory categories exist for a company so Chart of Inventory is never blank.
+ */
+function ensureDefaultInventoryCategories($pdo, $company_id = 1) {
+    if (!$pdo) return;
+    $cid = intval($company_id) ?: 1;
+    try {
+        $chk = $pdo->prepare("SELECT COUNT(*) FROM inv_main_categories WHERE company_id = ? OR company_id = 0 OR company_id IS NULL");
+        $chk->execute([$cid]);
+        if (intval($chk->fetchColumn()) === 0) {
+            $defaults = [
+                ['code' => '01', 'name' => 'U-PVC PIPES', 'type' => 'Pipes', 'sub_code' => '0101', 'sub_name' => 'Commercial Pipes'],
+                ['code' => '02', 'name' => 'PVC FITTINGS', 'type' => 'Fitting', 'sub_code' => '0201', 'sub_name' => 'General Fittings'],
+                ['code' => '03', 'name' => 'RAW MATERIAL', 'type' => 'Raw Material', 'sub_code' => '0301', 'sub_name' => 'Polymer & Chemicals'],
+                ['code' => '04', 'name' => 'GENERAL ITEMS', 'type' => 'None', 'sub_code' => '0401', 'sub_name' => 'Store Consumables']
+            ];
+            $insM = $pdo->prepare("INSERT INTO inv_main_categories (company_id, code, name, category_type) VALUES (?, ?, ?, ?)");
+            $insS = $pdo->prepare("INSERT INTO inv_sub_categories (company_id, main_id, code, name) VALUES (?, ?, ?, ?)");
+            foreach ($defaults as $d) {
+                $insM->execute([$cid, $d['code'], $d['name'], $d['type']]);
+                $mId = $pdo->lastInsertId();
+                if ($mId) {
+                    $insS->execute([$cid, $mId, $d['sub_code'], $d['sub_name']]);
+                }
+            }
+        }
+    } catch (Exception $e) {}
+}
+
+/**
  * One-time idempotent migration separating sale_invoices.branch_id and
  * sale_returns.branch_id from inventory_location_id (warehouse ID) for POS.
  */
