@@ -862,6 +862,7 @@ window.DigitalInvoiceModule = (function () {
         const itemName = data.item_name || data.description || '';
         const hsCode = data.hs_code || '';
         const classification = data.item_classification || (hasData ? 'Goods' : '');
+        const cartons = (data.cartons !== undefined && data.cartons !== null && data.cartons !== 0 && data.cartons !== '0' && data.cartons !== '0.00') ? data.cartons : '';
         const pieces = (data.pieces !== undefined && data.pieces !== null && data.pieces !== 0 && data.pieces !== '0' && data.pieces !== '0.00') ? data.pieces : '';
         const qty = data.quantity !== undefined ? data.quantity : (hasData ? 1 : '');
         const uom = data.uom || (hasData ? 'Pcs' : '');
@@ -919,6 +920,9 @@ window.DigitalInvoiceModule = (function () {
                     <option value="Goods" ${classification === 'Goods' ? 'selected' : ''}>Goods</option>
                     <option value="Services" ${classification === 'Services' ? 'selected' : ''}>Services</option>
                 </select>
+            </td>
+            <td>
+                <input type="text" class="fbr-tbl-input num di-row-cartons" value="${cartons}" ${isLocked ? 'disabled' : ''}>
             </td>
             <td>
                 <input type="text" class="fbr-tbl-input num di-row-pieces" value="${pieces}" ${isLocked ? 'disabled' : ''}>
@@ -1367,7 +1371,10 @@ window.DigitalInvoiceModule = (function () {
         const rawR = tr.querySelector('.di-row-rate').value.trim();
 
         // If completely empty row, clear calculated display fields
-        if (!itemCode && !itemName && rawQ === '' && rawR === '') {
+        const rawC = tr.querySelector('.di-row-cartons')?.value.trim() || '';
+        if (!itemCode && !itemName && rawC === '' && rawQ === '' && rawR === '') {
+            const ctnInp = tr.querySelector('.di-row-cartons');
+            if (ctnInp) ctnInp.value = '';
             const pcsInp = tr.querySelector('.di-row-pieces');
             if (pcsInp) pcsInp.value = '';
             tr.querySelector('.di-row-val-excl').value = '';
@@ -1455,6 +1462,7 @@ window.DigitalInvoiceModule = (function () {
     // Recalculate Totals (Matching Sale Tax Invoice calculation logic with Withholding Tax option at bottom)
     function recalculateTotals() {
         const rows = document.querySelectorAll('#di_items_tbody .di-item-row');
+        let totalCartons = 0;
         let totalPieces = 0;
         let totalQty = 0;
         let totalExcl = 0;
@@ -1466,12 +1474,14 @@ window.DigitalInvoiceModule = (function () {
         rows.forEach(r => {
             const itemCode = r.querySelector('.di-row-item-code')?.value.trim();
             const itemName = r.querySelector('.di-row-item-search')?.value.trim();
+            const rawC = r.querySelector('.di-row-cartons')?.value.trim();
             const rawQ = r.querySelector('.di-row-qty')?.value.trim();
             const rawR = r.querySelector('.di-row-rate')?.value.trim();
             const rawP = r.querySelector('.di-row-pieces')?.value.trim();
 
-            if (!itemCode && !itemName && !rawQ && !rawR && !rawP) return;
+            if (!itemCode && !itemName && !rawC && !rawQ && !rawR && !rawP) return;
 
+            totalCartons += num(r.querySelector('.di-row-cartons')?.value);
             totalPieces += num(r.querySelector('.di-row-pieces')?.value);
             totalQty += num(r.querySelector('.di-row-qty').value);
             totalExcl += num(r.querySelector('.di-row-val-excl').value.replace(/,/g, ''));
@@ -1482,6 +1492,7 @@ window.DigitalInvoiceModule = (function () {
         });
 
         // Footer table totals
+        const ctnEl = document.getElementById('di_tot_ctn');
         const piecesEl = document.getElementById('di_tot_pieces');
         const qtyEl = document.getElementById('di_tot_qty');
         const exclEl = document.getElementById('di_tot_excl');
@@ -1490,6 +1501,7 @@ window.DigitalInvoiceModule = (function () {
         const extEl = document.getElementById('di_tot_ext');
         const inclEl = document.getElementById('di_tot_incl');
 
+        if (ctnEl) ctnEl.value = totalCartons > 0 ? (Number.isInteger(totalCartons) ? totalCartons : totalCartons.toFixed(2)) : '0';
         if (piecesEl) piecesEl.value = totalPieces > 0 ? (Number.isInteger(totalPieces) ? totalPieces : totalPieces.toFixed(2)) : '0';
         if (qtyEl) qtyEl.value = totalQty > 0 ? (totalQty % 1 === 0 ? totalQty : totalQty.toFixed(2)) : '0.00';
         if (exclEl) exclEl.value = fmt(totalExcl);
@@ -4767,7 +4779,7 @@ window.DigitalInvoiceModule = (function () {
     }
 
     function getRowEditableInputs(row) {
-        return Array.from(row.querySelectorAll('.di-row-item-code, .di-row-hs, .di-row-item-search, .di-row-classification, .di-row-pieces, .di-row-qty, .di-row-uom, .di-row-rate, .di-row-tax-rate, .di-row-st-amt, .di-row-fur-rate, .di-row-fur-disp, .di-row-ext-rate, .di-row-ext-disp'))
+        return Array.from(row.querySelectorAll('.di-row-item-code, .di-row-hs, .di-row-item-search, .di-row-classification, .di-row-cartons, .di-row-pieces, .di-row-qty, .di-row-uom, .di-row-rate, .di-row-tax-rate, .di-row-st-amt, .di-row-fur-rate, .di-row-fur-disp, .di-row-ext-rate, .di-row-ext-disp'))
             .filter(el => !el.disabled && !el.readOnly && el.offsetWidth > 0);
     }
 
@@ -4795,6 +4807,7 @@ window.DigitalInvoiceModule = (function () {
         if (colIdx === -1) return;
 
         const isItemCode = target.classList.contains('di-row-item-code') || target.classList.contains('di-row-item-search');
+        const isCartons = target.classList.contains('di-row-cartons');
         const isPieces = target.classList.contains('di-row-pieces');
         const isQty = target.classList.contains('di-row-qty');
         const isRate = target.classList.contains('di-row-rate');
@@ -4840,8 +4853,14 @@ window.DigitalInvoiceModule = (function () {
                 return;
             }
 
-            // A. If on Item Code or Description -> jump directly to Pieces
+            // A. If on Item Code or Description -> jump directly to CTN (Fitting) or Pieces
             if (isItemCode) {
+                const ctnInp = tr.querySelector('.di-row-cartons');
+                const isFittingRow = (tr.dataset.categoryType || '').toLowerCase() === 'fitting';
+                if (isFittingRow && ctnInp && !ctnInp.disabled) {
+                    focusAndSelect(ctnInp);
+                    return;
+                }
                 const pcsInp = tr.querySelector('.di-row-pieces');
                 if (pcsInp) {
                     focusAndSelect(pcsInp);
@@ -4849,8 +4868,8 @@ window.DigitalInvoiceModule = (function () {
                 }
             }
 
-            // B. If on Pieces or Quantity -> jump directly to Rate
-            if (isPieces || isQty) {
+            // B. If on Cartons, Pieces or Quantity -> jump directly to Rate
+            if (isCartons || isPieces || isQty) {
                 const rateInp = tr.querySelector('.di-row-rate');
                 if (rateInp) {
                     focusAndSelect(rateInp);
