@@ -2507,6 +2507,11 @@ window.SIModule = {
             if(el.type === 'checkbox' && el.id !== 'si_is_tax') el.checked = false;
             else if(el.type !== 'checkbox') el.value = '';
         });
+        ['si_add_disc', 'si_gross_tot', 'si_freight', 'si_cust_tax_amt', 'si_net_tot', 'si_paid', 'si_balance'].forEach(fid => {
+            const fel = document.getElementById(fid);
+            if (fel) fel.value = '0.00';
+        });
+        if (document.getElementById('si_cust_tax_pct')) document.getElementById('si_cust_tax_pct').value = '0';
         
         if (isTaxEl) isTaxEl.checked = wasTax; // Restore is_tax
         if (document.getElementById('si_cust_tax_lbl')) {
@@ -3317,7 +3322,9 @@ window.SIModule = {
         document.getElementById('si_emp_ref').value = inv.employee_ref || '';
         this.syncHeaderDropdownTexts();
         document.getElementById('si_remarks').value = inv.remarks || '';
-        document.getElementById('si_freight').value = inv.carriage_freight || '0.00';
+        const addDiscEl = document.getElementById('si_add_disc');
+        if (addDiscEl) addDiscEl.value = (parseFloat(inv.additional_discount) || 0).toFixed(2);
+        document.getElementById('si_freight').value = (parseFloat(inv.carriage_freight) || 0).toFixed(2);
         if (document.getElementById('si_net_tot')) document.getElementById('si_net_tot').value = '0.00';
         if (document.getElementById('si_balance')) document.getElementById('si_balance').value = '0.00';
         if (document.getElementById('si_gross_tot')) document.getElementById('si_gross_tot').value = '0.00';
@@ -3415,6 +3422,9 @@ window.SIModule = {
         } else {
             if (ogpNoEl) ogpNoEl.innerText = '';
             if (ogpTextEl) ogpTextEl.style.display = 'none';
+        }
+        if (window.applyVoucherDateLockUI) {
+            window.applyVoucherDateLockUI(document.getElementById('saleInvoiceContainer') || document);
         }
     },
 
@@ -5389,7 +5399,7 @@ window.SIModule = {
         
         data.forEach((inv, index) => {
             const tr = document.createElement('tr');
-            const isPostedMark = (inv.is_posted == 1) ? 'âœ“' : '';
+            const isPostedMark = (inv.is_posted == 1) ? '&#10003;' : '';
             let statusText = 'Draft';
             if (inv.is_cancelled == 1) statusText = 'Cancelled';
             else if (inv.is_posted == 1) statusText = 'Posted';
@@ -5458,7 +5468,7 @@ window.SIModule = {
             tr.dataset.selected = 'true';
             const ind = tr.querySelector('.row-indicator');
             if (ind) {
-                ind.innerHTML = 'â–¶';
+                ind.innerHTML = '&#9654;';
                 ind.style.color = 'white';
             }
             tr.scrollIntoView({ block: 'nearest' });

@@ -1,5 +1,5 @@
 <!-- Purchase Invoice Module -->
-<div id="purchaseInvoiceContainer" data-module="Purchase Invoice" style="width: 100%; height: 100%; min-width: 950px; min-height: 520px; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative; box-sizing: border-box;">
+<div id="purchaseInvoiceContainer" data-module="Purchase Invoice" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative; box-sizing: border-box;">
     
     <div id="pi_cancelled_stamp" class="cancelled-stamp" style="display: none;">CANCELLED</div>
     <!-- Top Toolbar -->
@@ -30,7 +30,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: hidden;">
+    <div style="flex: 1; min-height: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: auto;">
         
         <!-- Header Info Rows -->
         <div style="display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 50;">
@@ -222,7 +222,7 @@
                 <label class="po-label" style="min-width: 75px;">Amount in Words:</label>
                 <span id="pi_amt_words" style="font-size: 11px; font-weight: 700; color: #1e3a8a;">Rupees zero only.</span>
             </div>
-            <div id="piTotalsBox" style="width: 280px; background: #f8fafc; padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; display: grid; grid-template-columns: 100px 1fr; gap: 4px; align-content: start;">
+            <div id="piTotalsBox" style="width: 315px; flex-shrink: 0; background: #f8fafc; padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; display: grid; grid-template-columns: 135px 1fr; gap: 4px; align-content: start;">
                 <label class="po-label pi-nontax-col" style="text-align: right; font-weight: bold; font-size: 13px;">Additional Discount</label>
                 <input type="text" id="pi_add_disc" class="po-input num pi-nontax-col" style="text-align: right; font-size: 13px; font-weight: bold; height: 22px;" value="0.00" oninput="window.PIModule.calculateTotals()" onclick="this.select()" onfocus="this.select()">
                 

@@ -463,10 +463,10 @@ window.PrintAccountsLedgersModule = {
                 </thead>
                 <tbody>
                     <tr style="background:#fdfdfd;font-style:italic;">
-                        <td colspan="5" style="text-align:right;">Opening Balance</td>
-                        <td style="text-align:right;">${ledger.opening_balance > 0 ? formatAmt(ledger.opening_balance) : ''}</td>
-                        <td style="text-align:right;">${ledger.opening_balance < 0 ? formatAmt(Math.abs(ledger.opening_balance)) : ''}</td>
-                        <td style="text-align:right;">${formatAmtZero(ledger.opening_balance)} ${ledger.opening_balance < 0 ? 'CR' : (ledger.opening_balance > 0 ? 'DR' : '')}</td>
+                        <td colspan="5" style="text-align:right;">Balance Brought Forward (Opening Balance)</td>
+                        <td style="text-align:right;"></td>
+                        <td style="text-align:right;"></td>
+                        <td style="text-align:right;font-weight:bold;">${formatAmtZero(Math.abs(ledger.opening_balance || 0))} ${ledger.opening_balance < 0 ? 'CR' : (ledger.opening_balance > 0 ? 'DR' : '')}</td>
                     </tr>`;
             
             let bal = parseFloat(ledger.opening_balance || 0);

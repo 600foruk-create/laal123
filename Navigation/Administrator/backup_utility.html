@@ -53,35 +53,178 @@
             </div>
         </div>
     </div>
+
+    <!-- Section 3: Automated Daily Cloud Backups (Last 30 Days) -->
+    <div style="margin-top: 22px; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 18px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 10px; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="margin: 0; font-size: 15px; color: #1f4668; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-history" style="color: #10b981;"></i> Automated Daily Server Backups (Auto-Retained 30 Days)
+                </h3>
+                <p style="margin: 3px 0 0 0; font-size: 12px; color: #666;">
+                    Full MySQL database backups (.SQL &amp; .JSON) automatically created daily on user login or scheduled cron.
+                </p>
+            </div>
+            <button id="btnCreateBackupNow" onclick="window.runInstantServerBackup()"
+                style="background-color: #0b3b60; color: #fff; border: none; border-radius: 5px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;"
+                onmouseover="this.style.backgroundColor='#082a45'" onmouseout="this.style.backgroundColor='#0b3b60'">
+                <i class="fas fa-plus-circle"></i> Create Backup Now
+            </button>
+        </div>
+
+        <!-- Backups Table -->
+        <div style="max-height: 250px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; white-space: nowrap;">
+                <thead>
+                    <tr style="background: #f1f5f9; color: #334155; border-bottom: 1.5px solid #cbd5e1; position: sticky; top: 0; z-index: 2;">
+                        <th style="padding: 7px 10px; font-weight: 600;">Backup Date &amp; Time</th>
+                        <th style="padding: 7px 10px; font-weight: 600;">File Reference</th>
+                        <th style="padding: 7px 10px; font-weight: 600;">Size</th>
+                        <th style="padding: 7px 10px; font-weight: 600;">Security</th>
+                        <th style="padding: 7px 10px; font-weight: 600; text-align: center;">Download &amp; Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="serverBackupsTableBody">
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 18px; color: #888;">
+                            <i class="fas fa-spinner fa-spin"></i> Loading server backups...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <script>
-    setTimeout(() => {
-        const modalContainer = document.getElementById('modalContainer');
-        if (modalContainer) {
-            modalContainer.style.width = '900px';
-            modalContainer.style.maxWidth = '95vw';
-            modalContainer.style.padding = '0';
-            modalContainer.style.borderRadius = '12px';
-            modalContainer.style.overflow = 'hidden';
-            modalContainer.style.backgroundColor = '#f8f9fa';
+    window.loadServerBackupsList = async function() {
+        const tbody = document.getElementById('serverBackupsTableBody');
+        if (!tbody) return;
+        try {
+            const res = await fetch('api/backup.php?action=list_backups&_t=' + Date.now());
+            const data = await res.json();
+            if (data && data.status === 'success' && data.backups && data.backups.length > 0) {
+                let html = '';
+                data.backups.forEach(b => {
+                    const isToday = b.is_today;
+                    const todayBadge = isToday ? '<span style="background: #10b981; color: #fff; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: bold; margin-left: 6px;">TODAY</span>' : '';
+                    html += `
+                        <tr style="border-bottom: 1px solid #f1f5f9; height: 34px; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                            <td style="padding: 5px 10px; font-weight: 600; color: #1e293b; vertical-align: middle; white-space: nowrap;">
+                                <i class="far fa-calendar-check" style="color: #0b3b60; margin-right: 5px;"></i>
+                                <span>${b.formatted_date}</span> ${todayBadge}
+                            </td>
+                            <td style="padding: 5px 10px; color: #475569; font-family: monospace; font-size: 11px; vertical-align: middle; white-space: nowrap;">
+                                ${b.base_name}
+                            </td>
+                            <td style="padding: 5px 10px; color: #334155; font-weight: 500; vertical-align: middle; white-space: nowrap;">
+                                ${b.formatted_size}
+                            </td>
+                            <td style="padding: 5px 10px; vertical-align: middle; white-space: nowrap;">
+                                <span style="background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 600;">
+                                    <i class="fas fa-shield-alt"></i> Protected
+                                </span>
+                            </td>
+                            <td style="padding: 5px 10px; text-align: center; vertical-align: middle; white-space: nowrap;">
+                                <div style="display: inline-flex; align-items: center; gap: 5px;">
+                                    <!-- Download SQL -->
+                                    <a href="api/backup.php?action=download_file&file=${encodeURIComponent(b.sql_file)}" 
+                                       style="background: #10b981; color: #fff; padding: 3px 8px; border-radius: 4px; text-decoration: none; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; transition: background 0.15s;"
+                                       onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'"
+                                       title="Download MySQL Dump (.SQL)">
+                                        <i class="fas fa-database"></i> SQL
+                                    </a>
+                                    <!-- Download JSON -->
+                                    <a href="api/backup.php?action=download_file&file=${encodeURIComponent(b.json_file)}" 
+                                       style="background: #0284c7; color: #fff; padding: 3px 8px; border-radius: 4px; text-decoration: none; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; transition: background 0.15s;"
+                                       onmouseover="this.style.background='#0369a1'" onmouseout="this.style.background='#0284c7'"
+                                       title="Download Application JSON (.JSON)">
+                                        <i class="fas fa-file-code"></i> JSON
+                                    </a>
+                                    <!-- Delete Backup -->
+                                    <button onclick="window.deleteServerBackup('${b.base_name}')" 
+                                       style="background: #fee2e2; color: #ef4444; border: 1px solid #fecaca; padding: 3px 7px; border-radius: 4px; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; transition: background 0.15s;"
+                                       onmouseover="this.style.background='#fca5a5'" onmouseout="this.style.background='#fee2e2'"
+                                       title="Delete this backup from server">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            } else {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 22px; color: #64748b;">
+                            <i class="fas fa-info-circle" style="margin-right: 5px;"></i> No automated backups found yet. Click <b>"Create Backup Now"</b> above to generate today's backup.
+                        </td>
+                    </tr>
+                `;
+            }
+        } catch (e) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#ef4444;">Failed to load server backups: ${e.message}</td></tr>`;
+        }
+    };
 
-            const orgClose = window.closeModal;
-            if (typeof orgClose === 'function') {
-                window.closeModal = function(windowId) {
-                    const closingBackup = !document.getElementById('backupPopupWrapper') || !windowId || windowId === modalContainer.id;
-                    if (closingBackup) {
-                        modalContainer.style.width = '';
-                        modalContainer.style.maxWidth = '';
-                        modalContainer.style.padding = '';
-                        modalContainer.style.borderRadius = '';
-                        modalContainer.style.overflow = '';
-                        modalContainer.style.backgroundColor = '';
-                        window.closeModal = orgClose;
-                    }
-                    return orgClose(windowId);
-                };
+    window.deleteServerBackup = async function(baseName) {
+        if (!confirm(`Are you sure you want to permanently delete backup:\n"${baseName}"?\nThis will remove both .SQL and .JSON files.`)) {
+            return;
+        }
+        try {
+            const res = await fetch(`api/backup.php?action=delete_backup&file=${encodeURIComponent(baseName)}&_t=${Date.now()}`);
+            const data = await res.json();
+            if (data && data.status === 'success') {
+                window.loadServerBackupsList();
+            } else {
+                alert("Delete failed: " + (data.message || 'Unknown server error'));
+            }
+        } catch (err) {
+            alert("Delete error: " + err.message);
+        }
+    };
+
+    window.runInstantServerBackup = async function() {
+        const btn = document.getElementById('btnCreateBackupNow');
+        const originalText = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+        }
+        try {
+            const res = await fetch('api/backup.php?action=create_now&_t=' + Date.now());
+            const data = await res.json();
+            if (data && data.status === 'success') {
+                alert(`Database Backup successfully generated!\nFile: ${data.file}\nSize: ${data.formatted_size}`);
+                window.loadServerBackupsList();
+            } else {
+                alert("Backup failed: " + (data.message || 'Unknown server error'));
+            }
+        } catch (err) {
+            alert("Backup error: " + err.message);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
             }
         }
-    }, 10);
+    };
+
+    // Auto-resize modal container to 960px width
+    const applyWideModalSize = () => {
+        const wrapper = document.getElementById('backupPopupWrapper');
+        const modalContainer = wrapper ? wrapper.closest('.modal-container') : null;
+        if (modalContainer) {
+            modalContainer.style.width = '960px';
+            modalContainer.style.maxWidth = '96vw';
+        }
+    };
+    applyWideModalSize();
+    setTimeout(applyWideModalSize, 50);
+    setTimeout(applyWideModalSize, 300);
+
+    setTimeout(() => {
+        window.loadServerBackupsList();
+    }, 100);
 </script>

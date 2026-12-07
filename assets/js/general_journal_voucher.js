@@ -561,6 +561,9 @@ window.GJVModule = {
         data.items.forEach(item => this.addRow(item));
         while (tbody.children.length < 40) { this.addRow(); }
         this.calculateTotals();
+        if (window.applyVoucherDateLockUI) {
+            window.applyVoucherDateLockUI(document.getElementById('generalJournalContainer') || document);
+        }
     },
 
     showToast: function(msg) {

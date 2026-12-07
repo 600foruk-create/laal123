@@ -1513,6 +1513,9 @@ window.SRModule = {
             if (ogpNoEl) ogpNoEl.innerText = '';
             if (ogpTextEl) ogpTextEl.style.display = 'none';
         }
+        if (window.applyVoucherDateLockUI) {
+            window.applyVoucherDateLockUI(document.getElementById('saleReturnContainer') || document);
+        }
     },
 
     deleteInvoice: async function() {

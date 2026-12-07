@@ -1,8 +1,11 @@
 <?php
 header('Content-Type: application/json');
 
-define('NO_SESSION', true);
 require_once 'db_config.php';
+checkAuth(true);
+if (!isMainAdministratorSession()) {
+    sendResponse(['status' => 'error', 'message' => 'Forbidden: Only Main Administrator can clear transactions.'], 403);
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['status' => 'error', 'message' => 'Invalid request method.']);
@@ -27,7 +30,8 @@ if ($password === '') {
 
 try {
     $transactionStarted = false;
-    file_put_contents('debug.log', date('Y-m-d H:i:s') . " - Started clear_transactions.php (option=$clear_option) for company $company_id\n", FILE_APPEND);
+    $clearLogFile = __DIR__ . '/../storage/clear_tx_debug.log';
+    @file_put_contents($clearLogFile, date('Y-m-d H:i:s') . " - Started clear_transactions.php (option=$clear_option) for company $company_id\n", FILE_APPEND);
 
     // Verify Main Administrator identity + hashed Login Password + 4-Digit Master Security PIN
     if ($user_id <= 0) {
@@ -323,10 +327,10 @@ try {
         'coa_deleted' => $deletedCoaStats
     ]);
 
-    file_put_contents('debug.log', date('Y-m-d H:i:s') . " - Committed clear_transactions (option=$clear_option, tables=" . count($tables_to_clear) . ")\n", FILE_APPEND);
+    @file_put_contents($clearLogFile, date('Y-m-d H:i:s') . " - Committed clear_transactions (option=$clear_option, tables=" . count($tables_to_clear) . ")\n", FILE_APPEND);
     echo json_encode(['status' => 'success', 'message' => $optionLabels[$clear_option]]);
 } catch (Throwable $e) {
-    file_put_contents('debug.log', date('Y-m-d H:i:s') . " - Error: " . $e->getMessage() . "\n", FILE_APPEND);
+    @file_put_contents($clearLogFile ?? (__DIR__ . '/../storage/clear_tx_debug.log'), date('Y-m-d H:i:s') . " - Error: " . $e->getMessage() . "\n", FILE_APPEND);
     if (isset($transactionStarted) && $transactionStarted) {
         try { $pdo->rollBack(); } catch (Throwable $ex) {}
     }

@@ -72,7 +72,11 @@ switch ($action) {
             'fbr_allow_integration_settings' => '1',
             'custom_label_main_region' => 'Main Region',
             'custom_label_sub_region' => 'Sub Region',
-            'custom_label_list_region' => 'List'
+            'custom_label_list_region' => 'List',
+            'lock_transactions_before_date' => '',
+            'allow_admin_bypass_lock' => '0',
+            'form_modern_frame_all' => '1',
+            'form_window_sizes' => '{}'
         ];
 
         $merged = array_merge($defaults, $fetched);
@@ -101,7 +105,9 @@ switch ($action) {
             'login_user_dropdown',
             'login_show_username',
             'login_show_company',
-            'login_show_financial_year'
+            'login_show_financial_year',
+            'form_modern_frame_all',
+            'form_window_sizes'
         ];
 
         $syncToGlobalKeys = [

@@ -393,7 +393,7 @@ window.AccountLedgerModule = {
 
         // Map source_type to module URL and name for double-click navigation
         const sourceTypeMap = {
-            'OB': { url: 'Navigation/Maintain/accounts_opening_balances.html', module: 'Opening Balances', title: 'Opening Balances' },
+            'OB': { url: 'Navigation/Maintain/accounts_opening_balances.html', module: 'Accounts Opening Balances', title: 'Accounts Opening Balances' },
             'SI': { url: 'Navigation/Sales/sale_invoice.html',      module: 'Sale Invoice',      title: 'Sale Invoice' },
             'POS': { url: 'Navigation/POS/pos_sale_register.html',  module: 'POS Sales Register', title: 'POS Sale' },
             'SR': { url: 'Navigation/Sales/sale_return.html',       module: 'Sale Return',       title: 'Sale Return' },
@@ -410,8 +410,11 @@ window.AccountLedgerModule = {
             const debit = parseFloat(tx.debit) || 0;
             const credit = parseFloat(tx.credit) || 0;
             if (debit === 0 && credit === 0) return;
-            totalDebit += debit;
-            totalCredit += credit;
+            const isOB = !!(tx.is_ob || tx.source_type === 'OB');
+            if (!isOB) {
+                totalDebit += debit;
+                totalCredit += credit;
+            }
             runningBalance += (debit - credit);
             let rbFixed = parseFloat(runningBalance.toFixed(2));
             const status = rbFixed > 0 ? 'Debit' : (rbFixed < 0 ? 'Credit' : 'Nil');
@@ -419,9 +422,7 @@ window.AccountLedgerModule = {
                 ? new Date(tx.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
                 : '';
 
-            const isOB = tx.is_ob;
-
-            const rowBg = idx % 2 === 0 ? '#fff' : '#fafafa';
+            const rowBg = isOB ? '#f1f5f9' : (idx % 2 === 0 ? '#fff' : '#fafafa');
 
             const tr = document.createElement('tr');
             tr.style.backgroundColor = rowBg;
@@ -439,9 +440,9 @@ window.AccountLedgerModule = {
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px;">${formattedDate}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px;">${tx.tran_no || ''}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px;">${tx.reference || ''}</td>
-                <td style="border: 1px solid #e8e8e8; padding: 1px 4px;">${tx.description || ''}</td>
-                <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right;">${debit !== 0 ? (debit < 0 ? '-' + this.fmt(Math.abs(debit)) : this.fmt(debit)) : ''}</td>
-                <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right;">${credit !== 0 ? (credit < 0 ? '-' + this.fmt(Math.abs(credit)) : this.fmt(credit)) : ''}</td>
+                <td style="border: 1px solid #e8e8e8; padding: 1px 4px; ${isOB ? 'font-weight: 600;' : ''}">${tx.description || ''}</td>
+                <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right;">${(!isOB && debit !== 0) ? (debit < 0 ? '-' + this.fmt(Math.abs(debit)) : this.fmt(debit)) : ''}</td>
+                <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right;">${(!isOB && credit !== 0) ? (credit < 0 ? '-' + this.fmt(Math.abs(credit)) : this.fmt(credit)) : ''}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right; font-weight:bold;">${this.fmt(Math.abs(runningBalance))}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: center; color:${status==='Debit'?'#c0392b':(status==='Credit'?'#27ae60':'#777')}; font-weight:bold;">${status}</td>
             `;
@@ -521,7 +522,7 @@ window.AccountLedgerModule = {
                         else if (sType === 'CR' && window.CRModule && window.CRModule.init) await window.CRModule.init();
                         else if (sType === 'BR' && window.BRModule && window.BRModule.init) await window.BRModule.init();
                         else if (sType === 'JV' && window.GJVModule && window.GJVModule.init) await window.GJVModule.init();
-                        // OB form handles its own init implicitly when loaded
+                        else if (sType === 'OB' && typeof window.initOpeningBalancesView === 'function') await window.initOpeningBalancesView(tx.source_id || null);
                     } catch (e) { console.error("Drilldown init error:", e); }
 
                     if (sType === 'OB') return; // Just open the form, no source_id to load
@@ -589,10 +590,11 @@ window.AccountLedgerModule = {
                 };
 
                 if (window.openModularPopup) {
+                    const popupTitle = tx.reference ? (info.title + ' - ' + tx.reference) : info.title;
                     window.openModularPopup(
                         info.url,
                         'fa-file-alt',
-                        info.title + ' - ' + (tx.reference || ''),
+                        popupTitle,
                         initCb,
                         info.module,
                         true,
@@ -659,20 +661,23 @@ window.AccountLedgerModule = {
             const debit = parseFloat(tx.debit) || 0;
             const credit = parseFloat(tx.credit) || 0;
             if (debit === 0 && credit === 0) return;
-            totalDebit += debit;
-            totalCredit += credit;
+            const isOB = !!(tx.is_ob || tx.source_type === 'OB');
+            if (!isOB) {
+                totalDebit += debit;
+                totalCredit += credit;
+            }
             runningBalance += (debit - credit);
             let rbFixed = parseFloat(runningBalance.toFixed(2));
             const status = rbFixed > 0 ? 'Debit' : (rbFixed < 0 ? 'Credit' : 'Nil');
             const formattedDate = tx.date ? new Date(tx.date).toLocaleDateString('en-GB') : '';
 
             
-            rows += `<tr>
+            rows += `<tr style="${isOB ? 'background:#f8fafc;font-weight:bold;' : ''}">
                 <td>${formattedDate}</td>
-                <td>${tx.reference || ''}</td>
+                <td>${tx.reference || (isOB ? 'OB' : '')}</td>
                 <td>${tx.description || ''}</td>
-                <td style="text-align:right">${debit > 0 ? this.fmt(debit) : ''}</td>
-                <td style="text-align:right">${credit > 0 ? this.fmt(credit) : ''}</td>
+                <td style="text-align:right">${(!isOB && debit > 0) ? this.fmt(debit) : ''}</td>
+                <td style="text-align:right">${(!isOB && credit > 0) ? this.fmt(credit) : ''}</td>
                 <td style="text-align:right;font-weight:bold">${this.fmt(Math.abs(runningBalance))}</td>
                 <td style="text-align:center">${status}</td>
             </tr>`;
@@ -886,8 +891,11 @@ window.AccountLedgerModule = {
         this.currentLedgerData.forEach(tx => {
             const debit = parseFloat(tx.debit) || 0;
             const credit = parseFloat(tx.credit) || 0;
-            totalDebit += debit;
-            totalCredit += credit;
+            const isOB = !!(tx.is_ob || tx.source_type === 'OB');
+            if (!isOB) {
+                totalDebit += debit;
+                totalCredit += credit;
+            }
             runningBalance += (debit - credit);
         });
 
@@ -941,6 +949,7 @@ window.AccountLedgerModule = {
             const debit = parseFloat(tx.debit) || 0;
             const credit = parseFloat(tx.credit) || 0;
             if (debit === 0 && credit === 0) return;
+            const isOB = !!(tx.is_ob || tx.source_type === 'OB');
             runningBalance += (debit - credit);
             let rbFixed = parseFloat(runningBalance.toFixed(2));
             const status = rbFixed > 0 ? 'Debit' : (rbFixed < 0 ? 'Credit' : 'Nil');
@@ -948,7 +957,7 @@ window.AccountLedgerModule = {
             const desc = (tx.description || '').replace(/,/g, ' ');
 
             
-            csv += `${date},${tx.reference || ''},${desc},${debit || ''},${credit || ''},${Math.abs(runningBalance).toFixed(2)},${status}\n`;
+            csv += `${date},${tx.reference || (isOB ? 'OB' : '')},${desc},${(!isOB && debit) ? debit : ''},${(!isOB && credit) ? credit : ''},${Math.abs(runningBalance).toFixed(2)},${status}\n`;
         });
 
         const link = document.createElement('a');

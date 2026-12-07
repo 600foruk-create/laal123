@@ -2124,6 +2124,22 @@
                 body: JSON.stringify({ key: 'inventory_closing_policy', value: closingPolicy })
             });
 
+            // Save Financial Period Date Locking
+            const lockDate = document.getElementById('setting_lock_transactions_before_date')?.value || '';
+            const allowBypass = document.getElementById('setting_allow_admin_bypass_lock')?.checked ? '1' : '0';
+            localStorage.setItem('lock_transactions_before_date', lockDate);
+            localStorage.setItem('allow_admin_bypass_lock', allowBypass);
+            await fetch('api/settings.php?action=save_setting&company_id=' + companyId, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'lock_transactions_before_date', value: lockDate })
+            });
+            await fetch('api/settings.php?action=save_setting&company_id=' + companyId, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'allow_admin_bypass_lock', value: allowBypass })
+            });
+
             // Save Security & Modules
             await fetch('api/settings.php?action=save_global_setting', {
                 method: 'POST',
@@ -2616,6 +2632,31 @@
             localStorage.setItem('softifyx_inventory_closing_policy', closePolicyVal);
             const rClosePolicy = document.querySelector(`input[name="sys_inv_closing_policy"][value="${closePolicyVal}"]`);
             if (rClosePolicy) rClosePolicy.checked = true;
+
+            // Load Financial Period Date Locking
+            const resLockDate = await fetch('api/settings.php?action=get_setting&key=lock_transactions_before_date&company_id=' + companyId + '&_t=' + Date.now()).catch(() => null);
+            let lockDateVal = localStorage.getItem('lock_transactions_before_date') || '';
+            if (resLockDate && resLockDate.ok) {
+                const dataLock = await resLockDate.json().catch(() => null);
+                if (dataLock && dataLock.value !== undefined && dataLock.value !== null) {
+                    lockDateVal = dataLock.value;
+                }
+            }
+            localStorage.setItem('lock_transactions_before_date', lockDateVal);
+            const inpLockDate = document.getElementById('setting_lock_transactions_before_date');
+            if (inpLockDate) inpLockDate.value = lockDateVal;
+
+            const resBypass = await fetch('api/settings.php?action=get_setting&key=allow_admin_bypass_lock&company_id=' + companyId + '&_t=' + Date.now()).catch(() => null);
+            let bypassVal = localStorage.getItem('allow_admin_bypass_lock') || '0';
+            if (resBypass && resBypass.ok) {
+                const dataBypass = await resBypass.json().catch(() => null);
+                if (dataBypass && dataBypass.value !== undefined && dataBypass.value !== null) {
+                    bypassVal = dataBypass.value;
+                }
+            }
+            localStorage.setItem('allow_admin_bypass_lock', bypassVal);
+            const chkBypass = document.getElementById('setting_allow_admin_bypass_lock');
+            if (chkBypass) chkBypass.checked = (bypassVal === '1');
 
             // Load Sale Invoice Category Headers display setting
             const resCatH = await fetch('api/settings.php?action=get_setting&key=sale_invoice_show_category_headers&company_id=' + companyId + '&_t=' + Date.now()).catch(() => null);

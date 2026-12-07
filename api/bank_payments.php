@@ -236,6 +236,20 @@ if ($action === 'save') {
     $auto_post = $stmtSet->fetchColumn();
     $is_posted = ($auto_post === false || $auto_post === '1') ? 1 : 0;
 
+    // Auditing Protection: Validate Financial Period Date Lock
+    $lockCheck = validateTransactionDateLock($pdo, $data['payment_date'] ?? null, $company_id, $id ? 'update' : 'create');
+    if ($lockCheck['is_locked']) {
+        echo json_encode(['status' => 'error', 'message' => $lockCheck['message']]);
+        exit;
+    }
+    if ($id && !empty($before_data['header']['payment_date'])) {
+        $oldLockCheck = validateTransactionDateLock($pdo, $before_data['header']['payment_date'], $company_id, 'update');
+        if ($oldLockCheck['is_locked']) {
+            echo json_encode(['status' => 'error', 'message' => 'Cannot modify a voucher that belongs to an audited and locked period: ' . $oldLockCheck['message']]);
+            exit;
+        }
+    }
+
     try {
         $pdo->beginTransaction();
 
@@ -382,6 +396,15 @@ if ($action === 'toggle_post') {
     if ($id) {
         $before_data = fetchRecordData('bank_payments', 'bank_payment_items', 'payment_id', $id);
         $record_title = "Bank Payment #" . ($before_data['header']['serial_no'] ?? '');
+        $txnDate = $before_data['header']['payment_date'] ?? null;
+
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'toggle_post');
+        if ($lockCheck['is_locked']) {
+            echo json_encode(['status' => 'error', 'message' => $lockCheck['message']]);
+            exit;
+        }
+
         $stmt = $pdo->prepare("UPDATE bank_payments SET is_posted = ? WHERE id = ? AND company_id = ?");
         $stmt->execute([$is_posted, $id, $company_id]);
         $after_data = fetchRecordData('bank_payments', 'bank_payment_items', 'payment_id', $id);
@@ -399,6 +422,14 @@ if ($action === 'delete') {
         // Capture state before deletion
         $before_data = fetchRecordData('bank_payments', 'bank_payment_items', 'payment_id', $id);
         $record_title = "Bank Payment #" . ($before_data['header']['serial_no'] ?? '');
+        $txnDate = $before_data['header']['payment_date'] ?? null;
+
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'delete');
+        if ($lockCheck['is_locked']) {
+            echo json_encode(['status' => 'error', 'message' => $lockCheck['message']]);
+            exit;
+        }
 
         $stmt = $pdo->prepare("DELETE FROM bank_payments WHERE id = ? AND company_id = ?");
         $stmt->execute([$id, $company_id]);

@@ -777,33 +777,20 @@ try {
             break;
 
         case 'delete_item':
-            $id = $_GET['id'] ?? 0;
+            $id = intval($_GET['id'] ?? 0);
 
-            // Prevent deletion if used in transactions
-            $is_used = false;
-            $tables_item_coa = ['purchase_invoice_items', 'sale_invoice_items', 'purchase_order_items', 'sale_order_items', 'quotation_items', 'delivery_challan_items', 'purchase_return_items', 'sale_return_items'];
-            $tables_item_id = ['material_issue_note_items', 'production_note_items', 'inventory_transfer_items', 'inward_gate_pass_items', 'outward_gate_pass_items'];
-
-            foreach ($tables_item_coa as $tbl) {
-                try {
-                    $stmt = $pdo->prepare("SELECT 1 FROM $tbl WHERE item_coa_id = ? LIMIT 1");
-                    $stmt->execute([$id]);
-                    if ($stmt->fetchColumn()) { $is_used = true; break; }
-                } catch(Exception $e) {}
-            }
-            if (!$is_used) {
-                foreach ($tables_item_id as $tbl) {
-                    try {
-                        $stmt = $pdo->prepare("SELECT 1 FROM $tbl WHERE item_id = ? LIMIT 1");
-                        $stmt->execute([$id]);
-                        if ($stmt->fetchColumn()) { $is_used = true; break; }
-                    } catch(Exception $e) {}
-                }
-            }
-
-            if ($is_used) {
-                http_response_code(403);
-                echo json_encode(['status' => 'error', 'message' => 'This item cannot be deleted because it is already used in invoices or other documents.']);
+            // Prevent deletion if used in transactions using central integrity checker
+            $deps = checkMasterRecordDependencies($pdo, 'item', $id, $company_id);
+            if ($deps['has_dependencies']) {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'has_dependencies',
+                    'can_inactivate' => true,
+                    'total_transactions' => $deps['total'],
+                    'details' => $deps['details'],
+                    'details_str' => $deps['summary'],
+                    'message' => "This item cannot be deleted because {$deps['total']} document record(s) exist in the system: ({$deps['summary']})."
+                ]);
                 exit;
             }
 
@@ -813,6 +800,14 @@ try {
             $stmt->execute([$id, $company_id]);
             logActivity('Inventory Items', 'DELETE', $id, $record_title, $before_data, null);
             echo json_encode(['status' => 'success']);
+            break;
+
+        case 'set_inactive':
+            $id = intval($_GET['id'] ?? $_POST['id'] ?? 0);
+            $inactive = isset($_GET['inactive']) ? intval($_GET['inactive']) : 1;
+            $pdo->prepare("UPDATE inv_items SET is_inactive = ? WHERE id = ? AND company_id = ?")->execute([$inactive, $id, $company_id]);
+            logActivity('Inventory Items', $inactive ? 'INACTIVATE' : 'ACTIVATE', $id, "Status set to " . ($inactive ? 'INACTIVE' : 'ACTIVE'));
+            echo json_encode(['status' => 'success', 'is_inactive' => $inactive, 'message' => $inactive ? 'Item marked as INACTIVE successfully.' : 'Item activated successfully.']);
             break;
 
         case 'get_brands':

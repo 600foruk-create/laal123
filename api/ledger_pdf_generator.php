@@ -149,9 +149,6 @@ function generateLedgerPdf($pdo, $company_id, $coa_id, $type = 'customer', $from
         if (!$isOb) {
             $totalDebit += $db;
             $totalCredit += $cr;
-        } else {
-            if ($db > 0) $totalDebit += $db;
-            if ($cr > 0) $totalCredit += $cr;
         }
 
         $pdf->SetFillColor($fill ? 248 : 255, $fill ? 250 : 255, $fill ? 252 : 255);
@@ -177,7 +174,7 @@ function generateLedgerPdf($pdo, $company_id, $coa_id, $type = 'customer', $from
         $pdf->Cell(60, 6, $desc, 1, 0, 'L', true);
         
         // Debit
-        if ($db > 0) {
+        if (!$isOb && $db > 0) {
             $pdf->SetTextColor(22, 163, 74);
             $pdf->Cell(23, 6, number_format($db, 2), 1, 0, 'R', true);
         } else {
@@ -186,7 +183,7 @@ function generateLedgerPdf($pdo, $company_id, $coa_id, $type = 'customer', $from
         }
 
         // Credit
-        if ($cr > 0) {
+        if (!$isOb && $cr > 0) {
             $pdf->SetTextColor(220, 38, 38);
             $pdf->Cell(23, 6, number_format($cr, 2), 1, 0, 'R', true);
         } else {

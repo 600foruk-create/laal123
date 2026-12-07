@@ -261,9 +261,13 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
 
     // Fetch all active items
     $stmtItems = $pdo->prepare("
-        SELECT i.id, i.code, i.name, i.unit, COALESCE(i.purchase_price, 0) as purchase_price,
-               COALESCE(i.selling_price, 0) as selling_price, COALESCE(i.unit_weight, 0) as unit_weight,
-               COALESCE(i.qty_per_piece, 0) as qty_per_piece, COALESCE(i.carton, 0) as carton,
+        SELECT i.id, i.code, i.name, i.unit, 
+               COALESCE(i.purchase_price, 0) as purchase_price,
+               COALESCE(i.selling_price, 0) as selling_price, 
+               COALESCE(i.valuation_cost, 0) as valuation_cost,
+               COALESCE(i.unit_weight, 0) as unit_weight,
+               COALESCE(i.qty_per_piece, 0) as qty_per_piece, 
+               COALESCE(i.carton, 0) as carton,
                m.name as main_category, m.category_type, s.name as sub_category
         FROM inv_items i
         LEFT JOIN inv_sub_categories s ON i.sub_id = s.id
@@ -274,7 +278,22 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
     $stmtItems->execute([$company_id]);
     $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
 
-    $avgRawRatePerKg = (!empty($piRateMap)) ? round(array_sum($piRateMap) / count($piRateMap), 2) : 240.0;
+    // Calculate realistic Factory Average Raw Material Compound Cost per KG
+    $rawRates = [];
+    foreach ($items as $itCheck) {
+        $checkId = $itCheck['id'];
+        $mCatC = strtolower($itCheck['main_category'] ?? '');
+        $cTypeC = strtolower($itCheck['category_type'] ?? '');
+        $iNameC = strtolower($itCheck['name'] ?? '');
+        $isRaw = (strpos($mCatC, 'raw') !== false || strpos($cTypeC, 'raw') !== false || strpos($iNameC, 'resin') !== false || strpos($iNameC, 'calcium') !== false || strpos($iNameC, 'stabilizer') !== false);
+        if ($isRaw && isset($piRateMap[$checkId]) && $piRateMap[$checkId] > 0 && $piRateMap[$checkId] < 2000) {
+            $rawRates[] = $piRateMap[$checkId];
+        }
+    }
+    $avgRawRatePerKg = (!empty($rawRates)) ? round(array_sum($rawRates) / count($rawRates), 2) : 240.0;
+    if ($avgRawRatePerKg < 150 || $avgRawRatePerKg > 400) {
+        $avgRawRatePerKg = 250.0; // Standard PVC manufacturing compound benchmark per kg
+    }
 
     $results = [];
     foreach ($items as $it) {
@@ -305,46 +324,154 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             $grp = 'Fittings';
         }
 
-        // Rate detection:
-        $rate = 0.0;
-        if ($grp === 'Raw Material') {
-            $rate = $piRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price']));
-            if ($rate <= 0) $rate = floatval($it['selling_price']);
-            if ($rate <= 0) $rate = $avgRawRatePerKg;
-        } else {
-            // Finished Goods (Pipes, Fittings, Others)
-            $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'])));
-            if ($rate <= 0 && !empty($it['valuation_cost'])) $rate = floatval($it['valuation_cost']);
-            if ($rate <= 0 && !empty($it['selling_price'])) $rate = floatval($it['selling_price']);
-            if ($rate <= 0 && $avgRawRatePerKg > 0) {
-                // Weight-based compound cost
-                $wt = floatval($it['unit_weight'] ?? 0);
-                if ($wt <= 0) $wt = floatval($it['qty_per_piece'] ?? 0);
-                if ($wt <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*kg/i', $it['name'], $mMatch)) {
-                    $wt = floatval($mMatch[1]);
-                }
-                if ($wt <= 0) {
-                    $nu = strtoupper($it['name']);
-                    if (strpos($nu, '4"') !== false) $wt = 0.400;
-                    elseif (strpos($nu, '3"') !== false) $wt = 0.300;
-                    elseif (strpos($nu, '2"') !== false) $wt = 0.200;
-                    elseif (strpos($nu, '1.5"') !== false) $wt = 0.150;
-                    elseif (strpos($nu, '1.25"') !== false) $wt = 0.125;
-                    elseif (strpos($nu, '1"') !== false) $wt = 0.100;
-                }
-                if ($wt > 0) {
-                    $rate = round($wt * $avgRawRatePerKg, 2);
-                } else {
-                    $rate = $avgRawRatePerKg;
-                }
-            }
-        }
-
-        // Multi-Unit Conversion (CTN, PCS, KGS)
+        // Multi-Unit Conversion specs
         $pcsPerCtn = floatval($it['carton'] ?? 0);
         if ($pcsPerCtn <= 0) $pcsPerCtn = floatval($it['qty_per_piece'] ?? 0);
         $wtPerPc = floatval($it['unit_weight'] ?? 0);
         if ($wtPerPc <= 0) $wtPerPc = floatval($it['qty_per_piece'] ?? 0);
+
+        // -------------------------------------------------------------
+        // COST VALUATION RATE DETERMINATION (IAS-2 Cost Hierarchy)
+        // -------------------------------------------------------------
+        $rate = 0.0;
+        $rateSource = 'Standard Cost';
+
+        $purchCost = floatval($it['purchase_price']);
+        $valCost = floatval($it['valuation_cost']);
+        $uName = strtoupper($it['name']);
+        $uUnit = strtolower($it['unit'] ?: '');
+
+        if ($grp === 'Raw Material') {
+            // Raw Material: Actual Purchase Invoice Weighted Average -> Item Master Purchase Price -> Fallback Benchmark
+            if (isset($piRateMap[$id]) && $piRateMap[$id] > 0 && $piRateMap[$id] < 5000) {
+                $rate = $piRateMap[$id];
+                $rateSource = 'Purchase Invoice';
+            } elseif (isset($obRateMap[$id]) && $obRateMap[$id] > 0 && $obRateMap[$id] < 5000) {
+                $rate = $obRateMap[$id];
+                $rateSource = 'Opening Balance';
+            } elseif ($purchCost > 0 && $purchCost < 5000) {
+                $rate = $purchCost;
+                $rateSource = 'Item Master (Cost)';
+            } elseif ($valCost > 0 && $valCost < 5000) {
+                $rate = $valCost;
+                $rateSource = 'Item Valuation Cost';
+            } else {
+                $rate = $avgRawRatePerKg;
+                $rateSource = 'Standard Raw Benchmark';
+            }
+        } elseif ($grp === 'PVC Pipes') {
+            // PVC Pipes: Extruded manufactured product.
+            // Valuation must be strictly at MANUFACTURING COST (per KG or per Piece)
+            if (isset($pnRateMap[$id]) && $pnRateMap[$id] > 0 && $pnRateMap[$id] < 1000) {
+                $rate = $pnRateMap[$id];
+                $rateSource = 'Production Note';
+            } elseif ($valCost > 0 && $valCost < 1000) {
+                $rate = $valCost;
+                $rateSource = 'Item Valuation Cost';
+            } elseif ($purchCost > 0 && $purchCost < 1000) {
+                $rate = $purchCost;
+                $rateSource = 'Item Master (Cost)';
+            } else {
+                // Standard Factory Compound Cost per KG
+                if (strpos($uUnit, 'pc') !== false) {
+                    $pipeWt = $wtPerPc;
+                    if ($pipeWt <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*kg/i', $it['name'], $mMatch)) {
+                        $pipeWt = floatval($mMatch[1]);
+                    }
+                    if ($pipeWt > 0) {
+                        $rate = round($pipeWt * $avgRawRatePerKg, 2);
+                        $rateSource = 'Weight x Raw Cost';
+                    } else {
+                        $rate = round($avgRawRatePerKg * 3.5, 2); // ~3.5kg standard pipe
+                        $rateSource = 'Standard Pipe Cost';
+                    }
+                } else {
+                    // Stock is measured in Kilograms (KGS) -> Cost per KG
+                    $rate = $avgRawRatePerKg;
+                    $rateSource = 'Compound Cost/Kg';
+                }
+            }
+        } elseif ($grp === 'Fittings') {
+            // Fittings: Molded finished products (measured in Pieces)
+            if (isset($pnRateMap[$id]) && $pnRateMap[$id] > 0 && $pnRateMap[$id] < 5000) {
+                $rate = $pnRateMap[$id];
+                $rateSource = 'Production Note';
+            } elseif ($valCost > 0 && $valCost < 5000) {
+                $rate = $valCost;
+                $rateSource = 'Item Valuation Cost';
+            } elseif ($purchCost > 0 && $purchCost < 5000) {
+                $rate = $purchCost;
+                $rateSource = 'Item Master (Cost)';
+            } else {
+                // Weight-based compound cost for fittings
+                $wt = $wtPerPc;
+                if ($wt <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*kg/i', $it['name'], $mMatch)) {
+                    $wt = floatval($mMatch[1]);
+                }
+                if ($wt <= 0) {
+                    if (strpos($uName, '4"') !== false) $wt = 0.400;
+                    elseif (strpos($uName, '3"') !== false) $wt = 0.300;
+                    elseif (strpos($uName, '2"') !== false) $wt = 0.200;
+                    elseif (strpos($uName, '1.5"') !== false) $wt = 0.150;
+                    elseif (strpos($uName, '1.25"') !== false) $wt = 0.125;
+                    elseif (strpos($uName, '1"') !== false) $wt = 0.100;
+                    elseif (strpos($uName, 'MAIN HOLE') !== false) $wt = 1.900;
+                }
+                if ($wt > 0) {
+                    $rate = round($wt * $avgRawRatePerKg, 2);
+                    $rateSource = 'Weight x Raw Cost';
+                } else {
+                    $rate = 50.0;
+                    $rateSource = 'Standard Fitting Cost';
+                }
+            }
+        } else {
+            // Others / Packaging Boxes / Wrapping / Services
+            $isPackingBox = (strpos($uName, 'PACKING') !== false || strpos($uName, 'BOX') !== false || strpos($uName, 'CARTON') !== false);
+            
+            if ($isPackingBox) {
+                // Packaging Box: Unit cost must be realistic per-box price (~Rs. 25 - 85/pc)
+                if ($purchCost > 0 && $purchCost < 250) {
+                    $rate = $purchCost;
+                    $rateSource = 'Item Master (Cost)';
+                } elseif ($valCost > 0 && $valCost < 250) {
+                    $rate = $valCost;
+                    $rateSource = 'Item Valuation Cost';
+                } elseif (isset($piRateMap[$id])) {
+                    $rawInvRate = $piRateMap[$id];
+                    // BUNDLE PROTECTION: If invoice rate is > 250 (e.g. 7,085 for a bundle of 100 boxes)
+                    if ($rawInvRate > 250) {
+                        $bundleSize = ($pcsPerCtn > 1) ? $pcsPerCtn : 100;
+                        $rate = round($rawInvRate / $bundleSize, 2);
+                        $rateSource = 'Bundle Rate ÷ Pack Size';
+                    } else {
+                        $rate = $rawInvRate;
+                        $rateSource = 'Purchase Invoice';
+                    }
+                } else {
+                    $rate = 45.0; // Realistic standard box cost
+                    $rateSource = 'Standard Box Cost';
+                }
+            } else {
+                // Other items (plastic film rolls, service, etc.)
+                if ($purchCost > 0 && $purchCost < 2000) {
+                    $rate = $purchCost;
+                    $rateSource = 'Item Master (Cost)';
+                } elseif ($valCost > 0 && $valCost < 2000) {
+                    $rate = $valCost;
+                    $rateSource = 'Item Valuation Cost';
+                } elseif (isset($piRateMap[$id]) && $piRateMap[$id] > 0 && $piRateMap[$id] < 2000) {
+                    $rate = $piRateMap[$id];
+                    $rateSource = 'Purchase Invoice';
+                } elseif (strpos($uUnit, 'kg') !== false) {
+                    $rate = $avgRawRatePerKg;
+                    $rateSource = 'Compound Cost/Kg';
+                } else {
+                    $rate = 100.0;
+                    $rateSource = 'Standard Unit Cost';
+                }
+            }
+        }
 
         $sysCtn = 0.0;
         $sysPcs = 0.0;
@@ -419,6 +546,7 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             'carton_size' => $pcsPerCtn,
             'unit_weight' => $wtPerPc,
             'avg_rate' => round($rate, 2),
+            'rate_source' => $rateSource,
             'system_value' => ($balance > 0) ? round($balance * $rate, 2) : 0.0
         ];
     }
@@ -700,6 +828,7 @@ switch ($action) {
                     'physical_stock' => $physQty,
                     'variance_qty' => $varQty,
                     'avg_rate' => $rate,
+                    'rate_source' => $it['rate_source'] ?? 'Cost',
                     'final_value' => $finalVal
                 ];
                 $snapshot[] = $snapshotItem;

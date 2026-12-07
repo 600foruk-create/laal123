@@ -2,6 +2,64 @@
 window.alert = function(msg) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#dc3545;color:white;padding:15px 30px;z-index:999999;border-radius:5px;font-size:16px;font-weight:bold;box-shadow:0 4px 6px rgba(0,0,0,0.3);'; d.innerText = msg; document.body.appendChild(d); setTimeout(()=>d.remove(), 4000); };
 
 // ==========================================================================
+// GLOBAL BROWSER AUTOCOMPLETE & AUTOFILL SUPPRESSOR
+// ==========================================================================
+(function() {
+    function suppressAutofill(el) {
+        if (!el || el.nodeType !== 1) return;
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+            const type = (el.getAttribute('type') || 'text').toLowerCase();
+            if (type !== 'password' && type !== 'file' && type !== 'checkbox' && type !== 'radio' && type !== 'submit' && type !== 'button') {
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+            }
+        } else if (el.tagName === 'FORM') {
+            el.setAttribute('autocomplete', 'off');
+        }
+    }
+
+    // 1. Initial pass on existing elements
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('input, textarea, form').forEach(suppressAutofill);
+        });
+    } else {
+        document.querySelectorAll('input, textarea, form').forEach(suppressAutofill);
+    }
+
+    // 2. Real-time MutationObserver: Automatically applies to ANY dynamic voucher, modal, or window
+    try {
+        const observer = new MutationObserver(mutations => {
+            for (let i = 0; i < mutations.length; i++) {
+                const added = mutations[i].addedNodes;
+                for (let j = 0; j < added.length; j++) {
+                    const node = added[j];
+                    if (node && node.nodeType === 1) {
+                        suppressAutofill(node);
+                        if (node.querySelectorAll) {
+                            const children = node.querySelectorAll('input, textarea, form');
+                            for (let k = 0; k < children.length; k++) {
+                                suppressAutofill(children[k]);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+
+    // 3. Capturing focusin / mousedown event to ensure browser never shows autocomplete suggestions
+    document.addEventListener('focusin', function(e) {
+        if (e.target && e.target.nodeType === 1) {
+            suppressAutofill(e.target);
+        }
+    }, true);
+})();
+
+// ==========================================================================
 // GLOBAL NATIVE CURSOR LOADING ENGINE
 // ==========================================================================
 if (!window.CursorLoading) {
@@ -66,20 +124,108 @@ if (!window.CursorLoading) {
     }, true);
 }
 
-// --- GLOBAL SAVE & DELETE BUTTON INTERCEPTOR ---
+// --- GLOBAL FETCH ANTI-CACHE, CLOUD RESILIENCE & BUTTON INTERCEPTOR ---
 (function() {
     const originalFetch = window.fetch;
+    window._softifyxRawFetch = originalFetch;
+    const inFlightMutations = new Map();
+    const APP_STATIC_VERSION = '20261201b';
+
+    function makeSyntheticErrorResponse(payload, statusCode = 503) {
+        return new Response(JSON.stringify(payload), {
+            status: statusCode,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
     window.fetch = async function(...args) {
         let isSave = false;
         let isDelete = false;
-        const url = typeof args[0] === 'string' ? args[0] : (args[0] ? args[0].url : '');
-        const options = args[1] || {};
-        
-        if (url.includes('action=save') || url.includes('action=insert') || url.includes('action=update') || options.method === 'POST') {
+        let url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+        let options = Object.assign({}, args[1] || {});
+        const method = (options.method || (args[0] && args[0].method) || 'GET').toUpperCase();
+        const urlLower = String(url).toLowerCase();
+
+        // Anti-Cache for dynamic API endpoints & HTML templates without flooding random _cb queries
+        const isApiOrPhp = url && (url.includes('api/') || url.includes('.php'));
+        const isStaticTemplate = url && !isApiOrPhp && (
+            url.includes('Navigation/') ||
+            url.includes('components/') ||
+            url.includes('.html') ||
+            url.includes('.json')
+        );
+
+        if (isApiOrPhp || isStaticTemplate) {
+            options.cache = isApiOrPhp ? 'no-store' : 'no-cache';
+            if (isApiOrPhp && !options.credentials) {
+                options.credentials = 'same-origin';
+            }
+
+            if (isStaticTemplate && typeof args[0] === 'string' && !url.includes('v=') && !url.includes('_cb=') && !url.includes('_t=')) {
+                const sep = url.includes('?') ? '&' : '?';
+                args[0] = `${url}${sep}v=${APP_STATIC_VERSION}`;
+                url = args[0];
+            }
+            args[1] = options;
+        }
+
+        const isPassiveAction =
+            urlLower.includes('action=heartbeat') ||
+            urlLower.includes('action=ping') ||
+            urlLower.includes('action=check') ||
+            urlLower.includes('action=get_') ||
+            urlLower.includes('action=search') ||
+            urlLower.includes('action=fetch') ||
+            urlLower.includes('action=list');
+
+        const isHeavyAction =
+            urlLower.includes('backup.php') ||
+            urlLower.includes('restore') ||
+            urlLower.includes('export') ||
+            urlLower.includes('import');
+
+        if (urlLower.includes('action=delete') || urlLower.includes('delete_')) {
+            isDelete = true;
+        } else if (!isPassiveAction && (
+            urlLower.includes('action=save') ||
+            urlLower.includes('action=insert') ||
+            urlLower.includes('action=update') ||
+            urlLower.includes('save_') ||
+            urlLower.includes('toggle_post') ||
+            method === 'POST'
+        )) {
             isSave = true;
         }
-        if (url.includes('action=delete') || url.includes('delete_')) {
-            isDelete = true;
+
+        const cleanUrlKey = String(url).replace(/([?&])(_cb|_t|v)=[^&]+/g, '');
+        const bodyStr = typeof options.body === 'string' ? options.body : '';
+        const mutationKey = (isSave || isDelete) ? `${method}|${cleanUrlKey}|${bodyStr}` : null;
+
+        // 1. Double-Submit / Rapid Ctrl+S Guard
+        if (mutationKey && inFlightMutations.has(mutationKey)) {
+            if (window.CloudResilience) {
+                window.CloudResilience.showToast('⏳ Save already in progress, please wait...', '#b45309', 2500);
+            }
+            return makeSyntheticErrorResponse({
+                status: 'error',
+                duplicate_blocked: true,
+                message: 'Your previous save request is still processing. Please wait a moment to avoid duplicate entries.'
+            }, 429);
+        }
+
+        // 2. Instant Offline Guard before dispatching writes
+        if ((isSave || isDelete) && navigator.onLine === false) {
+            if (window.CloudResilience) {
+                window.CloudResilience.setOffline();
+                if (isSave && bodyStr) {
+                    window.CloudResilience.saveFailedDraft(cleanUrlKey, bodyStr, 'Browser Offline Before Save');
+                }
+            }
+            return makeSyntheticErrorResponse({
+                status: 'error',
+                offline: true,
+                message: 'Internet / Wi-Fi Disconnected (Offline)! Do not refresh — your data is safe on screen. Reconnect Internet and click Save again.'
+            }, 503);
         }
 
         let processBtns = [];
@@ -89,13 +235,13 @@ if (!window.CursorLoading) {
             const buttons = document.querySelectorAll('button');
             buttons.forEach(btn => {
                 const text = btn.innerText.toLowerCase().trim();
-                if (isSave && (text.includes('save')) && !btn.disabled) {
+                if (isSave && text.includes('save') && !btn.disabled) {
                     processBtns.push(btn);
                     originalContents.push(btn.innerHTML);
                     btn.disabled = true;
                     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
                 }
-                if (isDelete && (text === 'delete') && !btn.disabled) {
+                if (isDelete && text === 'delete' && !btn.disabled) {
                     processBtns.push(btn);
                     originalContents.push(btn.innerHTML);
                     btn.disabled = true;
@@ -104,16 +250,89 @@ if (!window.CursorLoading) {
             });
         }
 
+        if (mutationKey) {
+            inFlightMutations.set(mutationKey, Date.now());
+        }
+        if (isSave && window.CloudResilience) {
+            window.CloudResilience.notifySaveStart();
+        }
+
         let isCursorActive = false;
-        if (window.CursorLoading) {
+        if (!isPassiveAction && window.CursorLoading) {
             window.CursorLoading.start();
             isCursorActive = true;
         }
 
+        const timeoutMs = isHeavyAction ? 120000 : ((isSave || isDelete) ? 35000 : (isPassiveAction ? 15000 : 25000));
+        const useController = !options.signal && typeof AbortController !== 'undefined';
+        const controller = useController ? new AbortController() : null;
+        let timeoutId = null;
+
+        if (useController) {
+            options.signal = controller.signal;
+            args[1] = options;
+            timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        }
+
+        const reqStart = performance.now();
         try {
             const response = await originalFetch.apply(this, args);
+            if (timeoutId) clearTimeout(timeoutId);
+
+            const elapsed = Math.round(performance.now() - reqStart);
+            if (window.CloudResilience && isApiOrPhp && !isHeavyAction) {
+                window.CloudResilience.setOnline(elapsed);
+            }
+
+            if (isApiOrPhp && response.status === 401 && !urlLower.includes('auth.php')) {
+                try {
+                    const authPayload = await response.clone().json().catch(() => null);
+                    if (authPayload && authPayload.auth_required && !window._softifyxRedirectingToLogin) {
+                        window._softifyxRedirectingToLogin = true;
+                        localStorage.removeItem('softifyx_session');
+                        setTimeout(() => {
+                            window.location.href = 'login.html';
+                        }, 600);
+                    }
+                } catch (e) {}
+            }
             return response;
+        } catch (err) {
+            if (timeoutId) clearTimeout(timeoutId);
+            const isTimeout = err && err.name === 'AbortError';
+
+            if (window.CloudResilience && navigator.onLine === false) {
+                window.CloudResilience.setOffline();
+            }
+
+            if (isSave || isDelete) {
+                if (isSave && bodyStr && window.CloudResilience) {
+                    window.CloudResilience.saveFailedDraft(
+                        cleanUrlKey,
+                        bodyStr,
+                        isTimeout ? 'Server Timeout (Slow Internet)' : 'Wi-Fi / Internet Dropped'
+                    );
+                }
+
+                const friendlyMsg = isTimeout
+                    ? 'Slow Internet / Server Timeout (35s)! Please check Find/Register to confirm if the record was saved before retrying so you do not create duplicates.'
+                    : 'Wi-Fi / Internet Connection Dropped while communicating with server! Your screen data is safe — reconnect Internet and try again.';
+
+                return makeSyntheticErrorResponse({
+                    status: 'error',
+                    offline: !isTimeout,
+                    timeout: isTimeout,
+                    message: friendlyMsg
+                }, 503);
+            }
+            throw err;
         } finally {
+            if (mutationKey) {
+                inFlightMutations.delete(mutationKey);
+            }
+            if (isSave && window.CloudResilience) {
+                window.CloudResilience.notifySaveEnd();
+            }
             if (isCursorActive && window.CursorLoading) {
                 window.CursorLoading.stop();
             }
@@ -148,6 +367,42 @@ document.addEventListener('click', function(e) {
     }
 }, true); // true = capture phase, so it runs BEFORE the button's inline onclick
 // --- END GLOBAL CANCEL CONFIRMATION ---
+
+// --- GLOBAL MASTER RECORD DELETION INTEGRITY & SOFT-DELETE PROMPT ---
+window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, onInactivatedCallback) {
+    if (errData && errData.status === 'has_dependencies') {
+        const detailsList = Array.isArray(errData.details) && errData.details.length > 0 
+            ? errData.details.map(d => ` • ${d}`).join('\n') 
+            : ` • ${errData.details_str || 'Historical transactions exist'}`;
+
+        const promptText = `⚠️ RECORD CANNOT BE PERMANENTLY DELETED\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `This record is linked to ${errData.total_transactions} historical transaction(s) in your system:\n\n` +
+            `${detailsList}\n\n` +
+            `Deleting it will corrupt your past financial ledgers, balance sheet, and tax reports.\n\n` +
+            `Do you want to mark it as INACTIVE instead?\n` +
+            `(It will be safely hidden from future entry dropdowns while keeping all past reports 100% accurate.)`;
+
+        if (confirm(promptText)) {
+            try {
+                const inactRes = await fetch(inactivateEndpoint, { method: 'POST' });
+                const inactJson = await inactRes.json();
+                if (inactJson && inactJson.status === 'success') {
+                    alert("✓ Record has been marked as INACTIVE successfully.\nIt will no longer appear for new voucher entries.");
+                    if (typeof onInactivatedCallback === 'function') {
+                        await onInactivatedCallback();
+                    }
+                } else {
+                    alert("Inactivation failed: " + (inactJson.message || 'Unknown server error'));
+                }
+            } catch (err) {
+                alert("Inactivation error: " + err.message);
+            }
+        }
+    } else {
+        alert(errData.message || errData.error || "Delete failed.");
+    }
+};
 
         // SOFTIFYX APP VERSION 2026-v2-SYNC-FIX (NO_RELOAD_ON_DRP)
         console.log("SoftifyX: Logic Loaded (v2)");
@@ -1010,9 +1265,16 @@ document.addEventListener('click', function(e) {
             if (dataModuleTag === 'Buyer Types') container.classList.add('modal-buyer-types');
             if (dataModuleTag === 'System Settings') {
                 container.classList.add('modal-system-settings');
-                container.style.width = '1200px';
-                container.style.maxWidth = 'calc(100vw - 30px)';
-                container.style.height = '86vh';
+                if (!window.FormSizeManager || !window.FormSizeManager.hasCustomOverride('System Settings')) {
+                    container.style.width = '1200px';
+                    container.style.maxWidth = 'calc(100vw - 30px)';
+                    container.style.height = '86vh';
+                }
+            }
+            if (dataModuleTag === 'BackUp Utility' || dataModuleTag === 'Backup Utility') {
+                container.classList.add('modal-backup-utility');
+                container.style.width = '960px';
+                container.style.maxWidth = '95vw';
             }
             if (['POS Sale', 'POS Sales Register', 'POS Sales Return', 'Sales Return', 'POS Hold Register', 'POS Settings', 'POS Reports'].includes(dataModuleTag)) {
                 container.classList.add('modal-pos-sale');
@@ -1031,6 +1293,9 @@ document.addEventListener('click', function(e) {
                 <div class="modal-header">
                     <h2><i class="fas ${title.icon}"></i> ${title.text}</h2>
                     <div class="modal-controls">
+                        <div class="modal-size-wrap">
+                            <button type="button" class="btn-size" onclick="window.FormSizeManager && window.FormSizeManager.toggleSizePopover('${windowId}', this, event)" title="Form Size & Layout Preset"><i class="fas fa-sliders-h"></i></button>
+                        </div>
                         <button class="btn-min" onclick="window.toggleMinimize('${windowId}')" title="Minimize"><i class="fas fa-minus"></i></button>
                         <button class="btn-max" onclick="window.toggleMaximize('${windowId}')" title="Maximize"><i class="fas fa-expand"></i></button>
                         <button class="btn-close" onclick="window.closeModal('${windowId}')" title="Close">&times;</button>
@@ -1039,9 +1304,15 @@ document.addEventListener('click', function(e) {
                 <div class="modal-body" data-module="${dataModuleTag}">
                     ${content}
                 </div>
+                <div class="modal-resize-grip" title="Drag corner to resize window"></div>
             `;
             
             manager.appendChild(container);
+            
+            if (window.FormSizeManager) {
+                window.FormSizeManager.applyToWindow(container, dataModuleTag);
+                window.FormSizeManager.initResizeGrip(container, dataModuleTag);
+            }
             
             // Re-execute scripts embedded in modular content so that dynamic views work
             const modalBody = container.querySelector('.modal-body');
@@ -1071,7 +1342,8 @@ document.addEventListener('click', function(e) {
                     return;
                 }
                 const rect = container.getBoundingClientRect();
-                const isSys = (dataModuleTag === 'System Settings' || container.classList.contains('modal-system-settings'));
+                const hasSizeOverride = window.FormSizeManager && window.FormSizeManager.hasCustomOverride(dataModuleTag);
+                const isSys = (!hasSizeOverride && (dataModuleTag === 'System Settings' || container.classList.contains('modal-system-settings')));
                 const curWidth = isSys ? Math.min(1200, viewportWidth - 30) : rect.width;
                 const curHeight = isSys ? Math.min(Math.floor(viewportHeight * 0.86), viewportHeight - 30) : rect.height;
 
@@ -4565,20 +4837,31 @@ document.addEventListener('click', function(e) {
         }
 
         function setupAutoBackupScheduler() {
-            // Check every 30 seconds for Midnight (00:00) execution criteria exactly like windows CRON
-            setInterval(() => {
-                const now = new Date();
-                if (now.getHours() === 0 && now.getMinutes() === 0) {
-                    const todayStr = now.toDateString();
-                    const lastRun = localStorage.getItem('softifyx_last_autobackup');
-                    
-                    if (lastRun !== todayStr) {
-                        localStorage.setItem('softifyx_last_autobackup', todayStr);
-                        console.log("Triggering scheduled Midnight Auto-Backup protocol...");
-                        executeBackup(true);
+            // Reliable Daily Auto-Backup on ERP Launch/Login
+            const triggerDailyCheck = async () => {
+                try {
+                    const todayStr = new Date().toISOString().slice(0, 10);
+                    const lastChecked = localStorage.getItem('softifyx_last_autobackup_date');
+                    if (lastChecked !== todayStr) {
+                        const res = await fetch('api/backup.php?action=check_daily');
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && data.status === 'success') {
+                                localStorage.setItem('softifyx_last_autobackup_date', todayStr);
+                                console.log("SoftifyX Auto-Backup verified/generated for today:", data.file);
+                            }
+                        }
                     }
+                } catch (e) {
+                    console.warn("Silent daily backup check encountered error:", e);
                 }
-            }, 30000);
+            };
+
+            // Trigger silent check 4 seconds after page boot
+            setTimeout(triggerDailyCheck, 4000);
+
+            // Re-check periodically every 30 minutes in case day rolled over
+            setInterval(triggerDailyCheck, 30 * 60 * 1000);
         }
 
 // === API INTEGRATION READINESS ===
@@ -4779,7 +5062,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 const isAbout = (targetUrl && targetUrl.includes('Navigation/About/'));
-                const isWide = (isCoa || isCust || isVend || isReg || isEmp || isBank || isOB || isInv || isInvOB || isIGP || isOGP || isLedger || isJournal || isAbout || isSys);
+                const isBackup = (targetUrl && targetUrl.includes('backup_utility.html')) || moduleName === 'BackUp Utility';
+                const isWide = (isCoa || isCust || isVend || isReg || isEmp || isBank || isOB || isInv || isInvOB || isIGP || isOGP || isLedger || isJournal || isAbout || isSys || isBackup);
 
                 if (targetUrl && targetUrl.includes('license_details.html')) {
                     initCallback = () => {
@@ -4804,11 +5088,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // Load Navbar
-        const navRes = await fetch('components/navbar.html?v=' + Date.now());
+        const navRes = await fetch('components/navbar.html?v=20261201b');
         if(navRes.ok) {
             document.getElementById('navbar-container').innerHTML = await navRes.text();
             if (typeof updateNames === 'function') updateNames();
             if (window.syncNavbarModules) window.syncNavbarModules();
+            if (window.CloudResilience) window.CloudResilience.updateNavbarPill();
 
             // Ensure POS Menu is immediately visible and layout set for POS role
             const posMenu = document.getElementById('posMenu');
@@ -4879,7 +5164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         // Load Sidebar (Skip for POS role)
         if (!isPosUser) {
-            const sideRes = await fetch('components/sidebar.html?v=' + Date.now());
+            const sideRes = await fetch('components/sidebar.html?v=20261201b');
             if (sideRes.ok) {
                 document.getElementById('sidebar-container').innerHTML = await sideRes.text();
                 if (window.DashboardCustomizer && typeof window.DashboardCustomizer.renderLeftSidebar === 'function') {
@@ -5730,12 +6015,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                         resetListForm();
                         alert("Account entry deleted successfully.");
                     } else {
-                        try {
-                            const resJson = await response.json();
-                            alert(resJson.message || "Server error while deleting account entry.");
-                        } catch(e) {
-                            alert("Server error while deleting account entry.");
-                        }
+                        const resJson = await response.json();
+                        await window.promptDeleteOrInactivate(resJson, `api/maintain.php?action=set_inactive&id=${acc.id}&inactive=1`, async () => {
+                            if (typeof fetchCOAList === 'function') await fetchCOAList();
+                            else if (typeof loadAccounts === 'function') await loadAccounts();
+                        });
                     }
                 } catch (err) { alert("Delete Failed: " + err.message); }
             }
@@ -6468,8 +6752,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                         selectedCustAccountCode = null;
                         prevCustAccountCode = null;
                         await fetchCustomersDetailed(selectedCustTypeCode);
-                    } else { const err = await res.json(); alert(err.message || "Delete failed."); }
-                } catch(e) { alert("Delete failed"); }
+                    } else {
+                        const err = await res.json();
+                        await window.promptDeleteOrInactivate(err, `api/maintain.php?action=set_inactive&id=${cust.id}&inactive=1`, async () => {
+                            await fetchCustomersDetailed(selectedCustTypeCode);
+                        });
+                    }
+                } catch(e) { alert("Delete failed: " + e.message); }
             }
         }
 
@@ -7013,8 +7302,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                         selectedVendAccountCode = null;
                         prevVendAccountCode = null;
                         await fetchVendorsDetailed(selectedVendTypeCode);
-                    } else { const err = await res.json(); alert(err.message || "Delete failed."); }
-                } catch(e) { alert("Delete failed"); }
+                    } else {
+                        const err = await res.json();
+                        await window.promptDeleteOrInactivate(err, `api/maintain.php?action=set_inactive&id=${vend.id}&inactive=1`, async () => {
+                            await fetchVendorsDetailed(selectedVendTypeCode);
+                        });
+                    }
+                } catch(e) { alert("Delete failed: " + e.message); }
             }
         }
 
@@ -8866,7 +9160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         };
 
-        async function initOpeningBalancesView() {
+        async function initOpeningBalancesView(focusCoaId = null) {
             console.log("SoftifyX: Init Opening Balances View");
             // Safety: ensure variables are ready regardless of call timing
             if (typeof obAccountsPool === 'undefined') obAccountsPool = [];
@@ -8911,6 +9205,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                     
                     renderOpeningBalances();
                     setTimeout(() => {
+                        if (focusCoaId && (typeof focusCoaId === 'string' || typeof focusCoaId === 'number')) {
+                            const targetAcc = displayedOBAccounts.find(a => String(a.id) === String(focusCoaId));
+                            if (targetAcc) {
+                                selectOBRow(targetAcc.u_id);
+                                const rowEl = document.getElementById(`ob-row-${targetAcc.u_id}`);
+                                if (rowEl) rowEl.scrollIntoView({ block: 'center' });
+                                const debInp = document.getElementById(`ob-debit-${targetAcc.u_id}`);
+                                const creInp = document.getElementById(`ob-credit-${targetAcc.u_id}`);
+                                const focusInp = (creInp && !creInp.disabled && (parseFloat(targetAcc.credit) || 0) > 0) ? creInp : (debInp && !debInp.disabled ? debInp : creInp);
+                                if (focusInp) {
+                                    focusInp.focus();
+                                    if (typeof focusInp.select === 'function') focusInp.select();
+                                }
+                                return;
+                            }
+                        }
                         const searchBox = document.getElementById('obNameSearch');
                         if (searchBox) searchBox.focus();
                     }, 100);
@@ -8923,6 +9233,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             initOBFilters();
         }
+        window.initOpeningBalancesView = initOpeningBalancesView;
 
         function initOBFilters() {
             // Populate Main Types
@@ -9505,6 +9816,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             const debEl = document.getElementById('obTotalDebit');
+            const creEl = document.getElementById('obTotalCredit');
             const diffEl = document.getElementById('obDifferenceMsg');
 
             if (debEl) debEl.textContent = totalDebit.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -12005,8 +12317,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (confirm("Are you sure you want to delete this inventory item?")) {
                 try {
                     const res = await fetch(`api/inventory.php?action=delete_item&id=${selectedInvItemId}`, { method: 'POST' });
-                    if (res.ok) { alert("Inventory item deleted."); fetchInvItems(selectedInvSubId); } else { const err = await res.json(); alert(err.message || "Delete failed."); }
-                } catch (e) {}
+                    if (res.ok) {
+                        alert("Inventory item deleted.");
+                        fetchInvItems(selectedInvSubId);
+                    } else {
+                        const err = await res.json();
+                        await window.promptDeleteOrInactivate(err, `api/inventory.php?action=set_inactive&id=${selectedInvItemId}&inactive=1`, async () => {
+                            fetchInvItems(selectedInvSubId);
+                        });
+                    }
+                } catch (e) { alert("Delete failed: " + e.message); }
             }
         }
         window.deleteInvItem = deleteInvItem;
@@ -17390,6 +17710,746 @@ window.smartSearchFilterAndSort = function(items, query) {
         attributeFilter: ['style']
     });
 })();
+
+// ==========================================================================
+// FINANCIAL YEAR & PERIOD LOCKING CONTROLLER (AUDITING PROTECTION)
+// ==========================================================================
+(function() {
+    window.isTransactionDateLocked = function(dateStr) {
+        if (!dateStr) return { isLocked: false, message: '' };
+        const lockDate = localStorage.getItem('lock_transactions_before_date') || '';
+        if (!lockDate) return { isLocked: false, message: '' };
+
+        // Normalize date to YYYY-MM-DD
+        let d = String(dateStr).trim().split('T')[0];
+        if (d.includes('/')) {
+            const p = d.split('/');
+            if (p[0].length === 4) d = `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
+            else d = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+        } else if (d.includes('-')) {
+            const p = d.split('-');
+            if (p[0].length !== 4 && p[2] && p[2].length === 4) {
+                d = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+            }
+        }
+
+        // Compare
+        if (d <= lockDate) {
+            // Check Admin bypass
+            try {
+                const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const role = (session.role || '').toUpperCase();
+                const isAdmin = (role === 'ADMIN' || role === 'ADMINISTRATOR' || session.user_id == 1);
+                const allowBypass = (localStorage.getItem('allow_admin_bypass_lock') === '1');
+                if (isAdmin && allowBypass) {
+                    return { isLocked: false, bypassed: true, lockDate: lockDate };
+                }
+            } catch(e) {}
+
+            return {
+                isLocked: true,
+                lockDate: lockDate,
+                txnDate: d,
+                message: `Audited Accounting Period Locked: Transactions on or before ${lockDate} are closed.`
+            };
+        }
+
+        return { isLocked: false, message: '' };
+    };
+
+    window.applyVoucherDateLockUI = function(scope) {
+        const root = scope || document;
+        // Known date input selectors across all vouchers
+        const dateSelectors = [
+            '#cp_date', '#cr_date', '#bp_date', '#br_date',
+            '#gj_date', '#invoice_date', '#inv_date', '#si_date',
+            '#pu_date', '#purchase_date', '#return_date', '#sr_date'
+        ];
+
+        let foundDateInput = null;
+        for (const sel of dateSelectors) {
+            const el = root.querySelector ? root.querySelector(sel) : document.querySelector(sel);
+            if (el && el.offsetParent !== null && el.value) {
+                foundDateInput = el;
+                break;
+            }
+        }
+
+        if (!foundDateInput) {
+            // Check any visible date input inside active modal
+            const activeModal = document.querySelector('.modal-container.active, .modal-container[style*="display: flex"], .modal-container[style*="display: block"]');
+            if (activeModal) {
+                for (const sel of dateSelectors) {
+                    const el = activeModal.querySelector(sel);
+                    if (el && el.value) {
+                        foundDateInput = el;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!foundDateInput) return;
+
+        const dateVal = foundDateInput.value;
+        const lockStatus = window.isTransactionDateLocked(dateVal);
+
+        // Find modal container or form wrapper
+        const modal = foundDateInput.closest('.modal-container') || foundDateInput.closest('.voucher-container') || document.body;
+        let banner = modal.querySelector('#voucher_period_lock_banner');
+
+        // Buttons to guard
+        const actionButtons = modal.querySelectorAll(
+            '.gj-btn-save, .gj-btn-delete, #gj_btn_post, ' +
+            '.btn-save, .btn-delete, #btn_save, #btn_delete, ' +
+            'button[onclick*="save"], button[onclick*="delete"], ' +
+            'button[onclick*="post"]'
+        );
+
+        if (lockStatus.isLocked) {
+            if (!banner) {
+                banner = document.createElement('div');
+                banner.id = 'voucher_period_lock_banner';
+                banner.style.cssText = 'background: #fef2f2; border: 1.5px solid #ef4444; border-left: 5px solid #dc2626; border-radius: 6px; padding: 6px 14px; margin: 6px 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 4px rgba(220, 38, 38, 0.12); z-index: 10; animation: fadeIn 0.2s ease;';
+                
+                const topBar = modal.querySelector('.modal-body') || modal.querySelector('.voucher-header') || modal;
+                if (topBar && topBar.firstChild) {
+                    topBar.insertBefore(banner, topBar.firstChild);
+                } else if (modal) {
+                    modal.appendChild(banner);
+                }
+            }
+
+            banner.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 8px; color: #991b1b; font-weight: 700; font-size: 11.5px;">
+                    <i class="fas fa-lock" style="color: #dc2626; font-size: 13px;"></i>
+                    <span>AUDITED ACCOUNTING PERIOD (LOCKED)</span>
+                    <span style="font-weight: 500; font-size: 11px; color: #7f1d1d;">
+                        All transactions on or before <strong>${lockStatus.lockDate}</strong> are finalized for auditing. Modifications and deletions are strictly disabled.
+                    </span>
+                </div>
+                <span style="background: #dc2626; color: #ffffff; font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.5px; white-space: nowrap;">
+                    READ-ONLY
+                </span>
+            `;
+            banner.style.display = 'flex';
+
+            // Disable buttons
+            actionButtons.forEach(btn => {
+                if (btn.classList.contains('gj-btn-cancel') || btn.classList.contains('btn-cancel') || btn.innerText.toLowerCase().includes('cancel') || btn.innerText.toLowerCase().includes('close')) return;
+                btn.setAttribute('data-locked-orig-disabled', btn.disabled);
+                btn.disabled = true;
+                btn.style.opacity = '0.45';
+                btn.style.pointerEvents = 'none';
+                btn.title = `Financial Period Locked: Transactions on or before ${lockStatus.lockDate} cannot be edited or deleted.`;
+            });
+        } else {
+            if (banner) {
+                banner.remove();
+            }
+            actionButtons.forEach(btn => {
+                if (btn.getAttribute('data-locked-orig-disabled') !== 'true') {
+                    btn.disabled = false;
+                    btn.style.opacity = '';
+                    btn.style.pointerEvents = '';
+                    btn.removeAttribute('title');
+                }
+            });
+        }
+    };
+
+    // Auto-listen to date input changes across the entire app
+    document.addEventListener('change', function(e) {
+        if (!e.target || !e.target.tagName) return;
+        if (e.target.type === 'date' || (e.target.id && (e.target.id.includes('date') || e.target.id.includes('_dt')))) {
+            window.applyVoucherDateLockUI(e.target.closest('.modal-container') || document);
+        }
+    }, true);
+
+    // Periodic check or on modal active
+    const lockObserver = new MutationObserver(function(mutations) {
+        for (const m of mutations) {
+            if (m.type === 'attributes' && m.attributeName === 'class') {
+                if (m.target && m.target.classList && (m.target.classList.contains('modal-container') || m.target.classList.contains('active'))) {
+                    setTimeout(() => window.applyVoucherDateLockUI(m.target), 150);
+                }
+            }
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            lockObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+        });
+    } else {
+        lockObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+    }
+})();
+
+// ==========================================================================
+// GLOBAL FORM SIZE & MODERN WINDOW LAYOUT MANAGER
+// ==========================================================================
+(function() {
+    const STORAGE_KEY_SIZES = 'softifyx_form_window_sizes';
+    const STORAGE_KEY_MODERN = 'softifyx_form_modern_frame_all';
+
+    const PRESETS = {
+        auto:   { label: 'Default (Auto)',           desc: 'System Default' },
+        sm:     { label: 'Small / Compact',          desc: '650px × Auto' },
+        md:     { label: 'Medium',                   desc: '900px × 78vh' },
+        lg:     { label: 'Large',                    desc: '1100px × 86vh' },
+        xl:     { label: 'Sale Invoice Style (XL)',  desc: '1260px × 94vh' },
+        full:   { label: 'Full Screen',              desc: '99vw × 95vh' },
+        custom: { label: 'Custom (W × H)',           desc: 'Manual Size' }
+    };
+
+    const CORE_MODULES = [
+        // Administrator
+        { name: 'My Company', category: 'Administrator' },
+        { name: 'My Logo', category: 'Administrator' },
+        { name: 'List Of Companies', category: 'Administrator' },
+        { name: 'User Logins', category: 'Administrator' },
+        { name: 'User Rights', category: 'Administrator' },
+        { name: 'Approval Desk', category: 'Administrator' },
+        { name: 'User Login & Session History', category: 'Administrator' },
+        { name: 'System Settings', category: 'Administrator' },
+        { name: 'Passwords', category: 'Administrator' },
+        { name: 'Financial Year', category: 'Administrator' },
+        { name: 'Clear Transactions', category: 'Administrator' },
+        { name: 'Currency', category: 'Administrator' },
+        { name: 'BackUp Utility', category: 'Administrator' },
+        { name: 'User Activity Logs', category: 'Administrator' },
+        // Maintain
+        { name: 'Chart of Accounts', category: 'Maintain' },
+        { name: 'Customers', category: 'Maintain' },
+        { name: 'Vendors/Suppliers', category: 'Maintain' },
+        { name: 'Bank Accounts', category: 'Maintain' },
+        { name: 'Accounts Opening Balances', category: 'Maintain' },
+        { name: 'Chart of Inventory', category: 'Maintain' },
+        { name: 'Inventory Opening Balances', category: 'Maintain' },
+        { name: 'Inventory Brands', category: 'Maintain' },
+        { name: 'HS Codes', category: 'Maintain' },
+        { name: 'Inventory Locations', category: 'Maintain' },
+        { name: 'Item Price Settings', category: 'Maintain' },
+        { name: 'Price List Management', category: 'Maintain' },
+        { name: 'Item Sales Tax Rates', category: 'Maintain' },
+        { name: 'Item Pre-Order Levels', category: 'Maintain' },
+        { name: 'Item Cost Valuation Method', category: 'Maintain' },
+        { name: 'Chart Of Services', category: 'Maintain' },
+        { name: 'Voucher Posting Preferences', category: 'Maintain' },
+        { name: 'Inventory Movement Settings', category: 'Maintain' },
+        { name: 'Monthly Inventory Closing & Stock Audit', category: 'Maintain' },
+        { name: 'Customer Regions', category: 'Maintain' },
+        { name: 'Buyer Types', category: 'Maintain' },
+        { name: 'Business Sectors', category: 'Maintain' },
+        { name: 'Employees', category: 'Maintain' },
+        { name: 'Jobs', category: 'Maintain' },
+        { name: 'Drivers', category: 'Maintain' },
+        // Purchases
+        { name: 'Purchase Order', category: 'Purchases' },
+        { name: 'Purchase Invoice', category: 'Purchases' },
+        { name: 'Purchase Return', category: 'Purchases' },
+        { name: 'Cash Payments', category: 'Purchases' },
+        { name: 'Bank Payments', category: 'Purchases' },
+        // Sales
+        { name: 'Customer Follow-Up', category: 'Sales' },
+        { name: 'Quotations', category: 'Sales' },
+        { name: 'Sale Orders', category: 'Sales' },
+        { name: 'Delivery Challans', category: 'Sales' },
+        { name: 'Sale Invoice', category: 'Sales' },
+        { name: 'Sale Return', category: 'Sales' },
+        { name: 'Cash Receipts', category: 'Sales' },
+        { name: 'Bank Receipts', category: 'Sales' },
+        // Store & Adjustment
+        { name: 'Inward Gate Passes', category: 'Store' },
+        { name: 'Outward Gate Passes', category: 'Store' },
+        { name: 'Material Issue Notes', category: 'Store' },
+        { name: 'Production Notes', category: 'Store' },
+        { name: 'Inventory Transfers', category: 'Store' },
+        { name: 'Add Inventory Adjustments', category: 'Store' },
+        { name: 'Reduce Inventory Adjustments', category: 'Store' },
+        { name: 'Auto Adjustments', category: 'Store' },
+        { name: 'Formulas', category: 'Store' },
+        { name: 'General Journal Voucher', category: 'Adjustment' },
+        // SMS & Notes
+        { name: 'Payment Reminder Report', category: 'SMS & Reminders' },
+        { name: 'Send Ledger Summary', category: 'SMS & Reminders' },
+        { name: 'SMS Templates', category: 'SMS & Reminders' },
+        { name: 'Bulk Messages', category: 'SMS & Reminders' },
+        { name: 'Journal Notes', category: 'Notes' },
+        { name: 'Notifications from Admin', category: 'Notes' },
+        // Digital Invoicing & POS
+        { name: 'Digital Invoice - Integration Settings', category: 'Digital Invoicing' },
+        { name: 'FBR Digital Invoice', category: 'Digital Invoicing' },
+        { name: 'Digital Invoice Sales Register', category: 'Digital Invoicing' },
+        { name: 'FBR Digital Credit Note', category: 'Digital Invoicing' },
+        { name: 'FBR Digital Debit Note', category: 'Digital Invoicing' },
+        { name: 'FBR Invoice Cancellation', category: 'Digital Invoicing' },
+        { name: 'Digital Invoice Reports', category: 'Digital Invoicing' },
+        { name: 'Digital Invoice Integration Log', category: 'Digital Invoicing' },
+        { name: 'POS Sale', category: 'POS' },
+        { name: 'POS Sales Register', category: 'POS' },
+        { name: 'POS Sales Return', category: 'POS' },
+        { name: 'POS Hold / Recall Register', category: 'POS' },
+        { name: 'POS Day Closing', category: 'POS' },
+        { name: 'POS Reports', category: 'POS' },
+        // Reports
+        { name: 'View Account Ledger', category: 'Reports' },
+        { name: 'Print Accounts Ledgers', category: 'Reports' },
+        { name: 'Cash & Bank Balances', category: 'Reports' },
+        { name: 'Customer Balances', category: 'Reports' },
+        { name: 'Vendor Balances', category: 'Reports' },
+        { name: 'Journal Report', category: 'Reports' },
+        { name: 'Print Voucher', category: 'Reports' },
+        { name: 'Tax Transaction Report', category: 'Reports' },
+        { name: 'Trial Balance', category: 'Reports' },
+        { name: 'Income Statement', category: 'Reports' },
+        { name: 'Balance Sheet', category: 'Reports' },
+        { name: 'Sale Summary', category: 'Reports' },
+        { name: 'Sale Register', category: 'Reports' },
+        { name: 'Party Sale Summary', category: 'Reports' },
+        { name: 'Accounts Receivable Aging', category: 'Reports' },
+        { name: 'Sale Order Tracking', category: 'Reports' },
+        { name: 'Recovery / Receipt Report', category: 'Reports' },
+        { name: 'Sale Activity Report - Invoice Wise', category: 'Reports' },
+        { name: 'Sale Activity Report - Party Wise', category: 'Reports' },
+        { name: 'Item Sale Summary', category: 'Reports' },
+        { name: 'Item Sale Analysis', category: 'Reports' },
+        { name: 'Services Analysis', category: 'Reports' },
+        { name: 'Purchase Summary', category: 'Reports' },
+        { name: 'Purchase Register', category: 'Reports' },
+        { name: 'Party Purchase Summary', category: 'Reports' },
+        { name: 'Accounts Payable Aging', category: 'Reports' },
+        { name: 'Purchase Order Tracking', category: 'Reports' },
+        { name: 'Payments Reports', category: 'Reports' },
+        { name: 'Purchase Activity Report - Invoice Wise', category: 'Reports' },
+        { name: 'Purchase Activity Report - Party Wise', category: 'Reports' },
+        { name: 'Item Purchase Summary', category: 'Reports' },
+        { name: 'Item Purchase Analysis', category: 'Reports' },
+        { name: 'Inventory Balances', category: 'Reports' },
+        { name: 'View Inventory Ledgers', category: 'Reports' },
+        { name: 'Print Inventory Ledgers', category: 'Reports' },
+        { name: 'Item Below Re-Order Level', category: 'Reports' },
+        { name: 'Product Serials Tracking', category: 'Reports' },
+        { name: 'Item-Wise Profit/Loss', category: 'Reports' },
+        { name: 'Production Report', category: 'Reports' },
+        { name: 'Material Consumption Report', category: 'Reports' },
+        { name: 'Raw Material Flow Statement', category: 'Reports' },
+        { name: 'Production Costing Statement', category: 'Reports' },
+        { name: 'Job Ledgers', category: 'Reports' }
+    ];
+
+    function normalizeKey(k) {
+        return String(k || '').trim();
+    }
+
+    function showSizeToast(msg) {
+        let t = document.getElementById('global_form_size_toast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'global_form_size_toast';
+            t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#0f172a;color:#fff;padding:8px 16px;border-radius:6px;font-size:12px;font-weight:600;z-index:1000999;box-shadow:0 8px 20px rgba(0,0,0,0.3);border-left:4px solid #10b981;opacity:0;transition:opacity 0.25s;pointer-events:none;';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
+    }
+
+    window.FormSizeManager = {
+        PRESETS: PRESETS,
+
+        getAllConfigs: function() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_SIZES);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        },
+
+        setAllConfigsLocal: function(obj) {
+            try {
+                localStorage.setItem(STORAGE_KEY_SIZES, JSON.stringify(obj || {}));
+            } catch (e) {}
+        },
+
+        getModernFrameAll: function() {
+            const val = localStorage.getItem(STORAGE_KEY_MODERN);
+            return val === null ? true : (val !== '0');
+        },
+
+        setModernFrameAllLocal: function(enabled) {
+            localStorage.setItem(STORAGE_KEY_MODERN, enabled ? '1' : '0');
+        },
+
+        getSizeConfig: function(moduleKey) {
+            const key = normalizeKey(moduleKey);
+            if (!key) return null;
+            const all = this.getAllConfigs();
+            if (all[key]) return all[key];
+            const lower = key.toLowerCase();
+            for (const k of Object.keys(all)) {
+                if (k.toLowerCase() === lower) return all[k];
+            }
+            return null;
+        },
+
+        hasCustomOverride: function(moduleKey) {
+            const cfg = this.getSizeConfig(moduleKey);
+            return !!(cfg && cfg.preset && cfg.preset !== 'auto');
+        },
+
+        applyToWindow: function(container, moduleKey) {
+            if (!container) return;
+            if (!moduleKey) {
+                const body = container.querySelector('.modal-body');
+                moduleKey = body ? body.getAttribute('data-module') : '';
+            }
+
+            const sizeClasses = [
+                'modal-size-modern', 'modal-size-sm', 'modal-size-md',
+                'modal-size-lg', 'modal-size-xl', 'modal-size-full', 'modal-size-custom'
+            ];
+            container.classList.remove(...sizeClasses);
+
+            const modernAll = this.getModernFrameAll();
+            const cfg = this.getSizeConfig(moduleKey);
+            const preset = (cfg && cfg.preset) ? cfg.preset : 'auto';
+
+            if (modernAll || (preset && preset !== 'auto')) {
+                container.classList.add('modal-size-modern');
+            }
+
+            if (preset && preset !== 'auto') {
+                // Remove maximized if user specifically applies a preset
+                container.classList.remove('modal-maximized');
+                const maxIcon = container.querySelector('.btn-max i');
+                if (maxIcon) {
+                    maxIcon.classList.remove('fa-compress');
+                    maxIcon.classList.add('fa-expand');
+                }
+
+                if (preset === 'custom') {
+                    container.classList.add('modal-size-custom');
+                    container.style.width = (cfg.width && String(cfg.width).trim()) ? cfg.width : '1050px';
+                    container.style.height = (cfg.height && String(cfg.height).trim()) ? cfg.height : '85vh';
+                    container.style.maxWidth = '99vw';
+                    container.style.maxHeight = '96vh';
+                } else {
+                    container.style.width = '';
+                    container.style.height = '';
+                    container.style.maxWidth = '';
+                    container.style.maxHeight = '';
+                    container.classList.add('modal-size-' + preset);
+                }
+            } else {
+                // Default / Auto: restore defaults for BackUp Utility or System Settings if previously resized
+                if (container.dataset.dragResized === '1') {
+                    container.style.width = '';
+                    container.style.height = '';
+                    delete container.dataset.dragResized;
+                }
+                if (moduleKey === 'System Settings') {
+                    container.style.width = '1200px';
+                    container.style.maxWidth = 'calc(100vw - 30px)';
+                    container.style.height = '86vh';
+                } else if (moduleKey === 'BackUp Utility' || moduleKey === 'Backup Utility') {
+                    container.style.width = '960px';
+                    container.style.maxWidth = '95vw';
+                    container.style.height = '';
+                } else {
+                    container.style.width = '';
+                    container.style.height = '';
+                    container.style.maxWidth = '';
+                    container.style.maxHeight = '';
+                }
+            }
+        },
+
+        centerWindow: function(container) {
+            if (!container || window.innerWidth <= 768) return;
+            if (container.classList.contains('modal-minimized') || container.classList.contains('modal-maximized')) return;
+            setTimeout(() => {
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const rect = container.getBoundingClientRect();
+                let top = Math.max(10, Math.floor((vh - rect.height) / 2));
+                let left = Math.max(10, Math.floor((vw - rect.width) / 2));
+                if (left + rect.width > vw - 10) left = Math.max(10, vw - rect.width - 10);
+                if (top + rect.height > vh - 10) top = Math.max(10, vh - rect.height - 10);
+                container.style.top = top + 'px';
+                container.style.left = left + 'px';
+                container.style.transform = 'none';
+            }, 25);
+        },
+
+        applyToAllOpenModals: function() {
+            document.querySelectorAll('#window-manager .modal-container').forEach(win => {
+                const body = win.querySelector('.modal-body');
+                const modKey = body ? body.getAttribute('data-module') : '';
+                this.applyToWindow(win, modKey);
+                this.centerWindow(win);
+            });
+        },
+
+        initResizeGrip: function(container, moduleKey) {
+            const grip = container.querySelector('.modal-resize-grip');
+            if (!grip) return;
+            grip.onmousedown = (e) => {
+                if (window.innerWidth <= 768) return;
+                if (container.classList.contains('modal-maximized') || container.classList.contains('modal-minimized')) return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                const rect = container.getBoundingClientRect();
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const startW = rect.width;
+                const startH = rect.height;
+
+                // Ensure top/left are anchored cleanly
+                container.style.top = rect.top + 'px';
+                container.style.left = rect.left + 'px';
+                container.style.transform = 'none';
+                container.classList.remove('modal-size-sm', 'modal-size-md', 'modal-size-lg', 'modal-size-xl', 'modal-size-full');
+                container.classList.add('modal-size-custom');
+                container.dataset.dragResized = '1';
+
+                const onMove = (ev) => {
+                    const nw = Math.max(420, Math.min(window.innerWidth - rect.left - 8, Math.round(startW + (ev.clientX - startX))));
+                    const nh = Math.max(260, Math.min(window.innerHeight - rect.top - 8, Math.round(startH + (ev.clientY - startY))));
+                    container.style.width = nw + 'px';
+                    container.style.height = nh + 'px';
+                    container.style.maxWidth = '99vw';
+                    container.style.maxHeight = '96vh';
+                };
+
+                const onUp = () => {
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                    const finalRect = container.getBoundingClientRect();
+                    showSizeToast(`Resized (${Math.round(finalRect.width)}×${Math.round(finalRect.height)}px) — Click sliders icon in header to save`);
+                };
+
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+            };
+        },
+
+        toggleSizePopover: function(windowId, btnEl, event) {
+            if (event) event.stopPropagation();
+            const existing = document.getElementById('modal_size_popover_el');
+            if (existing) {
+                const sameWin = existing.dataset.winId === windowId;
+                existing.remove();
+                if (sameWin) return;
+            }
+
+            const win = document.getElementById(windowId);
+            if (!win) return;
+            const body = win.querySelector('.modal-body');
+            const moduleKey = body ? (body.getAttribute('data-module') || '') : '';
+            const cfg = this.getSizeConfig(moduleKey);
+            const activePreset = (win.dataset.dragResized === '1') ? 'dragged' : ((cfg && cfg.preset) || 'auto');
+
+            const pop = document.createElement('div');
+            pop.id = 'modal_size_popover_el';
+            pop.className = 'modal-size-popover';
+            pop.dataset.winId = windowId;
+
+            const rect = btnEl.getBoundingClientRect();
+            const popTop = Math.min(window.innerHeight - 280, rect.bottom + 6);
+            const popLeft = Math.max(10, Math.min(window.innerWidth - 235, rect.right - 225));
+            pop.style.top = popTop + 'px';
+            pop.style.left = popLeft + 'px';
+
+            const curRect = win.getBoundingClientRect();
+            const curW = Math.round(curRect.width);
+            const curH = Math.round(curRect.height);
+
+            let html = `
+                <div class="modal-size-popover-title">
+                    <span>Form Size</span>
+                    <span style="color:#0f172a; font-weight:700; text-transform:none; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${moduleKey}">${moduleKey || 'Window'}</span>
+                </div>
+            `;
+
+            Object.keys(PRESETS).forEach(pKey => {
+                if (pKey === 'custom') return;
+                const p = PRESETS[pKey];
+                const isAct = (activePreset === pKey);
+                html += `
+                    <button type="button" class="modal-size-option ${isAct ? 'active' : ''}" data-preset="${pKey}">
+                        <span>${isAct ? '✓ ' : ''}${p.label}</span>
+                        <small>${p.desc}</small>
+                    </button>
+                `;
+            });
+
+            html += `
+                <div style="border-top:1px solid #e2e8f0; margin-top:4px; padding-top:4px;">
+                    <button type="button" class="modal-size-option ${activePreset === 'custom' ? 'active' : ''}" data-preset="save_current" style="color:#059669;">
+                        <span><i class="fas fa-save" style="margin-right:5px;"></i>Save Current Size</span>
+                        <small>${curW}×${curH}px</small>
+                    </button>
+                </div>
+            `;
+
+            pop.innerHTML = html;
+            document.body.appendChild(pop);
+
+            pop.querySelectorAll('.modal-size-option').forEach(opt => {
+                opt.addEventListener('click', async (ev) => {
+                    ev.stopPropagation();
+                    const pKey = opt.getAttribute('data-preset');
+                    pop.remove();
+                    if (!moduleKey) return;
+
+                    let newCfg = null;
+                    if (pKey === 'save_current') {
+                        newCfg = { preset: 'custom', width: curW + 'px', height: curH + 'px' };
+                    } else if (pKey === 'auto') {
+                        newCfg = null;
+                    } else {
+                        newCfg = { preset: pKey };
+                    }
+
+                    await this.setModuleSize(moduleKey, newCfg, true);
+                    this.applyToWindow(win, moduleKey);
+                    this.centerWindow(win);
+                    showSizeToast(`"${moduleKey}" size updated (${pKey === 'save_current' ? `${curW}×${curH}px` : PRESETS[pKey].label})`);
+                });
+            });
+
+            const closeHandler = (ev) => {
+                if (!pop.contains(ev.target) && ev.target !== btnEl && !btnEl.contains(ev.target)) {
+                    pop.remove();
+                    document.removeEventListener('mousedown', closeHandler);
+                }
+            };
+            setTimeout(() => document.addEventListener('mousedown', closeHandler), 10);
+        },
+
+        setModuleSize: async function(moduleKey, configObj, persistToServer = true) {
+            const key = normalizeKey(moduleKey);
+            if (!key) return;
+            const all = this.getAllConfigs();
+            if (!configObj || configObj.preset === 'auto') {
+                delete all[key];
+            } else {
+                all[key] = configObj;
+            }
+            this.setAllConfigsLocal(all);
+            if (persistToServer) {
+                await this.saveAllToServer(all, this.getModernFrameAll());
+            }
+            if (typeof window.refreshFormSizeSettingsTable === 'function') {
+                window.refreshFormSizeSettingsTable();
+            }
+        },
+
+        saveAllToServer: async function(sizesObj, modernFrameFlag) {
+            try {
+                const payloadSizes = JSON.stringify(sizesObj || {});
+                const payloadModern = modernFrameFlag ? '1' : '0';
+                this.setAllConfigsLocal(sizesObj || {});
+                this.setModernFrameAllLocal(!!modernFrameFlag);
+
+                await Promise.all([
+                    fetch('api/settings.php?action=save_global_setting', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: 'form_window_sizes', value: payloadSizes })
+                    }),
+                    fetch('api/settings.php?action=save_global_setting', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: 'form_modern_frame_all', value: payloadModern })
+                    })
+                ]);
+                return true;
+            } catch (e) {
+                console.warn('FormSizeManager save warning:', e);
+                return false;
+            }
+        },
+
+        syncFromServer: async function() {
+            try {
+                const [rSizes, rMod] = await Promise.all([
+                    fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`).catch(() => null),
+                    fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`).catch(() => null)
+                ]);
+                if (rSizes && rSizes.ok) {
+                    const d = await rSizes.json().catch(() => null);
+                    if (d && d.value) {
+                        try {
+                            const parsed = JSON.parse(d.value);
+                            if (parsed && typeof parsed === 'object') {
+                                this.setAllConfigsLocal(parsed);
+                            }
+                        } catch (e) {}
+                    }
+                }
+                if (rMod && rMod.ok) {
+                    const dm = await rMod.json().catch(() => null);
+                    if (dm && dm.value !== null && dm.value !== undefined) {
+                        this.setModernFrameAllLocal(String(dm.value) !== '0');
+                    }
+                }
+                this.applyToAllOpenModals();
+            } catch (e) {}
+        },
+
+        discoverAllModules: function() {
+            const map = new Map();
+            CORE_MODULES.forEach(m => map.set(m.name.toLowerCase(), { name: m.name, category: m.category }));
+
+            // Also discover any module names dynamically from navbar DOM
+            document.querySelectorAll('#navMenu .dropdown-item, #navMenu .nested-item').forEach(el => {
+                let mod = el.getAttribute('data-module');
+                if (!mod) {
+                    const onclickAttr = el.getAttribute('onclick') || '';
+                    const m = onclickAttr.match(/openModularPopup\([^,]+,\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*['"]([^'"]+)['"]/);
+                    if (m && m[1]) mod = m[1];
+                }
+                if (mod) {
+                    mod = mod.trim();
+                    const menuParent = el.closest('.menu-item');
+                    let cat = 'Other';
+                    if (menuParent) {
+                        const firstTxt = menuParent.childNodes[0] ? menuParent.childNodes[0].textContent.trim() : '';
+                        if (firstTxt) cat = firstTxt;
+                    }
+                    if (!map.has(mod.toLowerCase())) {
+                        map.set(mod.toLowerCase(), { name: mod, category: cat });
+                    }
+                }
+            });
+
+            // Also include any custom saved keys not yet in list
+            const saved = this.getAllConfigs();
+            Object.keys(saved).forEach(k => {
+                if (!map.has(k.toLowerCase())) {
+                    map.set(k.toLowerCase(), { name: k, category: 'Custom / Other' });
+                }
+            });
+
+            return Array.from(map.values());
+        }
+    };
+
+    // Sync immediately on startup
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => window.FormSizeManager.syncFromServer());
+    } else {
+        window.FormSizeManager.syncFromServer();
+    }
+})();
+
 
 
 

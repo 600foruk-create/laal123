@@ -2,13 +2,18 @@
 /* ==========================================================================
    SYSTEM SETTINGS WINDOW SIZING, BORDER & MODAL RE-SKINNING
    ========================================================================== */
+.modal-container:has(.modal-body[data-module="System Settings"]):not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized),
+.modal-container:has(#systemSettingsContainer):not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized),
+.modal-container.modal-system-settings:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized) {
+    width: 1200px;
+    max-width: calc(100vw - 30px);
+    height: 86vh;
+    max-height: 88vh;
+}
+
 .modal-container:has(.modal-body[data-module="System Settings"]),
 .modal-container:has(#systemSettingsContainer),
 .modal-container.modal-system-settings {
-    width: 1200px !important;
-    max-width: calc(100vw - 30px) !important;
-    height: 86vh !important;
-    max-height: 88vh !important;
     padding: 0 !important;
     border-radius: 8px !important;
     border: 2px solid var(--theme-primary, #1F4E79) !important;
@@ -282,6 +287,23 @@
     font-size: 11.5px !important;
 }
 
+.sys-card input#form_size_search_input {
+    padding-left: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+}
+
+#sub_form_sizes table select.form-control,
+#sub_form_sizes table input.form-size-w-inp,
+#sub_form_sizes table input.form-size-h-inp,
+#sub_form_sizes select#form_size_bulk_preset {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 8px !important;
+    font-size: 11.5px !important;
+    line-height: 20px !important;
+}
+
 .sys-card input[type="text"]:focus,
 .sys-card input[type="number"]:focus,
 .sys-card select:focus,
@@ -436,6 +458,14 @@
                     <li class="sys-sub-nav-item" data-sub="sub_dashboard" onclick="window.switchGeneralSubTab('sub_dashboard')">
                         <i class="fas fa-th-large" style="color: #f59e0b; width: 16px;"></i>
                         <span>Dashboard Customization</span>
+                    </li>
+                    <li class="sys-sub-nav-item" data-sub="sub_form_sizes" onclick="window.switchGeneralSubTab('sub_form_sizes')">
+                        <i class="fas fa-window-maximize" style="color: #0ea5e9; width: 16px;"></i>
+                        <span>Form Sizes &amp; Layout</span>
+                    </li>
+                    <li class="sys-sub-nav-item" id="nav_sub_db_health" data-sub="sub_db_health" onclick="window.switchGeneralSubTab('sub_db_health')">
+                        <i class="fas fa-heartbeat" style="color: #dc2626; width: 16px;"></i>
+                        <span>Database Health Check</span>
                     </li>
                 </ul>
             </div>
@@ -1001,6 +1031,202 @@
                     </div>
                 </div>
 
+                <!-- SUB-PANE 1.5: GLOBAL FORM SIZES & LAYOUT -->
+                <div id="sub_form_sizes" class="sys-sub-pane">
+                    <div class="sys-card">
+                        <div class="sys-card-header">
+                            <div class="sys-card-title">
+                                <i class="fas fa-window-maximize" style="color: #0284c7;"></i>
+                                <span>Global Form Sizes &amp; Window Layout</span>
+                                <span class="sys-card-subtitle">Select size presets (including Sale Invoice Style) for any form globally</span>
+                            </div>
+                        </div>
+
+                        <!-- Global Clean Frame Toggle & Quick Bulk Actions -->
+                        <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;">
+                            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: #0f172a;">
+                                <input type="checkbox" id="setting_form_modern_frame_all" checked style="width: 17px; height: 17px; cursor: pointer; accent-color: #0284c7;">
+                                <span>Apply Modern Clean Frame to All Forms (Remove old 20px outer padding &amp; apply sleek Sale-Invoice header/border)</span>
+                            </label>
+                            <div style="font-size: 11px; color: #64748b; margin-top: 4px; margin-left: 27px;">
+                                Purane forms ki extra white padding khatam ho kar tamam windows modern, saaf aur theme ke mutabiq open hongi. Kisi bhi window ke upar header icon (<i class="fas fa-sliders-h"></i>) ya neechay corner se drag kar ke bhi live size badla ja sakta hai.
+                            </div>
+
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
+                                <button type="button" class="btn btn-sm" onclick="window.applyBulkFormSizePreset('vouchers_xl')" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-magic"></i> All Vouchers &amp; Invoices &rarr; Sale Invoice Style (XL)
+                                </button>
+                                <button type="button" class="btn btn-sm" onclick="window.applyBulkFormSizePreset('reports_xl')" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-expand-arrows-alt"></i> All Reports &rarr; Sale Invoice Style (XL)
+                                </button>
+                                <button type="button" class="btn btn-sm" onclick="window.applyBulkFormSizePreset('maintain_lg')" style="background: #fefce8; color: #a16207; border: 1px solid #fde68a; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-th-list"></i> All Maintain Forms &rarr; Large (1100px)
+                                </button>
+                                <button type="button" class="btn btn-sm" onclick="window.applyBulkFormSizePreset('reset_all')" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-undo"></i> Reset All to Default
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Filter & Search Bar -->
+                        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 220px; position: relative;">
+                                <i class="fas fa-search" style="position: absolute; left: 10px; top: 9px; color: #94a3b8; font-size: 12px; pointer-events: none;"></i>
+                                <input type="text" id="form_size_search_input" autocomplete="off" oninput="window.refreshFormSizeSettingsTable()" placeholder="Search form name (e.g. Cash Payments, Vendors, Ledger)..." style="width: 100%; height: 32px; padding: 4px 10px 4px 32px; border: 1.5px solid #cbd5e1; border-radius: 4px; font-size: 12px; box-sizing: border-box;">
+                            </div>
+                            <div style="min-width: 170px;">
+                                <select id="form_size_category_filter" autocomplete="off" onchange="this.dataset.userPicked='1'; window.refreshFormSizeSettingsTable()" style="width: 100%; height: 32px; padding: 4px 8px; border: 1.5px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
+                                    <option value="ALL" selected>All Menus / Categories</option>
+                                    <option value="Administrator">Administrator</option>
+                                    <option value="Maintain">Maintain</option>
+                                    <option value="Purchases">Purchases</option>
+                                    <option value="Sales">Sales</option>
+                                    <option value="Store">Store</option>
+                                    <option value="Adjustment">Adjustment</option>
+                                    <option value="Reports">Reports</option>
+                                    <option value="Digital Invoicing">Digital Invoicing</option>
+                                    <option value="POS">POS</option>
+                                    <option value="SMS &amp; Reminders">SMS &amp; Reminders</option>
+                                    <option value="Notes">Notes</option>
+                                </select>
+                            </div>
+                            <span id="form_size_count_badge" style="font-size: 11px; font-weight: 700; color: #475569; background: #e2e8f0; padding: 5px 10px; border-radius: 4px;">0 Forms</span>
+                        </div>
+
+                        <!-- Checkbox Selection Bulk Apply Toolbar -->
+                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px;">
+                            <span id="form_size_selected_badge" style="font-size: 11.5px; font-weight: 800; color: #1e40af; background: #dbeafe; padding: 4px 10px; border-radius: 4px; border: 1px solid #93c5fd;">
+                                <i class="fas fa-check-square" style="margin-right: 4px;"></i>0 Selected
+                            </span>
+                            <select id="form_size_bulk_preset" class="form-control" onchange="window.onBulkSelectedPresetChange()" style="min-width: 215px; width: auto; border: 1.5px solid #93c5fd; font-weight: 600;">
+                                <option value="xl">Sale Invoice Style (XL) (1260px &times; 94vh)</option>
+                                <option value="lg">Large (1100px &times; 86vh)</option>
+                                <option value="md">Medium (900px &times; 78vh)</option>
+                                <option value="sm">Small / Compact (650px &times; Auto)</option>
+                                <option value="full">Full Screen (99vw &times; 95vh)</option>
+                                <option value="custom">Custom (Width &times; Height)</option>
+                                <option value="auto">Default (Auto)</option>
+                            </select>
+                            <div id="form_size_bulk_custom_wrap" style="display: none; align-items: center; gap: 4px;">
+                                <input type="text" id="form_size_bulk_w" value="1150px" placeholder="Width" style="width: 78px; height: 28px !important; min-height: 28px !important; padding: 2px 6px !important; font-size: 11px !important;">
+                                <span style="color: #475569; font-size: 11px; font-weight: 700;">&times;</span>
+                                <input type="text" id="form_size_bulk_h" value="88vh" placeholder="Height" style="width: 78px; height: 28px !important; min-height: 28px !important; padding: 2px 6px !important; font-size: 11px !important;">
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="window.applySizeToCheckedForms()" style="font-size: 11.5px; font-weight: 700; padding: 5px 12px; border-radius: 4px; cursor: pointer;">
+                                <i class="fas fa-check-double"></i> Apply &amp; Save to Checked
+                            </button>
+                            <button type="button" class="btn btn-sm" onclick="window.toggleAllVisibleFormCheckboxes(true)" style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 4px; cursor: pointer;">
+                                Select All
+                            </button>
+                            <button type="button" class="btn btn-sm" onclick="window.clearFormSizeSelection()" style="background: #ffffff; color: #dc2626; border: 1px solid #fecaca; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 4px; cursor: pointer;">
+                                Clear
+                            </button>
+                        </div>
+
+                        <!-- Forms Table -->
+                        <div style="border: 1px solid #cbd5e1; border-radius: 6px; overflow: auto; max-height: 340px; background: #fff;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                <thead style="position: sticky; top: 0; background: #1e293b; color: #ffffff; z-index: 2;">
+                                    <tr>
+                                        <th style="padding: 7px 8px; text-align: center; width: 34px;">
+                                            <input type="checkbox" id="form_size_select_all" title="Select / Unselect all visible forms" onchange="window.toggleAllVisibleFormCheckboxes(this.checked)" style="width: 15px; height: 15px; cursor: pointer; accent-color: #38bdf8; vertical-align: middle;">
+                                        </th>
+                                        <th style="padding: 7px 6px; text-align: center; width: 34px;">#</th>
+                                        <th style="padding: 7px 10px; text-align: left;">Form / Module Name</th>
+                                        <th style="padding: 7px 10px; text-align: left; width: 120px;">Menu</th>
+                                        <th style="padding: 7px 10px; text-align: left; width: 225px;">Window Size Preset</th>
+                                        <th style="padding: 7px 10px; text-align: left; width: 185px;">Custom (W &times; H)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="form_size_settings_tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                            <button type="button" class="btn btn-primary" onclick="window.saveFormSizeSettings();" style="padding: 6px 20px; font-weight: 700; font-size: 12px;">
+                                <i class="fas fa-save"></i> Save Form Size Settings
+                            </button>
+                            <span id="save_feedback_msg_form_sizes" style="color: #27ae60; font-weight: 600; font-size: 12px; display: none;">
+                                <i class="fas fa-check-circle"></i> Form sizes saved &amp; applied globally!
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-PANE 1.6: DATABASE HEALTH CHECK (ADMIN ONLY, READ-ONLY) -->
+                <div id="sub_db_health" class="sys-sub-pane">
+                    <div class="sys-card" style="padding: 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <i class="fas fa-heartbeat" style="color: #dc2626; font-size: 16px;"></i>
+                                    <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #0f172a;">Live Database Health &amp; Integrity Check</h3>
+                                    <span style="background: #dcfce7; color: #166534; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid #bbf7d0;">
+                                        <i class="fas fa-lock"></i> 100% Read-Only (Safe)
+                                    </span>
+                                </div>
+                                <p style="margin: 4px 0 0 0; font-size: 11.5px; color: #64748b;">
+                                    Tables ki sehat, Trial Balance (Debit = Credit), orphan rows, aur backup/security status check karta hai — koi bhi data tabdeel nahi hota.
+                                </p>
+                            </div>
+                            <button type="button" id="btn_run_db_health_check" class="btn btn-primary" onclick="window.runDatabaseHealthCheck();"
+                                style="padding: 8px 18px; font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px;">
+                                <i class="fas fa-stethoscope"></i> Run Health Check
+                            </button>
+                        </div>
+
+                        <div id="db_health_placeholder" style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 28px 18px; text-align: center; color: #475569;">
+                            <i class="fas fa-database" style="font-size: 28px; color: #64748b; margin-bottom: 8px;"></i>
+                            <div style="font-size: 13.5px; font-weight: 600; color: #1e293b;">Live Check Chalane ke liye "Run Health Check" par click karen</div>
+                            <div style="font-size: 11.5px; color: #64748b; margin-top: 4px;">Yeh check sirf Admin ke liye hai aur aap ke live MySQL server par sirf read-only scan chalata hai.</div>
+                        </div>
+
+                        <div id="db_health_results_container" style="display: none;">
+                            <div id="db_health_banner" style="border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"></div>
+                            <div id="db_health_alerts" style="margin-bottom: 12px;"></div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #ffffff;">
+                                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                        <i class="fas fa-balance-scale" style="color: #0284c7;"></i> Accounting &amp; Trial Balance Integrity
+                                    </div>
+                                    <div id="db_health_accounting_body" style="font-size: 12px;"></div>
+                                </div>
+
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #ffffff;">
+                                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                        <i class="fas fa-shield-alt" style="color: #059669;"></i> Security &amp; Backup Hygiene
+                                    </div>
+                                    <div id="db_health_security_body" style="font-size: 12px;"></div>
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #ffffff; min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                        <i class="fas fa-unlink" style="color: #d97706;"></i> Orphan / Broken Row Checks
+                                    </div>
+                                    <div id="db_health_orphans_body" style="max-height: 280px; overflow-y: auto; overflow-x: hidden; padding-right: 12px; box-sizing: border-box; font-size: 11.5px;"></div>
+                                </div>
+
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #ffffff; min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                        <i class="fas fa-list-ol" style="color: #4f46e5;"></i> Company Record Counts
+                                    </div>
+                                    <div id="db_health_counts_body" style="max-height: 280px; overflow-y: auto; overflow-x: hidden; padding-right: 12px; box-sizing: border-box; font-size: 11.5px;"></div>
+                                </div>
+
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #ffffff; min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                        <i class="fas fa-hdd" style="color: #0f766e;"></i> Largest Database Tables
+                                    </div>
+                                    <div id="db_health_tables_body" style="max-height: 280px; overflow-y: auto; overflow-x: hidden; padding-right: 12px; box-sizing: border-box; font-size: 11.5px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
 
@@ -1134,6 +1360,40 @@
                             </div>
                             <div style="font-size: 11px; color: #64748b; margin-top: 6px;">
                                 Monthly Closing muntakhib karne par har mahine ke aakhir me physical audit count, rate freeze aur agle mahine opening stock rollover ki sahulat dastiyab hogi.
+                            </div>
+                        </div>
+
+                        <!-- Financial Period & Year Date Locking (Auditing Protection) -->
+                        <div style="background: #ffffff; border: 1.5px solid #fca5a5; border-left: 4px solid #dc2626; border-radius: 6px; padding: 12px 16px; margin-bottom: 14px; max-width: 720px; box-shadow: 0 1px 3px rgba(220, 38, 38, 0.08);">
+                            <div style="font-weight: 700; color: #991b1b; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <i class="fas fa-lock" style="color: #dc2626; font-size: 14px;"></i>
+                                    <span>Financial Period & Year Locking (Auditing Protection)</span>
+                                </div>
+                                <span style="background: #fee2e2; color: #991b1b; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid #f87171; letter-spacing: 0.5px;">
+                                    AUDIT LOCK ACTIVE
+                                </span>
+                            </div>
+                            <div style="font-size: 11.5px; color: #475569; margin-bottom: 12px; line-height: 1.5;">
+                                Finalized mahinon ya maali saal (Financial Year) ke accounts ko ghalat tabdeeli se bachane ke liye date lock set karein. Is date ya is se pehle ke tamam Vouchers (Sales, Purchases, Cash/Bank Receipts & Payments, JVs) read-only ho jaenge.
+                            </div>
+                            <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px;">
+                                <div style="flex: 1; min-width: 220px;">
+                                    <label style="font-weight: 600; color: #334155; margin-bottom: 4px; font-size: 11.5px; display: block;">
+                                        Lock All Transactions On Or Before Date:
+                                    </label>
+                                    <input type="date" id="setting_lock_transactions_before_date" class="form-control" style="width: 100%; height: 34px; font-size: 12.5px; padding: 5px 10px; border: 1.5px solid #cbd5e1; border-radius: 4px;">
+                                </div>
+                                <div style="flex: 1; min-width: 220px; padding-bottom: 6px;">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600; color: #334155;">
+                                        <input type="checkbox" id="setting_allow_admin_bypass_lock" style="width: 17px; height: 17px; cursor: pointer; accent-color: #dc2626;">
+                                        <span>Allow Super Admin to Bypass Lock (with Audit Log)</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div style="font-size: 11px; color: #64748b; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 4px; padding: 6px 10px;">
+                                <i class="fas fa-info-circle" style="color: #e11d48; margin-right: 4px;"></i>
+                                Agar date khali (empty) chhor di jaye to date locking ghair fa'al (disabled) rahegi. Lock lagane par puraney records par visual badge <code>🔒 LOCKED PERIOD - AUDITED</code> nazar aayega.
                             </div>
                         </div>
 
@@ -2054,16 +2314,28 @@
             const root = document.getElementById('systemSettingsContainer');
             const container = root ? root.closest('.modal-container') : null;
             if (!container) return;
+            if (container.classList.contains('modal-minimized') || container.classList.contains('modal-maximized')) return;
+
+            const hasPresetClass = ['modal-size-sm', 'modal-size-md', 'modal-size-lg', 'modal-size-xl', 'modal-size-full', 'modal-size-custom'].some(cls => container.classList.contains(cls));
+            const hasOverride = (window.FormSizeManager && window.FormSizeManager.hasCustomOverride('System Settings')) || hasPresetClass || container.dataset.dragResized === '1';
+
+            if (hasOverride) {
+                if (window.FormSizeManager && typeof window.FormSizeManager.centerWindow === 'function') {
+                    window.FormSizeManager.centerWindow(container);
+                }
+                return;
+            }
+
             const vpW = window.innerWidth;
             const vpH = window.innerHeight;
             
             const targetW = Math.min(1200, vpW - 30);
             const targetH = Math.min(Math.floor(vpH * 0.86), vpH - 30);
             
-            container.style.setProperty('width', targetW + 'px', 'important');
-            container.style.setProperty('height', targetH + 'px', 'important');
-            container.style.setProperty('max-width', 'calc(100vw - 30px)', 'important');
-            container.style.setProperty('max-height', '88vh', 'important');
+            container.style.width = targetW + 'px';
+            container.style.height = targetH + 'px';
+            container.style.maxWidth = 'calc(100vw - 30px)';
+            container.style.maxHeight = '88vh';
             
             let left = Math.max(15, Math.floor((vpW - targetW) / 2));
             let top = Math.max(15, Math.floor((vpH - targetH) / 2));
@@ -2144,6 +2416,25 @@
                     posTabBtn.style.setProperty('display', 'inline-flex', 'important');
                 }
             }
+
+            // Database Health Check Sidebar Item (Administrator Only)
+            const navDbHealth = document.getElementById('nav_sub_db_health');
+            if (navDbHealth) {
+                const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const uid = parseInt(sess.user_id || 0, 10);
+                const uname = String(sess.username || '').trim().toLowerCase();
+                const role = String(sess.role || '').trim().toLowerCase();
+                const isAdmin = (uid === 1 || uname === 'administrator' || role === 'admin' || role === 'administrator');
+                if (isAdmin) {
+                    navDbHealth.style.display = 'flex';
+                } else {
+                    navDbHealth.style.display = 'none';
+                    const healthPane = document.getElementById('sub_db_health');
+                    if (healthPane && healthPane.classList.contains('active') && window.switchGeneralSubTab) {
+                        window.switchGeneralSubTab('sub_theme');
+                    }
+                }
+            }
         } catch(e) {
             console.warn('syncSystemSettingsTabVisibility error:', e);
         }
@@ -2204,6 +2495,9 @@
             if (window.loadDashboardSettingsInForm) {
                 window.loadDashboardSettingsInForm();
             }
+        }
+        if (subId === 'sub_form_sizes' && window.initFormSizeSettingsUI) {
+            window.initFormSizeSettingsUI();
         }
     };
 
@@ -3292,6 +3586,550 @@
     };
 
 
+    // -------------------------------------------------------------------------
+    // Global Form Sizes & Window Layout Settings UI Controller
+    // -------------------------------------------------------------------------
+    window._draftFormWindowSizes = null;
+    window._selectedFormSizeModules = window._selectedFormSizeModules || new Set();
+
+    function getFormSizeBridge() {
+        if (window.FormSizeManager) return window.FormSizeManager;
+        // Fallback bridge in case index.html hasn't been refreshed yet in current tab
+        const PRESETS_FB = {
+            auto:   { label: 'Default (Auto)',           desc: 'System Default' },
+            sm:     { label: 'Small / Compact',          desc: '650px × Auto' },
+            md:     { label: 'Medium',                   desc: '900px × 78vh' },
+            lg:     { label: 'Large',                    desc: '1100px × 86vh' },
+            xl:     { label: 'Sale Invoice Style (XL)',  desc: '1260px × 94vh' },
+            full:   { label: 'Full Screen',              desc: '99vw × 95vh' },
+            custom: { label: 'Custom (W × H)',           desc: 'Manual Size' }
+        };
+        const MODULES_FB = [
+            { name: 'My Company', category: 'Administrator' }, { name: 'My Logo', category: 'Administrator' },
+            { name: 'List Of Companies', category: 'Administrator' }, { name: 'User Logins', category: 'Administrator' },
+            { name: 'User Rights', category: 'Administrator' }, { name: 'Approval Desk', category: 'Administrator' },
+            { name: 'User Login & Session History', category: 'Administrator' }, { name: 'System Settings', category: 'Administrator' },
+            { name: 'Passwords', category: 'Administrator' }, { name: 'Financial Year', category: 'Administrator' },
+            { name: 'Clear Transactions', category: 'Administrator' }, { name: 'Currency', category: 'Administrator' },
+            { name: 'BackUp Utility', category: 'Administrator' }, { name: 'User Activity Logs', category: 'Administrator' },
+            { name: 'Chart of Accounts', category: 'Maintain' }, { name: 'Customers', category: 'Maintain' },
+            { name: 'Vendors/Suppliers', category: 'Maintain' }, { name: 'Bank Accounts', category: 'Maintain' },
+            { name: 'Accounts Opening Balances', category: 'Maintain' }, { name: 'Chart of Inventory', category: 'Maintain' },
+            { name: 'Inventory Opening Balances', category: 'Maintain' }, { name: 'Inventory Brands', category: 'Maintain' },
+            { name: 'HS Codes', category: 'Maintain' }, { name: 'Inventory Locations', category: 'Maintain' },
+            { name: 'Item Price Settings', category: 'Maintain' }, { name: 'Price List Management', category: 'Maintain' },
+            { name: 'Item Sales Tax Rates', category: 'Maintain' }, { name: 'Item Pre-Order Levels', category: 'Maintain' },
+            { name: 'Item Cost Valuation Method', category: 'Maintain' }, { name: 'Chart Of Services', category: 'Maintain' },
+            { name: 'Voucher Posting Preferences', category: 'Maintain' }, { name: 'Inventory Movement Settings', category: 'Maintain' },
+            { name: 'Monthly Inventory Closing & Stock Audit', category: 'Maintain' }, { name: 'Customer Regions', category: 'Maintain' },
+            { name: 'Buyer Types', category: 'Maintain' }, { name: 'Business Sectors', category: 'Maintain' },
+            { name: 'Employees', category: 'Maintain' }, { name: 'Jobs', category: 'Maintain' }, { name: 'Drivers', category: 'Maintain' },
+            { name: 'Purchase Order', category: 'Purchases' }, { name: 'Purchase Invoice', category: 'Purchases' },
+            { name: 'Purchase Return', category: 'Purchases' }, { name: 'Cash Payments', category: 'Purchases' }, { name: 'Bank Payments', category: 'Purchases' },
+            { name: 'Customer Follow-Up', category: 'Sales' }, { name: 'Quotations', category: 'Sales' },
+            { name: 'Sale Orders', category: 'Sales' }, { name: 'Delivery Challans', category: 'Sales' },
+            { name: 'Sale Invoice', category: 'Sales' }, { name: 'Sale Return', category: 'Sales' },
+            { name: 'Cash Receipts', category: 'Sales' }, { name: 'Bank Receipts', category: 'Sales' },
+            { name: 'Inward Gate Passes', category: 'Store' }, { name: 'Outward Gate Passes', category: 'Store' },
+            { name: 'Material Issue Notes', category: 'Store' }, { name: 'Production Notes', category: 'Store' },
+            { name: 'Inventory Transfers', category: 'Store' }, { name: 'Add Inventory Adjustments', category: 'Store' },
+            { name: 'Reduce Inventory Adjustments', category: 'Store' }, { name: 'Auto Adjustments', category: 'Store' },
+            { name: 'Formulas', category: 'Store' }, { name: 'General Journal Voucher', category: 'Adjustment' },
+            { name: 'Payment Reminder Report', category: 'SMS & Reminders' }, { name: 'Send Ledger Summary', category: 'SMS & Reminders' },
+            { name: 'SMS Templates', category: 'SMS & Reminders' }, { name: 'Bulk Messages', category: 'SMS & Reminders' },
+            { name: 'Journal Notes', category: 'Notes' }, { name: 'Notifications from Admin', category: 'Notes' },
+            { name: 'Digital Invoice - Integration Settings', category: 'Digital Invoicing' }, { name: 'FBR Digital Invoice', category: 'Digital Invoicing' },
+            { name: 'Digital Invoice Sales Register', category: 'Digital Invoicing' }, { name: 'FBR Digital Credit Note', category: 'Digital Invoicing' },
+            { name: 'FBR Digital Debit Note', category: 'Digital Invoicing' }, { name: 'FBR Invoice Cancellation', category: 'Digital Invoicing' },
+            { name: 'Digital Invoice Reports', category: 'Digital Invoicing' }, { name: 'Digital Invoice Integration Log', category: 'Digital Invoicing' },
+            { name: 'POS Sale', category: 'POS' }, { name: 'POS Sales Register', category: 'POS' },
+            { name: 'POS Sales Return', category: 'POS' }, { name: 'POS Hold / Recall Register', category: 'POS' },
+            { name: 'POS Day Closing', category: 'POS' }, { name: 'POS Reports', category: 'POS' },
+            { name: 'View Account Ledger', category: 'Reports' }, { name: 'Print Accounts Ledgers', category: 'Reports' },
+            { name: 'Cash & Bank Balances', category: 'Reports' }, { name: 'Customer Balances', category: 'Reports' },
+            { name: 'Vendor Balances', category: 'Reports' }, { name: 'Journal Report', category: 'Reports' },
+            { name: 'Print Voucher', category: 'Reports' }, { name: 'Tax Transaction Report', category: 'Reports' },
+            { name: 'Trial Balance', category: 'Reports' }, { name: 'Income Statement', category: 'Reports' },
+            { name: 'Balance Sheet', category: 'Reports' }, { name: 'Sale Summary', category: 'Reports' },
+            { name: 'Sale Register', category: 'Reports' }, { name: 'Party Sale Summary', category: 'Reports' },
+            { name: 'Accounts Receivable Aging', category: 'Reports' }, { name: 'Sale Order Tracking', category: 'Reports' },
+            { name: 'Recovery / Receipt Report', category: 'Reports' }, { name: 'Sale Activity Report - Invoice Wise', category: 'Reports' },
+            { name: 'Sale Activity Report - Party Wise', category: 'Reports' }, { name: 'Item Sale Summary', category: 'Reports' },
+            { name: 'Item Sale Analysis', category: 'Reports' }, { name: 'Services Analysis', category: 'Reports' },
+            { name: 'Purchase Summary', category: 'Reports' }, { name: 'Purchase Register', category: 'Reports' },
+            { name: 'Party Purchase Summary', category: 'Reports' }, { name: 'Accounts Payable Aging', category: 'Reports' },
+            { name: 'Purchase Order Tracking', category: 'Reports' }, { name: 'Payments Reports', category: 'Reports' },
+            { name: 'Purchase Activity Report - Invoice Wise', category: 'Reports' }, { name: 'Purchase Activity Report - Party Wise', category: 'Reports' },
+            { name: 'Item Purchase Summary', category: 'Reports' }, { name: 'Item Purchase Analysis', category: 'Reports' },
+            { name: 'Inventory Balances', category: 'Reports' }, { name: 'View Inventory Ledgers', category: 'Reports' },
+            { name: 'Print Inventory Ledgers', category: 'Reports' }, { name: 'Item Below Re-Order Level', category: 'Reports' },
+            { name: 'Product Serials Tracking', category: 'Reports' }, { name: 'Item-Wise Profit/Loss', category: 'Reports' },
+            { name: 'Production Report', category: 'Reports' }, { name: 'Material Consumption Report', category: 'Reports' },
+            { name: 'Raw Material Flow Statement', category: 'Reports' }, { name: 'Production Costing Statement', category: 'Reports' },
+            { name: 'Job Ledgers', category: 'Reports' }
+        ];
+        return {
+            PRESETS: PRESETS_FB,
+            getAllConfigs: () => { try { return JSON.parse(localStorage.getItem('softifyx_form_window_sizes') || '{}') || {}; } catch(e) { return {}; } },
+            getModernFrameAll: () => (localStorage.getItem('softifyx_form_modern_frame_all') !== '0'),
+            discoverAllModules: () => MODULES_FB,
+            applyToAllOpenModals: () => {},
+            syncFromServer: async () => {
+                try {
+                    const [r1, r2] = await Promise.all([
+                        fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`).catch(() => null),
+                        fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`).catch(() => null)
+                    ]);
+                    if (r1 && r1.ok) { const d = await r1.json(); if (d && d.value) localStorage.setItem('softifyx_form_window_sizes', d.value); }
+                    if (r2 && r2.ok) { const d2 = await r2.json(); if (d2 && d2.value !== null && d2.value !== undefined) localStorage.setItem('softifyx_form_modern_frame_all', String(d2.value)); }
+                } catch(e) {}
+            },
+            saveAllToServer: async (sizesObj, modernFlag) => {
+                localStorage.setItem('softifyx_form_window_sizes', JSON.stringify(sizesObj || {}));
+                localStorage.setItem('softifyx_form_modern_frame_all', modernFlag ? '1' : '0');
+                await Promise.all([
+                    fetch('api/settings.php?action=save_global_setting', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'form_window_sizes', value: JSON.stringify(sizesObj || {}) }) }),
+                    fetch('api/settings.php?action=save_global_setting', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'form_modern_frame_all', value: modernFlag ? '1' : '0' }) })
+                ]);
+            }
+        };
+    }
+
+    function updateFormSizeSelectedUI(filteredList) {
+        const selCount = window._selectedFormSizeModules ? window._selectedFormSizeModules.size : 0;
+        const badge = document.getElementById('form_size_selected_badge');
+        if (badge) {
+            badge.innerHTML = `<i class="fas fa-check-square" style="margin-right: 4px;"></i>${selCount} Selected`;
+        }
+        const chkAll = document.getElementById('form_size_select_all');
+        if (chkAll && Array.isArray(filteredList)) {
+            if (filteredList.length === 0) {
+                chkAll.checked = false;
+                chkAll.indeterminate = false;
+            } else {
+                const visibleChecked = filteredList.filter(m => window._selectedFormSizeModules.has(m.name)).length;
+                chkAll.checked = (visibleChecked === filteredList.length);
+                chkAll.indeterminate = (visibleChecked > 0 && visibleChecked < filteredList.length);
+            }
+        }
+    }
+
+    window.initFormSizeSettingsUI = async function() {
+        const bridge = getFormSizeBridge();
+        await bridge.syncFromServer();
+        window._draftFormWindowSizes = JSON.parse(JSON.stringify(bridge.getAllConfigs() || {}));
+
+        const catSel = document.getElementById('form_size_category_filter');
+        if (catSel && !catSel.dataset.userPicked) {
+            catSel.value = 'ALL';
+        }
+
+        const chkModern = document.getElementById('setting_form_modern_frame_all');
+        if (chkModern) {
+            chkModern.checked = bridge.getModernFrameAll();
+        }
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.refreshFormSizeSettingsTable = function() {
+        const tbody = document.getElementById('form_size_settings_tbody');
+        if (!tbody) return;
+        const bridge = getFormSizeBridge();
+
+        if (!window._draftFormWindowSizes) {
+            window._draftFormWindowSizes = JSON.parse(JSON.stringify(bridge.getAllConfigs() || {}));
+        }
+
+        const searchQ = (document.getElementById('form_size_search_input')?.value || '').trim().toLowerCase();
+        const catFilter = document.getElementById('form_size_category_filter')?.value || 'ALL';
+
+        const allModules = bridge.discoverAllModules();
+        const filtered = allModules.filter(m => {
+            if (catFilter !== 'ALL' && m.category !== catFilter) return false;
+            if (searchQ && !m.name.toLowerCase().includes(searchQ) && !m.category.toLowerCase().includes(searchQ)) return false;
+            return true;
+        });
+
+        const badge = document.getElementById('form_size_count_badge');
+        if (badge) badge.textContent = `${filtered.length} Form${filtered.length === 1 ? '' : 's'}`;
+
+        updateFormSizeSelectedUI(filtered);
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="padding:18px; text-align:center; color:#64748b;">No matching forms found.</td></tr>';
+            return;
+        }
+
+        const presets = bridge.PRESETS;
+        let html = '';
+        filtered.forEach((m, idx) => {
+            const cfg = window._draftFormWindowSizes[m.name] || {};
+            const preset = cfg.preset || 'auto';
+            const customW = cfg.width || '';
+            const customH = cfg.height || '';
+            const safeAttr = m.name.replace(/"/g, '&quot;');
+            const isChecked = window._selectedFormSizeModules.has(m.name);
+
+            let optionsHtml = '';
+            Object.keys(presets).forEach(pk => {
+                const p = presets[pk];
+                optionsHtml += `<option value="${pk}" ${preset === pk ? 'selected' : ''}>${p.label} (${p.desc})</option>`;
+            });
+
+            const isCustom = (preset === 'custom');
+            const isModified = (preset !== 'auto');
+            const rowBg = isChecked ? '#dbeafe' : (isModified ? '#f0f9ff' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc'));
+
+            html += `
+                <tr style="border-bottom: 1px solid #e2e8f0; background: ${rowBg};" data-module-row="${safeAttr}">
+                    <td style="padding: 5px 8px; text-align: center;">
+                        <input type="checkbox" class="form-size-row-chk" ${isChecked ? 'checked' : ''} onchange="window.onFormSizeRowCheckboxToggle(this)" style="width: 15px; height: 15px; cursor: pointer; accent-color: #1d4ed8; vertical-align: middle;">
+                    </td>
+                    <td style="padding: 5px 6px; text-align: center; color: #64748b; font-size: 11px;">${idx + 1}</td>
+                    <td style="padding: 5px 10px; font-weight: ${isModified || isChecked ? '700' : '600'}; color: #1e293b; cursor: pointer;" onclick="const chk = this.parentElement.querySelector('.form-size-row-chk'); if(chk){ chk.checked = !chk.checked; window.onFormSizeRowCheckboxToggle(chk); }">
+                        ${m.name}
+                        ${isModified ? '<span style="margin-left:6px; font-size:9.5px; background:#0284c7; color:#fff; padding:1px 5px; border-radius:3px;">CUSTOMIZED</span>' : ''}
+                    </td>
+                    <td style="padding: 5px 10px; color: #475569; font-size: 11px;">${m.category}</td>
+                    <td style="padding: 4px 8px;">
+                        <select class="form-control" style="width:100%; height:28px; font-size:11.5px; padding:2px 6px; border:1px solid #cbd5e1; border-radius:4px;" onchange="window.onFormSizePresetRowChange(this)">
+                            ${optionsHtml}
+                        </select>
+                    </td>
+                    <td style="padding: 4px 8px;">
+                        <div style="display:flex; align-items:center; gap:4px; opacity:${isCustom ? '1' : '0.45'};">
+                            <input type="text" class="form-size-w-inp" value="${customW}" placeholder="e.g. 1150px" ${isCustom ? '' : 'disabled'} oninput="window.onFormSizeCustomDimChange(this)" style="width:80px; height:26px; font-size:11px; padding:2px 6px; border:1px solid #cbd5e1; border-radius:3px;">
+                            <span style="color:#64748b; font-size:11px;">&times;</span>
+                            <input type="text" class="form-size-h-inp" value="${customH}" placeholder="e.g. 88vh" ${isCustom ? '' : 'disabled'} oninput="window.onFormSizeCustomDimChange(this)" style="width:80px; height:26px; font-size:11px; padding:2px 6px; border:1px solid #cbd5e1; border-radius:3px;">
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        tbody.innerHTML = html;
+        window._lastFilteredFormSizeModules = filtered;
+    };
+
+    window.onFormSizeRowCheckboxToggle = function(chk) {
+        const tr = chk.closest('tr');
+        if (!tr) return;
+        const modName = tr.getAttribute('data-module-row');
+        if (chk.checked) {
+            window._selectedFormSizeModules.add(modName);
+            tr.style.background = '#dbeafe';
+        } else {
+            window._selectedFormSizeModules.delete(modName);
+            const selVal = tr.querySelector('select')?.value || 'auto';
+            tr.style.background = (selVal !== 'auto') ? '#f0f9ff' : '#ffffff';
+        }
+        updateFormSizeSelectedUI(window._lastFilteredFormSizeModules || []);
+    };
+
+    window.toggleAllVisibleFormCheckboxes = function(selectState) {
+        const bridge = getFormSizeBridge();
+        const searchQ = (document.getElementById('form_size_search_input')?.value || '').trim().toLowerCase();
+        const catFilter = document.getElementById('form_size_category_filter')?.value || 'ALL';
+        const filtered = bridge.discoverAllModules().filter(m => {
+            if (catFilter !== 'ALL' && m.category !== catFilter) return false;
+            if (searchQ && !m.name.toLowerCase().includes(searchQ) && !m.category.toLowerCase().includes(searchQ)) return false;
+            return true;
+        });
+        filtered.forEach(m => {
+            if (selectState) window._selectedFormSizeModules.add(m.name);
+            else window._selectedFormSizeModules.delete(m.name);
+        });
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.clearFormSizeSelection = function() {
+        window._selectedFormSizeModules.clear();
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.onBulkSelectedPresetChange = function() {
+        const val = document.getElementById('form_size_bulk_preset')?.value || 'xl';
+        const wrap = document.getElementById('form_size_bulk_custom_wrap');
+        if (wrap) wrap.style.display = (val === 'custom') ? 'flex' : 'none';
+    };
+
+    window.applySizeToCheckedForms = async function() {
+        if (!window._selectedFormSizeModules || window._selectedFormSizeModules.size === 0) {
+            alert('Please check/select at least one form from the list first.');
+            return;
+        }
+        if (!window._draftFormWindowSizes) {
+            window._draftFormWindowSizes = JSON.parse(JSON.stringify(getFormSizeBridge().getAllConfigs() || {}));
+        }
+
+        const presetVal = document.getElementById('form_size_bulk_preset')?.value || 'xl';
+        const customW = (document.getElementById('form_size_bulk_w')?.value || '').trim() || '1150px';
+        const customH = (document.getElementById('form_size_bulk_h')?.value || '').trim() || '88vh';
+
+        window._selectedFormSizeModules.forEach(modName => {
+            if (presetVal === 'auto') {
+                delete window._draftFormWindowSizes[modName];
+            } else if (presetVal === 'custom') {
+                window._draftFormWindowSizes[modName] = { preset: 'custom', width: customW, height: customH };
+            } else {
+                window._draftFormWindowSizes[modName] = { preset: presetVal };
+            }
+        });
+
+        await window.saveFormSizeSettings();
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.onFormSizePresetRowChange = function(sel) {
+        const tr = sel.closest('tr');
+        if (!tr) return;
+        const modName = tr.getAttribute('data-module-row');
+        const val = sel.value;
+        if (!window._draftFormWindowSizes) window._draftFormWindowSizes = {};
+
+        const wInp = tr.querySelector('.form-size-w-inp');
+        const hInp = tr.querySelector('.form-size-h-inp');
+
+        if (val === 'auto') {
+            delete window._draftFormWindowSizes[modName];
+        } else if (val === 'custom') {
+            const curW = (wInp && wInp.value.trim()) ? wInp.value.trim() : '1150px';
+            const curH = (hInp && hInp.value.trim()) ? hInp.value.trim() : '88vh';
+            window._draftFormWindowSizes[modName] = { preset: 'custom', width: curW, height: curH };
+        } else {
+            window._draftFormWindowSizes[modName] = { preset: val };
+        }
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.onFormSizeCustomDimChange = function(inp) {
+        const tr = inp.closest('tr');
+        if (!tr) return;
+        const modName = tr.getAttribute('data-module-row');
+        const wInp = tr.querySelector('.form-size-w-inp');
+        const hInp = tr.querySelector('.form-size-h-inp');
+        if (!window._draftFormWindowSizes) window._draftFormWindowSizes = {};
+        window._draftFormWindowSizes[modName] = {
+            preset: 'custom',
+            width: (wInp ? wInp.value.trim() : '') || '1150px',
+            height: (hInp ? hInp.value.trim() : '') || '88vh'
+        };
+    };
+
+    window.applyBulkFormSizePreset = function(mode) {
+        const bridge = getFormSizeBridge();
+        if (!window._draftFormWindowSizes) {
+            window._draftFormWindowSizes = JSON.parse(JSON.stringify(bridge.getAllConfigs() || {}));
+        }
+        const allModules = bridge.discoverAllModules();
+
+        if (mode === 'reset_all') {
+            if (!confirm('Reset all form size presets back to Default (Auto)?')) return;
+            window._draftFormWindowSizes = {};
+            window.refreshFormSizeSettingsTable();
+            return;
+        }
+
+        if (mode === 'vouchers_xl') {
+            const targetCats = ['Purchases', 'Sales', 'Store', 'Adjustment', 'Digital Invoicing'];
+            allModules.forEach(m => {
+                if (targetCats.includes(m.category)) {
+                    window._draftFormWindowSizes[m.name] = { preset: 'xl' };
+                }
+            });
+        } else if (mode === 'reports_xl') {
+            allModules.forEach(m => {
+                if (m.category === 'Reports') {
+                    window._draftFormWindowSizes[m.name] = { preset: 'xl' };
+                }
+            });
+        } else if (mode === 'maintain_lg') {
+            allModules.forEach(m => {
+                if (m.category === 'Maintain') {
+                    window._draftFormWindowSizes[m.name] = { preset: 'lg' };
+                }
+            });
+        }
+        window.refreshFormSizeSettingsTable();
+    };
+
+    window.saveFormSizeSettings = async function() {
+        const bridge = getFormSizeBridge();
+        const modernFlag = document.getElementById('setting_form_modern_frame_all')?.checked !== false;
+        const sizesToSave = window._draftFormWindowSizes || {};
+        await bridge.saveAllToServer(sizesToSave, modernFlag);
+        bridge.applyToAllOpenModals();
+
+        const msg = document.getElementById('save_feedback_msg_form_sizes');
+        if (msg) {
+            msg.style.display = 'inline-flex';
+            setTimeout(() => { msg.style.display = 'none'; }, 3500);
+        }
+    };
+
+    // -------------------------------------------------------------------------
+    // Read-Only Database Health Check Controller (Administrator Only)
+    // -------------------------------------------------------------------------
+    window.runDatabaseHealthCheck = async function() {
+        const btn = document.getElementById('btn_run_db_health_check');
+        const placeholder = document.getElementById('db_health_placeholder');
+        const container = document.getElementById('db_health_results_container');
+        const banner = document.getElementById('db_health_banner');
+        const alertsBox = document.getElementById('db_health_alerts');
+        const accBody = document.getElementById('db_health_accounting_body');
+        const secBody = document.getElementById('db_health_security_body');
+        const orpBody = document.getElementById('db_health_orphans_body');
+        const cntBody = document.getElementById('db_health_counts_body');
+        const tblBody = document.getElementById('db_health_tables_body');
+
+        const escHtml = (val) => String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        const fmtNum = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking Database...';
+        }
+
+        try {
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const companyId = parseInt(session.company_id || 1, 10) || 1;
+            const res = await fetch(`api/db_health.php?action=run_check&company_id=${encodeURIComponent(companyId)}`, {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+            const data = await res.json();
+
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+
+            if (placeholder) placeholder.style.display = 'none';
+            if (container) container.style.display = 'block';
+
+            const overall = data.overall_status || 'HEALTHY';
+            const env = data.environment || {};
+            let bg = '#ecfdf5', bd = '#86efac', clr = '#166534', icon = 'fa-check-circle';
+            if (overall === 'WARNING') {
+                bg = '#fffbeb'; bd = '#fcd34d'; clr = '#92400e'; icon = 'fa-exclamation-triangle';
+            } else if (overall === 'CRITICAL') {
+                bg = '#fef2f2'; bd = '#fca5a5'; clr = '#991b1b'; icon = 'fa-times-circle';
+            }
+
+            if (banner) {
+                banner.style.background = bg;
+                banner.style.border = `1px solid ${bd}`;
+                banner.style.color = clr;
+                banner.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <i class="fas ${icon}" style="font-size:22px;"></i>
+                        <div>
+                            <div style="font-size:14px; font-weight:800;">Status: ${escHtml(overall)}</div>
+                            <div style="font-size:11.5px; opacity:0.9;">
+                                DB: <b>${escHtml(env.database_name)}</b> &bull; MySQL ${escHtml(env.mysql_version)} &bull; PHP ${escHtml(env.php_version)} &bull; Size: <b>${escHtml(env.total_size_mb)} MB</b>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align:right; font-size:11.5px;">
+                        <div>Tables Healthy: <b>${escHtml(env.healthy_tables)} / ${escHtml(env.total_tables)}</b></div>
+                        <div>Scan Time: <b>${escHtml(data.elapsed_ms)} ms</b> (${escHtml(env.server_time)})</div>
+                    </div>
+                `;
+            }
+
+            if (alertsBox) {
+                const errs = Array.isArray(data.errors) ? data.errors : [];
+                const warns = Array.isArray(data.warnings) ? data.warnings : [];
+                let html = '';
+                errs.forEach(m => {
+                    html += `<div style="background:#fef2f2; color:#991b1b; border:1px solid #fecaca; padding:7px 10px; border-radius:6px; font-size:11.5px; margin-bottom:6px;"><i class="fas fa-times-circle"></i> ${escHtml(m)}</div>`;
+                });
+                warns.forEach(m => {
+                    html += `<div style="background:#fffbeb; color:#92400e; border:1px solid #fde68a; padding:7px 10px; border-radius:6px; font-size:11.5px; margin-bottom:6px;"><i class="fas fa-exclamation-triangle"></i> ${escHtml(m)}</div>`;
+                });
+                if (Array.isArray(data.table_issues) && data.table_issues.length > 0) {
+                    data.table_issues.forEach(ti => {
+                        html += `<div style="background:#fef2f2; color:#991b1b; border:1px solid #fecaca; padding:7px 10px; border-radius:6px; font-size:11.5px; margin-bottom:6px;">Table <b>${escHtml(ti.table)}</b>: ${escHtml(ti.message)}</div>`;
+                    });
+                }
+                alertsBox.innerHTML = html;
+            }
+
+            if (accBody && data.accounting) {
+                const a = data.accounting;
+                const badge = (diff, tol) => Math.abs(Number(diff || 0)) <= tol
+                    ? '<span style="color:#16a34a; font-weight:700;">Balanced</span>'
+                    : `<span style="color:#dc2626; font-weight:700;">Diff: ${fmtNum(diff)}</span>`;
+                accBody.innerHTML = `
+                    <table style="width:100%; border-collapse:collapse;">
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Accounts Scanned</td><td style="text-align:right; font-weight:700;">${escHtml(a.accounts_checked)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Opening (Dr / Cr)</td><td style="text-align:right;">${fmtNum(a.opening_debit)} / ${fmtNum(a.opening_credit)} &bull; ${badge(a.opening_diff, 0.05)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Period (Dr / Cr)</td><td style="text-align:right;">${fmtNum(a.period_debit)} / ${fmtNum(a.period_credit)} &bull; ${badge(a.period_diff, 1.00)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Closing Trial Balance</td><td style="text-align:right;">${fmtNum(a.closing_debit)} / ${fmtNum(a.closing_credit)} &bull; ${badge(a.closing_diff, 1.00)}</td></tr>
+                        <tr><td style="padding:4px 0; color:#64748b;">Unbalanced Posted JVs</td><td style="text-align:right; font-weight:700; color:${a.unbalanced_jvs > 0 ? '#dc2626' : '#16a34a'};">${escHtml(a.unbalanced_jvs)}</td></tr>
+                    </table>
+                `;
+            }
+
+            if (secBody && data.security_hygiene) {
+                const s = data.security_hygiene;
+                const okTxt = (ok) => ok ? '<span style="color:#16a34a; font-weight:700;">Protected</span>' : '<span style="color:#dc2626; font-weight:700;">Missing</span>';
+                const latestBk = s.latest_backup
+                    ? `${escHtml(s.latest_backup.time)} (${escHtml(s.latest_backup.size_kb)} KB)`
+                    : '<span style="color:#d97706;">No backup file yet</span>';
+                secBody.innerHTML = `
+                    <table style="width:100%; border-collapse:collapse;">
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Root .htaccess</td><td style="text-align:right;">${okTxt(s.root_htaccess)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Storage .htaccess</td><td style="text-align:right;">${okTxt(s.storage_htaccess)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Saved Server Backups</td><td style="text-align:right; font-weight:700;">${escHtml(s.saved_backups_count)}</td></tr>
+                        <tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:4px 0; color:#64748b;">Latest Backup</td><td style="text-align:right;">${latestBk}</td></tr>
+                        <tr><td style="padding:4px 0; color:#64748b;">Legacy Non-Bcrypt Passwords</td><td style="text-align:right; font-weight:700; color:${s.legacy_unhashed_passwords > 0 ? '#d97706' : '#16a34a'};">${escHtml(s.legacy_unhashed_passwords)}</td></tr>
+                    </table>
+                `;
+            }
+
+            if (orpBody && data.orphans && Array.isArray(data.orphans.items)) {
+                let rows = '';
+                data.orphans.items.forEach(item => {
+                    const c = Number(item.count || 0);
+                    rows += `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:5px 8px 5px 2px; color:#334155; word-break:break-word;">${escHtml(item.label)}</td><td style="padding:5px 6px; text-align:right; font-weight:700; white-space:nowrap; color:${c > 0 ? '#dc2626' : '#16a34a'};">${escHtml(c)}</td></tr>`;
+                });
+                orpBody.innerHTML = `<table style="width:100%; border-collapse:collapse; table-layout:auto;">${rows}</table>`;
+            }
+
+            if (cntBody && data.record_counts) {
+                let rows = '';
+                Object.entries(data.record_counts).forEach(([k, v]) => {
+                    rows += `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:5px 8px 5px 2px; color:#334155;">${escHtml(k)}</td><td style="padding:5px 6px; text-align:right; font-weight:700; white-space:nowrap;">${Number(v || 0).toLocaleString()}</td></tr>`;
+                });
+                cntBody.innerHTML = `<table style="width:100%; border-collapse:collapse; table-layout:auto;">${rows}</table>`;
+            }
+
+            if (tblBody && Array.isArray(data.top_tables)) {
+                let rows = '';
+                data.top_tables.forEach(t => {
+                    rows += `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:5px 6px; color:#334155; word-break:break-word;">${escHtml(t.table)}</td><td style="padding:5px 6px; text-align:right; color:#64748b; white-space:nowrap;">${Number(t.approx_rows || 0).toLocaleString()}</td><td style="padding:5px 6px; text-align:right; font-weight:700; white-space:nowrap;">${escHtml(t.size_mb)} MB</td></tr>`;
+                });
+                tblBody.innerHTML = `<table style="width:100%; border-collapse:collapse; table-layout:auto;"><thead><tr style="border-bottom:1px solid #cbd5e1;"><th style="text-align:left; padding:6px;">Table</th><th style="text-align:right; padding:6px; white-space:nowrap;">Rows</th><th style="text-align:right; padding:6px; white-space:nowrap;">Size</th></tr></thead><tbody>${rows}</tbody></table>`;
+            }
+        } catch (err) {
+            if (placeholder) {
+                placeholder.style.display = 'block';
+                placeholder.innerHTML = `<div style="color:#dc2626; font-weight:700;"><i class="fas fa-exclamation-circle"></i> Health Check Failed: ${escHtml(err.message)}</div>`;
+            }
+            if (container) container.style.display = 'none';
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Re-Run Health Check';
+            }
+        }
+    };
+
     // Preload digital invoice & POS in the background for zero lag
     setTimeout(function() {
         if (window.loadDigitalInvoiceSettingsTab) window.loadDigitalInvoiceSettingsTab();
@@ -3316,6 +4154,7 @@
         if(window.initThemeSettingsInputs) window.initThemeSettingsInputs(); 
         if(window.initGridDropdownSettingsInputs) window.initGridDropdownSettingsInputs();
         if(window.initRegionLabelsInputs) window.initRegionLabelsInputs();
+        if(window.initFormSizeSettingsUI) window.initFormSizeSettingsUI();
         if(window.DashboardCustomizer && window.DashboardCustomizer.populateSettingsForm) window.DashboardCustomizer.populateSettingsForm();
         if(window.loadDashboardSettingsInForm) window.loadDashboardSettingsInForm();
         if(window.loadSystemSettings) {

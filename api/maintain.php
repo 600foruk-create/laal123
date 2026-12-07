@@ -2499,10 +2499,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
     ];
 
     if ($action === 'delete_coa_main' && isset($_GET['id'])) {
-        $id = $_GET['id'];
+        $id = intval($_GET['id']);
         $before_data = fetchRecordData('coa_main', null, null, $id);
         if ($before_data && isset($before_data['header']['code']) && in_array(strval($before_data['header']['code']), $protected_coa_codes)) {
             sendResponse(['status' => 'error', 'message' => 'Default system account cannot be deleted.'], 403);
+        }
+        $chk = $pdo->prepare("SELECT COUNT(*) FROM coa_sub WHERE main_id = ?");
+        $chk->execute([$id]);
+        if ($chk->fetchColumn() > 0) {
+            sendResponse(['status' => 'error', 'message' => 'Cannot delete Main Account Category because it contains Sub-Account Categories.'], 400);
         }
         $record_title = $before_data['header']['name'] ?? '';
         $pdo->prepare("DELETE FROM coa_main WHERE id = ?")->execute([$id]);
@@ -2510,10 +2515,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
         sendResponse(['status' => 'success']);
     }
     if ($action === 'delete_coa_sub' && isset($_GET['id'])) {
-        $id = $_GET['id'];
+        $id = intval($_GET['id']);
         $before_data = fetchRecordData('coa_sub', null, null, $id);
         if ($before_data && isset($before_data['header']['code']) && in_array(strval($before_data['header']['code']), $protected_coa_codes)) {
             sendResponse(['status' => 'error', 'message' => 'Default system account cannot be deleted.'], 403);
+        }
+        $chk = $pdo->prepare("SELECT COUNT(*) FROM coa_list WHERE sub_id = ?");
+        $chk->execute([$id]);
+        if ($chk->fetchColumn() > 0) {
+            sendResponse(['status' => 'error', 'message' => 'Cannot delete Sub-Account Category because it contains Account entries.'], 400);
         }
         $record_title = $before_data['header']['name'] ?? '';
         $pdo->prepare("DELETE FROM coa_sub WHERE id = ?")->execute([$id]);
@@ -2521,7 +2531,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
         sendResponse(['status' => 'success']);
     }
     if ($action === 'delete_coa_list' && isset($_GET['id'])) {
-        $id = $_GET['id'];
+        $id = intval($_GET['id']);
         $before_data = fetchRecordData('coa_list', null, null, $id);
         if ($before_data && isset($before_data['header']['code']) && in_array(strval($before_data['header']['code']), $protected_coa_codes)) {
             sendResponse(['status' => 'error', 'message' => 'Default system account cannot be deleted.'], 403);
@@ -2548,33 +2558,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
         }
         $record_title = $before_data['header']['name'] ?? '';
 
-        // Prevent deletion if used in transactions
-        $is_used = false;
-        $tables_to_check = [
-            ['table' => 'purchase_invoices', 'col' => 'vendor_coa_id'],
-            ['table' => 'sale_invoices', 'col' => 'customer_coa_id'],
-            ['table' => 'general_journal_voucher_items', 'col' => 'coa_id'],
-            ['table' => 'cash_receipts', 'col' => 'received_from_coa_id'],
-            ['table' => 'cash_receipts', 'col' => 'cash_account_coa_id'],
-            ['table' => 'cash_payments', 'col' => 'paid_to_coa_id'],
-            ['table' => 'cash_payments', 'col' => 'cash_account_coa_id'],
-            ['table' => 'bank_receipts', 'col' => 'received_from_coa_id'],
-            ['table' => 'bank_receipts', 'col' => 'bank_account_coa_id'],
-            ['table' => 'bank_payments', 'col' => 'paid_to_coa_id'],
-            ['table' => 'bank_payments', 'col' => 'cash_account_coa_id'],
-            ['table' => 'purchase_returns', 'col' => 'vendor_coa_id'],
-            ['table' => 'sale_returns', 'col' => 'customer_coa_id']
-        ];
-        foreach ($tables_to_check as $tc) {
-            try {
-                $stmt = $pdo->prepare("SELECT 1 FROM {$tc['table']} WHERE {$tc['col']} = ? LIMIT 1");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn()) { $is_used = true; break; }
-            } catch(Exception $e) {}
-        }
-
-        if ($is_used) {
-            sendResponse(['status' => 'error', 'message' => 'Cannot delete this account/customer/vendor because it is already used in invoices or vouchers.'], 403);
+        // Prevent deletion if used in transactions using central integrity checker
+        $deps = checkMasterRecordDependencies($pdo, 'coa', $id, $company_id);
+        if ($deps['has_dependencies']) {
+            sendResponse([
+                'status' => 'has_dependencies',
+                'can_inactivate' => true,
+                'total_transactions' => $deps['total'],
+                'details' => $deps['details'],
+                'details_str' => $deps['summary'],
+                'message' => "Cannot permanently delete this account because {$deps['total']} ledger transaction(s) exist: ({$deps['summary']})."
+            ], 400);
         }
 
         try {
@@ -2583,7 +2577,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
             $pdo->prepare("DELETE FROM bank_accounts WHERE coa_list_id = ?")->execute([$id]);
         } catch(Exception $e) {}
 
-        $pdo->prepare("DELETE FROM coa_list WHERE id = ?")->execute([$id]);
+        $pdo->prepare("DELETE FROM coa_list WHERE id = ? AND company_id = ?")->execute([$id, $company_id]);
         logActivity($module, 'DELETE', $id, $record_title, $before_data, null);
         sendResponse(['status' => 'success']);
     }
@@ -2693,60 +2687,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || $_SERVER['REQUEST_METHOD'] === 'P
         sendResponse(['status' => 'success', 'imported_from' => $prevFyId]);
     }
 
+    // Set Inactive / Soft-Delete for Accounts, Customers, Vendors, Banks
+    if ($action === 'set_inactive' && isset($_GET['id'])) {
+        $id = intval($_GET['id']);
+        $inactive = isset($_GET['inactive']) ? intval($_GET['inactive']) : 1;
+        $pdo->prepare("UPDATE coa_list SET is_inactive = ? WHERE id = ? AND company_id = ?")->execute([$inactive, $id, $company_id]);
+        try {
+            $pdo->prepare("UPDATE customers SET is_inactive = ? WHERE coa_list_id = ? AND company_id = ?")->execute([$inactive, $id, $company_id]);
+        } catch(Exception $e) {}
+        try {
+            $pdo->prepare("UPDATE vendors SET is_inactive = ? WHERE coa_list_id = ? AND company_id = ?")->execute([$inactive, $id, $company_id]);
+        } catch(Exception $e) {}
+        logActivity('Chart of Accounts', $inactive ? 'INACTIVATE' : 'ACTIVATE', $id, "Status set to " . ($inactive ? 'INACTIVE' : 'ACTIVE'));
+        sendResponse(['status' => 'success', 'is_inactive' => $inactive, 'message' => $inactive ? 'Record marked as INACTIVE successfully.' : 'Record activated successfully.']);
+    }
+
     if ($action === 'delete_vendor' && isset($_GET['id'])) {
-        $id = $_GET['id'];
+        $id = intval($_GET['id']);
 
         // Prevent deletion if used in transactions
-        $is_used = false;
-        $tables_to_check = [
-            ['table' => 'purchase_invoices', 'col' => 'vendor_coa_id'],
-            ['table' => 'general_journal_voucher_items', 'col' => 'coa_id'],
-            ['table' => 'cash_payments', 'col' => 'paid_to_coa_id'],
-            ['table' => 'bank_payments', 'col' => 'paid_to_coa_id'],
-            ['table' => 'purchase_returns', 'col' => 'vendor_coa_id']
-        ];
-        foreach ($tables_to_check as $tc) {
-            try {
-                $stmt = $pdo->prepare("SELECT 1 FROM {$tc['table']} WHERE {$tc['col']} = ? LIMIT 1");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn()) { $is_used = true; break; }
-            } catch(Exception $e) {}
-        }
-
-        if ($is_used) {
-            sendResponse(['status' => 'error', 'message' => 'Cannot delete this vendor because it is already used in invoices or vouchers.'], 403);
+        $deps = checkMasterRecordDependencies($pdo, 'coa', $id, $company_id);
+        if ($deps['has_dependencies']) {
+            sendResponse([
+                'status' => 'has_dependencies',
+                'can_inactivate' => true,
+                'total_transactions' => $deps['total'],
+                'details' => $deps['details'],
+                'details_str' => $deps['summary'],
+                'message' => "Cannot permanently delete this vendor because {$deps['total']} ledger transaction(s) exist: ({$deps['summary']})."
+            ], 400);
         }
 
         $before_data = fetchRecordData('coa_list', 'vendors', 'coa_list_id', $id);
         $record_title = $before_data['header']['name'] ?? '';
+        try {
+            $pdo->prepare("DELETE FROM vendors WHERE coa_list_id = ?")->execute([$id]);
+        } catch(Exception $e) {}
         $pdo->prepare("DELETE FROM coa_list WHERE id = ? AND company_id = ?")->execute([$id, $company_id]);
         logActivity('Vendors', 'DELETE', $id, $record_title, $before_data, null);
         sendResponse(['status' => 'success']);
     }
     if ($action === 'delete_bank' && isset($_GET['id'])) {
-        $id = $_GET['id'];
+        $id = intval($_GET['id']);
 
         // Prevent deletion if used in transactions
-        $is_used = false;
-        $tables_to_check = [
-            ['table' => 'general_journal_voucher_items', 'col' => 'coa_id'],
-            ['table' => 'bank_receipts', 'col' => 'bank_account_coa_id'],
-            ['table' => 'bank_payments', 'col' => 'cash_account_coa_id']
-        ];
-        foreach ($tables_to_check as $tc) {
-            try {
-                $stmt = $pdo->prepare("SELECT 1 FROM {$tc['table']} WHERE {$tc['col']} = ? LIMIT 1");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn()) { $is_used = true; break; }
-            } catch(Exception $e) {}
-        }
-
-        if ($is_used) {
-            sendResponse(['status' => 'error', 'message' => 'Cannot delete this bank account because it is already used in vouchers.'], 403);
+        $deps = checkMasterRecordDependencies($pdo, 'coa', $id, $company_id);
+        if ($deps['has_dependencies']) {
+            sendResponse([
+                'status' => 'has_dependencies',
+                'can_inactivate' => true,
+                'total_transactions' => $deps['total'],
+                'details' => $deps['details'],
+                'details_str' => $deps['summary'],
+                'message' => "Cannot permanently delete this bank account because {$deps['total']} ledger transaction(s) exist: ({$deps['summary']})."
+            ], 400);
         }
 
         $before_data = fetchRecordData('coa_list', 'bank_accounts', 'coa_list_id', $id);
         $record_title = $before_data['header']['name'] ?? '';
+        try {
+            $pdo->prepare("DELETE FROM bank_accounts WHERE coa_list_id = ?")->execute([$id]);
+        } catch(Exception $e) {}
         $pdo->prepare("DELETE FROM coa_list WHERE id = ? AND company_id = ?")->execute([$id, $company_id]);
         logActivity('Bank Accounts', 'DELETE', $id, $record_title, $before_data, null);
         sendResponse(['status' => 'success']);

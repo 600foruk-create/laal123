@@ -2,6 +2,7 @@
 ob_start();
 error_reporting(0);
 require_once 'db_config.php';
+checkModuleAuth(['BackUp Utility', 'Backup Utility'], 'any');
 
 // Allow large operations for restore
 ini_set('memory_limit', '512M');
@@ -55,7 +56,16 @@ try {
 
             // Insert rows if any
             if (!empty($rows) && is_array($rows)) {
-                $columns = array_keys($rows[0]);
+                $rawColumns = array_keys($rows[0]);
+                $columns = [];
+                foreach ($rawColumns as $colName) {
+                    if (preg_match('/^[a-zA-Z0-9_]+$/', (string)$colName)) {
+                        $columns[] = $colName;
+                    }
+                }
+                if (empty($columns)) {
+                    continue;
+                }
                 
                 $colNames = implode('`, `', $columns);
                 $placeholders = implode(', ', array_fill(0, count($columns), '?'));

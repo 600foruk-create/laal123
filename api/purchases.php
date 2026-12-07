@@ -670,6 +670,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id) {
             $before_data = fetchRecordData('purchase_invoices', 'purchase_invoice_items', 'invoice_id', $id);
             $serial_no = $before_data['header']['serial_no'] ?? '';
+            $txnDate = $before_data['header']['invoice_date'] ?? null;
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'delete');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $stmt = $pdo->prepare("DELETE FROM purchase_invoices WHERE id=? AND company_id=?");
             $stmt->execute([$id, $company_id]);
             logActivity('Purchase Invoices', 'DELETE', $id, 'Invoice Serial: ' . $serial_no, $before_data, null);
@@ -682,6 +691,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? null;
         $is_tax = $data['is_tax_invoice'] ? 1 : 0;
         $serial_no = $data['serial_no'];
+
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $data['invoice_date'] ?? null, $company_id, $id ? 'update' : 'create');
+        if ($lockCheck['is_locked']) {
+            sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+            exit;
+        }
 
         if ($id) {
             $stmt = $pdo->prepare("SELECT id FROM purchase_invoices WHERE company_id = ? AND is_tax_invoice = ? AND serial_no = ? AND id != ?");
@@ -696,6 +712,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $before_data = $id ? fetchRecordData('purchase_invoices', 'purchase_invoice_items', 'invoice_id', $id) : null;
+        if ($id && !empty($before_data['header']['invoice_date'])) {
+            $oldLockCheck = validateTransactionDateLock($pdo, $before_data['header']['invoice_date'], $company_id, 'update');
+            if ($oldLockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => 'Cannot modify an invoice that belongs to an audited and locked period: ' . $oldLockCheck['message']], 403);
+                exit;
+            }
+        }
         $fields = [
             'company_id' => $company_id,
             'serial_no' => $data['serial_no'],
@@ -782,6 +805,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id) {
             $before_data = fetchRecordData('purchase_returns', 'purchase_return_items', 'return_id', $id);
             $serial_no = $before_data['header']['serial_no'] ?? '';
+            $txnDate = $before_data['header']['return_date'] ?? null;
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'delete');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $pdo->prepare("DELETE FROM purchase_returns WHERE id=? AND company_id=?")->execute([$id, $company_id]);
             logActivity('Purchase Returns', 'DELETE', $id, 'Return Serial: ' . $serial_no, $before_data, null);
             echo json_encode(['status' => 'success']);
@@ -792,6 +824,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = json_decode(file_get_contents('php://input'), true);
         $id = $data['id'] ?? null;
         $before_data = $id ? fetchRecordData('purchase_returns', 'purchase_return_items', 'return_id', $id) : null;
+
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $data['return_date'] ?? null, $company_id, $id ? 'update' : 'create');
+        if ($lockCheck['is_locked']) {
+            sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+            exit;
+        }
+        if ($id && !empty($before_data['header']['return_date'])) {
+            $oldLockCheck = validateTransactionDateLock($pdo, $before_data['header']['return_date'], $company_id, 'update');
+            if ($oldLockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => 'Cannot modify a return that belongs to an audited and locked period: ' . $oldLockCheck['message']], 403);
+                exit;
+            }
+        }
 
         $fields = [
             'company_id' => $company_id,
@@ -860,6 +906,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? 0;
         $is_posted = $data['is_posted'] ? 1 : 0;
         try {
+            $stmtDate = $pdo->prepare("SELECT invoice_date FROM purchase_invoices WHERE id = ? AND company_id = ?");
+            $stmtDate->execute([$id, $company_id]);
+            $txnDate = $stmtDate->fetchColumn();
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'toggle_post');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $stmt = $pdo->prepare("UPDATE purchase_invoices SET is_posted = ? WHERE id = ? AND company_id = ?");
             $stmt->execute([$is_posted, $id, $company_id]);
             logActivity('Purchase Invoice', 'POST_TOGGLE', $id, "is_posted set to $is_posted");
@@ -875,6 +932,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? 0;
         $is_posted = $data['is_posted'] ? 1 : 0;
         try {
+            $stmtDate = $pdo->prepare("SELECT return_date FROM purchase_returns WHERE id = ? AND company_id = ?");
+            $stmtDate->execute([$id, $company_id]);
+            $txnDate = $stmtDate->fetchColumn();
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'toggle_post');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $stmt = $pdo->prepare("UPDATE purchase_returns SET is_posted = ? WHERE id = ? AND company_id = ?");
             $stmt->execute([$is_posted, $id, $company_id]);
             logActivity('Purchase Return', 'POST_TOGGLE', $id, "is_posted set to $is_posted");

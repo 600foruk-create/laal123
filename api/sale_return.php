@@ -261,6 +261,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $before_data = $id ? fetchRecordData('sale_returns', 'sale_return_items', 'return_id', $id) : null;
 
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $data['return_date'] ?? null, $company_id, $id ? 'update' : 'create');
+        if ($lockCheck['is_locked']) {
+            sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+            exit;
+        }
+        if ($id && !empty($before_data['header']['return_date'])) {
+            $oldLockCheck = validateTransactionDateLock($pdo, $before_data['header']['return_date'], $company_id, 'update');
+            if ($oldLockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => 'Cannot modify a return that belongs to an audited and locked period: ' . $oldLockCheck['message']], 403);
+                exit;
+            }
+        }
+
         $pdo->beginTransaction();
         try {
             if (!$id) {
@@ -348,6 +362,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? $_GET['id'] ?? null;
         if ($id) {
             $before_data = fetchRecordData('sale_returns', 'sale_return_items', 'return_id', $id);
+            $txnDate = $before_data['header']['return_date'] ?? null;
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'delete');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $is_tax = ($before_data['header']['is_tax_return'] ?? 0) == 1;
             $label = $is_tax ? 'Tax Return' : 'Commercial Return';
             $record_title = "$label #" . ($before_data['header']['serial_no'] ?? '');
@@ -366,6 +389,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? 0;
         $is_posted = isset($data['is_posted']) ? ($data['is_posted'] ? 1 : 0) : 0;
         try {
+            $stmtDate = $pdo->prepare("SELECT return_date FROM sale_returns WHERE id = ? AND company_id = ?");
+            $stmtDate->execute([$id, $company_id]);
+            $txnDate = $stmtDate->fetchColumn();
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'toggle_post');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $stmt = $pdo->prepare("UPDATE sale_returns SET is_posted = ? WHERE id = ? AND company_id = ?");
             $stmt->execute([$is_posted, $id, $company_id]);
             logActivity('Sale Return', 'POST_TOGGLE', $id, "is_posted set to $is_posted");

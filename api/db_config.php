@@ -2,9 +2,30 @@
 // SoftifyX ERP Database Configuration
 // Hostinger MySQL Settings
 
-header("Access-Control-Allow-Origin: *");
+// Strict Same-Origin CORS Policy (never expose wildcard * to external domains)
+$reqOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$serverHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+if ($reqOrigin !== '') {
+    $originHost = strtolower((string)(parse_url($reqOrigin, PHP_URL_HOST) ?? ''));
+    if ($originHost !== '' && ($originHost === $serverHost || in_array($originHost, ['localhost', '127.0.0.1'], true))) {
+        header("Access-Control-Allow-Origin: " . $reqOrigin);
+        header("Access-Control-Allow-Credentials: true");
+        header("Vary: Origin");
+    }
+}
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS, PUT, DELETE");
 header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
+
+// Security Hardening Headers
+header("X-Content-Type-Options: nosniff");
+header("X-Frame-Options: SAMEORIGIN");
+header("Referrer-Policy: strict-origin-when-cross-origin");
+
+// Global Anti-Cache Headers: Ensure live data across all browsers/devices
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Cache-Control: post-check=0, pre-check=0", false);
+header("Pragma: no-cache");
+header("Expires: 0");
 
 if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
@@ -14,12 +35,16 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS
 // Set default timezone to Pakistan Standard Time (PKT / UTC+5)
 date_default_timezone_set('Asia/Karachi');
 
-// Database Connection Configuration (Easy to configure for any domain / server)
+// Database Connection Configuration
+// Optional external credentials override (api/db_credentials.php - gitignored for production secrets)
 $host = 'localhost';
-$db   = 'u245697138_madrasa';
-$user = 'u245697138_madrasa';
+$db   = 'u245697138_forupdates';
+$user = 'u245697138_forupdates';
 $pass = 'Suhailahmad123@';
 $charset = 'utf8mb4';
+if (file_exists(__DIR__ . '/db_credentials.php')) {
+    include __DIR__ . '/db_credentials.php';
+}
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
 $options = [
@@ -33,14 +58,18 @@ try {
      $pdo = new PDO($dsn, $user, $pass, $options);
      $pdo->exec("SET time_zone = '+05:00'");
 } catch (\PDOException $e) {
+     error_log('SoftifyX DB Connection Failed: ' . $e->getMessage());
      header('Content-Type: application/json', true, 500);
-     echo json_encode(['error' => 'Database Connection Failed: ' . $e->getMessage()]);
+     echo json_encode(['status' => 'error', 'error' => 'Database connection error. Please contact administrator.']);
      exit;
 }
 
 // Function to handle JSON response
 function sendResponse($data, $status = 200) {
     header('Content-Type: application/json', true, $status);
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Pragma: no-cache");
+    header("Expires: 0");
     echo json_encode($data);
     exit;
 }
@@ -426,6 +455,217 @@ function logActivity($module, $action_type, $record_id, $record_title, $before_d
             error_log("SoftifyX Log Activity Error: " . $fallbackEx->getMessage());
         }
     }
+}
+
+// Migration for Master Data Inactive / Soft-Delete Status
+if (shouldRunMigration('master_data_inactive_flags', 1)) {
+    try {
+        $pdo->exec("ALTER TABLE coa_list ADD COLUMN IF NOT EXISTS is_inactive TINYINT(1) DEFAULT 0");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE customers ADD COLUMN IF NOT EXISTS is_inactive TINYINT(1) DEFAULT 0");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE vendors ADD COLUMN IF NOT EXISTS is_inactive TINYINT(1) DEFAULT 0");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE inv_items ADD COLUMN IF NOT EXISTS is_inactive TINYINT(1) DEFAULT 0");
+    } catch (Exception $e) {}
+}
+
+/**
+ * Master Data Deletion & Ledger Integrity Checker
+ * Verifies whether an Account/Customer/Vendor/Bank or Inventory Item has existing historical transactions.
+ * Returns dependency counts, human-readable summary, and can_inactivate status.
+ */
+function checkMasterRecordDependencies($pdo, $type, $id, $company_id = 0) {
+    $id = intval($id);
+    if ($id <= 0) {
+        return ['total' => 0, 'has_dependencies' => false, 'details' => [], 'summary' => '', 'can_inactivate' => false];
+    }
+
+    $dependencies = [];
+    $totalCount = 0;
+
+    if ($type === 'coa') {
+        // Master Accounts, Customers, Vendors, Banks
+        $checks = [
+            ['General Journal Vouchers', 'general_journal_voucher_items', 'coa_id'],
+            ['Sale Invoices', 'sale_invoices', 'customer_coa_id'],
+            ['POS Counter Sales', 'pos_sales', 'customer_coa_id'],
+            ['Purchase Invoices', 'purchase_invoices', 'vendor_coa_id'],
+            ['Cash Receipts (Customer)', 'cash_receipts', 'received_from_coa_id'],
+            ['Cash Receipts (Cash Account)', 'cash_receipts', 'cash_account_coa_id'],
+            ['Cash Payments (Vendor)', 'cash_payments', 'paid_to_coa_id'],
+            ['Cash Payments (Cash Account)', 'cash_payments', 'cash_account_coa_id'],
+            ['Bank Receipts (Customer)', 'bank_receipts', 'received_from_coa_id'],
+            ['Bank Receipts (Bank Account)', 'bank_receipts', 'bank_account_coa_id'],
+            ['Bank Payments (Vendor)', 'bank_payments', 'paid_to_coa_id'],
+            ['Bank Payments (Bank Account)', 'bank_payments', 'cash_account_coa_id'],
+            ['Sale Returns', 'sale_returns', 'customer_coa_id'],
+            ['Purchase Returns', 'purchase_returns', 'vendor_coa_id'],
+            ['Sale Orders', 'sale_orders', 'customer_coa_id'],
+            ['Purchase Orders', 'purchase_orders', 'vendor_coa_id'],
+            ['Delivery Challans', 'delivery_challans', 'customer_coa_id'],
+            ['Quotations', 'quotations', 'customer_coa_id'],
+            ['Opening Balances', 'coa_opening_balances', 'coa_id', 'AND (debit > 0 OR credit > 0)']
+        ];
+
+        foreach ($checks as $chk) {
+            $label = $chk[0];
+            $table = $chk[1];
+            $col = $chk[2];
+            $extra = $chk[3] ?? '';
+            try {
+                $sql = "SELECT COUNT(*) FROM `$table` WHERE `$col` = ? $extra";
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute([$id]);
+                $cnt = intval($stmt->fetchColumn());
+                if ($cnt > 0) {
+                    $dependencies[] = "$label: $cnt";
+                    $totalCount += $cnt;
+                }
+            } catch (Exception $e) {}
+        }
+    } elseif ($type === 'item') {
+        // Inventory Items
+        $checks = [
+            ['Sale Invoices', 'sale_invoice_items', 'item_coa_id'],
+            ['Purchase Invoices', 'purchase_invoice_items', 'item_coa_id'],
+            ['POS Counter Sales', 'pos_sale_items', 'item_id'],
+            ['Sale Returns', 'sale_return_items', 'item_coa_id'],
+            ['Purchase Returns', 'purchase_return_items', 'item_coa_id'],
+            ['Sale Orders', 'sale_order_items', 'item_coa_id'],
+            ['Purchase Orders', 'purchase_order_items', 'item_coa_id'],
+            ['Delivery Challans', 'delivery_challan_items', 'item_coa_id'],
+            ['Quotations', 'quotation_items', 'item_coa_id'],
+            ['Material Issue Notes', 'material_issue_note_items', 'item_id'],
+            ['Production Notes', 'production_note_items', 'item_id'],
+            ['Inventory Transfers', 'inventory_transfer_items', 'item_id'],
+            ['Inward Gate Passes', 'inward_gate_pass_items', 'item_id'],
+            ['Outward Gate Passes', 'outward_gate_pass_items', 'item_id'],
+            ['Opening Stock Balances', 'inv_opening_balances', 'item_id', 'AND qty > 0']
+        ];
+
+        foreach ($checks as $chk) {
+            $label = $chk[0];
+            $table = $chk[1];
+            $col = $chk[2];
+            $extra = $chk[3] ?? '';
+            try {
+                $sql = "SELECT COUNT(*) FROM `$table` WHERE `$col` = ? $extra";
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute([$id]);
+                $cnt = intval($stmt->fetchColumn());
+                if ($cnt > 0) {
+                    $dependencies[] = "$label: $cnt";
+                    $totalCount += $cnt;
+                }
+            } catch (Exception $e) {}
+        }
+    }
+
+    $summaryStr = implode(', ', $dependencies);
+
+    return [
+        'total' => $totalCount,
+        'has_dependencies' => ($totalCount > 0),
+        'details' => $dependencies,
+        'summary' => $summaryStr,
+        'can_inactivate' => ($totalCount > 0)
+    ];
+}
+
+/**
+ * Financial Year & Period Locking Validator (Auditing Protection)
+ * Verifies whether a voucher date falls within an audited/locked accounting period.
+ * 
+ * @param PDO $pdo
+ * @param string|null $txnDate Date in YYYY-MM-DD or DD/MM/YYYY format
+ * @param int $company_id
+ * @param string $action 'save', 'delete', 'toggle_post', etc.
+ * @return array ['is_locked' => bool, 'message' => string, 'lock_date' => string, 'bypassed' => bool]
+ */
+function validateTransactionDateLock($pdo, $txnDate, $company_id = 1, $action = 'save') {
+    if (empty($txnDate)) {
+        return ['is_locked' => false, 'message' => '', 'lock_date' => null];
+    }
+
+    $company_id = intval($company_id);
+    if ($company_id <= 0) $company_id = 1;
+
+    $txnTimestamp = strtotime($txnDate);
+    if (!$txnTimestamp) {
+        return ['is_locked' => false, 'message' => '', 'lock_date' => null];
+    }
+    $cleanTxnDate = date('Y-m-d', $txnTimestamp);
+
+    try {
+        $stmt = $pdo->prepare("
+            SELECT setting_key, setting_value 
+            FROM settings 
+            WHERE setting_key IN ('lock_transactions_before_date', 'allow_admin_bypass_lock')
+              AND company_id IN (0, ?)
+            ORDER BY (company_id = ?) ASC
+        ");
+        $stmt->execute([$company_id, $company_id]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $settings = [
+            'lock_transactions_before_date' => '',
+            'allow_admin_bypass_lock' => '0'
+        ];
+        foreach ($rows as $r) {
+            $settings[$r['setting_key']] = $r['setting_value'];
+        }
+
+        $lockDateStr = trim($settings['lock_transactions_before_date'] ?? '');
+        if (empty($lockDateStr)) {
+            return ['is_locked' => false, 'message' => '', 'lock_date' => null];
+        }
+
+        $lockTimestamp = strtotime($lockDateStr);
+        if (!$lockTimestamp) {
+            return ['is_locked' => false, 'message' => '', 'lock_date' => null];
+        }
+        $cleanLockDate = date('Y-m-d', $lockTimestamp);
+
+        // If transaction date is on or before lock date
+        if ($cleanTxnDate <= $cleanLockDate) {
+            if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+                @session_start();
+            }
+            $userRole = strtoupper($_SESSION['role'] ?? '');
+            $userId = intval($_SESSION['user_id'] ?? 0);
+            $isAdmin = ($userRole === 'ADMIN' || $userRole === 'ADMINISTRATOR' || $userId === 1);
+            $allowAdminBypass = ($settings['allow_admin_bypass_lock'] === '1' || $settings['allow_admin_bypass_lock'] === 1);
+
+            if ($isAdmin && $allowAdminBypass) {
+                if (function_exists('logActivity')) {
+                    $uName = $_SESSION['username'] ?? 'Admin';
+                    logActivity(
+                        'Period Lock Bypass',
+                        strtoupper($action),
+                        $cleanTxnDate,
+                        "Admin ({$uName}) bypassed period lock for transaction date {$cleanTxnDate} (Audited Lock Date: {$cleanLockDate})"
+                    );
+                }
+                return ['is_locked' => false, 'bypassed' => true, 'lock_date' => $cleanLockDate];
+            }
+
+            $formattedLockDate = date('d-M-Y', $lockTimestamp);
+            $formattedTxnDate = date('d-M-Y', $txnTimestamp);
+            return [
+                'is_locked' => true,
+                'lock_date' => $cleanLockDate,
+                'message' => "Financial Period Locked (Auditing Protection): Transactions on or before {$formattedLockDate} are finalized and locked for auditing. Record date ({$formattedTxnDate}) cannot be created, modified, or deleted."
+            ];
+        }
+    } catch (\Throwable $e) {
+        error_log("Period Lock Check Error: " . $e->getMessage());
+    }
+
+    return ['is_locked' => false, 'message' => '', 'lock_date' => null];
 }
 
 /**
@@ -982,38 +1222,122 @@ function ensureDefaultCOA($pdo, $company_id = 1) {
     }
 }
 
-// Check if user is logged in (Simple session check)
-if (!defined('NO_SESSION')) {
-    session_start();
+// Harden PHP Session Cookie & Start Session
+if (!defined('NO_SESSION') && PHP_SAPI !== 'cli') {
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+        @ini_set('session.use_only_cookies', '1');
+        @ini_set('session.use_strict_mode', '1');
+        @ini_set('session.cookie_httponly', '1');
+        @ini_set('session.gc_maxlifetime', '28800'); // 8-hour workday
+        if (PHP_VERSION_ID >= 70300) {
+            @session_set_cookie_params([
+                'lifetime' => 28800,
+                'path' => '/',
+                'secure' => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax'
+            ]);
+        } else {
+            @session_set_cookie_params(28800, '/; samesite=Lax', '', $isHttps, true);
+        }
+        @session_start();
+    }
     // Prevent session locking globally: close session immediately after reading
-    // Except for auth.php which needs to write to the session during login/logout
+    // Except for auth.php and pos.php which write to $_SESSION during login/branch switch
     $current_script = basename($_SERVER['SCRIPT_NAME'] ?? '');
-    if ($current_script !== 'auth.php') {
-        session_write_close();
+    if ($current_script !== 'auth.php' && $current_script !== 'pos.php' && session_status() === PHP_SESSION_ACTIVE) {
+        @session_write_close();
     }
 }
 
-function checkAuth() {
-    global $pdo;
-    if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
-        $reqUserId = intval($_GET['current_user_id'] ?? ($_POST['current_user_id'] ?? 0));
-        $reqCompanyId = intval($_GET['company_id'] ?? ($_POST['company_id'] ?? 1));
-        if ($reqUserId > 0 && isset($pdo)) {
-            try {
-                $uStmt = $pdo->prepare("SELECT id, username, role, company_id FROM users WHERE id = ?");
-                $uStmt->execute([$reqUserId]);
-                $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
-                if ($uRow) {
-                    $_SESSION['user_id'] = intval($uRow['id']);
-                    $_SESSION['username'] = $uRow['username'];
-                    $_SESSION['role'] = $uRow['role'];
-                    $_SESSION['company_id'] = intval($uRow['company_id'] ?: $reqCompanyId);
-                    return;
-                }
-            } catch (Exception $e) {}
-        }
-        sendResponse(['error' => 'Unauthorized access'], 401);
+function isAuthenticatedAdminSession() {
+    if (empty($_SESSION['user_id'])) return false;
+    $uid = intval($_SESSION['user_id']);
+    $role = strtoupper(trim((string)($_SESSION['role'] ?? '')));
+    $uname = strtolower(trim((string)($_SESSION['username'] ?? '')));
+    return ($uid === 1 || $uname === 'administrator' || $role === 'ADMIN' || $role === 'ADMINISTRATOR');
+}
+
+function isMainAdministratorSession() {
+    if (empty($_SESSION['user_id'])) return false;
+    $uid = intval($_SESSION['user_id']);
+    $uname = strtolower(trim((string)($_SESSION['username'] ?? '')));
+    return ($uid === 1 || $uname === 'administrator');
+}
+
+/**
+ * Strict Session Verification (Zero query-parameter spoofing allowed).
+ * Optionally enforces Admin role when $requireAdmin is true.
+ */
+function checkAuth($requireAdmin = false) {
+    if (!isset($_SESSION['user_id']) || intval($_SESSION['user_id']) <= 0) {
+        sendResponse([
+            'status' => 'error',
+            'auth_required' => true,
+            'error' => 'Unauthorized: Active login session required.'
+        ], 401);
     }
+    if ($requireAdmin && !isAuthenticatedAdminSession()) {
+        sendResponse([
+            'status' => 'error',
+            'forbidden' => true,
+            'error' => 'Forbidden: Administrator privileges required.'
+        ], 403);
+    }
+}
+
+/**
+ * Checks whether the current user is an Admin OR has the given module allowed in user_rights.
+ * @param array|string $moduleNames e.g. ['BackUp Utility', 'Backup Utility']
+ * @param string $mode 'any' (view/edit/create) or 'delete' (delete/edit)
+ */
+function checkModuleAuth($moduleNames, $mode = 'any') {
+    global $pdo;
+    checkAuth(false);
+    if (isAuthenticatedAdminSession()) {
+        return true;
+    }
+
+    $uid = intval($_SESSION['user_id'] ?? 0);
+    $names = is_array($moduleNames) ? $moduleNames : [$moduleNames];
+    $lowerNames = array_values(array_unique(array_map(function($n) {
+        return strtolower(trim((string)$n));
+    }, $names)));
+
+    if ($uid > 0 && !empty($lowerNames) && isset($pdo)) {
+        try {
+            $placeholders = implode(',', array_fill(0, count($lowerNames), '?'));
+            $stmt = $pdo->prepare("
+                SELECT is_allowed, can_view, can_edit, can_create, can_delete
+                FROM user_rights
+                WHERE user_id = ? AND LOWER(TRIM(module_name)) IN ($placeholders)
+                LIMIT 1
+            ");
+            $stmt->execute(array_merge([$uid], $lowerNames));
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($row && intval($row['is_allowed'] ?? 0) === 1) {
+                $canView   = intval($row['can_view'] ?? 0) === 1;
+                $canEdit   = intval($row['can_edit'] ?? 0) === 1;
+                $canCreate = intval($row['can_create'] ?? 0) === 1;
+                $canDelete = intval($row['can_delete'] ?? 0) === 1;
+
+                if ($mode === 'delete') {
+                    if ($canDelete || $canEdit) return true;
+                } else {
+                    if ($canView || $canEdit || $canCreate) return true;
+                }
+            }
+        } catch (Exception $e) {}
+    }
+
+    sendResponse([
+        'status' => 'error',
+        'forbidden' => true,
+        'error' => 'Forbidden: Administrator privileges or module User Right required.'
+    ], 403);
 }
 
 /**
@@ -1388,3 +1712,108 @@ function invLineAmountSql($alias, $taxMode = 'tax', $schemaType = 'standard', $q
 }
 
 require_once __DIR__ . '/security_pin_helpers.php';
+
+/**
+ * Central Automatic API Security Firewall
+ * Automatically protects all /api/*.php endpoints against unauthenticated direct access,
+ * unauthorized backup/restore dumps, and diagnostic script exposure.
+ */
+function enforceApiSecurityFirewall() {
+    if (PHP_SAPI === 'cli') return;
+
+    $scriptPath = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? ($_SERVER['PHP_SELF'] ?? ''));
+    $scriptBase = strtolower(basename($scriptPath));
+
+    // Only enforce on /api/ endpoints (allow public pages like view.php, catalog.php, app.php)
+    if (strpos($scriptPath, '/api/') === false) {
+        return;
+    }
+
+    // 1. Block diagnostic, test, and one-off migration scripts from public execution
+    $blockedScripts = [
+        'seed_full_demo.php', 'dump_cols.php', 'dump_inv4.php',
+        'check.php', 'check_db.php', 'fix_db.php', 'run_migration.php',
+        'temp_migrate.php', 'add_address_columns.php', 'setup_pos_columns.php',
+        'setup_pos_role.php', 'test.php', 'test_api.php', 'test_cust.php',
+        'test_db.php', 'test_query.php', 'test_tb_speed.php', 'test_temp.php'
+    ];
+    if (in_array($scriptBase, $blockedScripts, true)) {
+        if (!isMainAdministratorSession()) {
+            sendResponse(['status' => 'error', 'error' => 'Forbidden: Diagnostic endpoints are disabled.'], 403);
+        }
+        return;
+    }
+
+    $action = strtolower(trim((string)($_GET['action'] ?? ($_POST['action'] ?? ''))));
+
+    // 2. Auth endpoint rules
+    if ($scriptBase === 'auth.php') {
+        $publicAuthActions = ['login', 'verify_2fa_pin', 'cancel_2fa', 'check_lockout', 'check', 'logout', 'record_logout', 'heartbeat'];
+        if (in_array($action, $publicAuthActions, true)) {
+            return;
+        }
+        if ($action === 'admin_unlock_user') {
+            checkAuth(true);
+            return;
+        }
+        checkAuth(false);
+        return;
+    }
+
+    // 3. Settings endpoint rules: ONLY get_login_settings is public for the login screen
+    if ($scriptBase === 'settings.php') {
+        if ($action === 'get_login_settings') {
+            return;
+        }
+        checkAuth(false);
+        return;
+    }
+
+    // 4. Admin endpoint rules: ONLY initial login dropdown lookups (companies, users, fy) allowed pre-login
+    if ($scriptBase === 'admin.php') {
+        $publicLoginLookups = ['get_companies', 'get_users', 'get_fy'];
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, $publicLoginLookups, true)) {
+            return;
+        }
+        $adminOnlyActions = ['save_company', 'delete_company', 'save_user', 'delete_user', 'save_rights', 'update_password', 'save_fy', 'save_currency'];
+        if (in_array($action, $adminOnlyActions, true)) {
+            checkAuth(true);
+            return;
+        }
+        checkAuth(false);
+        return;
+    }
+
+    // 5. Backup endpoint rules: cron needs secret key, check_daily needs any logged-in session, backup/download/delete require Admin or BackUp Utility User Right
+    if ($scriptBase === 'backup.php') {
+        if ($action === 'cron') {
+            return; // cron validates secret key inside backup.php
+        }
+        if ($action === 'check_daily') {
+            checkAuth(false);
+            return;
+        }
+        if ($action === 'delete_backup') {
+            checkModuleAuth(['BackUp Utility', 'Backup Utility'], 'delete');
+            return;
+        }
+        checkModuleAuth(['BackUp Utility', 'Backup Utility'], 'any');
+        return;
+    }
+
+    // 6. Restore requires Admin or BackUp Utility User Right; Clear Transactions strictly requires Admin
+    if ($scriptBase === 'restore.php') {
+        checkModuleAuth(['BackUp Utility', 'Backup Utility'], 'any');
+        return;
+    }
+    if ($scriptBase === 'clear_transactions.php' || $scriptBase === 'db_health.php') {
+        checkAuth(true);
+        return;
+    }
+
+    // 7. All remaining /api/*.php endpoints require an authenticated user session
+    checkAuth(false);
+}
+
+enforceApiSecurityFirewall();
+

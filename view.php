@@ -979,8 +979,10 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
                 // Skip 0 / 0 rows (like empty opening balance)
                 if ($d == 0 && $c == 0) continue;
 
-                $totD += $d;
-                $totC += $c;
+                if (!$isOb) {
+                    $totD += $d;
+                    $totC += $c;
+                }
                 $runningBal += ($d - $c);
                 $status = $runningBal > 0 ? 'Debit' : ($runningBal < 0 ? 'Credit' : 'Nil');
 
@@ -992,8 +994,8 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
                     'tran_no'     => $tranNo,
                     'reference'   => $tx['reference'] ?? '',
                     'description' => $tx['description'] ?? '',
-                    'debit'       => $d,
-                    'credit'      => $c,
+                    'debit'       => $isOb ? 0 : $d,
+                    'credit'      => $isOb ? 0 : $c,
                     'balance'     => abs($runningBal),
                     'status'      => $status,
                     'is_ob'       => $isOb

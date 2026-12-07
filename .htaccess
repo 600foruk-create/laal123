@@ -1,4 +1,37 @@
-<FilesMatch "\.(html|htm|js|css)$">
+# ==========================================================================
+# SoftifyX Security & Anti-Cache Configuration
+# ==========================================================================
+Options -Indexes
+
+# Block direct HTTP access to SQL dumps, logs, locks, env/ini, git & markdown files
+<FilesMatch "\.(sql|log|lock|env|ini|bak|tmp|md|gitignore)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Block hidden dotfiles & directories (.git, .env, etc.) except .htaccess handled by Apache
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)\.(?!well-known) - [F,L]
+</IfModule>
+
+# Block diagnostic, migration, and demo-seeder scripts from public web access
+<FilesMatch "^(seed_full_demo|dump_cols|dump_inv4|check|check_db|fix_db|run_migration|temp_migrate|add_address_columns|setup_pos_columns|setup_pos_role|update_qty_schema|test|test_api|test_cust|test_db|test_query|test_tb_speed|test_temp)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(html|htm|js|css|json|php)$">
   FileETag None
   <IfModule mod_headers.c>
     Header unset ETag

@@ -8,6 +8,9 @@ $action = $_GET['action'] ?? '';
  * Shared finalization after credentials (and 2FA PIN if enabled) succeed.
  */
 function completeAuthenticatedLogin($pdo, $user, $companyId, $companyName, $clientIp) {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        @session_regenerate_id(true);
+    }
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['company_id'] = $companyId;
@@ -542,6 +545,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'admin_unlock_user') {
+        checkAuth(true);
         $targetUser = trim($data['username'] ?? ($_GET['username'] ?? ''));
         if (empty($targetUser)) {
             sendResponse(['status' => 'error', 'message' => 'Username required'], 400);
@@ -552,13 +556,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'change_my_password') {
-        $userId = intval($data['user_id'] ?? ($_SESSION['user_id'] ?? 0));
+        checkAuth(false);
+        $userId = intval($_SESSION['user_id'] ?? 0);
         $currentPass = trim($data['current_password'] ?? '');
         $newPass = trim($data['new_password'] ?? '');
         $confirmPass = trim($data['confirm_password'] ?? '');
 
         if (!$userId) {
-            sendResponse(['status' => 'error', 'message' => 'User not identified. Please log in again.'], 401);
+            sendResponse(['status' => 'error', 'auth_required' => true, 'message' => 'User not identified. Please log in again.'], 401);
         }
         if (empty($currentPass)) {
             sendResponse(['status' => 'error', 'message' => 'Please enter your current password.'], 400);
@@ -591,9 +596,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             sendResponse(['status' => 'error', 'message' => 'Current password entered is incorrect.'], 400);
         }
 
-        // Update password for this specific user
+        // Hash and update password securely for authenticated user only
+        $hashedNewPass = password_hash($newPass, PASSWORD_DEFAULT);
         $stmtUp = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
-        $stmtUp->execute([$newPass, $userId]);
+        $stmtUp->execute([$hashedNewPass, $userId]);
 
         logActivity('User Profile', 'UPDATE_PASSWORD', $userId, "User '{$uRow['username']}' updated their own password.");
 

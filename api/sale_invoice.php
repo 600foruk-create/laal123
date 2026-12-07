@@ -526,6 +526,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Capture state before save (for UPDATE)
         $before_data = $id ? fetchRecordData('sale_invoices', 'sale_invoice_items', 'invoice_id', $id) : null;
 
+        // Auditing Protection: Validate Financial Period Date Lock
+        $lockCheck = validateTransactionDateLock($pdo, $data['invoice_date'] ?? null, $company_id, $id ? 'update' : 'create');
+        if ($lockCheck['is_locked']) {
+            sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+            exit;
+        }
+        if ($id && !empty($before_data['header']['invoice_date'])) {
+            $oldLockCheck = validateTransactionDateLock($pdo, $before_data['header']['invoice_date'], $company_id, 'update');
+            if ($oldLockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => 'Cannot modify an invoice that belongs to an audited and locked period: ' . $oldLockCheck['message']], 403);
+                exit;
+            }
+        }
+
         // Internal ERP Tax Sale Invoice is company's local record: Editing is allowed and will NOT modify fbr_digital_invoices
         // (Digital Invoice itself in FBR portal/table remains locked to protect fiscal submissions)
 
@@ -869,6 +883,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Capture state before deletion
             $before_data = fetchRecordData('sale_invoices', 'sale_invoice_items', 'invoice_id', $id);
+            $txnDate = $before_data['header']['invoice_date'] ?? null;
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'delete');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $is_tax = ($before_data['header']['is_tax_invoice'] ?? 0) == 1;
             $label = $is_tax ? 'Tax Invoice' : 'Commercial Invoice';
             $record_title = "$label #" . ($before_data['header']['serial_no'] ?? '');
@@ -888,6 +911,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $data['id'] ?? 0;
         $is_posted = isset($data['is_posted']) ? ($data['is_posted'] ? 1 : 0) : 0;
         try {
+            $stmtDate = $pdo->prepare("SELECT invoice_date FROM sale_invoices WHERE id = ? AND company_id = ?");
+            $stmtDate->execute([$id, $company_id]);
+            $txnDate = $stmtDate->fetchColumn();
+
+            // Auditing Protection: Validate Financial Period Date Lock
+            $lockCheck = validateTransactionDateLock($pdo, $txnDate, $company_id, 'toggle_post');
+            if ($lockCheck['is_locked']) {
+                sendResponse(['status' => 'error', 'message' => $lockCheck['message']], 403);
+                exit;
+            }
+
             $stmt = $pdo->prepare("UPDATE sale_invoices SET is_posted = ? WHERE id = ? AND company_id = ?");
             $stmt->execute([$is_posted, $id, $company_id]);
             logActivity('Sale Invoice', 'POST_TOGGLE', $id, "is_posted set to $is_posted");

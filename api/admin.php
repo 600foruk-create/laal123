@@ -79,8 +79,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     
     if ($action === 'get_users') {
+        $isLoggedIn = !empty($_SESSION['user_id']);
+        $cols = $isLoggedIn
+            ? "u.id, u.username, u.email, u.role, u.status, u.branch_id, b.branch_name, b.branch_code"
+            : "u.id, u.username, u.role, u.status";
         $stmt = $pdo->prepare("
-            SELECT u.id, u.username, u.email, u.role, u.status, u.branch_id, b.branch_name, b.branch_code 
+            SELECT $cols
             FROM users u 
             LEFT JOIN company_branches b ON u.branch_id = b.id 
             WHERE u.company_id = ?
@@ -90,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $usersList = $stmt->fetchAll();
         if (empty($usersList)) {
             $stmt = $pdo->query("
-                SELECT u.id, u.username, u.email, u.role, u.status, u.branch_id, b.branch_name, b.branch_code 
+                SELECT $cols
                 FROM users u 
                 LEFT JOIN company_branches b ON u.branch_id = b.id 
                 ORDER BY (u.role = 'Admin' OR u.username = 'Administrator' OR u.id = 1) DESC, u.id ASC
@@ -510,8 +514,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("UPDATE users SET username = ?, email = ?, role = ?, status = ?, branch_id = ? WHERE id = ?");
                 $stmt->execute([$data['username'], $data['email'], $data['role'], $status, $branch_id, $data['id']]);
             } else {
+                $hashedPassword = password_hash((string)($data['password'] ?? ''), PASSWORD_DEFAULT);
                 $stmt = $pdo->prepare("INSERT INTO users (company_id, username, password, role, email, branch_id) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$company_id, $data['username'], $data['password'], $data['role'], $data['email'], $branch_id]);
+                $stmt->execute([$company_id, $data['username'], $hashedPassword, $data['role'], $data['email'], $branch_id]);
                 $id = $pdo->lastInsertId();
                 
                 // AUTO-INITIALIZE RIGHTS based on role
@@ -628,11 +633,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'update_password') {
+        checkAuth(true);
         if (!isset($data['id']) || !isset($data['password'])) {
             sendResponse(['error' => 'Missing ID or Password'], 400);
         }
+        $hashedPwd = password_hash((string)$data['password'], PASSWORD_DEFAULT);
         $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
-        $stmt->execute([$data['password'], $data['id']]);
+        $stmt->execute([$hashedPwd, $data['id']]);
         sendResponse(['status' => 'success']);
     }
 

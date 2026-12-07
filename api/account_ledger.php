@@ -99,15 +99,18 @@ function fetchLedgerTransactions($pdo, $company_id, $coa_id, $from_date, $to_dat
                   WHERE (CASE WHEN cp.payment_type = 'Vendor' THEN cp.paid_to_coa_id ELSE cpi.coa_id END) = ? 
                   AND cp.company_id = ? AND cp.is_cancelled = 0 AND cp.is_posted = 1";
 
-    // Bank Payments (Credit to Bank Account - Itemized)
+    // Bank Payments (Credit to Bank Account - Consolidated 1 Line per Voucher)
     $queries[] = "SELECT bp.id as source_id, 'BP' as source_type, bp.payment_date as date, 
-                  COALESCE(NULLIF(TRIM(bpi.description),''), cl.name) as description, CONCAT('BP-', bp.serial_no) as tran_no, '' as reference, 
-                  CASE WHEN bpi.total_debited < 0 THEN ABS(bpi.total_debited) ELSE 0 END as debit, 
-                  CASE WHEN bpi.total_debited >= 0 THEN bpi.total_debited ELSE 0 END as credit 
+                  COALESCE(NULLIF(TRIM(bp.remarks),''), NULLIF(TRIM(SUBSTRING_INDEX(GROUP_CONCAT(NULLIF(TRIM(bpi.description),'') ORDER BY bpi.id ASC SEPARATOR ' | '), ' | ', 1)),''), NULLIF(TRIM(SUBSTRING_INDEX(GROUP_CONCAT(cl.name ORDER BY bpi.id ASC SEPARATOR ' | '), ' | ', 1)),''), 'Bank Payment') as description, 
+                  CONCAT('BP-', bp.serial_no) as tran_no, '' as reference, 
+                  CASE WHEN COALESCE(SUM(bpi.total_debited), bp.total_amount, 0) < 0 THEN ABS(COALESCE(SUM(bpi.total_debited), bp.total_amount, 0)) ELSE 0 END as debit, 
+                  CASE WHEN COALESCE(SUM(bpi.total_debited), bp.total_amount, 0) >= 0 THEN COALESCE(SUM(bpi.total_debited), bp.total_amount, 0) ELSE 0 END as credit 
                   FROM bank_payments bp
                   JOIN bank_payment_items bpi ON bp.id = bpi.payment_id
                   LEFT JOIN coa_list cl ON cl.id = bpi.coa_id OR (bp.payment_type='Vendor' AND cl.id = bp.paid_to_coa_id)
-                  WHERE bp.cash_account_coa_id = ? AND bp.company_id = ? AND bp.is_cancelled = 0 AND bp.is_posted = 1";
+                  WHERE bp.cash_account_coa_id = ? AND bp.company_id = ? AND bp.is_cancelled = 0 AND bp.is_posted = 1
+                  GROUP BY bp.id, bp.serial_no, bp.payment_date, bp.remarks, bp.total_amount
+                  HAVING ABS(COALESCE(SUM(bpi.total_debited), bp.total_amount, 0)) > 0.0001";
 
     // Bank Payments (Debit to Vendor or Petty Account - Itemized)
     $queries[] = "SELECT bp.id as source_id, 'BP' as source_type, bp.payment_date as date, 

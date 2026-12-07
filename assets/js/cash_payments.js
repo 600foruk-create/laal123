@@ -831,6 +831,9 @@ window.CPModule = {
         data.items.forEach(item => this.addRow(item, data.payment_type));
         while (tbody.children.length < 40) { this.addRow({}, data.payment_type); }
         this.calculateTotals();
+        if (window.applyVoucherDateLockUI) {
+            window.applyVoucherDateLockUI(document.getElementById('cashPaymentContainer'));
+        }
     },
 
     showToast: function(msg) {

@@ -757,6 +757,9 @@ window.PIModule = {
 
             tr.querySelector('.pieces').value = data.pieces || '';
             tr.querySelector('.qty').value = data.quantity || data.qty || '';
+            if (data.quantity !== undefined && data.quantity !== null && String(data.quantity).trim() !== '') {
+                tr.dataset.manualQty = '1';
+            }
             tr.querySelector('.si-unit').value = data.unit || '';
             tr.querySelector('.rate').value = data.rate || '';
             
@@ -772,8 +775,8 @@ window.PIModule = {
             tr.querySelector('.disc-amt').value = data.discount_amount || data.discount_amt || '';
             tr.querySelector('.net-amt').value = data.net_amount || data.value_excl_tax || '';
             
-            // Trigger calculation to ensure consistency
-            this.calculateRow(tr);
+            // Trigger calculation to ensure consistency without overwriting saved quantity
+            this.calculateRow(tr, 'load');
         }
         
         tbody.appendChild(tr);
@@ -936,7 +939,7 @@ window.PIModule = {
             });
 
             if (input.classList.contains('num')) {
-                input.oninput = () => this.calculateRow(tr);
+                input.oninput = () => this.calculateRow(tr, input);
             }
         });
 
@@ -994,7 +997,8 @@ window.PIModule = {
             const staxRateInput = tr.querySelector('.stax-rate');
             if (staxRateInput) staxRateInput.value = parseFloat(item.tax_rate || 0).toFixed(2);
             
-            this.calculateRow(tr);
+            delete tr.dataset.manualQty;
+        this.calculateRow(tr, tr.querySelector('.pieces'));
             
             // Move focus to Pieces
             const piecesInput = tr.querySelector('.pieces');
@@ -1010,7 +1014,7 @@ window.PIModule = {
         this.suggestIndex = -1;
     },
 
-    calculateRow: function(tr) {
+    calculateRow: function(tr, sourceEl = null) {
         let qtyPerPiece = parseFloat(tr.dataset.qtyPerPiece) || 0;
         const piecesInput = tr.querySelector('.pieces');
         const qtyInput = tr.querySelector('.qty');
@@ -1031,14 +1035,29 @@ window.PIModule = {
         }
 
         const ae = document.activeElement;
-        const isQtyActive = ae && (ae === qtyInput || ae.classList.contains('qty'));
+        const isLoad = (sourceEl === 'load');
+        const isPiecesSource = !!(sourceEl && sourceEl.classList && sourceEl.classList.contains('pieces'));
+        const isQtyActive = !isLoad && (
+            (sourceEl && sourceEl.classList && sourceEl.classList.contains('qty')) ||
+            (ae && (ae === qtyInput || ae.classList.contains('qty')))
+        );
 
         if (isQtyActive) {
+            tr.dataset.manualQty = '1';
             if (pieces > 0 && qty > 0) {
                 qtyPerPiece = qty / pieces;
                 tr.dataset.qtyPerPiece = qtyPerPiece;
             }
-        } else {
+        } else if (isPiecesSource) {
+            delete tr.dataset.manualQty;
+            if (pieces > 0 && qtyPerPiece > 0) {
+                qty = pieces * qtyPerPiece;
+                if (qtyInput) qtyInput.value = qty.toFixed(2);
+            } else if (pieces > 0 && qtyPerPiece <= 0 && (!qty || qty === 0)) {
+                qty = pieces;
+                if (qtyInput) qtyInput.value = qty.toFixed(2);
+            }
+        } else if (!isLoad && tr.dataset.manualQty !== '1') {
             if (pieces > 0 && qtyPerPiece > 0) {
                 qty = pieces * qtyPerPiece;
                 if (qtyInput) qtyInput.value = qty.toFixed(2);

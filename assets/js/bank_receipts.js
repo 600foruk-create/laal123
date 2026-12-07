@@ -1098,6 +1098,9 @@ window.BRModule = {
         data.items.forEach(item => this.addRow(item, data.receipt_type));
         while (tbody.children.length < 18) { this.addRow({}, data.receipt_type); }
         this.calculateTotals();
+        if (window.applyVoucherDateLockUI) {
+            window.applyVoucherDateLockUI(document.getElementById('bankReceiptContainer') || document);
+        }
     },
 
     updateCancellationUI: function() {
