@@ -862,11 +862,22 @@ window.DigitalInvoiceModule = (function () {
         const itemName = data.item_name || data.description || '';
         const hsCode = data.hs_code || '';
         const classification = data.item_classification || (hasData ? 'Goods' : '');
-        const cartons = (data.cartons !== undefined && data.cartons !== null && data.cartons !== 0 && data.cartons !== '0' && data.cartons !== '0.00') ? data.cartons : '';
+        const cartonsInput = (data.cartons !== undefined && data.cartons !== null && data.cartons !== 0 && data.cartons !== '0' && data.cartons !== '0.00') ? data.cartons : '';
         const pieces = (data.pieces !== undefined && data.pieces !== null && data.pieces !== 0 && data.pieces !== '0' && data.pieces !== '0.00') ? data.pieces : '';
         const qty = data.quantity !== undefined ? data.quantity : (hasData ? 1 : '');
         const uom = data.uom || (hasData ? 'Pcs' : '');
         const rate = data.rate !== undefined ? data.rate : (hasData ? (data.unit_price || '') : '');
+
+        const masterIt = hasData && Array.isArray(itemsList)
+            ? itemsList.find(m => (itemId && String(m.id) === String(itemId)) || (itemCode && (m.code || m.item_code || '').toLowerCase() === itemCode.toLowerCase()))
+            : null;
+        const specs = resolveItemSpecs(Object.assign({}, masterIt || {}, data));
+        let cartons = cartonsInput;
+        if (cartons === '' && specs.isFitting && specs.pcsPerCarton > 0 && parseFloat(pieces) > 0) {
+            const calcCtn = parseFloat(pieces) / specs.pcsPerCarton;
+            cartons = Number.isInteger(calcCtn) ? calcCtn : calcCtn.toFixed(2);
+        }
+        const ctnDisabledAttr = (isLocked || (hasData && !specs.isFitting)) ? 'disabled' : '';
         const custTypeEl = document.getElementById('di_customer_type');
         const custTypeOpt = custTypeEl && custTypeEl.selectedOptions ? custTypeEl.selectedOptions[0] : null;
         const optCode = (custTypeOpt?.dataset?.code || '').toLowerCase();
@@ -899,7 +910,9 @@ window.DigitalInvoiceModule = (function () {
         const extRate = data.extra_tax_rate !== undefined ? data.extra_tax_rate : (hasData ? 0 : '');
         const fedRate = data.fed_rate !== undefined ? data.fed_rate : (hasData ? 0 : '');
 
-        tr.dataset.qtyPerPiece = data.qty_per_piece || data.unit_weight || 0;
+        tr.dataset.categoryType = specs.categoryType;
+        tr.dataset.qtyPerPiece = specs.weightPerPiece;
+        tr.dataset.pcsPerCarton = specs.pcsPerCarton;
 
         tr.innerHTML = `
             <td style="text-align: center; color: #64748b; font-weight: bold; background: #f8fafc;" class="di-row-num">${rowIdx + 1}</td>
@@ -922,7 +935,7 @@ window.DigitalInvoiceModule = (function () {
                 </select>
             </td>
             <td>
-                <input type="text" class="fbr-tbl-input num di-row-cartons" value="${cartons}" ${isLocked ? 'disabled' : ''}>
+                <input type="text" class="fbr-tbl-input num di-row-cartons" value="${cartons}" ${ctnDisabledAttr}>
             </td>
             <td>
                 <input type="text" class="fbr-tbl-input num di-row-pieces" value="${pieces}" ${isLocked ? 'disabled' : ''}>
@@ -1270,34 +1283,117 @@ window.DigitalInvoiceModule = (function () {
         });
     }
 
+    function resolveItemSpecs(it = {}) {
+        const categoryType = (it.category_type || '').toString().trim();
+        const catLower = categoryType.toLowerCase();
+        const isFitting = catLower === 'fitting';
+        const isPipe = catLower === 'pipes' || catLower === 'pipe';
+
+        // In Chart of Inventory:
+        // - Pipes: qty_per_piece stores Weight/Pipe (KG) and unit_weight is Weight
+        // - Fitting: qty_per_piece stores Pcs/Carton and unit_weight stores Weight/Piece (KG)
+        let weightPerPiece = 0;
+        if (isFitting) {
+            weightPerPiece = parseFloat(it.unit_weight) || 0;
+        } else if (isPipe) {
+            weightPerPiece = parseFloat(it.qty_per_piece) || parseFloat(it.unit_weight) || 0;
+        } else {
+            weightPerPiece = parseFloat(it.unit_weight) || parseFloat(it.qty_per_piece) || 0;
+        }
+
+        if (weightPerPiece <= 0) {
+            const desc = (it.name || it.item_name || it.description || '') + ' ' + (it.code || it.item_code || '');
+            const m = desc.match(/\b(\d+(?:\.\d+)?)\s*(?:kg|kgs)\b/i);
+            if (m && parseFloat(m[1]) > 0) {
+                weightPerPiece = parseFloat(m[1]);
+            }
+        }
+
+        const pcsPerCarton = isFitting
+            ? (parseFloat(it.qty_per_piece) || parseFloat(it.carton) || 0)
+            : (parseFloat(it.carton) || 0);
+
+        return { categoryType, isFitting, isPipe, weightPerPiece, pcsPerCarton };
+    }
+
     function selectItem(tr, it) {
+        const specs = resolveItemSpecs(it);
+        const weight = specs.weightPerPiece;
+        const pcsPerCarton = specs.pcsPerCarton;
+
         tr.querySelector('.di-row-item-code').value = it.code || it.item_code || '';
         tr.querySelector('.di-row-item-id').value = it.id || '';
         tr.querySelector('.di-row-item-search').value = it.name || it.item_name || it.description || '';
         tr.querySelector('.di-row-hs').value = it.hs_code || '0000.0000';
         tr.querySelector('.di-row-classification').value = it.item_classification || 'Goods';
-        tr.querySelector('.di-row-uom').value = it.unit || it.uom || 'Pcs';
-        tr.querySelector('.di-row-rate').value = it.selling_price || it.rate || 0;
 
-        let weight = parseFloat(it.qty_per_piece) || parseFloat(it.unit_weight) || 0;
-        if (weight <= 0) {
-            const desc = (it.name || it.item_name || it.description || '') + ' ' + (it.code || it.item_code || '');
-            const m = desc.match(/\b(\d+(?:\.\d+)?)\s*(?:kg|kgs)\b/i);
-            if (m && parseFloat(m[1]) > 0) {
-                weight = parseFloat(m[1]);
+        tr.dataset.categoryType = specs.categoryType;
+        tr.dataset.qtyPerPiece = weight;
+        tr.dataset.pcsPerCarton = pcsPerCarton;
+
+        const baseUnit = (it.unit || it.uom || 'Pcs').toString().trim();
+        const baseUnitLower = baseUnit.toLowerCase();
+        const rawRate = parseFloat(it.selling_price || it.rate || 0);
+
+        // FBR UoM & Per-KG rate conversion when item uses Pcs/Ctn price with known unit_weight
+        let targetUom = baseUnit || 'Pcs';
+        let targetRate = rawRate;
+        if (specs.isFitting) {
+            targetUom = 'KG';
+            if (weight > 0 && (baseUnitLower === 'pcs' || baseUnitLower === 'pc')) {
+                targetRate = rawRate / weight;
+            } else if (weight > 0 && (baseUnitLower === 'ctn' || baseUnitLower === 'carton')) {
+                const ctnWeight = pcsPerCarton > 0 ? (pcsPerCarton * weight) : weight;
+                targetRate = rawRate / ctnWeight;
+            }
+        } else if (specs.isPipe && weight > 0) {
+            targetUom = 'KG';
+            if (baseUnitLower === 'pcs' || baseUnitLower === 'pc') {
+                targetRate = rawRate / weight;
             }
         }
-        tr.dataset.qtyPerPiece = weight;
 
+        tr.querySelector('.di-row-uom').value = targetUom;
+        tr.querySelector('.di-row-rate').value = targetRate > 0 ? (Number.isInteger(targetRate) ? targetRate : targetRate.toFixed(4)) : 0;
+
+        const ctnInp = tr.querySelector('.di-row-cartons');
         const pcsInp = tr.querySelector('.di-row-pieces');
+        const qtyInp = tr.querySelector('.di-row-qty');
+
+        if (ctnInp) {
+            ctnInp.disabled = !specs.isFitting;
+            if (!specs.isFitting) ctnInp.value = '';
+        }
+
+        const curCtn = num(ctnInp ? ctnInp.value : 0);
         const curPcs = num(pcsInp ? pcsInp.value : 0);
-        if (curPcs > 0 && weight > 0) {
-            tr.querySelector('.di-row-qty').value = (curPcs * weight).toFixed(2);
-        } else if (weight > 0 && (!tr.querySelector('.di-row-qty').value || num(tr.querySelector('.di-row-qty').value) <= 1)) {
-            if (pcsInp && !pcsInp.value) pcsInp.value = 1;
-            tr.querySelector('.di-row-qty').value = (1 * weight).toFixed(2);
-        } else if (!tr.querySelector('.di-row-qty').value) {
-            tr.querySelector('.di-row-qty').value = 1;
+        let nextPcs = curPcs;
+        let nextCtn = curCtn;
+
+        if (specs.isFitting) {
+            if (curCtn > 0 && pcsPerCarton > 0) {
+                nextPcs = curCtn * pcsPerCarton;
+            } else if (curPcs > 0) {
+                nextCtn = pcsPerCarton > 0 ? (curPcs / pcsPerCarton) : 0;
+            } else if (pcsPerCarton > 0) {
+                nextCtn = 1;
+                nextPcs = pcsPerCarton;
+            } else {
+                nextCtn = 0;
+                nextPcs = 1;
+            }
+            if (ctnInp) ctnInp.value = nextCtn > 0 ? (Number.isInteger(nextCtn) ? nextCtn : nextCtn.toFixed(2)) : '';
+            if (pcsInp) pcsInp.value = nextPcs > 0 ? (Number.isInteger(nextPcs) ? nextPcs : nextPcs.toFixed(2)) : '';
+            if (qtyInp) qtyInp.value = weight > 0 ? (nextPcs * weight).toFixed(2) : (nextPcs || 1);
+        } else {
+            if (curPcs > 0 && weight > 0) {
+                if (qtyInp) qtyInp.value = (curPcs * weight).toFixed(2);
+            } else if (weight > 0 && (!qtyInp?.value || num(qtyInp.value) <= 1)) {
+                if (pcsInp && !pcsInp.value) pcsInp.value = 1;
+                if (qtyInp) qtyInp.value = (1 * weight).toFixed(2);
+            } else if (qtyInp && !qtyInp.value) {
+                qtyInp.value = 1;
+            }
         }
 
         const custTypeEl = document.getElementById('di_customer_type');
@@ -1341,16 +1437,16 @@ window.DigitalInvoiceModule = (function () {
         calculateRow(tr);
         recalculateTotals();
 
-        // Focus Pieces for rapid entry, else Quantity
-        if (pcsInp) {
+        // Focus CTN for Fitting, else Pieces, else Quantity
+        if (specs.isFitting && ctnInp && !ctnInp.disabled) {
+            ctnInp.focus();
+            if (ctnInp.select) ctnInp.select();
+        } else if (pcsInp) {
             pcsInp.focus();
             if (pcsInp.select) pcsInp.select();
-        } else {
-            const qtyInp = tr.querySelector('.di-row-qty');
-            if (qtyInp) {
-                qtyInp.focus();
-                if (qtyInp.select) qtyInp.select();
-            }
+        } else if (qtyInp) {
+            qtyInp.focus();
+            if (qtyInp.select) qtyInp.select();
         }
     }
 
