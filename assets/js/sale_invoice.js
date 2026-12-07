@@ -2787,18 +2787,63 @@ window.SIModule = {
                     valIncl = parseFloat((valExcl + staxAmt + ftaxAmt - discAmt).toFixed(2));
                 }
 
+                const q1 = parseFloat(tr.querySelector('.col-qty1')?.value) || 0;
+                const q2 = parseFloat(tr.querySelector('.col-qty2')?.value) || 0;
+                const q3 = parseFloat(tr.querySelector('.col-qty3')?.value) || 0;
+                const cfg = this.getCategoryConfig(tr.dataset.categoryKey || 'OTHER ITEMS');
+                const unitWeight = parseFloat(tr.dataset.unitWeight) || 0;
+                const pcsPerCarton = parseFloat(tr.dataset.carton) || 0;
+                const baseUom = tr.querySelector('.si-unit')?.value || 'PCS';
+
+                let fbrCartons = 0;
+                let fbrPieces = pieces;
+                let fbrQty = qty || pieces || 1;
+                let fbrUom = baseUom;
+                let fbrRate = rate;
+                let fbrCatType = tr.dataset.categoryType || 'Goods';
+
+                if (cfg.type === 'fitting') {
+                    fbrCatType = tr.dataset.categoryType || 'Fitting';
+                    fbrCartons = q1;
+                    fbrPieces = q2 || pieces;
+                    const weightKg = q3 > 0 ? q3 : (unitWeight > 0 && fbrPieces > 0 ? fbrPieces * unitWeight : 0);
+                    if (weightKg > 0) {
+                        fbrQty = parseFloat(weightKg.toFixed(2));
+                        fbrUom = 'KG';
+                        fbrRate = valExcl > 0 ? parseFloat((valExcl / fbrQty).toFixed(4)) : (unitWeight > 0 ? parseFloat((rate / unitWeight).toFixed(4)) : rate);
+                    } else {
+                        fbrQty = qty || fbrPieces || fbrCartons || 1;
+                    }
+                } else if (cfg.type === 'pipe') {
+                    fbrCatType = tr.dataset.categoryType || 'Pipes';
+                    fbrPieces = q1 || pieces;
+                    const weightKg = q3 > 0 ? q3 : (unitWeight > 0 && fbrPieces > 0 ? fbrPieces * unitWeight : 0);
+                    if (weightKg > 0) {
+                        fbrQty = parseFloat(weightKg.toFixed(2));
+                        fbrUom = 'KG';
+                        fbrRate = valExcl > 0 ? parseFloat((valExcl / fbrQty).toFixed(4)) : rate;
+                    } else {
+                        fbrQty = qty || fbrPieces || 1;
+                    }
+                }
+
                 items.push({
                     item_id: coaId,
                     item_code: itemCode,
                     item_name: desc,
                     description: desc,
                     hs_code: tr.querySelector('.hs-code')?.value || '39172300',
-                    pieces: pieces,
-                    qty_per_piece: parseFloat(tr.dataset.qtyPerPiece) || 0,
-                    quantity: qty || pieces || 1,
-                    unit: tr.querySelector('.si-unit')?.value || 'PCS',
-                    uom: tr.querySelector('.si-unit')?.value || 'PCS',
-                    rate: rate,
+                    category_type: fbrCatType,
+                    unit_weight: unitWeight,
+                    pcs_per_carton: pcsPerCarton,
+                    carton: pcsPerCarton,
+                    cartons: fbrCartons,
+                    pieces: fbrPieces,
+                    qty_per_piece: cfg.type === 'fitting' ? pcsPerCarton : unitWeight,
+                    quantity: fbrQty,
+                    unit: fbrUom,
+                    uom: fbrUom,
+                    rate: fbrRate,
                     gross_amount: valExcl,
                     val_excl_tax: valExcl,
                     discount_amount: discAmt,
