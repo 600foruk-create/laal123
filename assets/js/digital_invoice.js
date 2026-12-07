@@ -2853,6 +2853,7 @@ window.DigitalInvoiceModule = (function () {
             if (!itemName && !itemCode) return;
             if (!itemName) itemName = itemCode;
 
+            const ctns = num(r.querySelector('.di-row-cartons')?.value);
             const pcs = num(r.querySelector('.di-row-pieces')?.value);
             const q = num(r.querySelector('.di-row-qty').value);
             const rate = num(r.querySelector('.di-row-rate').value);
@@ -2875,6 +2876,7 @@ window.DigitalInvoiceModule = (function () {
                 hs_code: r.querySelector('.di-row-hs').value.trim() || '0000.0000',
                 item_classification: r.querySelector('.di-row-classification').value || 'Goods',
                 uom: r.querySelector('.di-row-uom').value || 'Pcs',
+                cartons: ctns,
                 pieces: pcs,
                 quantity: q,
                 rate: rate,
