@@ -1012,32 +1012,75 @@
             max-height: 97vh !important;
         }
 
-        /* Custom Size for Inventory Brands and Locations Popup */
-        .modal-container:has(.modal-body[data-module="Inventory Brands"]),
-        .modal-container:has(.modal-body[data-module="HS Codes"]),
-        .modal-container:has(.modal-body[data-module="Item Classes"]),
-        .modal-container:has(.modal-body[data-module="Item Lengths"]),
-        .modal-container:has(.modal-body[data-module="Item Signs"]),
-        .modal-container:has(.modal-body[data-module="Item Sizes"]),
-        .modal-container:has(.modal-body[data-module="Item Fitting Types"]),
-        .modal-container:has(.modal-body[data-module="Inventory Locations"]),
-        .modal-container:has(.modal-body[data-module="Item Price Settings"]),
-        .modal-container:has(.modal-body[data-module="Item Sales Tax Rates"]),
-        .modal-container:has(.modal-body[data-module="Item Pre-Order Levels"]),
-        .modal-container:has(.modal-body[data-module="Item Cost Valuation Method"]),
-        .modal-container:has(.modal-body[data-module="Voucher Posting Preferences"]),
-        .modal-container:has(.modal-body[data-module="Business Sectors"]),
-        .modal-container:has(.modal-body[data-module="Inventory Movement Settings"]),
-        .modal-container:has(.modal-body[data-module="Employees"]),
-        .modal-container:has(.modal-body[data-module="Account Managers"]),
-        .modal-container:has(.modal-body[data-module="Customer Regions"]),
-        .modal-container:has(.modal-body[data-module="Vendors"]),
-        .modal-container:has(.modal-body[data-module="Customer Types & Rates"]),
-        .modal-container:has(.modal-body[data-module="Drivers"]),
-        .modal-container.modal-drivers {
-            max-width: 950px !important;
-            width: auto !important;
+        /* Custom Size for Inventory Brands and Locations Popup (Default Auto mode only) */
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Inventory Brands"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="HS Codes"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Classes"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Lengths"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Signs"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Sizes"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Fitting Types"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Inventory Locations"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Customer Types & Rates"]) {
+            width: 720px !important;
+            max-width: 95vw !important;
+            height: 365px !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Business Sectors"]) {
+            width: 760px !important;
+            max-width: 95vw !important;
+            height: 345px !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Drivers"]),
+        .modal-container.modal-drivers:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized) {
+            width: 840px !important;
+            max-width: 95vw !important;
+            height: 375px !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Customer Regions"]) {
+            width: 870px !important;
+            max-width: 95vw !important;
             height: auto !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Inventory Movement Settings"]) {
+            width: 620px !important;
+            max-width: 95vw !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Voucher Posting Preferences"]) {
+            width: 450px !important;
+            max-width: 95vw !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Price Settings"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Sales Tax Rates"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Pre-Order Levels"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Item Cost Valuation Method"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Employees"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Account Managers"]),
+        .modal-container:not(.modal-size-sm):not(.modal-size-md):not(.modal-size-lg):not(.modal-size-xl):not(.modal-size-full):not(.modal-size-custom):not(.modal-maximized):has(.modal-body[data-module="Vendors"]) {
+            max-width: 950px !important;
+            width: 940px !important;
+            height: 675px !important;
+            max-height: 92vh !important;
             min-height: 0 !important;
             padding: 0 !important;
         }
@@ -2870,6 +2913,31 @@
             #window-manager .modal-container.modal-size-custom:not(.modal-minimized):not(.modal-maximized) {
                 max-width: 99vw !important;
                 max-height: 96vh !important;
+            }
+
+            /* Universal Inner-Content Responsive Stretch for All Presets, Custom Sizes & Maximized Windows */
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body {
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+                overflow: auto !important;
+            }
+
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > [data-module],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > [id$="Container"],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > [id$="App"],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > [id$="_root"],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > style + [data-module],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > style + [id$="Container"],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > style + [id$="App"],
+            #window-manager .modal-container:is(.modal-size-sm, .modal-size-md, .modal-size-lg, .modal-size-xl, .modal-size-full, .modal-size-custom, .modal-maximized):not(.modal-minimized) > .modal-body > style + [id$="_root"] {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                height: 100% !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                flex: 1 1 auto !important;
+                box-sizing: border-box !important;
             }
         }
 

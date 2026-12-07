@@ -102,7 +102,7 @@
             </div>
 
             <!-- Right Side: Vendor Info -->
-            <fieldset style="width: 420px; border: 1px solid #94a3b8; padding: 6px 12px 10px 12px; margin: 0; border-radius: 4px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: start; height: 100%;">
+            <fieldset style="flex: 0 1 420px; min-width: 260px; width: clamp(260px, 36%, 520px); border: 1px solid #94a3b8; padding: 6px 12px 10px 12px; margin: 0; border-radius: 4px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: start; height: 100%;">
                 <legend style="font-size: 11px; font-weight: 700; color: #000000; padding: 0 4px; font-style: italic;">Vendor</legend>
                 <div style="display: grid; grid-template-columns: 75px 1fr; gap: 4px 6px; align-items: center;">
                     <label class="po-label">Code</label>
@@ -222,7 +222,7 @@
                 <label class="po-label" style="min-width: 75px;">Amount in Words:</label>
                 <span id="pi_amt_words" style="font-size: 11px; font-weight: 700; color: #1e3a8a;">Rupees zero only.</span>
             </div>
-            <div id="piTotalsBox" style="width: 315px; flex-shrink: 0; background: #f8fafc; padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; display: grid; grid-template-columns: 135px 1fr; gap: 4px; align-content: start;">
+            <div id="piTotalsBox" style="flex: 0 1 315px; min-width: 240px; width: clamp(240px, 26%, 390px); background: #f8fafc; padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; display: grid; grid-template-columns: 135px 1fr; gap: 4px; align-content: start; box-sizing: border-box;">
                 <label class="po-label pi-nontax-col" style="text-align: right; font-weight: bold; font-size: 13px;">Additional Discount</label>
                 <input type="text" id="pi_add_disc" class="po-input num pi-nontax-col" style="text-align: right; font-size: 13px; font-weight: bold; height: 22px;" value="0.00" oninput="window.PIModule.calculateTotals()" onclick="this.select()" onfocus="this.select()">
                 
