@@ -423,7 +423,7 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
                     } else {
                         $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: ($it['selling_price'] ?: $avgRawRatePerKg)))));
                         $ratePerKg = round($rate, 2);
-                        $rateSource = isset($piRateMap[$id]) ? 'Purchase Invoice' : 'Weighted Cost';
+                        $rateSource = isset($pnRateMap[$id]) ? 'Production Note' : (isset($siRateMap[$id]) ? 'Sale Avg' : (isset($obRateMap[$id]) ? 'Opening Balance' : 'Weighted Cost'));
                     }
                     $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
                 } else {
@@ -436,7 +436,7 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
                         $sysVal = ($balance > 0 && $sysKgs > 0) ? round($sysKgs * $effKgRate, 2) : ($balance > 0 ? round($balance * $rate, 2) : 0.0);
                     } else {
                         $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: $it['selling_price']))));
-                        $rateSource = isset($piRateMap[$id]) ? 'Purchase Invoice' : 'Item Master (Cost)';
+                        $rateSource = isset($pnRateMap[$id]) ? 'Production Note' : (isset($siRateMap[$id]) ? 'Sale Avg' : (isset($obRateMap[$id]) ? 'Opening Balance' : 'Item Master (Cost)'));
                         $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
                     }
                 }

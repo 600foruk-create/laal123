@@ -1221,18 +1221,7 @@ window.SIModule = {
 
     getCategoryConfig: function(catKey) {
         if (!this.customSettings) this.customSettings = this.mergeDefaultCustomSettings();
-        const custom = (this.customSettings && this.customSettings.categories) ? this.customSettings.categories[catKey] : null;
-        if (custom) {
-            return {
-                col1: { show: custom.col1?.show !== false, label: custom.col1?.label || 'PCS' },
-                col2: { show: custom.col2?.show !== false, label: custom.col2?.label || 'LENGTH' },
-                col3: { show: custom.col3?.show !== false, label: custom.col3?.label || 'WEIGHT' },
-                defaultUnit: custom.default_unit || 'Pcs',
-                units: custom.units || ['Kgs', 'Ctn', 'Pcs', 'Feet', 'Mtr'],
-                rateBasis: custom.rate_basis || 'col1',
-                type: custom.type || (catKey.includes('FITTING') ? 'fitting' : 'pipe')
-            };
-        }
+        const customCats = (this.customSettings && this.customSettings.categories) ? this.customSettings.categories : {};
 
         const configs = {
             'PVC PIPE': {
@@ -1272,6 +1261,25 @@ window.SIModule = {
                 type: 'pipe'
             }
         };
+
+        // Match exact category key first, or fallback GENERAL/OTHER ITEMS config for generic items
+        let custom = customCats[catKey] || null;
+        if (!custom && (!configs[catKey] || catKey === 'OTHER ITEMS' || catKey === 'GENERAL')) {
+            custom = customCats['GENERAL'] || customCats['OTHER ITEMS'] || null;
+        }
+        if (custom) {
+            const baseCfg = configs[catKey] || {};
+            return {
+                col1: { show: custom.col1?.show !== false, label: custom.col1?.label || 'PCS' },
+                col2: { show: custom.col2?.show !== false, label: custom.col2?.label || 'LENGTH' },
+                col3: { show: custom.col3?.show !== false, label: custom.col3?.label || 'WEIGHT' },
+                defaultUnit: custom.default_unit || baseCfg.defaultUnit || 'Pcs',
+                units: custom.units || baseCfg.units || ['Kgs', 'Ctn', 'Pcs', 'Feet', 'Mtr'],
+                rateBasis: custom.rate_basis || baseCfg.rateBasis || 'col1',
+                type: custom.type || baseCfg.type || (catKey.includes('FITTING') ? 'fitting' : (catKey.includes('PIPE') ? 'pipe' : 'general'))
+            };
+        }
+
         return configs[catKey] || {
             col1: { show: true, label: 'PCS' },
             col2: { show: true, label: 'LENGTH' },
@@ -1281,6 +1289,16 @@ window.SIModule = {
             rateBasis: 'col1',
             type: 'general'
         };
+    },
+
+    applyRowColumnVisibility: function(tr, cfg) {
+        if (!tr || !cfg) return;
+        const c1 = tr.querySelector('.si-col-qty1');
+        const c2 = tr.querySelector('.si-col-qty2');
+        const c3 = tr.querySelector('.si-col-qty3');
+        if (c1) c1.style.display = (cfg.col1 && cfg.col1.show === false) ? 'none' : '';
+        if (c2) c2.style.display = (cfg.col2 && cfg.col2.show === false) ? 'none' : '';
+        if (c3) c3.style.display = (cfg.col3 && cfg.col3.show === false) ? 'none' : '';
     },
 
     extractItemDimensions: function(item, catKey = '') {
@@ -1963,6 +1981,7 @@ window.SIModule = {
 
             // Defer regrouping until row entry is completed (Enter on discount/next row)
             tr.dataset.pendingGrouping = "1";
+            this.applyRowColumnVisibility(tr, cfg);
             this.ensureDefaultRows(40);
             this.calculateRow(tr, 'q1');
             this.calculateTotals();
@@ -1992,6 +2011,7 @@ window.SIModule = {
             tr.querySelector('.hs-code').value = hsCode;
             tr.querySelector('.si-description').value = itemDesc;
             if (rate > 0) tr.querySelector('.rate').value = rate.toFixed(4);
+            this.applyRowColumnVisibility(tr, cfg);
 
             if (oldCatKey !== catKey) {
                 tbody.insertBefore(tr, catGroup.subtotalRow);
