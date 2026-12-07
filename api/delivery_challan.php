@@ -111,6 +111,7 @@ switch ($action) {
 
         try {
             $id = $data['id'] ?? null;
+            enforcePeriodLockOrExit($pdo, 'delivery_challans', 'date', $id, $data['date'] ?? null, $company_id, 'save');
             $before_data = $id ? fetchRecordData('delivery_challans', 'delivery_challan_items', 'challan_id', $id) : null;
             
             $is_stn = !empty($data['is_stn']) ? 1 : 0;
@@ -282,6 +283,7 @@ switch ($action) {
 
     case 'delete':
         $id = $_GET['id'] ?? 0;
+        enforcePeriodLockOrExit($pdo, 'delivery_challans', 'date', $id, null, $company_id, 'delete');
         $before_data = fetchRecordData('delivery_challans', 'delivery_challan_items', 'challan_id', $id);
         $serial_no = $before_data['header']['serial_no'] ?? '';
         $stmt = $pdo->prepare("DELETE FROM delivery_challans WHERE id = ? AND company_id = ?");

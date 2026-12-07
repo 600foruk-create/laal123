@@ -448,6 +448,8 @@ switch ($action) {
             $min = $stmt->fetch();
             if (!$min) sendResponse(['error' => 'Not found'], 404);
 
+            enforcePeriodLockOrExit($pdo, 'material_issue_notes', 'date', $id, null, $company_id, 'toggle_post');
+
             $new_status = $min['is_posted'] ? 0 : 1;
             $pdo->prepare("UPDATE material_issue_notes SET is_posted = ? WHERE id = ?")->execute([$new_status, $id]);
             logActivity('Material Issue Notes', 'POST_TOGGLE', $id, "MIN Serial: " . $min['serial_no'] . " is_posted set to $new_status");
@@ -463,6 +465,7 @@ switch ($action) {
 
         try {
             $id = $data['id'] ?? null;
+            enforcePeriodLockOrExit($pdo, 'material_issue_notes', 'date', $id, $data['date'] ?? null, $company_id, 'save');
             $before_data = $id ? fetchRecordData('material_issue_notes', 'material_issue_note_items', 'min_id', $id) : null;
             $pdo->beginTransaction();
 
@@ -607,6 +610,7 @@ switch ($action) {
 
     case 'delete':
         $id = $_GET['id'] ?? 0;
+        enforcePeriodLockOrExit($pdo, 'material_issue_notes', 'date', $id, null, $company_id, 'delete');
         $before_data = fetchRecordData('material_issue_notes', 'material_issue_note_items', 'min_id', $id);
         $serial_no = $before_data['header']['serial_no'] ?? '';
         $stmt = $pdo->prepare("DELETE FROM material_issue_notes WHERE id = ? AND company_id = ?");

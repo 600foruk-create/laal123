@@ -699,6 +699,46 @@ function validateTransactionDateLock($pdo, $txnDate, $company_id = 1, $action = 
 }
 
 /**
+ * Shared guard: verifies both the incoming date and any existing DB record date
+ * against Financial Period & Closed Inventory Month locks, returning HTTP 403 on block.
+ */
+function enforcePeriodLockOrExit($pdo, $table, $dateCol, $id, $newDate, $company_id, $action = 'save') {
+    $respond = function($payload, $code = 403) {
+        if (function_exists('sendJson')) {
+            sendJson($payload, $code);
+        } elseif (function_exists('sendResponse')) {
+            sendResponse($payload, $code);
+        } else {
+            http_response_code($code);
+            echo json_encode($payload);
+        }
+        exit;
+    };
+
+    $id = intval($id);
+    if (!empty($newDate)) {
+        $lockCheck = validateTransactionDateLock($pdo, $newDate, $company_id, $id > 0 ? 'update' : $action);
+        if (!empty($lockCheck['is_locked'])) {
+            $respond(['status' => 'error', 'error' => $lockCheck['message'], 'message' => $lockCheck['message']], 403);
+        }
+    }
+
+    if ($id > 0 && $table && $dateCol) {
+        try {
+            $stmt = $pdo->prepare("SELECT `$dateCol` FROM `$table` WHERE id = ? AND company_id = ? LIMIT 1");
+            $stmt->execute([$id, intval($company_id)]);
+            $oldDate = $stmt->fetchColumn();
+            if ($oldDate) {
+                $oldLockCheck = validateTransactionDateLock($pdo, $oldDate, $company_id, $action);
+                if (!empty($oldLockCheck['is_locked'])) {
+                    $respond(['status' => 'error', 'error' => $oldLockCheck['message'], 'message' => $oldLockCheck['message']], 403);
+                }
+            }
+        } catch (\Throwable $e) {}
+    }
+}
+
+/**
  * Creates pre-import backup snapshot on disk (JSON) and records entry in data_import_snapshots
  */
 function createImportBackupSnapshot($pdo, $module, $mode, $company_id, $user_id, $username) {

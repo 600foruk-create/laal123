@@ -115,6 +115,8 @@ switch ($action) {
             $pn = $stmt->fetch();
             if (!$pn) sendResponse(['error' => 'Not found'], 404);
 
+            enforcePeriodLockOrExit($pdo, 'production_notes', 'date', $id, null, $company_id, 'toggle_post');
+
             $new_status = $pn['is_posted'] ? 0 : 1;
             $pdo->prepare("UPDATE production_notes SET is_posted = ? WHERE id = ?")->execute([$new_status, $id]);
             logActivity('Production Notes', 'POST_TOGGLE', $id, "Production Note Serial: " . $pn['serial_no'] . " is_posted set to $new_status");
@@ -271,6 +273,7 @@ switch ($action) {
 
         try {
             $id = $data['id'] ?? null;
+            enforcePeriodLockOrExit($pdo, 'production_notes', 'date', $id, $data['date'] ?? null, $company_id, 'save');
             $before_data = $id ? fetchRecordData('production_notes', 'production_note_items', 'pn_id', $id) : null;
             $pdo->beginTransaction();
 
@@ -408,6 +411,7 @@ switch ($action) {
 
     case 'delete':
         $id = $_GET['id'] ?? 0;
+        enforcePeriodLockOrExit($pdo, 'production_notes', 'date', $id, null, $company_id, 'delete');
         $before_data = fetchRecordData('production_notes', 'production_note_items', 'pn_id', $id);
         $serial_no = $before_data['header']['serial_no'] ?? '';
         $stmt = $pdo->prepare("DELETE FROM production_notes WHERE id = ? AND company_id = ?");

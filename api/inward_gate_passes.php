@@ -85,6 +85,7 @@ switch ($action) {
 
         try {
             $id = $data['id'] ?? null;
+            enforcePeriodLockOrExit($pdo, 'inward_gate_passes', 'date', $id, $data['date'] ?? null, $company_id, 'save');
             $before_data = $id ? fetchRecordData('inward_gate_passes', 'inward_gate_pass_items', 'igp_id', $id) : null;
             $pdo->beginTransaction();
             // Check for duplicate serial_no
@@ -219,6 +220,7 @@ switch ($action) {
 
     case 'delete':
         $id = $_GET['id'] ?? 0;
+        enforcePeriodLockOrExit($pdo, 'inward_gate_passes', 'date', $id, null, $company_id, 'delete');
         $before_data = fetchRecordData('inward_gate_passes', 'inward_gate_pass_items', 'igp_id', $id);
         $serial_no = $before_data['header']['serial_no'] ?? '';
         $stmt = $pdo->prepare("DELETE FROM inward_gate_passes WHERE id = ? AND company_id = ?");

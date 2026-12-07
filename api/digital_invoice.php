@@ -1004,6 +1004,8 @@ if ($action === 'delete_invoice') {
             ], 403);
         }
 
+        enforcePeriodLockOrExit($pdo, 'fbr_digital_invoices', 'invoice_date', $inv['id'], null, $company_id, 'delete');
+
         // Invoice is draft / unsubmitted / rejected: Safe to delete
         $delItems = $pdo->prepare("DELETE FROM fbr_digital_invoice_items WHERE invoice_id = ?");
         $delItems->execute([$inv['id']]);
@@ -1080,6 +1082,8 @@ if ($action === 'cancel_invoice') {
         if (intval($inv['is_cancelled'] ?? 0) === 1) {
             sendJson(['status' => 'error', 'message' => 'Digital invoice is already cancelled.'], 400);
         }
+
+        enforcePeriodLockOrExit($pdo, 'fbr_digital_invoices', 'invoice_date', $inv['id'], null, $company_id, 'cancel');
 
         $upd = $pdo->prepare("
             UPDATE fbr_digital_invoices
@@ -1304,6 +1308,8 @@ if ($action === 'save_invoice') {
     if (empty($items)) {
         sendJson(['status' => 'error', 'message' => 'Please add at least one line item to the invoice.'], 400);
     }
+
+    enforcePeriodLockOrExit($pdo, 'fbr_digital_invoices', 'invoice_date', $id, $invoice_date, $company_id, 'save');
 
     // Check if editing an already submitted invoice
     if ($id > 0) {
