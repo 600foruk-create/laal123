@@ -200,6 +200,7 @@ try {
         INDEX (hs_code)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     try { $pdo->exec("ALTER TABLE fbr_digital_invoice_items ADD COLUMN pieces DECIMAL(15,2) DEFAULT 0 AFTER uom"); } catch(Exception $e) {}
+    try { $pdo->exec("ALTER TABLE fbr_digital_invoice_items ADD COLUMN cartons DECIMAL(15,2) DEFAULT 0 AFTER uom"); } catch(Exception $e) {}
     try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN hs_code VARCHAR(50) DEFAULT '0000.0000'"); } catch(Exception $e) {}
 } catch (Exception $e) {
     sendJson(['status' => 'error', 'message' => 'Schema error: ' . $e->getMessage()], 500);
@@ -647,7 +648,7 @@ if ($action === 'get_meta') {
                     COALESCE(NULLIF(i.unit, ''), 'Pcs') as unit,
                     COALESCE(i.selling_price, 0) as selling_price,
                     COALESCE(i.tax_rate, 18.00) as tax_rate,
-                    COALESCE(i.category_type, m.category_type, 'Goods') as category_type,
+                    COALESCE(NULLIF(i.category_type, ''), NULLIF(m.category_type, ''), 'Goods') as category_type,
                     COALESCE(i.pipe_sub_type, '') as pipe_sub_type,
                     COALESCE(i.pipe_length, 0) as pipe_length,
                     COALESCE(i.length, '') as length,
@@ -680,7 +681,7 @@ if ($action === 'get_meta') {
                         COALESCE(NULLIF(unit, ''), 'Pcs') as unit,
                         COALESCE(selling_price, 0) as selling_price,
                         COALESCE(tax_rate, 18.00) as tax_rate,
-                        COALESCE(category_type, 'Goods') as category_type,
+                        COALESCE(NULLIF(category_type, ''), 'Goods') as category_type,
                         COALESCE(pipe_sub_type, '') as pipe_sub_type,
                         COALESCE(pipe_length, 0) as pipe_length,
                         COALESCE(length, '') as length,
@@ -1531,14 +1532,14 @@ if ($action === 'save_invoice') {
         $insItemStmt = $pdo->prepare("
             INSERT INTO fbr_digital_invoice_items (
                 invoice_id, item_id, item_code, item_name, description,
-                hs_code, uom, pieces, quantity, rate, gross_amount,
+                hs_code, uom, cartons, pieces, quantity, rate, gross_amount,
                 discount_percent, discount_amount, tax_rate, sales_tax_amount,
                 further_tax_rate, further_tax_amount, extra_tax_rate, extra_tax_amount,
                 fed_rate, fed_amount, val_excl_tax, val_incl_tax,
                 item_classification, sort_order
             ) VALUES (
                 ?, ?, ?, ?, ?,
-                ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?,
                 ?, ?, ?, ?,
                 ?, ?, ?, ?,
                 ?, ?, ?, ?,
@@ -1553,6 +1554,7 @@ if ($action === 'save_invoice') {
             $itemDesc = trim($it['description'] ?? $itemName);
             $hsCode = trim($it['hs_code'] ?? '0000.0000');
             $uom = trim($it['uom'] ?? 'Pcs');
+            $ctns = floatval($it['cartons'] ?? 0);
             $pcs = floatval($it['pieces'] ?? 0);
             $q = floatval($it['quantity'] ?? 0);
             $r = floatval($it['rate'] ?? 0);
@@ -1576,7 +1578,7 @@ if ($action === 'save_invoice') {
 
             $insItemStmt->execute([
                 $invoiceId, $itemId, $itemCode, $itemName, $itemDesc,
-                $hsCode, $uom, $pcs, $q, $r, $gross,
+                $hsCode, $uom, $ctns, $pcs, $q, $r, $gross,
                 $discPct, $discAmt, $taxRate, $stAmt,
                 $furRate, $furAmt, $extRate, $extAmt,
                 $fedRate, $fedAmt, $valExcl, $valIncl,

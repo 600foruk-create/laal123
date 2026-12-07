@@ -329,6 +329,13 @@ window.DigitalInvoiceModule = (function () {
                                 rate: parseFloat(i.selling_price || i.sales_price || i.rate || 0),
                                 tax_rate: parseFloat(i.tax_rate || 18.00),
                                 category_type: i.category_type || 'Goods',
+                                pipe_sub_type: i.pipe_sub_type || '',
+                                pipe_length: parseFloat(i.pipe_length || 0),
+                                length: i.length || '',
+                                length_unit: i.length_unit || 'ft',
+                                billing_mode: i.billing_mode || '',
+                                unit_weight: parseFloat(i.unit_weight || 0),
+                                carton: parseFloat(i.carton || 0),
                                 qty_per_piece: parseFloat(i.qty_per_piece || 0)
                             }));
                         }
@@ -355,6 +362,13 @@ window.DigitalInvoiceModule = (function () {
                                     rate: parseFloat(i.selling_price || 0),
                                     tax_rate: parseFloat(i.tax_rate || 18.00),
                                     category_type: i.category_type || 'Goods',
+                                    pipe_sub_type: i.pipe_sub_type || '',
+                                    pipe_length: parseFloat(i.pipe_length || 0),
+                                    length: i.length || '',
+                                    length_unit: i.length_unit || 'ft',
+                                    billing_mode: i.billing_mode || '',
+                                    unit_weight: parseFloat(i.unit_weight || 0),
+                                    carton: parseFloat(i.carton || 0),
                                     qty_per_piece: parseFloat(i.qty_per_piece || 0)
                                 }));
                             }
