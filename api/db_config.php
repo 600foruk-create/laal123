@@ -38,8 +38,8 @@ date_default_timezone_set('Asia/Karachi');
 // Database Connection Configuration
 // Optional external credentials override (api/db_credentials.php - gitignored for production secrets)
 $host = 'localhost';
-$db   = 'u245697138_forupdates';
-$user = 'u245697138_forupdates';
+$db   = 'u245697138_madrasa';
+$user = 'u245697138_madrasa';
 $pass = 'Suhailahmad123@';
 $charset = 'utf8mb4';
 if (file_exists(__DIR__ . '/db_credentials.php')) {
