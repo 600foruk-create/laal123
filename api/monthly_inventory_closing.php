@@ -554,16 +554,25 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
     return $results;
 }
 
+function getCompanyClosingPolicy($pdo, $company_id) {
+    try {
+        $stmtSet = $pdo->prepare("SELECT setting_value FROM settings WHERE company_id = ? AND setting_key = 'inventory_closing_policy' LIMIT 1");
+        $stmtSet->execute([$company_id]);
+        $pol = strtolower(trim((string)($stmtSet->fetchColumn() ?: 'continuous')));
+        if (in_array($pol, ['continuous', 'monthly', 'annual'], true)) {
+            return $pol;
+        }
+    } catch (Exception $e) {}
+    return 'continuous';
+}
+
 switch ($action) {
     // =========================================================================
     // 1. GET STATUS: Policy, current open month, last closed, and history list
     // =========================================================================
     case 'get_status':
         try {
-            // Read closing policy from settings
-            $stmtSet = $pdo->prepare("SELECT setting_value FROM settings WHERE company_id = ? AND setting_key = 'inventory_closing_policy'");
-            $stmtSet->execute([$company_id]);
-            $policy = $stmtSet->fetchColumn() ?: 'continuous';
+            $policy = getCompanyClosingPolicy($pdo, $company_id);
 
             // Get all recorded closings
             $stmtClosings = $pdo->prepare("
@@ -620,6 +629,7 @@ switch ($action) {
                 sendResponse([
                     'status' => 'success',
                     'is_closed' => true,
+                    'closing_policy' => getCompanyClosingPolicy($pdo, $company_id),
                     'period_month' => $period_month,
                     'period_label' => $periodLabel,
                     'start_date' => $startDate,
@@ -701,6 +711,7 @@ switch ($action) {
             sendResponse([
                 'status' => 'success',
                 'is_closed' => false,
+                'closing_policy' => getCompanyClosingPolicy($pdo, $company_id),
                 'period_month' => $period_month,
                 'period_label' => $periodLabel,
                 'start_date' => $startDate,
@@ -751,9 +762,18 @@ switch ($action) {
                 exit;
             }
 
-            // 2. Security Check 2: Period Validation (Cannot close future months)
+            // 2. Security Check 2: Period & Closing Policy Validation
             if (!preg_match('/^\d{4}-\d{2}$/', $period_month)) {
                 sendResponse(['status' => 'error', 'message' => 'Ghalat month format darj kiya gaya hai.']);
+                exit;
+            }
+            $closingPolicy = getCompanyClosingPolicy($pdo, $company_id);
+            if ($closingPolicy === 'continuous') {
+                sendResponse(['status' => 'error', 'message' => 'Inventory Closing Policy abhi "Continuous Live Stock" par set hai. Mahina close aur lock karne ke liye System Settings / Inventory Movement Settings me "Monthly Closing & Rollover" select karein.']);
+                exit;
+            }
+            if ($closingPolicy === 'annual' && !in_array(substr($period_month, 5, 2), ['06', '12'], true)) {
+                sendResponse(['status' => 'error', 'message' => 'Inventory Closing Policy "Annual Closing Only" par set hai — sirf saal ke aakhir (June / December) ki closing ki ijazat hai, ya policy ko Monthly Closing par tabdeel karein.']);
                 exit;
             }
             $currentMonth = date('Y-m');

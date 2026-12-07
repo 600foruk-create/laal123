@@ -197,13 +197,26 @@ function calculateBalanceSheetInventoryValuation($pdo, $company_id, $targetDate,
     $valResult['wip_auto_rate'] = $wipSummary['rate_per_kg'];
     $valResult['wip_val'] = $valResult['wip_auto_val'];
 
-    // 2. Check inventory_monthly_closings table
-    $closingRow = null;
+    // 2. Check inventory_closing_policy & inventory_monthly_closings table
+    $closingPolicy = 'continuous';
     try {
-        $stmtCl = $pdo->prepare("SELECT * FROM inventory_monthly_closings WHERE company_id = ? AND period_month = ? ORDER BY id DESC LIMIT 1");
-        $stmtCl->execute([$company_id, $periodMonth]);
-        $closingRow = $stmtCl->fetch(PDO::FETCH_ASSOC);
-    } catch (Exception $eCl) {}
+        $stmtPol = $pdo->prepare("SELECT setting_value FROM settings WHERE company_id = ? AND setting_key = 'inventory_closing_policy' LIMIT 1");
+        $stmtPol->execute([$company_id]);
+        $polVal = strtolower(trim((string)($stmtPol->fetchColumn() ?: 'continuous')));
+        if (in_array($polVal, ['continuous', 'monthly', 'annual'], true)) {
+            $closingPolicy = $polVal;
+        }
+    } catch (Exception $ePol) {}
+
+    $closingRow = null;
+    $useSnapshot = ($closingPolicy === 'monthly') || ($closingPolicy === 'annual' && in_array(substr($periodMonth, 5, 2), ['06', '12'], true));
+    if ($useSnapshot) {
+        try {
+            $stmtCl = $pdo->prepare("SELECT * FROM inventory_monthly_closings WHERE company_id = ? AND period_month = ? ORDER BY id DESC LIMIT 1");
+            $stmtCl->execute([$company_id, $periodMonth]);
+            $closingRow = $stmtCl->fetch(PDO::FETCH_ASSOC);
+        } catch (Exception $eCl) {}
+    }
 
     if ($closingRow && floatval($closingRow['total_stock_value'] ?? 0) > 0) {
         $valResult['is_audited'] = !empty($closingRow['is_closed']);

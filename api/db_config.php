@@ -604,7 +604,7 @@ function validateTransactionDateLock($pdo, $txnDate, $company_id = 1, $action = 
         $stmt = $pdo->prepare("
             SELECT setting_key, setting_value 
             FROM settings 
-            WHERE setting_key IN ('lock_transactions_before_date', 'allow_admin_bypass_lock')
+            WHERE setting_key IN ('lock_transactions_before_date', 'allow_admin_bypass_lock', 'inventory_closing_policy')
               AND company_id IN (0, ?)
             ORDER BY (company_id = ?) ASC
         ");
@@ -613,53 +613,83 @@ function validateTransactionDateLock($pdo, $txnDate, $company_id = 1, $action = 
 
         $settings = [
             'lock_transactions_before_date' => '',
-            'allow_admin_bypass_lock' => '0'
+            'allow_admin_bypass_lock' => '0',
+            'inventory_closing_policy' => 'continuous'
         ];
         foreach ($rows as $r) {
             $settings[$r['setting_key']] = $r['setting_value'];
         }
 
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            @session_start();
+        }
+        $userRole = strtoupper($_SESSION['role'] ?? '');
+        $userId = intval($_SESSION['user_id'] ?? 0);
+        $isAdmin = ($userRole === 'ADMIN' || $userRole === 'ADMINISTRATOR' || $userId === 1);
+        $allowAdminBypass = ($settings['allow_admin_bypass_lock'] === '1' || $settings['allow_admin_bypass_lock'] === 1);
+
         $lockDateStr = trim($settings['lock_transactions_before_date'] ?? '');
-        if (empty($lockDateStr)) {
-            return ['is_locked' => false, 'message' => '', 'lock_date' => null];
-        }
-
-        $lockTimestamp = strtotime($lockDateStr);
-        if (!$lockTimestamp) {
-            return ['is_locked' => false, 'message' => '', 'lock_date' => null];
-        }
-        $cleanLockDate = date('Y-m-d', $lockTimestamp);
-
-        // If transaction date is on or before lock date
-        if ($cleanTxnDate <= $cleanLockDate) {
-            if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-                @session_start();
-            }
-            $userRole = strtoupper($_SESSION['role'] ?? '');
-            $userId = intval($_SESSION['user_id'] ?? 0);
-            $isAdmin = ($userRole === 'ADMIN' || $userRole === 'ADMINISTRATOR' || $userId === 1);
-            $allowAdminBypass = ($settings['allow_admin_bypass_lock'] === '1' || $settings['allow_admin_bypass_lock'] === 1);
-
-            if ($isAdmin && $allowAdminBypass) {
-                if (function_exists('logActivity')) {
-                    $uName = $_SESSION['username'] ?? 'Admin';
-                    logActivity(
-                        'Period Lock Bypass',
-                        strtoupper($action),
-                        $cleanTxnDate,
-                        "Admin ({$uName}) bypassed period lock for transaction date {$cleanTxnDate} (Audited Lock Date: {$cleanLockDate})"
-                    );
+        $lockTimestamp = !empty($lockDateStr) ? strtotime($lockDateStr) : false;
+        if ($lockTimestamp) {
+            $cleanLockDate = date('Y-m-d', $lockTimestamp);
+            if ($cleanTxnDate <= $cleanLockDate) {
+                if ($isAdmin && $allowAdminBypass) {
+                    if (function_exists('logActivity')) {
+                        $uName = $_SESSION['username'] ?? 'Admin';
+                        logActivity(
+                            'Period Lock Bypass',
+                            strtoupper($action),
+                            $cleanTxnDate,
+                            "Admin ({$uName}) bypassed period lock for transaction date {$cleanTxnDate} (Audited Lock Date: {$cleanLockDate})"
+                        );
+                    }
+                    return ['is_locked' => false, 'bypassed' => true, 'lock_date' => $cleanLockDate];
                 }
-                return ['is_locked' => false, 'bypassed' => true, 'lock_date' => $cleanLockDate];
-            }
 
-            $formattedLockDate = date('d-M-Y', $lockTimestamp);
-            $formattedTxnDate = date('d-M-Y', $txnTimestamp);
-            return [
-                'is_locked' => true,
-                'lock_date' => $cleanLockDate,
-                'message' => "Financial Period Locked (Auditing Protection): Transactions on or before {$formattedLockDate} are finalized and locked for auditing. Record date ({$formattedTxnDate}) cannot be created, modified, or deleted."
-            ];
+                $formattedLockDate = date('d-M-Y', $lockTimestamp);
+                $formattedTxnDate = date('d-M-Y', $txnTimestamp);
+                return [
+                    'is_locked' => true,
+                    'lock_date' => $cleanLockDate,
+                    'message' => "Financial Period Locked (Auditing Protection): Transactions on or before {$formattedLockDate} are finalized and locked for auditing. Record date ({$formattedTxnDate}) cannot be created, modified, or deleted."
+                ];
+            }
+        }
+
+        // Enforce Closed Inventory Month Lock when Closing Policy is 'monthly' or 'annual'
+        $closingPolicy = strtolower(trim($settings['inventory_closing_policy'] ?? 'continuous'));
+        if ($closingPolicy === 'monthly' || $closingPolicy === 'annual') {
+            $txnMonth = date('Y-m', $txnTimestamp);
+            try {
+                $stmtClosed = $pdo->prepare("SELECT period_label, end_date FROM inventory_monthly_closings WHERE company_id = ? AND period_month = ? AND is_closed = 1 LIMIT 1");
+                $stmtClosed->execute([$company_id, $txnMonth]);
+                $closedRow = $stmtClosed->fetch(PDO::FETCH_ASSOC);
+                if ($closedRow) {
+                    $periodLabel = $closedRow['period_label'] ?: $txnMonth;
+                    $monthEnd = $closedRow['end_date'] ?: date('Y-m-t', $txnTimestamp);
+                    if ($isAdmin && $allowAdminBypass) {
+                        if (function_exists('logActivity')) {
+                            $uName = $_SESSION['username'] ?? 'Admin';
+                            logActivity(
+                                'Closed Inventory Month Bypass',
+                                strtoupper($action),
+                                $cleanTxnDate,
+                                "Admin ({$uName}) bypassed closed inventory month lock for {$periodLabel} (Date: {$cleanTxnDate})"
+                            );
+                        }
+                        return ['is_locked' => false, 'bypassed' => true, 'lock_date' => $monthEnd];
+                    }
+
+                    $formattedTxnDate = date('d-M-Y', $txnTimestamp);
+                    return [
+                        'is_locked' => true,
+                        'lock_date' => $monthEnd,
+                        'message' => "Closed Inventory Period Locked: {$periodLabel} ki inventory audit closing lock ho chuki hai. Record date ({$formattedTxnDate}) modify ya save karne ke liye pehle Monthly Inventory Closing unlock karein."
+                    ];
+                }
+            } catch (\Throwable $eCloseChk) {
+                // Table may not exist yet on fresh install; ignore safely
+            }
         }
     } catch (\Throwable $e) {
         error_log("Period Lock Check Error: " . $e->getMessage());

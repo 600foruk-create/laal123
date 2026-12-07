@@ -18,6 +18,7 @@
             summary: {},
             periodMonth: '',
             periodLabel: '',
+            closingPolicy: 'continuous',
             isClosed: false,
             closedInfo: null
         },
@@ -63,6 +64,8 @@
                     this.data.summary = result.summary || {};
                     this.data.periodMonth = result.period_month;
                     this.data.periodLabel = result.period_label;
+                    this.data.closingPolicy = result.closing_policy || localStorage.getItem('softifyx_inventory_closing_policy') || 'continuous';
+                    localStorage.setItem('softifyx_inventory_closing_policy', this.data.closingPolicy);
                     this.data.isClosed = result.is_closed;
                     this.data.closedInfo = result.closed_info || null;
 
@@ -78,10 +81,31 @@
 
         renderUI: function() {
             const isClosed = this.data.isClosed;
+            const policy = this.data.closingPolicy || 'continuous';
             const statusBadge = document.getElementById('micMonthStatusBadge');
+            const policyBadge = document.getElementById('micPolicyBadge');
             const btnClose = document.getElementById('micBtnOpenCloseModal');
             const btnReopen = document.getElementById('micBtnReopenMonth');
             const btnAutoMatch = document.getElementById('micBtnAutoMatch');
+
+            if (policyBadge) {
+                if (policy === 'monthly') {
+                    policyBadge.style.background = '#e0f2fe';
+                    policyBadge.style.color = '#0369a1';
+                    policyBadge.style.border = '1px solid #7dd3fc';
+                    policyBadge.innerHTML = `<i class="fas fa-calendar-check"></i> Policy: Monthly Closing`;
+                } else if (policy === 'annual') {
+                    policyBadge.style.background = '#fef3c7';
+                    policyBadge.style.color = '#92400e';
+                    policyBadge.style.border = '1px solid #fcd34d';
+                    policyBadge.innerHTML = `<i class="fas fa-calendar-alt"></i> Policy: Annual Closing Only`;
+                } else {
+                    policyBadge.style.background = '#f1f5f9';
+                    policyBadge.style.color = '#475569';
+                    policyBadge.style.border = '1px solid #cbd5e1';
+                    policyBadge.innerHTML = `<i class="fas fa-sync-alt"></i> Policy: Continuous Live Stock`;
+                }
+            }
 
             if (statusBadge) {
                 if (isClosed) {
@@ -513,6 +537,16 @@
         openCloseModal: function() {
             if (this.data.isClosed) {
                 alert("Yeh mahina pehle se close aur lock ho chuka hai!");
+                return;
+            }
+            const policy = this.data.closingPolicy || 'continuous';
+            if (policy === 'continuous') {
+                alert('Inventory Closing Policy abhi "Continuous Live Stock" par set hai.\n\nMahina close aur lock karne ke liye pehle System Settings ya Inventory Movement Settings me "Monthly Closing & Rollover" muntakhib karein.');
+                return;
+            }
+            const mNum = (this.data.periodMonth || '').split('-')[1] || '';
+            if (policy === 'annual' && mNum !== '06' && mNum !== '12') {
+                alert('Inventory Closing Policy abhi "Annual Closing Only" par set hai.\n\nSirf saal ke aakhir (June ya December) ki closing ho sakti hai, ya policy ko Monthly Closing par tabdeel karein.');
                 return;
             }
 
