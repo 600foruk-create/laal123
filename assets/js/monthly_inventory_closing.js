@@ -31,6 +31,15 @@
                 const mo = String(now.getMonth() + 1).padStart(2, '0');
                 mInput.value = `${yr}-${mo}`;
             }
+            const clearSearchAutofill = () => {
+                const sInp = document.getElementById('micSearchInput');
+                if (sInp && document.activeElement !== sInp && sInp.value) {
+                    sInp.value = '';
+                }
+            };
+            clearSearchAutofill();
+            setTimeout(clearSearchAutofill, 150);
+            setTimeout(clearSearchAutofill, 500);
             this.loadMonthPreview();
         },
 
@@ -46,7 +55,7 @@
             if (tbody) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="10" style="text-align: center; padding: 40px; color: #94a3b8;">
+                        <td colspan="14" style="text-align: center; padding: 40px; color: #94a3b8;">
                             <i class="fas fa-spinner fa-spin" style="font-size: 20px;"></i><br><br>
                             Calculating Inventory Balances for ${periodMonth}...
                         </td>
@@ -75,7 +84,7 @@
                 }
             } catch(e) {
                 console.error('loadMonthPreview error:', e);
-                if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #dc2626; padding: 25px;">Failed to load data: ${e.message}</td></tr>`;
+                if (tbody) tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; color: #dc2626; padding: 25px;">Failed to load data: ${e.message}</td></tr>`;
             }
         },
 
@@ -132,6 +141,67 @@
             this.updateKPIs();
         },
 
+        roundUnitVal: function(val, decimals = 2) {
+            const n = Number(val) || 0;
+            const factor = Math.pow(10, decimals);
+            const r = Math.round(n * factor) / factor;
+            return Number.isInteger(r) ? r : Number(r.toFixed(decimals));
+        },
+
+        ensurePhysicalUnits: function(it) {
+            if (!it) return;
+            const sysQty = Number(it.system_stock) || 0;
+            const sysCtn = Number(it.system_stock_ctn) || 0;
+            const sysPcs = Number(it.system_stock_pcs) || 0;
+            const sysKgs = Number(it.system_stock_kgs) || 0;
+
+            if (it.physical_stock === undefined) {
+                it.physical_stock = sysQty;
+                it.physical_stock_ctn = sysCtn;
+                it.physical_stock_pcs = sysPcs;
+                it.physical_stock_kgs = sysKgs;
+                return;
+            }
+
+            if (it.physical_stock_ctn === undefined || it.physical_stock_pcs === undefined || it.physical_stock_kgs === undefined) {
+                const phys = Number(it.physical_stock) || 0;
+                const grp = it.group || 'Others';
+                const u = (it.unit || '').toLowerCase();
+                const wt = Number(it.unit_weight) || 0;
+                const ctnSize = Number(it.carton_size) || 0;
+
+                if (grp === 'Fittings') {
+                    it.physical_stock_pcs = phys;
+                    it.physical_stock_ctn = ctnSize > 0 ? this.roundUnitVal(phys / ctnSize, 2) : 0;
+                    it.physical_stock_kgs = wt > 0 ? this.roundUnitVal(phys * wt, 2) : 0;
+                } else if (grp === 'PVC Pipes') {
+                    it.physical_stock_ctn = 0;
+                    if (u.includes('pc')) {
+                        it.physical_stock_pcs = phys;
+                        it.physical_stock_kgs = wt > 0 ? this.roundUnitVal(phys * wt, 2) : 0;
+                    } else {
+                        it.physical_stock_kgs = phys;
+                        it.physical_stock_pcs = wt > 0 ? this.roundUnitVal(phys / wt, 2) : 0;
+                    }
+                } else if (grp === 'Raw Material') {
+                    const packSize = wt > 0 ? wt : (it.packing_type === 'Drum' ? 200 : 25);
+                    it.physical_stock_pcs = 0;
+                    it.physical_stock_kgs = phys;
+                    it.physical_stock_ctn = packSize > 0 ? this.roundUnitVal(phys / packSize, 2) : 0;
+                } else {
+                    if (u.includes('kg')) {
+                        it.physical_stock_kgs = phys;
+                        it.physical_stock_pcs = 0;
+                        it.physical_stock_ctn = ctnSize > 1 ? this.roundUnitVal(phys / ctnSize, 2) : 0;
+                    } else {
+                        it.physical_stock_pcs = phys;
+                        it.physical_stock_ctn = ctnSize > 1 ? this.roundUnitVal(phys / ctnSize, 2) : 0;
+                        it.physical_stock_kgs = wt > 0 ? this.roundUnitVal(phys * wt, 2) : 0;
+                    }
+                }
+            }
+        },
+
         updateKPIs: function() {
             const selectedCat = document.getElementById('micCategoryFilter')?.value || 'all';
 
@@ -144,36 +214,25 @@
             let fitCtn = 0, fitPcs = 0, fitKgs = 0, fitPhysPcs = 0, fitPhysCtn = 0, fitPhysKgs = 0;
 
             this.data.items.forEach(it => {
+                this.ensurePhysicalUnits(it);
                 const sysQty = Number(it.system_stock) || 0;
                 const sysCtn = Number(it.system_stock_ctn) || 0;
                 const sysPcs = Number(it.system_stock_pcs) || 0;
                 const sysKgs = Number(it.system_stock_kgs) || 0;
-                const physQty = (it.physical_stock !== undefined) ? Number(it.physical_stock) : sysQty;
+                const physQty = Number(it.physical_stock) || 0;
+                const physCtn = Number(it.physical_stock_ctn) || 0;
+                const physPcs = Number(it.physical_stock_pcs) || 0;
+                const physKgs = Number(it.physical_stock_kgs) || 0;
                 const rate = Number(it.avg_rate) || 0;
                 const grp = it.group || 'Others';
 
                 totalVal += (physQty * rate);
-
-                let physKgs = 0;
-                let physPcs = 0;
-                let physCtn = 0;
-
-                const u = (it.unit || '').toLowerCase();
-                const wt = Number(it.unit_weight) || 0;
-                const ctnSize = Number(it.carton_size) || 1;
 
                 if (grp === 'PVC Pipes') {
                     pipePcs += sysPcs;
                     pipeKgs += sysKgs;
                     totalFactoryKgs += sysKgs;
 
-                    if (u.includes('pc')) {
-                        physPcs = physQty;
-                        physKgs = (wt > 0) ? physQty * wt : sysKgs;
-                    } else {
-                        physKgs = physQty;
-                        physPcs = (wt > 0) ? Math.round(physQty / wt) : sysPcs;
-                    }
                     pipePhysPcs += physPcs;
                     pipePhysKgs += physKgs;
                     totalPhysKgs += physKgs;
@@ -186,9 +245,6 @@
                     rawKgs += sysKgs;
                     totalFactoryKgs += sysKgs;
 
-                    physKgs = physQty;
-                    const packSize = wt > 0 ? wt : (it.packing_type === 'Drum' ? 200 : 25);
-                    physCtn = packSize > 0 ? (physQty / packSize) : 0;
                     rawPhysKgs += physKgs;
                     rawPhysBags += physCtn;
                     totalPhysKgs += physKgs;
@@ -198,16 +254,13 @@
                     fitKgs += sysKgs;
                     totalFactoryKgs += sysKgs;
 
-                    physPcs = physQty;
-                    physCtn = ctnSize > 0 ? (physQty / ctnSize) : 0;
-                    physKgs = wt > 0 ? (physQty * wt) : sysKgs;
                     fitPhysPcs += physPcs;
                     fitPhysCtn += physCtn;
                     fitPhysKgs += physKgs;
                     totalPhysKgs += physKgs;
                 } else {
                     totalFactoryKgs += sysKgs;
-                    totalPhysKgs += sysKgs;
+                    totalPhysKgs += physKgs;
                 }
             });
 
@@ -316,18 +369,22 @@
             const isClosed = this.data.isClosed;
 
             if (this.data.items.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 30px; color: #94a3b8;">No inventory items recorded in system</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; padding: 30px; color: #94a3b8;">No inventory items recorded in system</td></tr>`;
                 return;
             }
 
             let rows = '';
             this.data.items.forEach((it, idx) => {
+                this.ensurePhysicalUnits(it);
                 const sysQty = Number(it.system_stock) || 0;
                 const sysCtn = Number(it.system_stock_ctn) || 0;
                 const sysPcs = Number(it.system_stock_pcs) || 0;
                 const sysKgs = Number(it.system_stock_kgs) || 0;
 
-                const physQty = (it.physical_stock !== undefined) ? Number(it.physical_stock) : sysQty;
+                const physQty = Number(it.physical_stock) || 0;
+                const physCtn = Number(it.physical_stock_ctn) || 0;
+                const physPcs = Number(it.physical_stock_pcs) || 0;
+                const physKgs = Number(it.physical_stock_kgs) || 0;
                 const rate = Number(it.avg_rate) || 0;
                 const diff = Number((physQty - sysQty).toFixed(2));
                 const finalVal = Number((physQty * rate).toFixed(2));
@@ -410,15 +467,32 @@
                             ${kgsDisplay}
                         </td>
 
-                        <!-- Physical Count Input -->
-                        <td style="padding: 3px 8px; text-align: right; border-right: 1px solid #f1f5f9; background: #fffdf5;">
-                            <div style="display: inline-flex; align-items: center; gap: 4px;">
-                                <input type="number" step="0.01" class="mic-phys-input" value="${physQty}" ${inputDisabled}
-                                    oninput="window.MonthlyClosingModule.onPhysicalChange(${idx}, this.value)"
-                                    style="width: 85px; padding: 3px 6px; text-align: right; font-size: 11.5px; font-weight: 700; border-radius: 4px; outline: none; ${inputStyle}">
-                                <span style="font-size: 10px; color: #854d0e; font-weight: 600;">${it.unit}</span>
-                            </div>
-                        </td>
+                        <!-- Physical Count 3 Multi-Unit Inputs (Forward + Reverse Calculation) -->
+                        ${(() => {
+                            const wt = Number(it.unit_weight) || 0;
+                            const ctnSize = Number(it.carton_size) || 0;
+                            const u = (it.unit || '').toLowerCase();
+                            const showCtn = (grp === 'Fittings') || (grp === 'Raw Material') || (grp === 'Others' && ctnSize > 1);
+                            const showPcs = (grp === 'Fittings') || (grp === 'PVC Pipes') || (grp === 'Others' && !u.includes('kg'));
+                            const showKgs = (grp === 'Fittings') || (grp === 'PVC Pipes') || (grp === 'Raw Material') || (grp === 'Others' && (u.includes('kg') || wt > 0));
+                            const inpStyle = `width: 58px; padding: 3px 4px; text-align: right; font-size: 11px; font-weight: 700; border-radius: 3px; outline: none; ${inputStyle}`;
+
+                            const ctnCell = showCtn
+                                ? `<input type="number" step="0.01" id="micPhysCtn_${idx}" class="mic-phys-input" value="${this.roundUnitVal(physCtn, 2)}" ${inputDisabled} oninput="window.MonthlyClosingModule.onPhysicalChange(${idx}, this.value, 'ctn')" style="${inpStyle}">`
+                                : `<span style="color:#cbd5e1;">-</span>`;
+                            const pcsCell = showPcs
+                                ? `<input type="number" step="0.01" id="micPhysPcs_${idx}" class="mic-phys-input" value="${this.roundUnitVal(physPcs, 2)}" ${inputDisabled} oninput="window.MonthlyClosingModule.onPhysicalChange(${idx}, this.value, 'pcs')" style="${inpStyle}">`
+                                : `<span style="color:#cbd5e1;">-</span>`;
+                            const kgsCell = showKgs
+                                ? `<input type="number" step="0.01" id="micPhysKgs_${idx}" class="mic-phys-input" value="${this.roundUnitVal(physKgs, 2)}" ${inputDisabled} oninput="window.MonthlyClosingModule.onPhysicalChange(${idx}, this.value, 'kgs')" style="width: 66px; padding: 3px 4px; text-align: right; font-size: 11px; font-weight: 700; border-radius: 3px; outline: none; ${inputStyle}">`
+                                : `<span style="color:#cbd5e1;">-</span>`;
+
+                            return `
+                                <td style="padding: 3px 4px; text-align: right; border-right: 1px solid #fef3c7; background: #fffdf5;">${ctnCell}</td>
+                                <td style="padding: 3px 4px; text-align: right; border-right: 1px solid #fef3c7; background: #fffdf5;">${pcsCell}</td>
+                                <td style="padding: 3px 4px; text-align: right; border-right: 1.5px solid #fde047; background: #fefce8;">${kgsCell}</td>
+                            `;
+                        })()}
 
                         <!-- Variance & Closing Value -->
                         <td id="micCellDiff_${idx}" style="padding: 5px 8px; text-align: right; border-right: 1px solid #f1f5f9;">
@@ -434,12 +508,100 @@
             tbody.innerHTML = rows;
         },
 
-        onPhysicalChange: function(index, val) {
+        onPhysicalChange: function(index, val, source = null) {
             const it = this.data.items[index];
             if (!it) return;
 
-            const physQty = parseFloat(val) || 0;
+            this.ensurePhysicalUnits(it);
+            const rawVal = parseFloat(val) || 0;
+            const grp = it.group || 'Others';
+            const u = (it.unit || '').toLowerCase();
+            const wt = Number(it.unit_weight) || 0;
+            const ctnSize = Number(it.carton_size) || 0;
+
+            let physCtn = Number(it.physical_stock_ctn) || 0;
+            let physPcs = Number(it.physical_stock_pcs) || 0;
+            let physKgs = Number(it.physical_stock_kgs) || 0;
+            let physQty = Number(it.physical_stock) || 0;
+
+            if (grp === 'Fittings') {
+                const effCtnSize = ctnSize > 0 ? ctnSize : 1;
+                if (source === 'ctn') {
+                    physCtn = rawVal;
+                    physPcs = this.roundUnitVal(physCtn * effCtnSize, 2);
+                    physKgs = wt > 0 ? this.roundUnitVal(physPcs * wt, 2) : 0;
+                } else if (source === 'kgs') {
+                    physKgs = rawVal;
+                    physPcs = wt > 0 ? this.roundUnitVal(physKgs / wt, 2) : 0;
+                    physCtn = effCtnSize > 0 ? this.roundUnitVal(physPcs / effCtnSize, 2) : 0;
+                } else {
+                    physPcs = rawVal;
+                    physCtn = effCtnSize > 0 ? this.roundUnitVal(physPcs / effCtnSize, 2) : 0;
+                    physKgs = wt > 0 ? this.roundUnitVal(physPcs * wt, 2) : 0;
+                }
+                physQty = (source === 'kgs' && wt <= 0) ? physKgs : physPcs;
+            } else if (grp === 'PVC Pipes') {
+                physCtn = 0;
+                if (source === 'kgs') {
+                    physKgs = rawVal;
+                    physPcs = wt > 0 ? this.roundUnitVal(physKgs / wt, 2) : 0;
+                } else {
+                    physPcs = rawVal;
+                    physKgs = wt > 0 ? this.roundUnitVal(physPcs * wt, 2) : 0;
+                }
+                physQty = u.includes('pc') ? physPcs : (wt > 0 || source === 'kgs' ? physKgs : physPcs);
+            } else if (grp === 'Raw Material') {
+                const packSize = wt > 0 ? wt : (it.packing_type === 'Drum' ? 200 : 25);
+                physPcs = 0;
+                if (source === 'ctn') {
+                    physCtn = rawVal;
+                    physKgs = this.roundUnitVal(physCtn * packSize, 2);
+                } else {
+                    physKgs = rawVal;
+                    physCtn = packSize > 0 ? this.roundUnitVal(physKgs / packSize, 2) : 0;
+                }
+                physQty = physKgs;
+            } else {
+                if (u.includes('kg')) {
+                    physPcs = 0;
+                    if (source === 'ctn' && ctnSize > 1) {
+                        physCtn = rawVal;
+                        physKgs = this.roundUnitVal(physCtn * ctnSize, 2);
+                    } else {
+                        physKgs = rawVal;
+                        physCtn = ctnSize > 1 ? this.roundUnitVal(physKgs / ctnSize, 2) : 0;
+                    }
+                    physQty = physKgs;
+                } else {
+                    if (source === 'ctn' && ctnSize > 1) {
+                        physCtn = rawVal;
+                        physPcs = this.roundUnitVal(physCtn * ctnSize, 2);
+                        physKgs = wt > 0 ? this.roundUnitVal(physPcs * wt, 2) : 0;
+                    } else if (source === 'kgs') {
+                        physKgs = rawVal;
+                        physPcs = wt > 0 ? this.roundUnitVal(physKgs / wt, 2) : 0;
+                        physCtn = ctnSize > 1 ? this.roundUnitVal(physPcs / ctnSize, 2) : 0;
+                    } else {
+                        physPcs = rawVal;
+                        physCtn = ctnSize > 1 ? this.roundUnitVal(physPcs / ctnSize, 2) : 0;
+                        physKgs = wt > 0 ? this.roundUnitVal(physPcs * wt, 2) : 0;
+                    }
+                    physQty = physPcs;
+                }
+            }
+
+            it.physical_stock_ctn = physCtn;
+            it.physical_stock_pcs = physPcs;
+            it.physical_stock_kgs = physKgs;
             it.physical_stock = physQty;
+
+            const inpCtn = document.getElementById(`micPhysCtn_${index}`);
+            const inpPcs = document.getElementById(`micPhysPcs_${index}`);
+            const inpKgs = document.getElementById(`micPhysKgs_${index}`);
+            if (inpCtn && source !== 'ctn') inpCtn.value = physCtn;
+            if (inpPcs && source !== 'pcs') inpPcs.value = physPcs;
+            if (inpKgs && source !== 'kgs') inpKgs.value = physKgs;
+
             const sysQty = Number(it.system_stock) || 0;
             const diff = Number((physQty - sysQty).toFixed(2));
             const rate = Number(it.avg_rate) || 0;
@@ -480,6 +642,9 @@
 
             this.data.items.forEach(it => {
                 it.physical_stock = Number(it.system_stock) || 0;
+                it.physical_stock_ctn = Number(it.system_stock_ctn) || 0;
+                it.physical_stock_pcs = Number(it.system_stock_pcs) || 0;
+                it.physical_stock_kgs = Number(it.system_stock_kgs) || 0;
             });
             this.renderTable();
             this.updateKPIs();
@@ -490,28 +655,33 @@
             const cat = document.getElementById('micCategoryFilter')?.value || 'all';
             const varFilter = document.getElementById('micVarianceFilter')?.value || 'all';
 
-            // Dynamically adapt table sub-headers
-            const th1 = document.getElementById('micThCol1');
-            const th2 = document.getElementById('micThCol2');
-            const th3 = document.getElementById('micThCol3');
+            // Dynamically adapt both System Stock & Physical Count table sub-headers
+            ['micTh', 'micPhysTh'].forEach(prefix => {
+                const th1 = document.getElementById(`${prefix}Col1`);
+                const th2 = document.getElementById(`${prefix}Col2`);
+                const th3 = document.getElementById(`${prefix}Col3`);
+                const isPhys = (prefix === 'micPhysTh');
+                const cMain = isPhys ? '#854d0e' : '#0369a1';
+                const cSub  = isPhys ? '#a16207' : '#0284c7';
 
-            if (cat === 'PVC Pipes') {
-                if (th1) { th1.textContent = '-'; th1.title = 'PVC Pipes are not packed in cartons'; th1.style.color = '#94a3b8'; }
-                if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Pipe Pieces'; th2.style.color = '#0284c7'; }
-                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Pipe Weight in Kilograms'; th3.style.color = '#0369a1'; }
-            } else if (cat === 'Raw Material') {
-                if (th1) { th1.textContent = 'BAG / DRM'; th1.title = 'Raw Material Packing: Bags (25kg) or Drums (200L)'; th1.style.color = '#0284c7'; }
-                if (th2) { th2.textContent = '-'; th2.title = 'Raw Material is not measured in Pieces'; th2.style.color = '#94a3b8'; }
-                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Raw Material Weight in Kilograms'; th3.style.color = '#0369a1'; }
-            } else if (cat === 'Fittings') {
-                if (th1) { th1.textContent = 'CTN'; th1.title = 'Total Fitting Cartons'; th1.style.color = '#0369a1'; }
-                if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Fitting Pieces'; th2.style.color = '#0284c7'; }
-                if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Fitting Weight in Kilograms'; th3.style.color = '#0369a1'; }
-            } else {
-                if (th1) { th1.textContent = 'CTN / BAG'; th1.title = 'Cartons (Fittings) / Bags or Drums (Raw Material)'; th1.style.color = '#0369a1'; }
-                if (th2) { th2.textContent = 'PCS'; th2.title = 'Pieces'; th2.style.color = '#0284c7'; }
-                if (th3) { th3.textContent = 'KGS'; th3.title = 'Weight in Kilograms'; th3.style.color = '#0369a1'; }
-            }
+                if (cat === 'PVC Pipes') {
+                    if (th1) { th1.textContent = '-'; th1.title = 'PVC Pipes are not packed in cartons'; th1.style.color = '#94a3b8'; }
+                    if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Pipe Pieces'; th2.style.color = cSub; }
+                    if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Pipe Weight in Kilograms'; th3.style.color = cMain; }
+                } else if (cat === 'Raw Material') {
+                    if (th1) { th1.textContent = 'BAG / DRM'; th1.title = 'Raw Material Packing: Bags (25kg) or Drums (200L)'; th1.style.color = cSub; }
+                    if (th2) { th2.textContent = '-'; th2.title = 'Raw Material is not measured in Pieces'; th2.style.color = '#94a3b8'; }
+                    if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Raw Material Weight in Kilograms'; th3.style.color = cMain; }
+                } else if (cat === 'Fittings') {
+                    if (th1) { th1.textContent = 'CTN'; th1.title = 'Total Fitting Cartons'; th1.style.color = cMain; }
+                    if (th2) { th2.textContent = 'PCS'; th2.title = 'Total Fitting Pieces'; th2.style.color = cSub; }
+                    if (th3) { th3.textContent = 'KGS'; th3.title = 'Total Fitting Weight in Kilograms'; th3.style.color = cMain; }
+                } else {
+                    if (th1) { th1.textContent = 'CTN / BAG'; th1.title = 'Cartons (Fittings) / Bags or Drums (Raw Material)'; th1.style.color = cMain; }
+                    if (th2) { th2.textContent = 'PCS'; th2.title = 'Pieces'; th2.style.color = cSub; }
+                    if (th3) { th3.textContent = 'KGS'; th3.title = 'Weight in Kilograms'; th3.style.color = cMain; }
+                }
+            });
 
             const rows = document.querySelectorAll('#micItemsTbody tr.mic-item-row');
             rows.forEach(tr => {
@@ -601,10 +771,16 @@
                 confirm_text: word,
                 auto_adjust: autoAdj,
                 notes: notes,
-                physical_counts: this.data.items.map(it => ({
-                    item_id: it.item_id,
-                    physical_qty: Number(it.physical_stock) || 0
-                }))
+                physical_counts: this.data.items.map(it => {
+                    this.ensurePhysicalUnits(it);
+                    return {
+                        item_id: it.item_id,
+                        physical_qty: Number(it.physical_stock) || 0,
+                        physical_ctn: Number(it.physical_stock_ctn) || 0,
+                        physical_pcs: Number(it.physical_stock_pcs) || 0,
+                        physical_kgs: Number(it.physical_stock_kgs) || 0
+                    };
+                })
             };
 
             const btnSubmit = document.getElementById('micBtnSubmitClose');

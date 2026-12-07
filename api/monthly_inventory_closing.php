@@ -799,7 +799,12 @@ switch ($action) {
             $physicalInput = $input['physical_counts'] ?? [];
             $physicalMap = [];
             foreach ($physicalInput as $p) {
-                $physicalMap[intval($p['item_id'])] = floatval($p['physical_qty']);
+                $physicalMap[intval($p['item_id'])] = [
+                    'qty' => floatval($p['physical_qty'] ?? 0),
+                    'ctn' => isset($p['physical_ctn']) ? floatval($p['physical_ctn']) : null,
+                    'pcs' => isset($p['physical_pcs']) ? floatval($p['physical_pcs']) : null,
+                    'kgs' => isset($p['physical_kgs']) ? floatval($p['physical_kgs']) : null
+                ];
             }
 
             // Fetch live current balances for that month
@@ -819,7 +824,11 @@ switch ($action) {
             foreach ($liveItems as $it) {
                 $id = $it['item_id'];
                 $sysQty = $it['system_stock'];
-                $physQty = isset($physicalMap[$id]) ? $physicalMap[$id] : $sysQty;
+                $pEntry = $physicalMap[$id] ?? null;
+                $physQty = $pEntry ? $pEntry['qty'] : $sysQty;
+                $physCtn = ($pEntry && $pEntry['ctn'] !== null) ? $pEntry['ctn'] : ($it['system_stock_ctn'] ?? 0);
+                $physPcs = ($pEntry && $pEntry['pcs'] !== null) ? $pEntry['pcs'] : ($it['system_stock_pcs'] ?? 0);
+                $physKgs = ($pEntry && $pEntry['kgs'] !== null) ? $pEntry['kgs'] : ($it['system_stock_kgs'] ?? 0);
                 $varQty = round($physQty - $sysQty, 2);
                 $rate = $it['avg_rate'];
                 $finalVal = round($physQty * $rate, 2);
@@ -829,8 +838,8 @@ switch ($action) {
                 $totVar += $varQty;
                 $totVal += $finalVal;
 
-                if ($it['group'] === 'Raw Material') $rawKg += $physQty;
-                if ($it['group'] === 'PVC Pipes' || $it['group'] === 'Fittings') $fgKg += $physQty;
+                if ($it['group'] === 'Raw Material') $rawKg += $physKgs;
+                if ($it['group'] === 'PVC Pipes' || $it['group'] === 'Fittings') $fgKg += $physKgs;
 
                 $snapshotItem = [
                     'item_id' => $id,
@@ -846,6 +855,9 @@ switch ($action) {
                     'system_stock_pcs' => $it['system_stock_pcs'] ?? 0,
                     'system_stock_kgs' => $it['system_stock_kgs'] ?? 0,
                     'physical_stock' => $physQty,
+                    'physical_stock_ctn' => round($physCtn, 2),
+                    'physical_stock_pcs' => round($physPcs, 2),
+                    'physical_stock_kgs' => round($physKgs, 2),
                     'variance_qty' => $varQty,
                     'avg_rate' => $rate,
                     'rate_source' => $it['rate_source'] ?? 'Cost',
