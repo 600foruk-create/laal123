@@ -226,7 +226,7 @@
                 const rate = Number(it.avg_rate) || 0;
                 const grp = it.group || 'Others';
 
-                totalVal += (physQty * rate);
+                totalVal += this.computeItemClosingValue(it, physQty);
 
                 if (grp === 'PVC Pipes') {
                     pipePcs += sysPcs;
@@ -362,6 +362,22 @@
             }
         },
 
+        computeItemClosingValue: function(it, physQty) {
+            const q = Number(physQty) || 0;
+            if (q <= 0) return 0;
+            const sysQ = Number(it.system_stock) || 0;
+            if (Math.abs(q - sysQ) < 0.0001 && it.system_value !== undefined && it.system_value !== null) {
+                return Number(Number(it.system_value).toFixed(2));
+            }
+            const ratePerKg = Number(it.rate_per_kg) || 0;
+            const physKgs = Number(it.physical_stock_kgs) || 0;
+            if (ratePerKg > 0 && physKgs > 0) {
+                return Number((physKgs * ratePerKg).toFixed(2));
+            }
+            const rate = Number(it.avg_rate) || 0;
+            return rate > 0 ? Number((q * rate).toFixed(2)) : 0;
+        },
+
         renderTable: function() {
             const tbody = document.getElementById('micItemsTbody');
             if (!tbody) return;
@@ -387,7 +403,7 @@
                 const physKgs = Number(it.physical_stock_kgs) || 0;
                 const rate = Number(it.avg_rate) || 0;
                 const diff = Number((physQty - sysQty).toFixed(2));
-                const finalVal = Number((physQty * rate).toFixed(2));
+                const finalVal = this.computeItemClosingValue(it, physQty);
 
                 let diffBadge = `<span style="color: #16a34a; font-weight: 700;">0.00</span>`;
                 let rowBg = '';
@@ -452,6 +468,7 @@
                         <td style="padding: 4px 8px; text-align: right; color: #334155; border-right: 1px solid #f1f5f9;" title="Valuation Basis: ${it.rate_source || 'Cost'}">
                             <div style="display: flex; flex-direction: column; align-items: flex-end;">
                                 <span style="font-weight: 700; color: #1e293b;">${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                ${(Number(it.rate_per_kg) > 0 && (it.unit || '').toLowerCase().includes('pc')) ? `<span style="font-size: 9px; color: #0369a1; font-weight: 600;">(${Number(it.rate_per_kg).toFixed(2)}/Kg)</span>` : ''}
                                 <span style="font-size: 9px; color: #475569; background: #f1f5f9; padding: 0px 4px; border-radius: 3px; font-weight: 600; white-space: nowrap;">${it.rate_source || 'Cost'}</span>
                             </div>
                         </td>
@@ -604,8 +621,7 @@
 
             const sysQty = Number(it.system_stock) || 0;
             const diff = Number((physQty - sysQty).toFixed(2));
-            const rate = Number(it.avg_rate) || 0;
-            const finalVal = Number((physQty * rate).toFixed(2));
+            const finalVal = this.computeItemClosingValue(it, physQty);
 
             // Update row cells
             const cellDiff = document.getElementById(`micCellDiff_${index}`);

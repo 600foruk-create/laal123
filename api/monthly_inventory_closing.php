@@ -1,6 +1,7 @@
 <?php
 require_once 'db_config.php';
 require_once 'auth.php';
+require_once __DIR__ . '/inventory_costing_helpers.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -43,48 +44,52 @@ function getDbTables($pdo) {
     return $tables;
 }
 
-// Helper: Calculate Item Stock As Of Date
+// Helper: Calculate Item Stock As Of Date (Synced with Balance Sheet & Costing Engine)
 function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
     $existing = getDbTables($pdo);
+    $periodMonth = $asOfDate ? date('Y-m', strtotime($asOfDate)) : date('Y-m');
+    $taxMode = function_exists('getEffectiveTaxMode') ? getEffectiveTaxMode($pdo, $company_id) : 'non_tax';
 
     $dateCond = function($col) use ($asOfDate) {
         return $asOfDate ? " AND DATE($col) <= '$asOfDate'" : "";
     };
 
-    // Movement Preferences
-    $inv_move_in = 'purchases';
-    $inv_move_out = 'sale_invoices';
-    try {
-        $stmtSet = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE company_id = ? AND setting_key IN ('inv_move_in', 'inv_move_out')");
-        $stmtSet->execute([$company_id]);
-        $sRows = $stmtSet->fetchAll(PDO::FETCH_KEY_PAIR);
-        if (!empty($sRows['inv_move_in'])) $inv_move_in = $sRows['inv_move_in'];
-        if (!empty($sRows['inv_move_out'])) $inv_move_out = $sRows['inv_move_out'];
-    } catch(Exception $e) {}
-
-    // 1. Opening Balances
+    // 1. Opening Balances & Rates
     $obMap = [];
     $obRateMap = [];
     if (in_array("inv_opening_balances", $existing)) {
-        $q = $pdo->query("SELECT item_id, COALESCE(SUM(quantity), 0) as qty, COALESCE(SUM(pieces), 0) as pcs, AVG(NULLIF(rate, 0)) as avg_r FROM inv_opening_balances WHERE company_id = $company_id GROUP BY item_id");
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { 
-            $obMap[$r['item_id']] = floatval($r['qty']); 
+        $q = $pdo->query("SELECT item_id, COALESCE(SUM(quantity), 0) as qty, AVG(NULLIF(rate, 0)) as avg_r FROM inv_opening_balances WHERE company_id = $company_id GROUP BY item_id");
+        while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
+            $obMap[$r['item_id']] = floatval($r['qty']);
             if (!empty($r['avg_r'])) $obRateMap[$r['item_id']] = floatval($r['avg_r']);
         }
     }
 
-    // 2. Purchases (+) / Inward Gate Passes (+)
-    $piMap = [];
-    $piRateMap = [];
+    // 2. Tax-aligned Purchase / Return / Adjustment / Sale / Production Rate Maps (matching Balance Sheet)
+    $piAmtExpr = function_exists('invLineAmountSql') ? invLineAmountSql('pii', $taxMode, 'standard', 'quantity') : "COALESCE(pii.net_amount, pii.quantity * pii.rate)";
+    $prAmtExpr = function_exists('invLineAmountSql') ? invLineAmountSql('pri', $taxMode, 'purchase_return', 'quantity') : "COALESCE(pri.net_amount, pri.quantity * pri.rate)";
+    $srAmtExpr = function_exists('invLineAmountSql') ? invLineAmountSql('sri', $taxMode, 'standard', 'quantity') : "COALESCE(sri.net_amount, sri.quantity * sri.rate)";
+    $siAmtExpr = function_exists('invLineAmountSql') ? invLineAmountSql('sii', $taxMode, 'standard', 'quantity') : "COALESCE(sii.net_amount, sii.quantity * sii.rate)";
 
-    // Calculate Purchase Rates (always useful for Weighted Avg Valuation)
+    $piMap = [];
+    $piAmtMap = [];
+    $piRateMap = [];
+    $totalRawPurchAmt = 0.0;
+    $totalRawPurchQty = 0.0;
+    $totalAllPurchAmt = 0.0;
+    $totalAllPurchQty = 0.0;
+
     if (in_array("purchase_invoices", $existing) && in_array("purchase_invoice_items", $existing)) {
-        $sqlRate = "SELECT pii.item_coa_id as item_id, 
-                           COALESCE(SUM(pii.quantity), 0) as qty, 
-                           COALESCE(SUM(COALESCE(pii.net_amount, pii.quantity * pii.rate)), 0) as total_amt 
-                    FROM purchase_invoice_items pii 
-                    JOIN purchase_invoices p ON pii.invoice_id = p.id 
-                    WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 " . $dateCond('p.invoice_date') . " 
+        $sqlRate = "SELECT pii.item_coa_id as item_id,
+                           COALESCE(SUM(pii.quantity), 0) as qty,
+                           COALESCE(SUM({$piAmtExpr}), 0) as total_amt,
+                           MAX(CASE WHEN UPPER(COALESCE(it.category_type, '')) LIKE '%RAW%' OR UPPER(COALESCE(mc.name, '')) LIKE '%RAW%' THEN 1 ELSE 0 END) as is_raw_cat
+                    FROM purchase_invoice_items pii
+                    JOIN purchase_invoices p ON pii.invoice_id = p.id
+                    LEFT JOIN inv_items it ON pii.item_coa_id = it.id
+                    LEFT JOIN inv_sub_categories sc ON it.sub_id = sc.id
+                    LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
+                    WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 " . $dateCond('p.invoice_date') . "
                     GROUP BY pii.item_coa_id";
         $qRate = $pdo->query($sqlRate);
         while ($r = $qRate->fetch(PDO::FETCH_ASSOC)) {
@@ -92,452 +97,360 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             $amt = floatval($r['total_amt']);
             if ($qty > 0 && $amt > 0) {
                 $piRateMap[$r['item_id']] = $amt / $qty;
+                $totalAllPurchAmt += $amt;
+                $totalAllPurchQty += $qty;
+                if (!empty($r['is_raw_cat'])) {
+                    $totalRawPurchAmt += $amt;
+                    $totalRawPurchQty += $qty;
+                }
             }
+            $piMap[$r['item_id']] = $qty;
+            $piAmtMap[$r['item_id']] = $amt;
         }
     }
 
-    // Inward stock quantity
-    if ($inv_move_in === 'purchases') {
-        if (in_array("purchase_invoices", $existing) && in_array("purchase_invoice_items", $existing)) {
-            $sql = "SELECT pii.item_coa_id as item_id, COALESCE(SUM(pii.quantity), 0) as qty 
-                    FROM purchase_invoice_items pii 
-                    JOIN purchase_invoices p ON pii.invoice_id = p.id 
-                    WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 " . $dateCond('p.invoice_date') . " 
-                    GROUP BY pii.item_coa_id";
-            $q = $pdo->query($sql);
-            while ($r = $q->fetch(PDO::FETCH_ASSOC)) { 
-                $piMap[$r['item_id']] = floatval($r['qty']); 
-            }
-        }
-    } elseif ($inv_move_in === 'gate_pass') {
-        if (in_array("inward_gate_passes", $existing) && in_array("inward_gate_pass_items", $existing)) {
-            $sql = "SELECT igpi.item_id, COALESCE(SUM(igpi.qty), 0) as qty 
-                    FROM inward_gate_pass_items igpi 
-                    JOIN inward_gate_passes p ON igpi.igp_id = p.id 
-                    WHERE p.company_id = $company_id AND p.is_cancelled = 0 " . $dateCond('p.date') . " 
-                    GROUP BY igpi.item_id";
-            $q = $pdo->query($sql);
-            while ($r = $q->fetch(PDO::FETCH_ASSOC)) { 
-                $piMap[$r['item_id']] = floatval($r['qty']); 
-            }
-        }
-    }
+    // Actual Raw Material weighted avg without hardcoded 250 override
+    $avgRawRatePerKg = ($totalRawPurchQty > 0 && $totalRawPurchAmt > 0)
+        ? round($totalRawPurchAmt / $totalRawPurchQty, 2)
+        : (($totalAllPurchQty > 0 && $totalAllPurchAmt > 0) ? round($totalAllPurchAmt / $totalAllPurchQty, 2) : 0.0);
 
-    // 3. Purchase Returns (-)
     $prMap = [];
+    $prAmtMap = [];
     if (in_array("purchase_returns", $existing) && in_array("purchase_return_items", $existing)) {
-        $sql = "SELECT pri.item_coa_id as item_id, COALESCE(SUM(pri.quantity), 0) as qty 
-                FROM purchase_return_items pri 
-                JOIN purchase_returns p ON pri.return_id = p.id 
-                WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 " . $dateCond('p.return_date') . " 
+        $sql = "SELECT pri.item_coa_id as item_id, COALESCE(SUM(pri.quantity), 0) as qty, COALESCE(SUM({$prAmtExpr}), 0) as total_amt
+                FROM purchase_return_items pri
+                JOIN purchase_returns p ON pri.return_id = p.id
+                WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 " . $dateCond('p.return_date') . "
                 GROUP BY pri.item_coa_id";
         $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $prMap[$r['item_id']] = floatval($r['qty']); }
+        while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
+            $prMap[$r['item_id']] = floatval($r['qty']);
+            $prAmtMap[$r['item_id']] = floatval($r['total_amt']);
+        }
     }
 
-    // 4. Outward Movements (-) & Sale Rates (for Finished Goods)
-    $siMap = [];
     $siRateMap = [];
     if (in_array("sale_invoices", $existing) && in_array("sale_invoice_items", $existing)) {
-        $sql = "SELECT sii.item_coa_id as item_id, 
-                       COALESCE(SUM(sii.quantity), 0) as qty,
-                       COALESCE(SUM(COALESCE(sii.net_amount, sii.quantity * sii.rate)), 0) as total_amt 
-                FROM sale_invoice_items sii 
-                JOIN sale_invoices s ON sii.invoice_id = s.id 
-                WHERE s.company_id = $company_id AND s.is_cancelled = 0 AND s.is_posted = 1 " . $dateCond('s.invoice_date') . " 
-                GROUP BY sii.item_coa_id";
-        $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { 
+        $sqlSale = "SELECT sii.item_coa_id as item_id, COALESCE(SUM(sii.quantity), 0) as qty, COALESCE(SUM({$siAmtExpr}), 0) as total_amt
+                    FROM sale_invoice_items sii
+                    JOIN sale_invoices s ON sii.invoice_id = s.id
+                    WHERE s.company_id = $company_id AND s.is_cancelled = 0 AND s.is_posted = 1 " . $dateCond('s.invoice_date') . "
+                    GROUP BY sii.item_coa_id";
+        $qSale = $pdo->query($sqlSale);
+        while ($r = $qSale->fetch(PDO::FETCH_ASSOC)) {
             $qty = floatval($r['qty']);
             $amt = floatval($r['total_amt']);
             if ($qty > 0 && $amt > 0) {
                 $siRateMap[$r['item_id']] = $amt / $qty;
             }
-            if ($inv_move_out === 'sale_invoices') {
-                $siMap[$r['item_id']] = $qty; 
-            }
-        }
-    } elseif ($inv_move_out === 'delivery_challans') {
-        if (in_array("delivery_challans", $existing) && in_array("delivery_challan_items", $existing)) {
-            $sql = "SELECT dci.item_id, COALESCE(SUM(dci.qty), 0) as qty 
-                    FROM delivery_challan_items dci 
-                    JOIN delivery_challans s ON dci.challan_id = s.id 
-                    WHERE s.company_id = $company_id AND s.is_cancelled = 0 " . $dateCond('s.date') . " 
-                    GROUP BY dci.item_id";
-            $q = $pdo->query($sql);
-            while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $siMap[$r['item_id']] = floatval($r['qty']); }
-        }
-    } elseif ($inv_move_out === 'gate_pass') {
-        if (in_array("outward_gate_passes", $existing) && in_array("outward_gate_pass_items", $existing)) {
-            $sql = "SELECT ogpi.item_id, COALESCE(SUM(ogpi.qty), 0) as qty 
-                    FROM outward_gate_pass_items ogpi 
-                    JOIN outward_gate_passes s ON ogpi.ogp_id = s.id 
-                    WHERE s.company_id = $company_id AND s.is_cancelled = 0 " . $dateCond('s.date') . " 
-                    GROUP BY ogpi.item_id";
-            $q = $pdo->query($sql);
-            while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $siMap[$r['item_id']] = floatval($r['qty']); }
         }
     }
 
-    // 5. Sale Returns (+)
     $srMap = [];
+    $srAmtMap = [];
     if (in_array("sale_returns", $existing) && in_array("sale_return_items", $existing)) {
-        $sql = "SELECT sri.item_coa_id as item_id, COALESCE(SUM(sri.quantity), 0) as qty 
-                FROM sale_return_items sri 
-                JOIN sale_returns s ON sri.return_id = s.id 
-                WHERE s.company_id = $company_id AND s.is_cancelled = 0 AND s.is_posted = 1 " . $dateCond('s.return_date') . " 
+        $sql = "SELECT sri.item_coa_id as item_id, COALESCE(SUM(sri.quantity), 0) as qty, COALESCE(SUM({$srAmtExpr}), 0) as total_amt
+                FROM sale_return_items sri
+                JOIN sale_returns s ON sri.return_id = s.id
+                WHERE s.company_id = $company_id AND s.is_cancelled = 0 AND s.is_posted = 1 " . $dateCond('s.return_date') . "
                 GROUP BY sri.item_coa_id";
         $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $srMap[$r['item_id']] = floatval($r['qty']); }
+        while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
+            $srMap[$r['item_id']] = floatval($r['qty']);
+            $srAmtMap[$r['item_id']] = floatval($r['total_amt']);
+        }
     }
 
-    // 6. Add Adjustments (+)
     $aiaMap = [];
+    $aiaAmtMap = [];
+    $aiaUnvaluedQtyMap = [];
     if (in_array("add_inventory_adjustments", $existing) && in_array("add_inventory_adjustment_items", $existing)) {
-        $sql = "SELECT aii.item_id, COALESCE(SUM(aii.qty), 0) as qty 
-                FROM add_inventory_adjustment_items aii 
-                JOIN add_inventory_adjustments a ON aii.adjustment_id = a.id 
-                WHERE a.company_id = $company_id AND a.is_cancelled = 0 " . $dateCond('a.date') . " 
-                GROUP BY aii.item_id";
-        $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $aiaMap[$r['item_id']] = floatval($r['qty']); }
+        try {
+            $sql = "SELECT aii.item_id, COALESCE(SUM(aii.qty), 0) as qty,
+                           COALESCE(SUM(COALESCE(NULLIF(aii.amount, 0), aii.qty * NULLIF(aii.rate, 0), 0)), 0) as total_amt,
+                           COALESCE(SUM(CASE WHEN COALESCE(NULLIF(aii.amount, 0), aii.qty * NULLIF(aii.rate, 0), 0) <= 0 AND aii.qty > 0 THEN aii.qty ELSE 0 END), 0) as unvalued_qty
+                    FROM add_inventory_adjustment_items aii
+                    JOIN add_inventory_adjustments a ON aii.adjustment_id = a.id
+                    WHERE a.company_id = $company_id AND a.is_cancelled = 0 " . $dateCond('a.date') . "
+                    GROUP BY aii.item_id";
+            $q = $pdo->query($sql);
+            while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
+                $aiaMap[$r['item_id']] = floatval($r['qty']);
+                $aiaAmtMap[$r['item_id']] = floatval($r['total_amt']);
+                $aiaUnvaluedQtyMap[$r['item_id']] = floatval($r['unvalued_qty']);
+            }
+        } catch (Exception $eAia) {}
     }
 
-    // 7. Reduce Adjustments (-)
-    $riaMap = [];
-    if (in_array("reduce_inventory_adjustments", $existing) && in_array("reduce_inventory_adjustment_items", $existing)) {
-        $sql = "SELECT rii.item_id, COALESCE(SUM(rii.qty), 0) as qty 
-                FROM reduce_inventory_adjustment_items rii 
-                JOIN reduce_inventory_adjustments r ON rii.adjustment_id = r.id 
-                WHERE r.company_id = $company_id AND r.is_cancelled = 0 " . $dateCond('r.date') . " 
-                GROUP BY rii.item_id";
-        $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $riaMap[$r['item_id']] = floatval($r['qty']); }
-    }
-
-    // 8. Material Issue Notes (Raw Material Consumed: -)
-    $minMap = [];
-    if (in_array("material_issue_notes", $existing) && in_array("material_issue_note_items", $existing)) {
-        $sql = "SELECT mii.item_id, COALESCE(SUM(mii.qty), 0) as qty 
-                FROM material_issue_note_items mii 
-                JOIN material_issue_notes m ON mii.min_id = m.id 
-                WHERE m.company_id = $company_id AND m.is_cancelled = 0 AND m.is_posted = 1 " . $dateCond('m.date') . " 
-                GROUP BY mii.item_id";
-        $q = $pdo->query($sql);
-        while ($r = $q->fetch(PDO::FETCH_ASSOC)) { $minMap[$r['item_id']] = floatval($r['qty']); }
-    }
-
-    // 9. Production Notes (Finished Goods Output: + ; Raw Consumed: - ; Production Rates)
-    $pnInMap = [];
-    $pnOutMap = [];
     $pnRateMap = [];
     if (in_array("production_notes", $existing) && in_array("production_note_items", $existing)) {
-        // Produced items (qty > 0)
         $sqlIn = "SELECT pni.item_id, COALESCE(SUM(pni.qty), 0) as qty,
-                         COALESCE(SUM(pni.qty * COALESCE(pni.rate, 0)), 0) as total_amt 
-                  FROM production_note_items pni 
-                  JOIN production_notes p ON pni.pn_id = p.id 
-                  WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 AND pni.qty > 0 " . $dateCond('p.date') . " 
+                         COALESCE(SUM(pni.qty * COALESCE(pni.rate, 0)), 0) as total_amt
+                  FROM production_note_items pni
+                  JOIN production_notes p ON pni.pn_id = p.id
+                  WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 AND pni.qty > 0 " . $dateCond('p.date') . "
                   GROUP BY pni.item_id";
         $qIn = $pdo->query($sqlIn);
-        while ($r = $qIn->fetch(PDO::FETCH_ASSOC)) { 
+        while ($r = $qIn->fetch(PDO::FETCH_ASSOC)) {
             $qVal = floatval($r['qty']);
             $aAmt = floatval($r['total_amt']);
-            $pnInMap[$r['item_id']] = $qVal; 
             if ($qVal > 0 && $aAmt > 0) {
                 $pnRateMap[$r['item_id']] = $aAmt / $qVal;
             }
         }
-
-        // Consumed raw items (qty < 0)
-        $sqlOut = "SELECT pni.item_id, COALESCE(SUM(ABS(pni.qty)), 0) as qty 
-                   FROM production_note_items pni 
-                   JOIN production_notes p ON pni.pn_id = p.id 
-                   WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 AND pni.qty < 0 " . $dateCond('p.date') . " 
-                   GROUP BY pni.item_id";
-        $qOut = $pdo->query($sqlOut);
-        while ($r = $qOut->fetch(PDO::FETCH_ASSOC)) { $pnOutMap[$r['item_id']] = floatval($r['qty']); }
     }
 
-    // Fetch all active items
-    $stmtItems = $pdo->prepare("
-        SELECT i.id, i.code, i.name, i.unit, 
-               COALESCE(i.purchase_price, 0) as purchase_price,
-               COALESCE(i.selling_price, 0) as selling_price, 
-               COALESCE(i.valuation_cost, 0) as valuation_cost,
-               COALESCE(i.unit_weight, 0) as unit_weight,
-               COALESCE(i.qty_per_piece, 0) as qty_per_piece, 
-               COALESCE(i.carton, 0) as carton,
-               m.name as main_category, m.category_type, s.name as sub_category
-        FROM inv_items i
-        LEFT JOIN inv_sub_categories s ON i.sub_id = s.id
-        LEFT JOIN inv_main_categories m ON s.main_id = m.id
-        WHERE i.company_id = ? AND (i.is_inactive IS NULL OR i.is_inactive = 0)
-        ORDER BY i.name ASC
-    ");
-    $stmtItems->execute([$company_id]);
-    $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+    // 3. Brand Production Cost Rates + Balance Sheet Manual Overrides + Shared Closing Quantities
+    $manualOverrides = fetchBsManualStockRatesMap($pdo, $company_id, $periodMonth);
+    $brandCostInfo = resolveBrandProductionCostRates($pdo, $company_id, $asOfDate, $existing);
+    $brandCostPerKgMap = $brandCostInfo['by_category_id'] ?? [];
+    $brandCostByNameMap = $brandCostInfo['by_name'] ?? [];
+    $mfgMonthlyCostPerKg = floatval($brandCostInfo['fallback_per_kg'] ?? 0);
 
-    // Calculate realistic Factory Average Raw Material Compound Cost per KG
-    $rawRates = [];
-    foreach ($items as $itCheck) {
-        $checkId = $itCheck['id'];
-        $mCatC = strtolower($itCheck['main_category'] ?? '');
-        $cTypeC = strtolower($itCheck['category_type'] ?? '');
-        $iNameC = strtolower($itCheck['name'] ?? '');
-        $isRaw = (strpos($mCatC, 'raw') !== false || strpos($cTypeC, 'raw') !== false || strpos($iNameC, 'resin') !== false || strpos($iNameC, 'calcium') !== false || strpos($iNameC, 'stabilizer') !== false);
-        if ($isRaw && isset($piRateMap[$checkId]) && $piRateMap[$checkId] > 0 && $piRateMap[$checkId] < 2000) {
-            $rawRates[] = $piRateMap[$checkId];
+    $invClosing = computeInventoryClosingStock($pdo, $company_id, [
+        'as_of_date' => $asOfDate,
+        'stock_status' => 'all'
+    ]);
+    $closingRecords = $invClosing['records'] ?? [];
+
+    // Pre-pass: compute positive KG per bucket so lump-sum manual_value overrides divide accurately
+    $rawPositiveKg = 0.0;
+    $fgPositiveKgByRowKey = [];
+    foreach ($closingRecords as $rec) {
+        $grp = $rec['group'] ?? 'Others';
+        $cbKg = floatval($rec['cb_kg'] ?? 0);
+        $cbSec = floatval($rec['cb_sec'] ?? 0);
+        if ($grp === 'Raw Material') {
+            $kgUsed = ($cbKg > 0) ? $cbKg : max(0.0, $cbSec);
+            $rawPositiveKg += max(0.0, $kgUsed);
+        } else {
+            $catId = intval($rec['main_category_id'] ?? $rec['category_id'] ?? 0);
+            $catNameRaw = trim((string)($rec['main_category_name'] ?? $grp));
+            $rk = buildBsStockCategoryRowKey($catId, $catNameRaw, $grp);
+            if (!isset($fgPositiveKgByRowKey[$rk])) $fgPositiveKgByRowKey[$rk] = 0.0;
+            if ($cbKg > 0) {
+                $fgPositiveKgByRowKey[$rk] += $cbKg;
+            }
         }
     }
-    $avgRawRatePerKg = (!empty($rawRates)) ? round(array_sum($rawRates) / count($rawRates), 2) : 240.0;
-    if ($avgRawRatePerKg < 150 || $avgRawRatePerKg > 400) {
-        $avgRawRatePerKg = 250.0; // Standard PVC manufacturing compound benchmark per kg
+
+    $rmOv = $manualOverrides['raw_material'] ?? null;
+    $rmIsManual = ($rmOv && ($rmOv['mode'] ?? 'auto') === 'manual');
+    $rmManualRate = 0.0;
+    if ($rmIsManual) {
+        if (floatval($rmOv['manual_rate'] ?? 0) > 0) {
+            $rmManualRate = floatval($rmOv['manual_rate']);
+        } elseif ($rawPositiveKg > 0 && floatval($rmOv['manual_value'] ?? 0) > 0) {
+            $rmManualRate = floatval($rmOv['manual_value']) / $rawPositiveKg;
+        }
     }
 
     $results = [];
-    foreach ($items as $it) {
-        $id = $it['id'];
-        $ob = $obMap[$id] ?? 0.0;
-        $pi = $piMap[$id] ?? 0.0;
-        $pr = $prMap[$id] ?? 0.0;
-        $si = $siMap[$id] ?? 0.0;
-        $sr = $srMap[$id] ?? 0.0;
-        $aia = $aiaMap[$id] ?? 0.0;
-        $ria = $riaMap[$id] ?? 0.0;
-        $min = $minMap[$id] ?? 0.0;
-        $pnIn = $pnInMap[$id] ?? 0.0;
-        $pnOut = $pnOutMap[$id] ?? 0.0;
+    foreach ($closingRecords as $it) {
+        $id = intval($it['item_id'] ?? $it['id'] ?? 0);
+        $grp = $it['group'] ?? 'Others';
+        $cbPrimary = floatval($it['cb_primary'] ?? 0);
+        $cbSec = floatval($it['cb_sec'] ?? 0);
+        $cbKg = floatval($it['cb_kg'] ?? 0);
+        $unitRaw = trim((string)($it['unit'] ?? 'Kg'));
+        $uUnit = strtolower($unitRaw);
+        $catId = intval($it['main_category_id'] ?? $it['category_id'] ?? 0);
+        $catNameRaw = trim((string)($it['main_category_name'] ?? $grp));
+        $catNameLow = strtolower($catNameRaw);
+        $iName = (string)($it['item_name'] ?? $it['name'] ?? '');
+        $iNameLow = strtolower(trim($iName));
 
-        $balance = $ob + $pi - $pr - $si + $sr + $aia - $ria - $min + $pnIn - $pnOut;
-
-        // Detect Group: Raw Material vs Finished Goods (Pipes/Fittings)
-        $mCat = strtolower($it['main_category'] ?? '');
-        $cType = strtolower($it['category_type'] ?? '');
-        $iName = strtolower($it['name'] ?? '');
-        $grp = 'Others';
-        if (strpos($mCat, 'raw') !== false || strpos($cType, 'raw') !== false || strpos($iName, 'resin') !== false || strpos($iName, 'calcium') !== false || strpos($iName, 'stabilizer') !== false) {
-            $grp = 'Raw Material';
-        } elseif (strpos($mCat, 'pipe') !== false || strpos($cType, 'pipe') !== false || strpos($iName, 'pipe') !== false) {
-            $grp = 'PVC Pipes';
-        } elseif (strpos($mCat, 'fitting') !== false || strpos($cType, 'fitting') !== false || strpos($iName, 'elbow') !== false || strpos($iName, 'tee') !== false || strpos($iName, 'socket') !== false || strpos($iName, 'cap') !== false) {
-            $grp = 'Fittings';
-        }
-
-        // Multi-Unit Conversion specs
-        $pcsPerCtn = floatval($it['carton'] ?? 0);
-        if ($pcsPerCtn <= 0) $pcsPerCtn = floatval($it['qty_per_piece'] ?? 0);
-        $wtPerPc = floatval($it['unit_weight'] ?? 0);
-        if ($wtPerPc <= 0) $wtPerPc = floatval($it['qty_per_piece'] ?? 0);
-
-        // -------------------------------------------------------------
-        // COST VALUATION RATE DETERMINATION (IAS-2 Cost Hierarchy)
-        // -------------------------------------------------------------
-        $rate = 0.0;
-        $rateSource = 'Standard Cost';
-
-        $purchCost = floatval($it['purchase_price']);
-        $valCost = floatval($it['valuation_cost']);
-        $uName = strtoupper($it['name']);
-        $uUnit = strtolower($it['unit'] ?: '');
-
-        if ($grp === 'Raw Material') {
-            // Raw Material: Actual Purchase Invoice Weighted Average -> Item Master Purchase Price -> Fallback Benchmark
-            if (isset($piRateMap[$id]) && $piRateMap[$id] > 0 && $piRateMap[$id] < 5000) {
-                $rate = $piRateMap[$id];
-                $rateSource = 'Purchase Invoice';
-            } elseif (isset($obRateMap[$id]) && $obRateMap[$id] > 0 && $obRateMap[$id] < 5000) {
-                $rate = $obRateMap[$id];
-                $rateSource = 'Opening Balance';
-            } elseif ($purchCost > 0 && $purchCost < 5000) {
-                $rate = $purchCost;
-                $rateSource = 'Item Master (Cost)';
-            } elseif ($valCost > 0 && $valCost < 5000) {
-                $rate = $valCost;
-                $rateSource = 'Item Valuation Cost';
-            } else {
-                $rate = $avgRawRatePerKg;
-                $rateSource = 'Standard Raw Benchmark';
-            }
-        } elseif ($grp === 'PVC Pipes') {
-            // PVC Pipes: Extruded manufactured product.
-            // Valuation must be strictly at MANUFACTURING COST (per KG or per Piece)
-            if (isset($pnRateMap[$id]) && $pnRateMap[$id] > 0 && $pnRateMap[$id] < 1000) {
-                $rate = $pnRateMap[$id];
-                $rateSource = 'Production Note';
-            } elseif ($valCost > 0 && $valCost < 1000) {
-                $rate = $valCost;
-                $rateSource = 'Item Valuation Cost';
-            } elseif ($purchCost > 0 && $purchCost < 1000) {
-                $rate = $purchCost;
-                $rateSource = 'Item Master (Cost)';
-            } else {
-                // Standard Factory Compound Cost per KG
-                if (strpos($uUnit, 'pc') !== false) {
-                    $pipeWt = $wtPerPc;
-                    if ($pipeWt <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*kg/i', $it['name'], $mMatch)) {
-                        $pipeWt = floatval($mMatch[1]);
-                    }
-                    if ($pipeWt > 0) {
-                        $rate = round($pipeWt * $avgRawRatePerKg, 2);
-                        $rateSource = 'Weight x Raw Cost';
-                    } else {
-                        $rate = round($avgRawRatePerKg * 3.5, 2); // ~3.5kg standard pipe
-                        $rateSource = 'Standard Pipe Cost';
-                    }
-                } else {
-                    // Stock is measured in Kilograms (KGS) -> Cost per KG
-                    $rate = $avgRawRatePerKg;
-                    $rateSource = 'Compound Cost/Kg';
-                }
-            }
-        } elseif ($grp === 'Fittings') {
-            // Fittings: Molded finished products (measured in Pieces)
-            if (isset($pnRateMap[$id]) && $pnRateMap[$id] > 0 && $pnRateMap[$id] < 5000) {
-                $rate = $pnRateMap[$id];
-                $rateSource = 'Production Note';
-            } elseif ($valCost > 0 && $valCost < 5000) {
-                $rate = $valCost;
-                $rateSource = 'Item Valuation Cost';
-            } elseif ($purchCost > 0 && $purchCost < 5000) {
-                $rate = $purchCost;
-                $rateSource = 'Item Master (Cost)';
-            } else {
-                // Weight-based compound cost for fittings
-                $wt = $wtPerPc;
-                if ($wt <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*kg/i', $it['name'], $mMatch)) {
-                    $wt = floatval($mMatch[1]);
-                }
-                if ($wt <= 0) {
-                    if (strpos($uName, '4"') !== false) $wt = 0.400;
-                    elseif (strpos($uName, '3"') !== false) $wt = 0.300;
-                    elseif (strpos($uName, '2"') !== false) $wt = 0.200;
-                    elseif (strpos($uName, '1.5"') !== false) $wt = 0.150;
-                    elseif (strpos($uName, '1.25"') !== false) $wt = 0.125;
-                    elseif (strpos($uName, '1"') !== false) $wt = 0.100;
-                    elseif (strpos($uName, 'MAIN HOLE') !== false) $wt = 1.900;
-                }
-                if ($wt > 0) {
-                    $rate = round($wt * $avgRawRatePerKg, 2);
-                    $rateSource = 'Weight x Raw Cost';
-                } else {
-                    $rate = 50.0;
-                    $rateSource = 'Standard Fitting Cost';
-                }
-            }
-        } else {
-            // Others / Packaging Boxes / Wrapping / Services
-            $isPackingBox = (strpos($uName, 'PACKING') !== false || strpos($uName, 'BOX') !== false || strpos($uName, 'CARTON') !== false);
-            
-            if ($isPackingBox) {
-                // Packaging Box: Unit cost must be realistic per-box price (~Rs. 25 - 85/pc)
-                if ($purchCost > 0 && $purchCost < 250) {
-                    $rate = $purchCost;
-                    $rateSource = 'Item Master (Cost)';
-                } elseif ($valCost > 0 && $valCost < 250) {
-                    $rate = $valCost;
-                    $rateSource = 'Item Valuation Cost';
-                } elseif (isset($piRateMap[$id])) {
-                    $rawInvRate = $piRateMap[$id];
-                    // BUNDLE PROTECTION: If invoice rate is > 250 (e.g. 7,085 for a bundle of 100 boxes)
-                    if ($rawInvRate > 250) {
-                        $bundleSize = ($pcsPerCtn > 1) ? $pcsPerCtn : 100;
-                        $rate = round($rawInvRate / $bundleSize, 2);
-                        $rateSource = 'Bundle Rate ÷ Pack Size';
-                    } else {
-                        $rate = $rawInvRate;
-                        $rateSource = 'Purchase Invoice';
-                    }
-                } else {
-                    $rate = 45.0; // Realistic standard box cost
-                    $rateSource = 'Standard Box Cost';
-                }
-            } else {
-                // Other items (plastic film rolls, service, etc.)
-                if ($purchCost > 0 && $purchCost < 2000) {
-                    $rate = $purchCost;
-                    $rateSource = 'Item Master (Cost)';
-                } elseif ($valCost > 0 && $valCost < 2000) {
-                    $rate = $valCost;
-                    $rateSource = 'Item Valuation Cost';
-                } elseif (isset($piRateMap[$id]) && $piRateMap[$id] > 0 && $piRateMap[$id] < 2000) {
-                    $rate = $piRateMap[$id];
-                    $rateSource = 'Purchase Invoice';
-                } elseif (strpos($uUnit, 'kg') !== false) {
-                    $rate = $avgRawRatePerKg;
-                    $rateSource = 'Compound Cost/Kg';
-                } else {
-                    $rate = 100.0;
-                    $rateSource = 'Standard Unit Cost';
-                }
-            }
-        }
+        $pcsPerCtn = floatval($it['pcs_per_ctn'] ?? 0);
+        if ($pcsPerCtn <= 0) $pcsPerCtn = floatval($it['carton'] ?? 0);
+        $wtPerPc = floatval($it['weight_per_pc'] ?? 0);
 
         $sysCtn = 0.0;
         $sysPcs = 0.0;
         $sysKgs = 0.0;
+        $balance = 0.0;
         $packingType = 'Ctn';
+        $rate = 0.0;
+        $ratePerKg = 0.0;
+        $rateSource = 'Weighted Cost';
+        $sysVal = 0.0;
 
-        if ($grp === 'Fittings') {
-            $packingType = 'Ctn';
-            $sysPcs = $balance;
-            if ($pcsPerCtn <= 0) {
-                $itemName = strtoupper($it['name']);
-                if (strpos($itemName, '2"') !== false) $pcsPerCtn = 100;
-                elseif (strpos($itemName, '3"') !== false) $pcsPerCtn = 50;
-                elseif (strpos($itemName, '4"') !== false) $pcsPerCtn = 30;
-                else $pcsPerCtn = 1;
-            }
-            if ($pcsPerCtn > 0) $sysCtn = round($balance / $pcsPerCtn, 2);
-            if ($wtPerPc > 0) $sysKgs = round($balance * $wtPerPc, 2);
-        } elseif ($grp === 'PVC Pipes') {
-            // Pipes are measured in PCS and KGS (Never Cartons)
-            $packingType = 'None';
-            $sysCtn = 0.0;
-            $u = strtolower($it['unit'] ?: '');
-            if (strpos($u, 'pc') !== false) {
-                $sysPcs = $balance;
-                if ($wtPerPc > 0) $sysKgs = round($balance * $wtPerPc, 2);
-            } else {
-                $sysKgs = $balance;
-                if ($wtPerPc > 0) $sysPcs = round($balance / $wtPerPc, 2);
-            }
-        } elseif ($grp === 'Raw Material') {
-            // Raw Material is measured in BAGS (or DRUMS for 200L oil) and KGS (Never PCS)
-            $itemName = strtoupper($it['name'] . ' ' . ($it['sub_category'] ?: ''));
-            $isDrum = (strpos($itemName, 'OIL') !== false || strpos($itemName, '200L') !== false || strpos($itemName, 'DRUM') !== false);
+        if ($grp === 'Raw Material') {
+            $iUpper = strtoupper($iName . ' ' . ($it['sub_category_name'] ?? ''));
+            $isDrum = (strpos($iUpper, 'OIL') !== false || strpos($iUpper, '200L') !== false || strpos($iUpper, 'DRUM') !== false);
             $packingType = $isDrum ? 'Drum' : 'Bag';
-            
+
+            $sysCtn = $cbPrimary;
             $sysPcs = 0.0;
-            $sysKgs = $balance;
-            
-            $packSize = $wtPerPc > 0 ? $wtPerPc : ($isDrum ? 200.0 : 25.0);
-            if ($packSize > 0) {
-                $sysCtn = round($balance / $packSize, 2);
-            }
-        } else {
-            // Others / Packaging / Service
-            $packingType = 'Ctn';
-            $u = strtolower($it['unit'] ?: '');
-            if (strpos($u, 'kg') !== false) {
-                $sysKgs = $balance;
-                $sysPcs = 0.0;
-                if ($pcsPerCtn > 1) $sysCtn = round($balance / $pcsPerCtn, 2);
+            $sysKgs = ($cbKg != 0) ? $cbKg : $cbSec;
+            $balance = $sysKgs;
+
+            if ($rmIsManual) {
+                $rate = $rmManualRate;
+                $rateSource = 'BS Manual Rate';
             } else {
-                $sysPcs = $balance;
-                if ($pcsPerCtn > 1) $sysCtn = round($balance / $pcsPerCtn, 2);
-                if ($wtPerPc > 0) $sysKgs = round($balance * $wtPerPc, 2);
+                $obQ = $obMap[$id] ?? 0.0;
+                $obR = $obRateMap[$id] ?? floatval(($it['valuation_cost'] ?: $it['purchase_price']) ?? 0);
+                $unvalAiaQ = $aiaUnvaluedQtyMap[$id] ?? 0.0;
+                $inQ = max(0.0, $obQ + ($piMap[$id] ?? 0.0) + ($srMap[$id] ?? 0.0) + ($aiaMap[$id] ?? 0.0) - ($prMap[$id] ?? 0.0) - $unvalAiaQ);
+                $inV = max(0.0, ($obQ * $obR) + ($piAmtMap[$id] ?? 0.0) + ($srAmtMap[$id] ?? 0.0) + ($aiaAmtMap[$id] ?? 0.0) - ($prAmtMap[$id] ?? 0.0));
+                if ($inQ > 0 && $inV > 0) {
+                    $rate = $inV / $inQ;
+                    $rateSource = 'Weighted Avg Cost';
+                } elseif (isset($piRateMap[$id]) && $piRateMap[$id] > 0) {
+                    $rate = $piRateMap[$id];
+                    $rateSource = 'Purchase Invoice';
+                } elseif (isset($obRateMap[$id]) && $obRateMap[$id] > 0) {
+                    $rate = $obRateMap[$id];
+                    $rateSource = 'Opening Balance';
+                } elseif (floatval($it['valuation_cost'] ?? 0) > 0) {
+                    $rate = floatval($it['valuation_cost']);
+                    $rateSource = 'Item Valuation Cost';
+                } elseif (floatval($it['purchase_price'] ?? 0) > 0) {
+                    $rate = floatval($it['purchase_price']);
+                    $rateSource = 'Item Master (Cost)';
+                } elseif (floatval($it['selling_price'] ?? 0) > 0) {
+                    $rate = floatval($it['selling_price']);
+                    $rateSource = 'Item Selling Price';
+                } else {
+                    $rate = $avgRawRatePerKg;
+                    $rateSource = 'Raw Purchase Avg';
+                }
+            }
+            $ratePerKg = round($rate, 2);
+            $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+        } else {
+            // Finished Goods & Others: Check Balance Sheet Brand Costing & Manual Overrides
+            $brandRatePerKg = 0.0;
+            if ($catId > 0 && isset($brandCostPerKgMap[$catId])) {
+                $brandRatePerKg = $brandCostPerKgMap[$catId];
+            } elseif ($catNameLow && isset($brandCostByNameMap[$catNameLow])) {
+                $brandRatePerKg = $brandCostByNameMap[$catNameLow];
+            } else {
+                foreach ($brandCostByNameMap as $bKey => $bVal) {
+                    if ($bKey && (strpos($catNameLow, $bKey) !== false || strpos($iNameLow, $bKey) !== false)) {
+                        $brandRatePerKg = $bVal;
+                        break;
+                    }
+                }
+            }
+            if ($brandRatePerKg <= 0 && $mfgMonthlyCostPerKg > 0) {
+                $brandRatePerKg = $mfgMonthlyCostPerKg;
+            }
+
+            $rk = buildBsStockCategoryRowKey($catId, $catNameRaw, $grp);
+            $fgOv = $manualOverrides[$rk] ?? null;
+            $fgIsManual = ($fgOv && ($fgOv['mode'] ?? 'auto') === 'manual');
+            $effKgRate = $brandRatePerKg;
+            if ($fgIsManual) {
+                if (floatval($fgOv['manual_rate'] ?? 0) > 0) {
+                    $effKgRate = floatval($fgOv['manual_rate']);
+                } elseif (($fgPositiveKgByRowKey[$rk] ?? 0) > 0 && floatval($fgOv['manual_value'] ?? 0) > 0) {
+                    $effKgRate = floatval($fgOv['manual_value']) / $fgPositiveKgByRowKey[$rk];
+                } else {
+                    $effKgRate = 0.0;
+                }
+                $rateSource = 'BS Manual Rate';
+            } elseif ($brandRatePerKg > 0) {
+                $rateSource = 'Formula + Ovh';
+            }
+
+            if ($grp === 'Fittings') {
+                $packingType = 'Ctn';
+                $sysCtn = $cbPrimary;
+                $sysPcs = $cbSec;
+                $sysKgs = $cbKg;
+                $balance = $sysPcs;
+
+                $effWt = $wtPerPc;
+                if ($effWt <= 0) {
+                    $uName = strtoupper($iName);
+                    if (strpos($uName, '4"') !== false) $effWt = 0.400;
+                    elseif (strpos($uName, '3"') !== false) $effWt = 0.300;
+                    elseif (strpos($uName, '2"') !== false) $effWt = 0.200;
+                    elseif (strpos($uName, '1.5"') !== false) $effWt = 0.150;
+                    elseif (strpos($uName, '1.25"') !== false) $effWt = 0.125;
+                    elseif (strpos($uName, '1"') !== false) $effWt = 0.100;
+                }
+
+                if ($effKgRate > 0 && $effWt > 0) {
+                    $ratePerKg = round($effKgRate, 2);
+                    $rate = round($effKgRate * $effWt, 4);
+                    $sysVal = ($balance > 0) ? (($sysKgs > 0) ? round($sysKgs * $effKgRate, 2) : round($balance * $rate, 2)) : 0.0;
+                } else {
+                    $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: $it['selling_price']))));
+                    $rateSource = isset($pnRateMap[$id]) ? 'Production Note' : 'Item Master (Cost)';
+                    $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+                }
+            } elseif ($grp === 'PVC Pipes') {
+                $packingType = 'None';
+                $sysCtn = 0.0;
+                $sysPcs = $cbPrimary;
+                $sysKgs = $cbKg;
+
+                if (strpos($uUnit, 'pc') !== false) {
+                    $balance = $sysPcs;
+                    if ($effKgRate > 0 && $wtPerPc > 0) {
+                        $ratePerKg = round($effKgRate, 2);
+                        $rate = round($effKgRate * $wtPerPc, 4);
+                        $sysVal = ($balance > 0 && $sysKgs > 0) ? round($sysKgs * $effKgRate, 2) : ($balance > 0 ? round($balance * $rate, 2) : 0.0);
+                    } else {
+                        $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: $it['selling_price']))));
+                        $rateSource = isset($pnRateMap[$id]) ? 'Production Note' : 'Item Master (Cost)';
+                        $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+                    }
+                } else {
+                    $balance = $sysKgs;
+                    if ($effKgRate > 0) {
+                        $ratePerKg = round($effKgRate, 2);
+                        $rate = round($effKgRate, 4);
+                    } else {
+                        $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: ($it['selling_price'] ?: $avgRawRatePerKg)))));
+                        $ratePerKg = round($rate, 2);
+                        $rateSource = isset($pnRateMap[$id]) ? 'Production Note' : 'Weighted Cost';
+                    }
+                    $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+                }
+            } else {
+                $packingType = 'Ctn';
+                $sysKgs = $cbKg;
+                if (strpos($uUnit, 'kg') !== false) {
+                    $sysPcs = 0.0;
+                    $sysCtn = ($pcsPerCtn > 1 && $sysKgs != 0) ? round($sysKgs / $pcsPerCtn, 2) : 0.0;
+                    $balance = $sysKgs;
+                    if ($effKgRate > 0) {
+                        $rate = round($effKgRate, 4);
+                        $ratePerKg = round($effKgRate, 2);
+                    } else {
+                        $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: ($it['selling_price'] ?: $avgRawRatePerKg)))));
+                        $ratePerKg = round($rate, 2);
+                        $rateSource = isset($piRateMap[$id]) ? 'Purchase Invoice' : 'Weighted Cost';
+                    }
+                    $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+                } else {
+                    $sysPcs = $cbPrimary;
+                    $sysCtn = ($pcsPerCtn > 1 && $sysPcs != 0) ? round($sysPcs / $pcsPerCtn, 2) : 0.0;
+                    $balance = $sysPcs;
+                    if ($effKgRate > 0 && $wtPerPc > 0) {
+                        $ratePerKg = round($effKgRate, 2);
+                        $rate = round($effKgRate * $wtPerPc, 4);
+                        $sysVal = ($balance > 0 && $sysKgs > 0) ? round($sysKgs * $effKgRate, 2) : ($balance > 0 ? round($balance * $rate, 2) : 0.0);
+                    } else {
+                        $rate = $pnRateMap[$id] ?? ($siRateMap[$id] ?? ($obRateMap[$id] ?? floatval($it['purchase_price'] ?: ($it['valuation_cost'] ?: $it['selling_price']))));
+                        $rateSource = isset($piRateMap[$id]) ? 'Purchase Invoice' : 'Item Master (Cost)';
+                        $sysVal = ($balance > 0 && $rate > 0) ? round($balance * $rate, 2) : 0.0;
+                    }
+                }
             }
         }
 
         $results[] = [
             'item_id' => $id,
-            'code' => $it['code'],
-            'name' => $it['name'],
-            'unit' => $it['unit'] ?: 'Kg',
+            'code' => $it['code'] ?? '',
+            'name' => $iName,
+            'unit' => $unitRaw ?: 'Kg',
             'group' => $grp,
-            'main_category' => $it['main_category'] ?: '',
-            'sub_category' => $it['sub_category'] ?: '',
+            'main_category' => $catNameRaw,
+            'sub_category' => $it['sub_category_name'] ?? '',
             'packing_type' => $packingType,
             'system_stock' => round($balance, 2),
             'system_stock_ctn' => round($sysCtn, 2),
@@ -545,11 +458,16 @@ function calculateInventorySnapshotAsOf($pdo, $company_id, $asOfDate) {
             'system_stock_kgs' => round($sysKgs, 2),
             'carton_size' => $pcsPerCtn,
             'unit_weight' => $wtPerPc,
-            'avg_rate' => round($rate, 2),
+            'avg_rate' => round($rate, 4),
+            'rate_per_kg' => $ratePerKg,
             'rate_source' => $rateSource,
-            'system_value' => ($balance > 0) ? round($balance * $rate, 2) : 0.0
+            'system_value' => $sysVal
         ];
     }
+
+    usort($results, function($a, $b) {
+        return strcmp($a['name'], $b['name']);
+    });
 
     return $results;
 }
@@ -831,7 +749,16 @@ switch ($action) {
                 $physKgs = ($pEntry && $pEntry['kgs'] !== null) ? $pEntry['kgs'] : ($it['system_stock_kgs'] ?? 0);
                 $varQty = round($physQty - $sysQty, 2);
                 $rate = $it['avg_rate'];
-                $finalVal = round($physQty * $rate, 2);
+                $ratePerKg = floatval($it['rate_per_kg'] ?? 0);
+                if ($physQty <= 0) {
+                    $finalVal = 0.0;
+                } elseif (abs($physQty - $sysQty) < 0.0001 && isset($it['system_value'])) {
+                    $finalVal = round(floatval($it['system_value']), 2);
+                } elseif ($ratePerKg > 0 && $physKgs > 0) {
+                    $finalVal = round($physKgs * $ratePerKg, 2);
+                } else {
+                    $finalVal = ($rate > 0) ? round($physQty * $rate, 2) : 0.0;
+                }
 
                 $totSys += $sysQty;
                 $totPhys += $physQty;
@@ -860,6 +787,7 @@ switch ($action) {
                     'physical_stock_kgs' => round($physKgs, 2),
                     'variance_qty' => $varQty,
                     'avg_rate' => $rate,
+                    'rate_per_kg' => $it['rate_per_kg'] ?? 0,
                     'rate_source' => $it['rate_source'] ?? 'Cost',
                     'final_value' => $finalVal
                 ];
