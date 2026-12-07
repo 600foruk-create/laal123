@@ -1383,12 +1383,17 @@
             }
 
             // 4. Fetch latest verified settings from API with cache-busting
-            const [rFbr, rPos, rFbrInteg, rSaleInv, rNeg] = await Promise.all([
+            const [rFbr, rPos, rFbrInteg, rSaleInv, rNeg, rClosePol, rMoveIn, rMoveOut, rLockDate, rBypass] = await Promise.all([
                 fetch(`api/settings.php?action=get_setting&key=module_fbr_enabled&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=module_pos_enabled&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=fbr_allow_integration_settings&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=default_sale_invoice&company_id=${companyId}&_t=${Date.now()}`),
-                fetch(`api/settings.php?action=get_setting&key=negative_stock_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null)
+                fetch(`api/settings.php?action=get_setting&key=negative_stock_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
+                fetch(`api/settings.php?action=get_setting&key=inventory_closing_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
+                fetch(`api/settings.php?action=get_setting&key=inv_move_in&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
+                fetch(`api/settings.php?action=get_setting&key=inv_move_out&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
+                fetch(`api/settings.php?action=get_setting&key=lock_transactions_before_date&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
+                fetch(`api/settings.php?action=get_setting&key=allow_admin_bypass_lock&company_id=${companyId}&_t=${Date.now()}`).catch(() => null)
             ]);
 
             if (rFbr && rFbr.ok) {
@@ -1428,6 +1433,36 @@
                 const dNeg = await rNeg.json().catch(() => null);
                 if (dNeg && dNeg.value) {
                     localStorage.setItem('softifyx_negative_stock_policy', dNeg.value);
+                }
+            }
+            if (rClosePol && rClosePol.ok) {
+                const dClose = await rClosePol.json().catch(() => null);
+                if (dClose && dClose.value) {
+                    localStorage.setItem('softifyx_inventory_closing_policy', dClose.value);
+                }
+            }
+            if (rMoveIn && rMoveIn.ok) {
+                const dIn = await rMoveIn.json().catch(() => null);
+                if (dIn && dIn.value) {
+                    localStorage.setItem('softifyx_inv_move_in', dIn.value);
+                }
+            }
+            if (rMoveOut && rMoveOut.ok) {
+                const dOut = await rMoveOut.json().catch(() => null);
+                if (dOut && dOut.value) {
+                    localStorage.setItem('softifyx_inv_move_out', dOut.value);
+                }
+            }
+            if (rLockDate && rLockDate.ok) {
+                const dLock = await rLockDate.json().catch(() => null);
+                if (dLock && dLock.value !== null && dLock.value !== undefined) {
+                    localStorage.setItem('lock_transactions_before_date', String(dLock.value));
+                }
+            }
+            if (rBypass && rBypass.ok) {
+                const dBy = await rBypass.json().catch(() => null);
+                if (dBy && dBy.value !== null && dBy.value !== undefined) {
+                    localStorage.setItem('allow_admin_bypass_lock', String(dBy.value));
                 }
             }
         } catch(e) {
@@ -2123,6 +2158,10 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key: 'inventory_closing_policy', value: closingPolicy })
             });
+
+            if (typeof window.syncInventoryPolicyRadios === 'function') {
+                window.syncInventoryPolicyRadios(negPolicy, closingPolicy);
+            }
 
             // Save Financial Period Date Locking
             const lockDate = document.getElementById('setting_lock_transactions_before_date')?.value || '';
@@ -3132,5 +3171,32 @@
         }
 
         return true;
+    };
+
+    /**
+     * Keeps System Settings, Inventory Movement Settings, and Monthly Closing UI
+     * synchronized in real time when policies are saved from either modal.
+     */
+    window.syncInventoryPolicyRadios = function(negPolicy, closingPolicy) {
+        if (negPolicy) {
+            localStorage.setItem('softifyx_negative_stock_policy', negPolicy);
+            ['sys_negative_stock_policy', 'negativeStockPolicy'].forEach(name => {
+                const r = document.querySelector(`input[name="${name}"][value="${negPolicy}"]`);
+                if (r) r.checked = true;
+            });
+        }
+        if (closingPolicy) {
+            localStorage.setItem('softifyx_inventory_closing_policy', closingPolicy);
+            ['sys_inv_closing_policy', 'invClosingPolicy'].forEach(name => {
+                const r = document.querySelector(`input[name="${name}"][value="${closingPolicy}"]`);
+                if (r) r.checked = true;
+            });
+            if (window.MonthlyClosingModule && window.MonthlyClosingModule.data) {
+                window.MonthlyClosingModule.data.closingPolicy = closingPolicy;
+                if (typeof window.MonthlyClosingModule.renderUI === 'function') {
+                    window.MonthlyClosingModule.renderUI();
+                }
+            }
+        }
     };
 })();

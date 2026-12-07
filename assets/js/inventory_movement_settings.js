@@ -48,8 +48,14 @@ window.InvMovementPrefs = {
         const negVal = document.querySelector('input[name="negativeStockPolicy"]:checked')?.value || 'allow';
         const closeVal = document.querySelector('input[name="invClosingPolicy"]:checked')?.value || 'continuous';
 
-        localStorage.setItem('softifyx_negative_stock_policy', negVal);
-        localStorage.setItem('softifyx_inventory_closing_policy', closeVal);
+        localStorage.setItem('softifyx_inv_move_in', inVal || 'purchases');
+        localStorage.setItem('softifyx_inv_move_out', outVal || 'sale_invoices');
+        if (typeof window.syncInventoryPolicyRadios === 'function') {
+            window.syncInventoryPolicyRadios(negVal, closeVal);
+        } else {
+            localStorage.setItem('softifyx_negative_stock_policy', negVal);
+            localStorage.setItem('softifyx_inventory_closing_policy', closeVal);
+        }
 
         const payload = {
             settings: [
