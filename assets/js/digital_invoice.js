@@ -992,6 +992,7 @@ window.DigitalInvoiceModule = (function () {
     function bindRowEvents(tr) {
         const codeInput = tr.querySelector('.di-row-item-code');
         const codeSuggBox = tr.querySelector('.di-item-code-suggestions');
+        const ctnInput = tr.querySelector('.di-row-cartons');
         const piecesInput = tr.querySelector('.di-row-pieces');
         const qtyInput = tr.querySelector('.di-row-qty');
         const rateInput = tr.querySelector('.di-row-rate');
@@ -1033,44 +1034,22 @@ window.DigitalInvoiceModule = (function () {
             });
         });
 
-        // Live calculation when pieces change (multiplies with item weight into quantity)
-        if (piecesInput) {
-            piecesInput.addEventListener('input', () => {
-                const pcs = num(piecesInput.value);
-                let weight = parseFloat(tr.dataset.qtyPerPiece) || 0;
-                if (weight <= 0) {
-                    const desc = (tr.querySelector('.di-row-item-search')?.value || '') + ' ' + (tr.querySelector('.di-row-item-code')?.value || '');
-                    const m = desc.match(/\b(\d+(?:\.\d+)?)\s*(?:kg|kgs|gm|gms|mtr|meter|ft|feet|lbs)\b/i);
-                    if (m && parseFloat(m[1]) > 0) {
-                        weight = parseFloat(m[1]);
-                        tr.dataset.qtyPerPiece = weight;
-                    }
-                }
-                if (pcs > 0 && weight > 0) {
-                    tr.querySelector('.di-row-qty').value = (pcs * weight).toFixed(2);
-                } else if (pcs > 0 && weight <= 0) {
-                    if (!tr.querySelector('.di-row-qty').value || num(tr.querySelector('.di-row-qty').value) === 0) {
-                        tr.querySelector('.di-row-qty').value = pcs;
-                    }
-                }
-                delete tr.dataset.manualStAmt;
-                delete tr.dataset.manualFurAmt;
-                delete tr.dataset.manualExtAmt;
-                calculateRow(tr);
-                recalculateTotals();
-            });
-        }
-
-        // Numeric live calculation for rates and quantities
-        [qtyInput, rateInput].forEach(inp => {
+        // 3-Way Live Calculation: CTN <-> PCS <-> QUANTITY (KG Weight) + Rate
+        const bindCalcInput = (inp, source) => {
+            if (!inp) return;
             inp.addEventListener('input', () => {
                 delete tr.dataset.manualStAmt;
                 delete tr.dataset.manualFurAmt;
                 delete tr.dataset.manualExtAmt;
-                calculateRow(tr);
+                calculateRow(tr, source);
                 recalculateTotals();
             });
-        });
+        };
+
+        bindCalcInput(ctnInput, 'ctn');
+        bindCalcInput(piecesInput, 'pcs');
+        bindCalcInput(qtyInput, 'qty');
+        bindCalcInput(rateInput, 'rate');
 
         [taxInput, furInput, extInput].forEach(inp => {
             inp.addEventListener('input', () => {
@@ -1459,19 +1438,28 @@ window.DigitalInvoiceModule = (function () {
         });
     }
 
-    // Row Math calculation (Matching Sale Tax Invoice, supporting manual overrides)
-    function calculateRow(tr) {
+    function formatCleanQty(val, decimals = 2) {
+        if (!isFinite(val) || val <= 0) return '';
+        const factor = Math.pow(10, decimals);
+        const rounded = Math.round(val * factor) / factor;
+        return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+    }
+
+    // Row Math calculation (3-way CTN <-> PCS <-> KG Weight + Taxes, supporting manual overrides)
+    function calculateRow(tr, source = null) {
         const itemCode = tr.querySelector('.di-row-item-code')?.value.trim();
         const itemName = tr.querySelector('.di-row-item-search')?.value.trim();
-        const rawQ = tr.querySelector('.di-row-qty').value.trim();
+        const ctnInp = tr.querySelector('.di-row-cartons');
+        const pcsInp = tr.querySelector('.di-row-pieces');
+        const qtyInp = tr.querySelector('.di-row-qty');
+        const rawC = ctnInp ? ctnInp.value.trim() : '';
+        const rawP = pcsInp ? pcsInp.value.trim() : '';
+        const rawQ = qtyInp ? qtyInp.value.trim() : '';
         const rawR = tr.querySelector('.di-row-rate').value.trim();
 
         // If completely empty row, clear calculated display fields
-        const rawC = tr.querySelector('.di-row-cartons')?.value.trim() || '';
-        if (!itemCode && !itemName && rawC === '' && rawQ === '' && rawR === '') {
-            const ctnInp = tr.querySelector('.di-row-cartons');
+        if (!itemCode && !itemName && rawC === '' && rawP === '' && rawQ === '' && rawR === '') {
             if (ctnInp) ctnInp.value = '';
-            const pcsInp = tr.querySelector('.di-row-pieces');
             if (pcsInp) pcsInp.value = '';
             tr.querySelector('.di-row-val-excl').value = '';
             tr.querySelector('.di-row-st-amt').value = '';
@@ -1484,8 +1472,8 @@ window.DigitalInvoiceModule = (function () {
             return;
         }
 
-        // Multiplies pieces with item weight into quantity
-        const pieces = num(tr.querySelector('.di-row-pieces')?.value);
+        const isFitting = (tr.dataset.categoryType || '').toLowerCase() === 'fitting';
+        const pcsPerCarton = parseFloat(tr.dataset.pcsPerCarton) || 0;
         let weight = parseFloat(tr.dataset.qtyPerPiece) || 0;
         if (weight <= 0) {
             const desc = (tr.querySelector('.di-row-item-search')?.value || '') + ' ' + (tr.querySelector('.di-row-item-code')?.value || '');
@@ -1495,11 +1483,54 @@ window.DigitalInvoiceModule = (function () {
                 tr.dataset.qtyPerPiece = weight;
             }
         }
-        if (pieces > 0 && weight > 0 && (!document.activeElement || document.activeElement.classList.contains('di-row-pieces') || document.activeElement.classList.contains('di-row-item-code') || document.activeElement.classList.contains('di-row-item-search'))) {
-            tr.querySelector('.di-row-qty').value = (pieces * weight).toFixed(2);
+
+        // Sync CTN <-> PCS <-> QUANTITY based on which field the user edited
+        if (source === 'ctn' && isFitting) {
+            if (rawC === '') {
+                if (pcsInp) pcsInp.value = '';
+                if (qtyInp) qtyInp.value = '';
+            } else {
+                const ctnVal = num(rawC);
+                if (pcsPerCarton > 0) {
+                    const pcsVal = ctnVal * pcsPerCarton;
+                    if (pcsInp) pcsInp.value = formatCleanQty(pcsVal, 2);
+                    if (qtyInp) qtyInp.value = weight > 0 ? (pcsVal * weight).toFixed(2) : formatCleanQty(pcsVal, 2);
+                } else {
+                    if (qtyInp) qtyInp.value = weight > 0 ? (ctnVal * weight).toFixed(2) : formatCleanQty(ctnVal, 2);
+                }
+            }
+        } else if (source === 'pcs') {
+            if (rawP === '') {
+                if (isFitting && ctnInp) ctnInp.value = '';
+                if (qtyInp) qtyInp.value = '';
+            } else {
+                const pcsVal = num(rawP);
+                if (isFitting && ctnInp) {
+                    ctnInp.value = pcsPerCarton > 0 ? formatCleanQty(pcsVal / pcsPerCarton, 2) : '';
+                }
+                if (qtyInp) {
+                    qtyInp.value = weight > 0 ? (pcsVal * weight).toFixed(2) : formatCleanQty(pcsVal, 2);
+                }
+            }
+        } else if (source === 'qty') {
+            if (rawQ === '') {
+                if (isFitting && ctnInp) ctnInp.value = '';
+                if (pcsInp) pcsInp.value = '';
+            } else {
+                const qtyVal = num(rawQ);
+                if (weight > 0) {
+                    const pcsVal = qtyVal / weight;
+                    if (pcsInp) pcsInp.value = formatCleanQty(pcsVal, 2);
+                    if (isFitting && ctnInp) {
+                        ctnInp.value = pcsPerCarton > 0 ? formatCleanQty(pcsVal / pcsPerCarton, 2) : '';
+                    }
+                } else {
+                    if (pcsInp) pcsInp.value = formatCleanQty(qtyVal, 2);
+                }
+            }
         }
 
-        const q = num(tr.querySelector('.di-row-qty').value);
+        const q = num(qtyInp ? qtyInp.value : 0);
         const r = num(rawR);
         const gross = Math.round((q * r) * 100) / 100;
 
