@@ -1028,10 +1028,13 @@
 
             if (!data.customer_coa_id) { alert("Please select a valid customer."); return; }
 
+            const dcItemNames = {};
             document.querySelectorAll('#dc_grid tbody tr').forEach(tr => {
                 const codeInput = tr.querySelector('.dc-item-code');
                 const itemId = codeInput ? codeInput.dataset.id : null;
                 if (itemId) {
+                    const descVal = tr.querySelector('.dc-desc')?.value?.trim();
+                    if (descVal) dcItemNames[itemId] = descVal;
                     data.items.push({
                         item_id: itemId,
                         pieces: tr.querySelector('.dc-pieces').value || 0,
@@ -1041,7 +1044,19 @@
                 }
             });
 
-            if (data.items.length === 0) { alert("Please add at least one item."); return; }
+            if (data.items.length === 0) { alert("Please add at least one item."); return false; }
+
+            if (typeof window.checkNegativeStockPolicy === 'function') {
+                const stockOk = await window.checkNegativeStockPolicy({
+                    items: data.items,
+                    excludeParam: 'exclude_dc_id',
+                    excludeId: this.data.currentId || 0,
+                    docLabel: 'Delivery Challan',
+                    itemNames: dcItemNames,
+                    isCancelled: data.is_cancelled
+                });
+                if (!stockOk) return false;
+            }
 
             try {
                 const res = await fetch('api/delivery_challan.php?action=save', {

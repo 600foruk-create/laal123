@@ -3032,4 +3032,105 @@
             }
         }
     };
+
+    /**
+     * Shared Negative Stock Control Policy Check (Allow / Warning Alert / Strict Block).
+     * Fetches the active company policy from DB (synced to localStorage) and checks
+     * movement-aware live stock via api/inventory.php?action=check_stock.
+     */
+    window.checkNegativeStockPolicy = async function({
+        items = [],
+        excludeParam = '',
+        excludeId = 0,
+        locationId = 0,
+        docLabel = 'Document',
+        itemNames = {},
+        checkPiecesFallback = false,
+        isCancelled = false
+    } = {}) {
+        if (isCancelled || !Array.isArray(items) || items.length === 0) {
+            return true;
+        }
+
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
+
+        let negPolicy = localStorage.getItem('softifyx_negative_stock_policy') || 'allow';
+        try {
+            const pRes = await fetch(`api/settings.php?action=get_setting&key=negative_stock_policy&company_id=${companyId}&_t=${Date.now()}`);
+            if (pRes.ok) {
+                const pData = await pRes.json();
+                if (pData && pData.value) {
+                    negPolicy = String(pData.value);
+                    localStorage.setItem('softifyx_negative_stock_policy', negPolicy);
+                }
+            }
+        } catch (e) {}
+
+        if (negPolicy === 'allow') {
+            return true;
+        }
+
+        try {
+            const reqTotals = {};
+            items.forEach(it => {
+                const id = it.item_coa_id || it.item_id;
+                if (!id) return;
+                if (!reqTotals[id]) {
+                    reqTotals[id] = {
+                        qty: 0,
+                        pieces: 0,
+                        name: it.description || it.item_name || itemNames[id] || ('Item #' + id)
+                    };
+                }
+                reqTotals[id].qty += (parseFloat(it.quantity !== undefined ? it.quantity : it.qty) || 0);
+                reqTotals[id].pieces += (parseFloat(it.pieces) || 0);
+            });
+
+            const itemIds = Object.keys(reqTotals);
+            if (itemIds.length === 0) return true;
+
+            let url = `api/inventory.php?action=check_stock&item_ids=${itemIds.join(',')}&company_id=${companyId}&_t=${Date.now()}`;
+            if (locationId) url += `&location_id=${encodeURIComponent(locationId)}`;
+            if (excludeParam && excludeId) url += `&${excludeParam}=${encodeURIComponent(excludeId)}`;
+
+            const stockRes = await fetch(url);
+            if (!stockRes.ok) return true;
+            const stockData = await stockRes.json();
+            if (!stockData || !stockData.stock) return true;
+
+            const deficitItems = [];
+            for (const id of itemIds) {
+                const stockInfo = stockData.stock[id] || { pcs: 0, qty: 0 };
+                const reqQty = reqTotals[id].qty;
+                const reqPcs = reqTotals[id].pieces;
+                const availQty = parseFloat(stockInfo.qty) || 0;
+                const availPcs = parseFloat(stockInfo.pcs) || 0;
+
+                if (reqQty > 0 && reqQty > availQty) {
+                    const short = (reqQty - availQty).toFixed(2);
+                    deficitItems.push(`• ${reqTotals[id].name}: Available = ${availQty.toFixed(2)}, Required = ${reqQty.toFixed(2)} (Deficit: ${short})`);
+                } else if (checkPiecesFallback && reqPcs > 0 && reqPcs > availPcs && reqQty <= 0) {
+                    const short = (reqPcs - availPcs).toFixed(2);
+                    deficitItems.push(`• ${reqTotals[id].name}: Available Pcs = ${availPcs.toFixed(2)}, Required Pcs = ${reqPcs.toFixed(2)} (Deficit: ${short})`);
+                }
+            }
+
+            if (deficitItems.length > 0) {
+                if (negPolicy === 'block') {
+                    alert(`🛑 STRICT BLOCK (Negative Stock Policy):\n\nStock kam honay ki wajah se yeh ${docLabel} save nahi ho sakta!\n\n` + deficitItems.join("\n") + `\n\nBarah-e-karam pehle stock purchase/produce karein ya System Settings me policy tabdeel karein.`);
+                    return false;
+                } else if (negPolicy === 'warn') {
+                    const proceed = confirm(`⚠️ INVENTORY STOCK WARNING ALERT:\n\nDarj zail items ka stock dastiyab miqdar se kam hai:\n\n` + deficitItems.join("\n") + `\n\nKia aap phir bhi is ${docLabel} ko save karna chahtay hain?`);
+                    if (!proceed) {
+                        return false;
+                    }
+                }
+            }
+        } catch (chkErr) {
+            console.warn("Negative stock pre-check warning:", chkErr);
+        }
+
+        return true;
+    };
 })();

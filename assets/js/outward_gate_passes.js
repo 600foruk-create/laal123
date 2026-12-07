@@ -701,7 +701,18 @@
                 }
             });
 
-            if (data.items.length === 0) { alert("Please add at least one item row to save."); return; }
+            if (data.items.length === 0) { alert("Please add at least one item row to save."); return false; }
+
+            if (typeof window.checkNegativeStockPolicy === 'function') {
+                const stockOk = await window.checkNegativeStockPolicy({
+                    items: data.items,
+                    excludeParam: 'exclude_ogp_id',
+                    excludeId: this.data.currentId || 0,
+                    docLabel: 'Outward Gate Pass',
+                    isCancelled: data.is_cancelled
+                });
+                if (!stockOk) return false;
+            }
 
             try {
                 const res = await fetch('api/outward_gate_passes.php?action=save', {
