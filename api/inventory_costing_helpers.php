@@ -1413,3 +1413,122 @@ if (!function_exists('computeFactoryClosingWipSummary')) {
         return $result;
     }
 }
+
+if (!function_exists('computeLiveItemStockMap')) {
+    /**
+     * Computes live available stock (pcs & qty) per item_id, honoring
+     * Inventory Movement Settings (inv_move_in / inv_move_out) and edit exclusions.
+     */
+    function computeLiveItemStockMap($pdo, $company_id, $item_ids, $options = []) {
+        $company_id = intval($company_id) ?: 1;
+        $clean_ids = array_values(array_unique(array_filter(array_map(
+            'intval',
+            is_array($item_ids) ? $item_ids : explode(',', (string)$item_ids)
+        ))));
+        if (empty($clean_ids)) {
+            return ['stock' => [], 'inv_move_in' => 'purchases', 'inv_move_out' => 'sale_invoices'];
+        }
+        $id_list = implode(',', $clean_ids);
+
+        $loc_id         = intval($options['location_id'] ?? 0);
+        $exclude_min_id = intval($options['exclude_min_id'] ?? 0);
+        $exclude_si_id  = intval($options['exclude_si_id'] ?? 0);
+        $exclude_dc_id  = intval($options['exclude_dc_id'] ?? 0);
+        $exclude_ogp_id = intval($options['exclude_ogp_id'] ?? 0);
+        $exclude_pr_id  = intval($options['exclude_pr_id'] ?? 0);
+
+        $inv_move_in = 'purchases';
+        $inv_move_out = 'sale_invoices';
+        try {
+            $stmtSet = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE company_id = ? AND setting_key IN ('inv_move_in', 'inv_move_out')");
+            $stmtSet->execute([$company_id]);
+            $sRows = $stmtSet->fetchAll(PDO::FETCH_KEY_PAIR);
+            if (!empty($sRows['inv_move_in'])) $inv_move_in = $sRows['inv_move_in'];
+            if (!empty($sRows['inv_move_out'])) $inv_move_out = $sRows['inv_move_out'];
+        } catch (Exception $e) {}
+
+        $existingTabs = [];
+        try {
+            $existingTabs = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        } catch (Exception $e) {}
+        $hasTables = function($names) use ($existingTabs) {
+            if (empty($existingTabs)) return true;
+            foreach ((array)$names as $n) {
+                if (!in_array($n, $existingTabs, true)) return false;
+            }
+            return true;
+        };
+
+        $locCond = function($col) use ($loc_id) {
+            return $loc_id ? " AND $col = $loc_id" : "";
+        };
+
+        $q = [];
+        if ($hasTables('inv_opening_balances')) {
+            $q[] = "SELECT item_id, pieces, quantity as qty FROM inv_opening_balances WHERE company_id = $company_id AND item_id IN ($id_list)" . $locCond('location_id');
+        }
+
+        // Inwards Source: Purchases or Inward Gate Passes
+        if ($inv_move_in === 'purchases' && $hasTables(['purchase_invoices', 'purchase_invoice_items'])) {
+            $q[] = "SELECT pii.item_coa_id as item_id, pii.pieces, pii.quantity as qty FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pii.invoice_id = pi.id WHERE pi.company_id = $company_id AND pi.is_cancelled = 0 AND pi.is_posted = 1 AND pii.item_coa_id IN ($id_list)" . $locCond('pi.inventory_location_id');
+        } elseif ($inv_move_in === 'gate_pass' && $hasTables(['inward_gate_passes', 'inward_gate_pass_items'])) {
+            $q[] = "SELECT igpi.item_id as item_id, 0 as pieces, igpi.qty as qty FROM inward_gate_pass_items igpi JOIN inward_gate_passes igp ON igpi.igp_id = igp.id WHERE igp.company_id = $company_id AND igp.is_cancelled = 0 AND igpi.item_id IN ($id_list)" . $locCond('igp.inventory_location_id');
+        }
+
+        // Sale Returns (IN)
+        if ($hasTables(['sale_returns', 'sale_return_items'])) {
+            $q[] = "SELECT sri.item_coa_id as item_id, sri.pieces, sri.quantity as qty FROM sale_return_items sri JOIN sale_returns sr ON sri.return_id = sr.id WHERE sr.company_id = $company_id AND sr.is_cancelled = 0 AND sr.is_posted = 1 AND sri.item_coa_id IN ($id_list)" . $locCond('sr.inventory_location_id');
+        }
+
+        // Outwards Source: Sale Invoices, Delivery Challans, or Outward Gate Passes
+        if ($inv_move_out === 'sale_invoices' && $hasTables(['sale_invoices', 'sale_invoice_items'])) {
+            $siCond = $exclude_si_id ? " AND si.id != $exclude_si_id" : "";
+            $q[] = "SELECT sii.item_coa_id as item_id, -sii.pieces as pieces, -sii.quantity as qty FROM sale_invoice_items sii JOIN sale_invoices si ON sii.invoice_id = si.id WHERE si.company_id = $company_id AND si.is_cancelled = 0 AND si.is_posted = 1 AND sii.item_coa_id IN ($id_list) $siCond" . $locCond('si.inventory_location_id');
+        } elseif ($inv_move_out === 'delivery_challans' && $hasTables(['delivery_challans', 'delivery_challan_items'])) {
+            $dcCond = $exclude_dc_id ? " AND dc.id != $exclude_dc_id" : "";
+            $q[] = "SELECT dci.item_id as item_id, 0 as pieces, -dci.qty as qty FROM delivery_challan_items dci JOIN delivery_challans dc ON dci.challan_id = dc.id WHERE dc.company_id = $company_id AND dc.is_cancelled = 0 AND dci.item_id IN ($id_list) $dcCond" . $locCond('dc.inventory_location_id');
+        } elseif ($inv_move_out === 'gate_pass' && $hasTables(['outward_gate_passes', 'outward_gate_pass_items'])) {
+            $ogpCond = $exclude_ogp_id ? " AND ogp.id != $exclude_ogp_id" : "";
+            $q[] = "SELECT ogpi.item_id as item_id, 0 as pieces, -ogpi.qty as qty FROM outward_gate_pass_items ogpi JOIN outward_gate_passes ogp ON ogp.id = ogpi.ogp_id WHERE ogp.company_id = $company_id AND ogp.is_cancelled = 0 AND ogpi.item_id IN ($id_list) $ogpCond" . $locCond('ogp.inventory_location_id');
+        }
+
+        // Purchase Returns (OUT)
+        if ($hasTables(['purchase_returns', 'purchase_return_items'])) {
+            $prCond = $exclude_pr_id ? " AND pr.id != $exclude_pr_id" : "";
+            $q[] = "SELECT pri.item_coa_id as item_id, -pri.pieces as pieces, -pri.quantity as qty FROM purchase_return_items pri JOIN purchase_returns pr ON pri.return_id = pr.id WHERE pr.company_id = $company_id AND pr.is_cancelled = 0 AND pr.is_posted = 1 AND pri.item_coa_id IN ($id_list) $prCond" . $locCond('pr.inventory_location_id');
+        }
+
+        // Adjustments, Production & Material Issues
+        if ($hasTables(['add_inventory_adjustments', 'add_inventory_adjustment_items'])) {
+            $q[] = "SELECT ai.item_id, ai.pieces, ai.qty as qty FROM add_inventory_adjustment_items ai JOIN add_inventory_adjustments a ON ai.adjustment_id = a.id WHERE a.company_id = $company_id AND a.is_cancelled = 0 AND ai.item_id IN ($id_list)" . $locCond('a.inventory_location_id');
+        }
+        if ($hasTables(['reduce_inventory_adjustments', 'reduce_inventory_adjustment_items'])) {
+            $q[] = "SELECT ri.item_id, -ri.pieces as pieces, -ri.qty as qty FROM reduce_inventory_adjustment_items ri JOIN reduce_inventory_adjustments r ON ri.adjustment_id = r.id WHERE r.company_id = $company_id AND r.is_cancelled = 0 AND ri.item_id IN ($id_list)" . $locCond('r.inventory_location_id');
+        }
+        if ($hasTables(['production_notes', 'production_note_items'])) {
+            $q[] = "SELECT pp.item_id, pp.pieces, pp.qty as qty FROM production_note_items pp JOIN production_notes p ON pp.pn_id = p.id WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 AND pp.item_id IN ($id_list)" . $locCond('p.inventory_location_id');
+        }
+        if ($hasTables(['material_issue_notes', 'material_issue_note_items'])) {
+            $minCond = $exclude_min_id ? " AND m.id != $exclude_min_id" : "";
+            $q[] = "SELECT mii.item_id, -mii.pieces as pieces, -mii.qty as qty FROM material_issue_note_items mii JOIN material_issue_notes m ON mii.min_id = m.id WHERE m.company_id = $company_id AND m.is_cancelled = 0 AND m.is_posted = 1 AND mii.item_id IN ($id_list) $minCond" . $locCond('m.inventory_location_id');
+        }
+
+        $stockMap = [];
+        if (!empty($q)) {
+            $union = implode(" UNION ALL ", $q);
+            $res = $pdo->query("SELECT item_id, COALESCE(SUM(pieces), 0) as stock_pcs, COALESCE(SUM(qty), 0) as stock_qty FROM ($union) as t GROUP BY item_id")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($res as $r) {
+                $stockMap[$r['item_id']] = [
+                    'pcs' => floatval($r['stock_pcs']),
+                    'qty' => floatval($r['stock_qty'])
+                ];
+            }
+        }
+
+        return [
+            'stock' => $stockMap,
+            'inv_move_in' => $inv_move_in,
+            'inv_move_out' => $inv_move_out
+        ];
+    }
+}
