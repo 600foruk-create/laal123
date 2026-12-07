@@ -278,6 +278,9 @@
                         const list = res.invoices || [];
                         if (list.length === 0) {
                             tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 20px; color: #64748b;">No matching invoices found.</td></tr>`;
+                            this.setText('reg_tot_taxable', '0.00');
+                            this.setText('reg_tot_tax', '0.00');
+                            this.setText('reg_tot_net', '0.00');
                             return;
                         }
 

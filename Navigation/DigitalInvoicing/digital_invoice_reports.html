@@ -40,6 +40,7 @@
         flex-direction: column !important;
         min-height: 0 !important;
         background: #ffffff;
+        color: #0f172a;
     }
 
     /* Top Filter Bar */
@@ -193,6 +194,7 @@
         width: 100%;
         border-collapse: collapse;
         font-size: 11px;
+        color: #0f172a;
     }
 
     .rpt-table thead th {
@@ -214,6 +216,7 @@
         border: 1px solid #cbd5e1;
         vertical-align: middle;
         background: #ffffff;
+        color: #0f172a;
     }
 
     .rpt-table tbody tr:hover td {
@@ -222,6 +225,7 @@
 
     .rpt-table tfoot td {
         background: #f1f5f9;
+        color: #0f172a;
         font-weight: 700;
         padding: 4px 6px;
         border: 1px solid #cbd5e1;
@@ -1074,6 +1078,9 @@
                         const list = res.invoices || [];
                         if (list.length === 0) {
                             tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 20px; color: #64748b;">No matching invoices found.</td></tr>`;
+                            this.setText('reg_tot_taxable', '0.00');
+                            this.setText('reg_tot_tax', '0.00');
+                            this.setText('reg_tot_net', '0.00');
                             return;
                         }
 

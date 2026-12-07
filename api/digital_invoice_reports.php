@@ -229,15 +229,15 @@ if ($action === 'get_dashboard_summary') {
         // 1. Digital Invoices KPI
         $invKpiSql = "
             SELECT 
-                COUNT(*) as total_invoices,
-                COALESCE(SUM(net_payable), 0) as total_invoice_amount,
-                COALESCE(SUM(total_sales_tax), 0) as total_sales_tax,
-                COUNT(CASE WHEN fbr_status = 'Submitted' AND is_cancelled = 0 THEN 1 END) as fbr_accepted_count,
-                COALESCE(SUM(CASE WHEN fbr_status = 'Submitted' AND is_cancelled = 0 THEN net_payable ELSE 0 END), 0) as fbr_accepted_amount,
-                COUNT(CASE WHEN fbr_status != 'Submitted' AND is_cancelled = 0 THEN 1 END) as pending_fbr_count,
-                COALESCE(SUM(CASE WHEN fbr_status != 'Submitted' AND is_cancelled = 0 THEN net_payable ELSE 0 END), 0) as pending_fbr_amount,
-                COUNT(CASE WHEN fbr_status IN ('Failed', 'Rejected') AND is_cancelled = 0 THEN 1 END) as fbr_rejected_count,
-                COALESCE(SUM(CASE WHEN fbr_status IN ('Failed', 'Rejected') AND is_cancelled = 0 THEN net_payable ELSE 0 END), 0) as fbr_rejected_amount,
+                COUNT(CASE WHEN COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN 1 END) as total_invoices,
+                COALESCE(SUM(CASE WHEN COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN net_payable ELSE 0 END), 0) as total_invoice_amount,
+                COALESCE(SUM(CASE WHEN COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN total_sales_tax ELSE 0 END), 0) as total_sales_tax,
+                COUNT(CASE WHEN fbr_status = 'Submitted' AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN 1 END) as fbr_accepted_count,
+                COALESCE(SUM(CASE WHEN fbr_status = 'Submitted' AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN net_payable ELSE 0 END), 0) as fbr_accepted_amount,
+                COUNT(CASE WHEN fbr_status != 'Submitted' AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN 1 END) as pending_fbr_count,
+                COALESCE(SUM(CASE WHEN fbr_status != 'Submitted' AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN net_payable ELSE 0 END), 0) as pending_fbr_amount,
+                COUNT(CASE WHEN fbr_status IN ('Failed', 'Rejected') AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN 1 END) as fbr_rejected_count,
+                COALESCE(SUM(CASE WHEN fbr_status IN ('Failed', 'Rejected') AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled' THEN net_payable ELSE 0 END), 0) as fbr_rejected_amount,
                 COUNT(CASE WHEN is_cancelled = 1 OR workflow_status = 'Cancelled' THEN 1 END) as cancelled_count,
                 COALESCE(SUM(CASE WHEN is_cancelled = 1 OR workflow_status = 'Cancelled' THEN net_payable ELSE 0 END), 0) as cancelled_amount
             FROM fbr_digital_invoices
@@ -387,13 +387,23 @@ if ($action === 'get_invoice_register') {
             $params[] = $invType;
         }
 
-        // Count & Totals query
-        $totSql = "
+        // Count & Totals query (exclude Cancelled invoices from active totals unless specifically filtering Cancelled)
+        $isCancelledFilter = ($fbrStatus === 'Cancelled');
+        $activeCond = "COALESCE(is_cancelled, 0) = 0 AND COALESCE(workflow_status, '') != 'Cancelled'";
+        $totSql = $isCancelledFilter ? "
             SELECT 
                 COUNT(*) as total_rows,
                 COALESCE(SUM(taxable_amount), 0) as total_taxable,
                 COALESCE(SUM(total_sales_tax), 0) as total_tax,
                 COALESCE(SUM(net_payable), 0) as total_net
+            FROM fbr_digital_invoices
+            $where
+        " : "
+            SELECT 
+                COUNT(*) as total_rows,
+                COALESCE(SUM(CASE WHEN $activeCond THEN taxable_amount ELSE 0 END), 0) as total_taxable,
+                COALESCE(SUM(CASE WHEN $activeCond THEN total_sales_tax ELSE 0 END), 0) as total_tax,
+                COALESCE(SUM(CASE WHEN $activeCond THEN net_payable ELSE 0 END), 0) as total_net
             FROM fbr_digital_invoices
             $where
         ";
