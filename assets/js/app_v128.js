@@ -4270,7 +4270,10 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         setTimeout(() => { if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo(); }, 10);
                     }
                     if (url.includes('user_guide.html')) {
-                        setTimeout(() => { if (window.ERPUserGuideModule && typeof window.ERPUserGuideModule.init === 'function') window.ERPUserGuideModule.init(); }, 10);
+                        if (window.ERPUserGuideModule && typeof window.ERPUserGuideModule.init === 'function') {
+                            window.ERPUserGuideModule.init();
+                            setTimeout(() => { if (window.ERPUserGuideModule.fitModalWindow) window.ERPUserGuideModule.fitModalWindow(); }, 25);
+                        }
                     }
 
                     if (url.includes('clear_transactions.html')) {

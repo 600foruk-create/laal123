@@ -557,6 +557,48 @@
             const searchEl = document.getElementById('ugSearchInput');
             if (searchEl) searchEl.value = '';
             this.render();
+            this.fitModalWindow();
+        },
+
+        fitModalWindow: function() {
+            const wrapper = document.getElementById('erpUserGuideWrapper');
+            if (!wrapper) return;
+            const modalBody = wrapper.closest('.modal-body');
+            if (modalBody) {
+                modalBody.style.padding = '0';
+                modalBody.style.margin = '0';
+                modalBody.style.flex = '1 1 auto';
+                modalBody.style.minHeight = '0';
+                modalBody.style.overflow = 'hidden';
+                modalBody.style.display = 'flex';
+                modalBody.style.flexDirection = 'column';
+            }
+
+            const container = wrapper.closest('.modal-container');
+            if (!container || window.innerWidth <= 768 || container.classList.contains('modal-maximized')) return;
+
+            const hasOverride = window.FormSizeManager && window.FormSizeManager.hasCustomOverride('ERP User Guide');
+            if (!hasOverride) {
+                const modalHeader = container.querySelector('.modal-header');
+                if (modalHeader) {
+                    modalHeader.style.margin = '0';
+                    modalHeader.style.flexShrink = '0';
+                }
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const targetW = Math.min(1000, vw - 36);
+                const targetH = Math.min(Math.floor(vh * 0.86), vh - 36);
+                const top = Math.max(12, Math.floor((vh - targetH) / 2));
+                const left = Math.max(12, Math.floor((vw - targetW) / 2));
+
+                container.style.padding = '0';
+                container.style.width = targetW + 'px';
+                container.style.height = targetH + 'px';
+                container.style.maxHeight = (vh - 20) + 'px';
+                container.style.top = top + 'px';
+                container.style.left = left + 'px';
+                container.style.transform = 'none';
+            }
         },
 
         setLanguage: function(newLang) {
