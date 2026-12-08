@@ -4230,7 +4230,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         titleText = 'ERP User Guide (صارفین کی رہنمائی)';
                     } else if (url.includes('factory_brochure.html')) {
                         titleIcon = 'fa-industry';
-                        titleText = 'Factory Product Brochure (پائپ کیٹلاگ)';
+                        titleText = 'Factory Product Brochure (Product Catalog)';
                     } else if (url.includes('marketing_brochure.html')) {
                         titleIcon = 'fa-briefcase';
                         titleText = 'Software Marketing Brochure (کمرشل بروشر)';
@@ -4353,6 +4353,38 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             } catch (err) { console.error(err); }
         }
         window.openSecondaryModularPopup = openSecondaryModularPopup;
+
+        window.printFactoryBrochure = function() {
+            const el = document.getElementById('factoryBrochureWrapper');
+            if (!el) { window.print(); return; }
+            const clone = el.cloneNode(true);
+            clone.style.maxHeight = 'none';
+            clone.style.overflow = 'visible';
+            clone.style.padding = '12px';
+            clone.querySelectorAll('.no-print').forEach(node => node.remove());
+
+            const printWin = window.open('', '_blank', 'width=1000,height=780');
+            if (!printWin) { window.print(); return; }
+            printWin.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SEASTONE PVC PIPE INDUSTRIES - Product Catalog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        body { margin: 0; padding: 0; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        table { page-break-inside: auto; }
+        tr { page-break-inside: avoid; break-inside: avoid; }
+        thead { display: table-header-group; }
+    </style>
+</head>
+<body>${clone.outerHTML}</body>
+</html>`);
+            printWin.document.close();
+            printWin.focus();
+            setTimeout(() => { printWin.print(); }, 350);
+        };
 
         async function init() {
             // --- 1. SESSION AUTHENTICATION CHECK ---
