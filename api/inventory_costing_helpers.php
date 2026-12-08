@@ -182,11 +182,9 @@ if (!function_exists('computeInventoryClosingStock')) {
 
             if ($cRow) {
                 $cName = $cRow['name'];
-                $cType = !empty($cRow['category_type']) ? $cRow['category_type'] : $cName;
-                $sqlItems .= " AND (sm.id = :cat_id OR sm.name = :c_name OR i.category_type = :c_type OR i.category_type = :c_name2)";
+                $sqlItems .= " AND (sm.id = :cat_id OR sm.name = :c_name OR (sm.id IS NULL AND i.category_type = :c_name2))";
                 $iParams[':cat_id'] = $cat_id;
                 $iParams[':c_name'] = $cName;
-                $iParams[':c_type'] = $cType;
                 $iParams[':c_name2'] = $cName;
             } else {
                 $sqlItems .= " AND sm.id = :cat_id";
