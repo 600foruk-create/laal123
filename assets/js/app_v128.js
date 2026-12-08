@@ -4266,6 +4266,10 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     
                     openModal({ icon: titleIcon, text: titleText }, html, isWide, activeModuleKey, isFull);
 
+                    if (url.includes('factory_brochure.html')) {
+                        setTimeout(() => { if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo(); }, 10);
+                    }
+
                     if (url.includes('clear_transactions.html')) {
                         setTimeout(() => {
                             const pwdEl = document.getElementById('clearTxPassword');
@@ -4354,7 +4358,34 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
         }
         window.openSecondaryModularPopup = openSecondaryModularPopup;
 
+        window.applyFactoryBrochureLogo = function() {
+            const imgEl = document.getElementById('fbCompanyLogoImg');
+            const iconEl = document.getElementById('fbDefaultLogoIcon');
+            const slotEl = document.getElementById('fbLogoSlot');
+            if (!imgEl || !iconEl || !slotEl) return;
+
+            const savedLogo = (typeof logoData !== 'undefined' && logoData)
+                || window.logoData
+                || localStorage.getItem(getCoKey('softifyx_logo'))
+                || document.getElementById('userLogo')?.getAttribute('src')
+                || '';
+
+            if (savedLogo) {
+                imgEl.src = savedLogo;
+                imgEl.style.display = 'block';
+                iconEl.style.display = 'none';
+                slotEl.style.background = '#ffffff';
+                slotEl.style.padding = '2px';
+            } else {
+                imgEl.style.display = 'none';
+                iconEl.style.display = 'inline-block';
+                slotEl.style.background = 'rgba(255,255,255,0.15)';
+                slotEl.style.padding = '0';
+            }
+        };
+
         window.printFactoryBrochure = function() {
+            if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo();
             const el = document.getElementById('factoryBrochureWrapper');
             if (!el) { window.print(); return; }
             const clone = el.cloneNode(true);
