@@ -15,9 +15,7 @@
             clearBtn: 'Clear',
             showAllBtn: 'All Sections',
             footerNote: 'For technical assistance, rights management, or database backups, contact your System Administrator.',
-            noMatch: 'No matching guide section found for your search.',
-            stepBadge: 'Step 2 Pending',
-            comingSoon: 'Detailed bilingual documentation for this module will be completed in Step 2.'
+            noMatch: 'No matching guide section found for your search.'
         },
         ur: {
             dir: 'rtl',
@@ -28,9 +26,7 @@
             clearBtn: 'صاف کریں',
             showAllBtn: 'تمام حصے',
             footerNote: 'کسی بھی تکنیکی مدد، یوزر رائٹس یا ڈیٹا بیس بیک اپ کے لیے سسٹم ایڈمنسٹریٹر سے رابطہ فرمائیں۔',
-            noMatch: 'آپ کی تلاش کے مطابق کوئی سیکشن نہیں ملا۔',
-            stepBadge: 'اسٹیپ 2 باقی',
-            comingSoon: 'اس حصے کی مکمل دو لسانی تفصیل اسٹیپ 2 میں شامل کی جائے گی۔'
+            noMatch: 'آپ کی تلاش کے مطابق کوئی سیکشن نہیں ملا۔'
         }
     };
 
@@ -330,48 +326,214 @@
             icon: 'fa-industry',
             enTitle: '6. Store, Production & Closing',
             urTitle: '6. اسٹور، پروڈکشن و کلوزنگ',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (Formulas, Material Issue Notes, Production Notes & Scrap/WIP, IGP/OGP, Transfers, Add/Reduce/Auto Adjustments, and Monthly Inventory Closing & 3-Column Audit).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (فارمولے، میٹیریل ایشو نوٹ، پروڈکشن نوٹ، گیٹ پاس، اسٹاک ٹرانسفر، ایڈجسٹمنٹس اور منتھلی انوینٹری کلوزنگ)۔', 'warn')}`
+            enHtml: `
+                ${card('Manufacturing Flow: Formulas → MIN → Floor WIP → Production Notes', `
+                    <ol style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Formulas / Recipes (${ltr('formulas, formula_items, formula_categories')}):</strong> Define exact raw-material batch mixes (PVC Resin, Stabilizer, Calcium, Titanium, Lubricant/Oil) per pipe or fitting brand.</li>
+                        <li><strong>Material Issue Notes (${ltr('material_issue_notes')}):</strong> Issue raw material bags/KG from Store to the Factory Floor (${ltr('WIP')}). Negative Stock Policy enforces stock safety on save/post.</li>
+                        <li><strong>Production Notes (${ltr('production_notes')}):</strong> Record finished Pipe &amp; Fitting output (${ltr('PCS / CTN / KGS')}) along with regrind/scrap recovery to move goods from Floor WIP into Finished Goods Stock.</li>
+                        <li><strong>Inward &amp; Outward Gate Passes (${ltr('IGP / OGP')}):</strong> Track gate-level inward arrivals and outward vehicle dispatches, plus <strong>Inventory Transfers (${ltr('inventory_transfers')})</strong> between godown locations.</li>
+                    </ol>
+                `, '#065f46')}
+                ${card('Adjustments & Monthly Inventory Closing & Stock Audit', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Add / Reduce / Auto Adjustments:</strong> Correct damaged, wastage, or surplus stock anytime via <em>Add Inventory Adjustments</em>, <em>Reduce Inventory Adjustments</em>, or row-wise <em>Auto Adjustments</em> (enter physical count before pressing Adjust All!).</li>
+                        <li><strong>Monthly Inventory Closing (${ltr('inventory_monthly_closings')}):</strong>
+                            <ul>
+                                <li>Opens with <strong>Physical = System</strong> (${ltr('0.00 KGS')} variance) across <strong>3 Multi-Unit Columns</strong> (${ltr('CTN/BAG, PCS, KGS')}) with forward &amp; reverse auto-calculation.</li>
+                                <li>Use <strong>Refresh</strong> to fetch live balances, <strong>Print Godown Sheet</strong> for physical verification, and <strong>Reconcile &amp; Close Month</strong> (requires <em>Monthly</em> or <em>Annual Closing</em> policy, Admin PIN, and typing ${ltr('CLOSE')}).</li>
+                                <li>Optional <strong>Auto-Adjust checkbox</strong> creates Add/Reduce vouchers automatically on month-end, locks back-dated entries in that period, and feeds Balance Sheet closing stock (${ltr('Admin Re-open Month')} unlocks if needed).</li>
+                            </ul>
+                        </li>
+                    </ul>
+                `, '#b45309', '#fffbeb')}
+            `,
+            urHtml: `
+                ${card('فیکٹری پروڈکشن: فارمولے ← میٹیریل ایشو ← فلور WIP ← پروڈکشن نوٹ', `
+                    <ol style="margin:0; padding-inline-start:20px;">
+                        <li><strong>فارمولے (${ltr('Formulas')}):</strong> ہر برانڈ کے پائپ یا فٹنگ کے لیے خام مال کا تناسب (ریزن، سٹیبلائزر، کیلشیم، آئل وغیرہ) سیٹ کریں۔</li>
+                        <li><strong>میٹیریل ایشو نوٹ (${ltr('MIN')}):</strong> گودام سے فیکٹری فلور (${ltr('WIP')}) پر خام مال جاری کریں — سیو/پوسٹ پر نیگیٹو اسٹاک پالیسی چیک ہوتی ہے۔</li>
+                        <li><strong>پروڈکشن نوٹ (${ltr('Production Notes')}):</strong> تیار شدہ پائپس اور فٹنگز (${ltr('PCS / CTN / KGS')}) اور اسکریپ کا اندراج کریں تاکہ مال تیار اسٹاک میں جمع ہو۔</li>
+                        <li><strong>گیٹ پاس (${ltr('IGP / OGP')}) اور اسٹاک ٹرانسفر:</strong> فیکٹری گیٹ پر آنے/جانے والے مال اور ایک گودام سے دوسرے گودام (${ltr('Inventory Transfers')}) میں منتقلی کا ریکارڈ رکھیں۔</li>
+                    </ol>
+                `, '#065f46')}
+                ${card('اسٹاک ایڈجسٹمنٹس اور منتھلی انوینٹری کلوزنگ و آڈٹ', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>ایڈ / ریڈیوس / آٹو ایڈجسٹمنٹس:</strong> ٹوٹ پھوٹ، ویسٹیج یا اضافی اسٹاک درست کرنے کے لیے (<em>Auto Adjustments</em> میں صرف وہی رو ایڈجسٹ کریں جس کا فزیکل درج کیا ہو)۔</li>
+                        <li><strong>منتھلی انوینٹری کلوزنگ (${ltr('Monthly Inventory Closing')}):</strong>
+                            <ul>
+                                <li>کھلتے ہی <strong>Physical = System</strong> (${ltr('0.00 KGS')}) آتا ہے اور <strong>3 کالم (${ltr('CTN/BAG, PCS, KGS')})</strong> میں فارورڈ و ریورس آٹو کیلکولیشن کام کرتی ہے۔</li>
+                                <li>تازہ بیلنس کے لیے <strong>Refresh</strong>، گودام گنتی کے لیے <strong>Print Godown Sheet</strong>، اور مہینہ بند کرنے کے لیے <strong>Reconcile &amp; Close Month</strong> دبائیں (${ltr('Monthly Closing Policy')}، ایڈمن پن اور ${ltr('CLOSE')} ضروری ہے)۔</li>
+                                <li>پاپ اپ میں موجود <strong>Auto-Adjust</strong> چیک باکس خودکار ایڈ/ریڈیوس واؤچرز بناتا ہے اور مہینہ لاک کر دیتا ہے (ضرورت پر ایڈمن <strong>Re-open Month</strong> سے ان لاک کر سکتا ہے)۔</li>
+                            </ul>
+                        </li>
+                    </ul>
+                `, '#b45309', '#fffbeb')}
+            `
         },
         {
             id: 'tab-pos',
             icon: 'fa-cash-register',
             enTitle: '7. POS Counter',
             urTitle: '7. پی او ایس کاؤنٹر',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (POS Dashboard, Counter Sale, Hold/Resume Bills, Returns, Register, Day Closing, FBR POS Branch Mapping & Reports).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (POS ڈیش بورڈ، کاؤنٹر سیل، ہولڈ بلز، ریٹرن، ڈے کلوزنگ اور POS رپورٹس)۔', 'warn')}`
+            enHtml: `
+                ${card('Retail POS Counter & Branch Operations', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>POS Dashboard &amp; Counter Sale (${ltr('pos_sale')}):</strong> Fast barcode/search counter billing for assigned items (${ltr('pos_assigned_items')}) with thermal receipt printing, multi-payment cash/card split, and quick discounts.</li>
+                        <li><strong>Hold &amp; Resume Bills (${ltr('pos_hold_sales')}):</strong> Park an unfinished customer cart on Hold and resume it later without losing active queue speed.</li>
+                        <li><strong>POS Sale Return &amp; Register:</strong> Process counter returns (${ltr('pos_sale_return')}) and audit daily receipts via <em>POS Sale Register</em>.</li>
+                        <li><strong>POS Day Closing &amp; Cash Movements (${ltr('pos_day_closings, pos_cash_movements')}):</strong> Record opening float, cash-in/out payouts, and reconcile physical drawer cash against system sales at shift close.</li>
+                        <li><strong>POS Settings &amp; FBR Branch Mapping (${ltr('pos_settings, pos_fbr_branch_mappings')}):</strong> Configure branch terminals, default printer format, and fiscal POS IDs.</li>
+                    </ul>
+                `, '#6d28d9')}
+            `,
+            urHtml: `
+                ${card('ریٹیل پی او ایس کاؤنٹر اور برانچ سسٹم', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>POS ڈیش بورڈ اور کاؤنٹر سیل:</strong> تیز رفتار بلنگ، بارکوڈ/نام سرچ، فوری ڈسکاؤنٹ اور تھرمل رسید پرنٹنگ۔</li>
+                        <li><strong>ہولڈ بلز (${ltr('Hold & Resume')}):</strong> ادھورے بل کو عارضی ہولڈ کر کے اگلے گاہک کا بل بنائیں اور بعد میں ہولڈ بل دوبارہ کھولیں۔</li>
+                        <li><strong>POS ریٹرن اور سیل رجسٹر:</strong> کاؤنٹر پر واپسی اور پورے دن کے بلوں کا مکمل ریکارڈ۔</li>
+                        <li><strong>ڈے کلوزنگ اور کیش موومنٹ (${ltr('POS Day Closing')}):</strong> شفٹ کے آخر میں دراز کے نقد پیسوں کا نظام کی سیل اور کیش خرچ سے ملان اور کلوزنگ۔</li>
+                        <li><strong>POS سیٹنگز و FBR برانچ میپنگ:</strong> کاؤنٹر پرنٹر، برانچ ٹرمینل اور ایف بی آر POS آئی ڈی کی ترتیب۔</li>
+                    </ul>
+                `, '#6d28d9')}
+            `
         },
         {
             id: 'tab-journal',
             icon: 'fa-book-open',
             enTitle: '8. Journal & Notes',
             urTitle: '8. جرنل واؤچر و نوٹس',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (General Journal Voucher JV, Inter-account adjustments, Journal Notes & Admin Notifications).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (جنرل جرنل واؤچر، جرنل نوٹس اور ایڈمن نوٹیفکیشنز)۔', 'warn')}`
+            enHtml: `
+                ${card('General Journal Vouchers (JV), Notes & Notifications', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>General Journal Voucher (${ltr('general_journal_vouchers')}):</strong> Post direct Debit/Credit double-entry adjustments, accruals, depreciation, tax transfers, and inter-party settlements where Total Debit must equal Total Credit.</li>
+                        <li><strong>Journal Notes (${ltr('journal_notes')}):</strong> Keep internal audit memos, reminder remarks, and operational shift notes tagged by date.</li>
+                        <li><strong>Admin Notifications:</strong> View important system alerts, stock warnings, and administrative notices directly from the Notes menu.</li>
+                    </ul>
+                `, '#0f766e')}
+            `,
+            urHtml: `
+                ${card('جنرل جرنل واؤچر (JV)، جرنل نوٹس اور ایڈمن نوٹیفکیشنز', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>جنرل جرنل واؤچر (${ltr('JV')}):</strong> براہِ راست ڈیبٹ/کریڈٹ ایڈجسٹمنٹس، اخراجات کے اکروئلز اور کھاتوں کے درمیان منتقلی (ڈیبٹ اور کریڈٹ کا برابر ہونا ضروری ہے)۔</li>
+                        <li><strong>جرنل نوٹس (${ltr('Journal Notes')}):</strong> آڈٹ نوٹس، یاددہانی اور اہم دفتری پیغامات محفوظ رکھیں۔</li>
+                        <li><strong>ایڈمن نوٹیفکیشنز:</strong> سسٹم الرٹس اور انتظامی پیغامات ایک جگہ دیکھیں۔</li>
+                    </ul>
+                `, '#0f766e')}
+            `
         },
         {
             id: 'tab-finance-reports',
             icon: 'fa-balance-scale',
             enTitle: '9. Financial Reports',
             urTitle: '9. مالیاتی رپورٹس',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (Balance Sheet + Auto/Manual Stock Valuation Sheet, Income Statement / P&L, Trial Balance, Ledgers, Aging & Print Vouchers).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (بیلنس شیٹ، نفع و نقصان، ٹرائل بیلنس، اکاؤنٹ لیجرز اور پرنٹ واؤچرز)۔', 'warn')}`
+            enHtml: `
+                ${card('Core Financial Statements & Audit Tools', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Balance Sheet (Statement of Financial Position):</strong> Live Assets, Liabilities &amp; Equity with <em>Smart Reclass</em>, <em>Comparative Prior Period</em>, <em>Year-End Closing</em>, <em>Audit Diagnostic</em>, and the <strong>Auto / Manual Stock Valuation Sheet</strong> (${ltr('bs_manual_stock_rates')} — override Raw Material, WIP, or Brand category rates per month or reset All Auto).</li>
+                        <li><strong>Income Statement (Profit &amp; Loss):</strong> Period Revenue, Cost of Goods Sold (synced with closing stock valuation), Gross Profit, Operating Expenses, and Net Profit.</li>
+                        <li><strong>Trial Balance &amp; Cash/Bank Balances:</strong> Verify balanced Debit/Credit totals across all Main, Sub, and Detail COA heads and live cash/bank liquidity.</li>
+                    </ul>
+                `, '#1e3a8a')}
+                ${card('Account Ledgers, Journal & Receivables/Payables Aging', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Account Ledgers (View &amp; Print Multi-Ledger):</strong> Drill-down transaction history for any Customer, Vendor, Bank, or Expense account with Opening/Closing balances, Excel export, and PDF print.</li>
+                        <li><strong>Customer &amp; Vendor Balances + AR/AP Aging:</strong> Track overdue buckets (${ltr('0-30, 31-60, 61-90, 90+ Days')}), <em>Payment Reminder Report</em>, and <em>Print Voucher</em> / <em>Journal Report</em> / <em>Job Ledgers</em>.</li>
+                    </ul>
+                `, '#0369a1')}
+            `,
+            urHtml: `
+                ${card('بنیادی مالیاتی رپورٹس اور آڈٹ ٹولز', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>بیلنس شیٹ (${ltr('Balance Sheet')}):</strong> اثاثہ جات، واجبات اور سرمایہ کا مکمل موازنہ معہ <em>Smart Reclass</em>، <em>Year-End Closing</em>، <em>Audit Diagnostic</em> اور <strong>اسٹاک ویلیو ایشن شیٹ</strong> (جہاں آپ خام مال، ${ltr('WIP')} یا برانڈ وائز ریٹ ${ltr('Auto / Manual')} سیٹ کر سکتے ہیں)۔</li>
+                        <li><strong>نفع و نقصان (${ltr('Income Statement / P&L')}):</strong> کل سیل، لاگت (${ltr('COGS')})، مجموعی منافع اور خالص منافع کی رپورٹ۔</li>
+                        <li><strong>ٹرائل بیلنس اور کیش/بینک بیلنس:</strong> ڈیبٹ اور کریڈٹ کا 100% ہم آہنگ خلاصہ اور تمام بینک/کیش کھاتوں کا بیلنس۔</li>
+                    </ul>
+                `, '#1e3a8a')}
+                ${card('کھاتہ لیجرز، جرنل اور ادھار ایجنگ رپورٹس', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>اکاؤنٹ لیجر (ویو و ملٹی پرنٹ):</strong> کسی بھی کسٹمر، سپلائر، بینک یا خرچے کا تاریخ وار کھاتہ، ڈرل ڈاؤن اور پی ڈی ایف/ایکسل۔</li>
+                        <li><strong>کسٹمر/وینڈر بیلنس و ایجنگ (${ltr('AR / AP Aging')}):</strong> پرانے ادھار کی مدت (${ltr('30/60/90+ Days')})، <em>Payment Reminder</em>، <em>Journal Report</em> اور <em>Job Ledgers</em>۔</li>
+                    </ul>
+                `, '#0369a1')}
+            `
         },
         {
             id: 'tab-mfg-reports',
             icon: 'fa-chart-bar',
             enTitle: '10. Costing & Trade Reports',
             urTitle: '10. کاسٹنگ و تجارتی رپورٹس',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (Production Costing & WIP Statement, Raw Material Flow, Inventory Balances, Sale/Purchase Summaries, Item P&L, WHT, Price List & Trackers).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (پروڈکشن کاسٹنگ و WIP، را میٹیریل فلو، اسٹاک بیلنس، سیل/پرچیز اینالسز اور WHT رپورٹس)۔', 'warn')}`
+            enHtml: `
+                ${card('Production Costing, WIP & Stock Analytics', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Production Costing &amp; WIP Statement (${ltr('mfg_monthly_wip')}):</strong> Computes Brand-wise Cost per KG &amp; Cost per Piece (${ltr('Raw Material + Overheads: Electricity, Labor/Wages, Maintenance')}), Daily WIP Flow, Floor Utilization %, and <em>Lock Month-End WIP</em>.</li>
+                        <li><strong>Raw Material Flow / Inventory at Average Cost:</strong> Period carry-forward report showing Opening, Purchases/Production, Issue/Sales, and Closing Stock under Weighted Avg / Last / FIFO costing.</li>
+                        <li><strong>Inventory Balances &amp; Ledgers (View &amp; Print):</strong> Live Pipes (${ltr('PCS/KGS')}), Fittings (${ltr('CTN/PCS/KGS')}), and Raw Material (${ltr('BAG/DRM/KGS')}) balances plus <em>Material Consumption Report</em>, <em>Production Report</em>, <em>Below Re-order Level</em>, and <em>Product Serials Tracking</em>.</li>
+                    </ul>
+                `, '#047857')}
+                ${card('Sales, Purchase, Margin & Tax Reports', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>Sales Reports Suite:</strong> <em>Sale Report</em>, <em>Sale Register</em>, <em>Party Sale Summary</em>, <em>Sale Activity (Invoice &amp; Customer-Wise)</em>, <em>Item Sale Summary &amp; Analysis</em>, <em>Item-Wise Profit &amp; Loss</em>, <em>Recovery Receipts Report</em>, <em>WHT Sale Report</em>, <em>Services Analysis</em>, and <em>Sale Order Tracker</em>.</li>
+                        <li><strong>Purchase Reports Suite:</strong> <em>Purchase Register</em>, <em>Purchase Summary</em>, <em>Party Purchase Summary</em>, <em>Purchase Activity (Invoice &amp; Party-Wise)</em>, <em>Item Purchase Summary &amp; Analysis</em>, <em>Payments Report</em>, <em>Purchase Order Tracker</em>, and <em>Price List Management</em>.</li>
+                    </ul>
+                `, '#0284c7')}
+            `,
+            urHtml: `
+                ${card('پروڈکشن کاسٹنگ، WIP اور گودام اسٹاک رپورٹس', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>پروڈکشن کاسٹنگ و WIP سٹیٹمنٹ:</strong> برانڈ کے حساب سے فی کلو اور فی پیس لاگت (خام مال + بجلی، لیبر و فیکٹری اوورہیڈز)، روزانہ کا ${ltr('WIP')} فلو اور <em>Lock Month-End WIP</em>۔</li>
+                        <li><strong>انوینٹری و را میٹیریل فلو (${ltr('Average Cost')}):</strong> پچھلے مہینے کا اوپننگ، خرید/پروڈکشن، ایشو/سیل اور کلوزنگ اسٹاک ویلیو۔</li>
+                        <li><strong>انوینٹری بیلنس و لیجر:</strong> پائپ (${ltr('PCS/KGS')})، فٹنگ (${ltr('CTN/PCS/KGS')})، خام مال (${ltr('BAG/KGS')})، <em>Material Consumption</em>، <em>Production Report</em>، اور <em>Below Re-order Level</em>۔</li>
+                    </ul>
+                `, '#047857')}
+                ${card('سیلز، پرچیز، منافع اور ٹیکس رپورٹس', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>سیلز رپورٹس:</strong> سیل رجسٹر، پارٹی و آئٹم سمری، انوائس و کسٹمر وائز ایکٹیویٹی، <em>Item-Wise Profit &amp; Loss</em>، ریکوری رپورٹ، <em>WHT Sale Report</em>، سروسز اینالسز اور سیل آرڈر ٹریکر۔</li>
+                        <li><strong>پرچیز رپورٹس:</strong> پرچیز رجسٹر، پارٹی و آئٹم خریداری اینالسز، پیمنٹ رپورٹ، پرچیز آرڈر ٹریکر اور پرائس لسٹ مینجمنٹ۔</li>
+                    </ul>
+                `, '#0284c7')}
+            `
         },
         {
             id: 'tab-admin',
             icon: 'fa-shield-alt',
             enTitle: '11. SMS, Admin & Security',
             urTitle: '11. ایس ایم ایس، ایڈمن و سیکیورٹی',
-            enHtml: `${callout('fa-tools', 'Step 2 Pending', UI_STRINGS.en.comingSoon + ' (SMS/WhatsApp Ledger & Bulk Messaging, Approval Desk, User Rights, Session/Activity Logs, Period Locking, 4-Digit Master PIN, Clear Transactions & SQL Backup).', 'warn')}`,
-            urHtml: `${callout('fa-tools', 'اسٹیپ 2 باقی', UI_STRINGS.ur.comingSoon + ' (ایس ایم ایس/واٹس ایپ، اپروول ڈیسک، یوزر رائٹس، پیریڈ لاک، 4-ہندسوں کا ماسٹر پن اور SQL بیک اپ)۔', 'warn')}`
+            enHtml: `
+                ${card('SMS & WhatsApp Customer Communication', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>SMS Templates &amp; API Settings (${ltr('sms_templates, communication_api_settings')}):</strong> Configure reusable Urdu/English billing and payment reminder templates.</li>
+                        <li><strong>Send Ledger Summary &amp; Bulk Messages (${ltr('sms_logs, communication_logs')}):</strong> Send instant receivable balance updates or festive/rate circulars to customers directly from the SMS menu.</li>
+                    </ul>
+                `, '#0369a1')}
+                ${card('Security, Approvals, Period Locks & Backups', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>User Logins, Rights &amp; Activity Logs (${ltr('users, user_rights, user_login_sessions, user_activity_logs')}):</strong> Assign module-by-module view/create/edit/delete permissions and audit every login session and transaction edit.</li>
+                        <li><strong>Approval Desk (${ltr('transaction_approvals')}):</strong> Supervise and approve/reject pending restricted entries before final ledger posting.</li>
+                        <li><strong>Financial Year &amp; Closed Month Lock:</strong> Locks transactions on or before locked financial dates or closed monthly inventory periods (${ltr('db_config.php enforcePeriodLockOrExit')}).</li>
+                        <li><strong>4-Digit Master Security PIN (${ltr('app_security_pin_config')}):</strong> Protects Login, Balance Sheet, Excel Import/Export, Marketing Brochure, Month Closing/Reopen, and Clear Transactions.</li>
+                        <li><strong>SQL Backup &amp; Import Snapshots (${ltr('data_import_snapshots')}):</strong> Always download a daily SQL Backup before bulk Excel imports or maintenance operations.</li>
+                    </ul>
+                `, '#991b1b', '#fef2f2')}
+            `,
+            urHtml: `
+                ${card('ایس ایم ایس اور واٹس ایپ کسٹمر پیغامات', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>ایس ایم ایس ٹیمپلیٹس (${ltr('SMS Templates')}):</strong> بل، ادائیگی اور وصولی کے تیار پیغامات سیٹ کریں۔</li>
+                        <li><strong>لیجر سمری اور بلک میسج:</strong> صارفین کو ایک کلک میں ان کا بقایا کھاتہ یا نئے ریٹس کی اطلاع بھیجیں (${ltr('communication_logs')} میں ریکارڈ محفوظ رہتا ہے)۔</li>
+                    </ul>
+                `, '#0369a1')}
+                ${card('سیکیورٹی، اپروول ڈیسک، پیریڈ لاک اور بیک اپ', `
+                    <ul style="margin:0; padding-inline-start:20px;">
+                        <li><strong>یوزر رائٹس، سیشن اور ایکٹیویٹی لاگ:</strong> ہر آپریٹر کے اختیارات محدود کریں اور تمام لاگ ان و ترمیم کا مکمل ریکارڈ چیک کریں۔</li>
+                        <li><strong>اپروول ڈیسک (${ltr('Approval Desk')}):</strong> حساس واؤچرز یا ترمیمات کو حتمی پوسٹنگ سے پہلے منظور یا مسترد کریں۔</li>
+                        <li><strong>فنانشل ایئر اور بند مہینے کا لاک:</strong> لاک شدہ تاریخ یا کلوز شدہ مہینے میں بیک ڈیٹ انٹری، ایڈٹ یا ڈیلیٹ خودکار بلاک رہتا ہے۔</li>
+                        <li><strong>4-ہندسوں کا ماسٹر سیکیورٹی پن (${ltr('Master Security PIN')}):</strong> بیلنس شیٹ، ایکسل امپورٹ/ایکسپورٹ، منتھ کلوزنگ، اور ٹرانزیکشن کلیئر جیسے حساس حصوں کی حفاظت کرتا ہے۔</li>
+                        <li><strong>روزانہ SQL بیک اپ:</strong> کام ختم کرنے کے بعد ایڈمن مینو سے <code>Backup Utility</code> کے ذریعے SQL بیک اپ ضرور محفوظ کریں۔</li>
+                    </ul>
+                `, '#991b1b', '#fef2f2')}
+            `
         }
     ];
 
