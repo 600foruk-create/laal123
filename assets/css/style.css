@@ -2184,6 +2184,699 @@
                 max-width: 100% !important;
             }
 
+            /* =====================================================================
+               STEP 1: SCOPED MOBILE SHELL FOR 5 TARGET MODULES ONLY
+               (Cash Payment, Account Ledger, Inventory Balance, Production Note, Material Issue Note)
+               NOTE: Strictly isolated from POS Mobile & Desktop layouts.
+               ===================================================================== */
+            .modal-container:has(#cashPaymentContainer),
+            .modal-container:has(#cashReceiptContainer),
+            .modal-container:has(.ledger-container),
+            .modal-container:has(#ib_root),
+            .modal-container:has(#productionNotesContainer),
+            .modal-container:has(#materialIssueNotesContainer) {
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+            }
+
+            .modal-container .modal-body:has(> #cashPaymentContainer),
+            .modal-container .modal-body:has(> #cashReceiptContainer),
+            .modal-container .modal-body:has(> .ledger-container),
+            .modal-container .modal-body:has(> #ib_root),
+            .modal-container .modal-body:has(> #productionNotesContainer),
+            .modal-container .modal-body:has(> #materialIssueNotesContainer) {
+                height: calc(100dvh - 44px) !important;
+                max-height: calc(100dvh - 44px) !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
+                padding: 4px !important;
+            }
+
+            #cashPaymentContainer,
+            #cashReceiptContainer,
+            .ledger-container,
+            #ib_root,
+            #productionNotesContainer,
+            #materialIssueNotesContainer {
+                width: 100% !important;
+                min-width: 0 !important;
+                min-height: 0 !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                border-radius: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            #cashPaymentContainer > div[style*="overflow: hidden"],
+            #cashReceiptContainer > div[style*="overflow: hidden"],
+            #ib_root > div[style*="overflow: hidden"],
+            #productionNotesContainer > div[style*="overflow-y: auto"],
+            #materialIssueNotesContainer > div[style*="overflow-y: auto"] {
+                overflow: visible !important;
+                height: auto !important;
+                flex: none !important;
+            }
+
+            /* Touch-friendly sticky swipeable toolbars inside the 5 modules */
+            #cashPaymentContainer > div[style*="background: #e2e8f0"],
+            #cashReceiptContainer > div[style*="background: #e2e8f0"],
+            #productionNotesContainer > div[style*="background: #e2e8f0"],
+            #materialIssueNotesContainer > div[style*="background: #e2e8f0"] {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                gap: 6px !important;
+                padding: 6px !important;
+                position: sticky !important;
+                top: -4px !important;
+                z-index: 120 !important;
+            }
+
+            #cashPaymentContainer .po-tool-btn,
+            #cashReceiptContainer .cr-tool-btn,
+            #productionNotesContainer .so-tool-btn,
+            #materialIssueNotesContainer .so-tool-btn,
+            #ib_root .ib-tool-btn,
+            .ledger-container .al-btn {
+                min-height: 36px !important;
+                height: auto !important;
+                padding: 6px 12px !important;
+                font-size: 12px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+                width: auto !important;
+                min-width: max-content !important;
+                border-radius: 5px !important;
+            }
+
+            /* Anti-zoom (16px) & touch-friendly inputs on mobile for the 5 modules */
+            #cashPaymentContainer input[type="text"],
+            #cashPaymentContainer input[type="number"],
+            #cashPaymentContainer input[type="date"],
+            #cashPaymentContainer select,
+            #cashPaymentContainer textarea,
+            #cashReceiptContainer input[type="text"],
+            #cashReceiptContainer input[type="number"],
+            #cashReceiptContainer input[type="date"],
+            #cashReceiptContainer select,
+            #cashReceiptContainer textarea,
+            .ledger-container input[type="text"],
+            .ledger-container input[type="date"],
+            .ledger-container select,
+            #ib_root input[type="text"],
+            #ib_root input[type="date"],
+            #ib_root select,
+            #productionNotesContainer input[type="text"],
+            #productionNotesContainer input[type="number"],
+            #productionNotesContainer input[type="date"],
+            #productionNotesContainer select,
+            #productionNotesContainer textarea,
+            #materialIssueNotesContainer input[type="text"],
+            #materialIssueNotesContainer input[type="number"],
+            #materialIssueNotesContainer input[type="date"],
+            #materialIssueNotesContainer select,
+            #materialIssueNotesContainer textarea {
+                font-size: 16px !important;
+                min-height: 36px !important;
+                box-sizing: border-box !important;
+            }
+
+            #cashPaymentContainer table input,
+            #cashReceiptContainer table input,
+            #productionNotesContainer table input,
+            #materialIssueNotesContainer table input,
+            #cashPaymentContainer table select,
+            #cashReceiptContainer table select,
+            #productionNotesContainer table select,
+            #materialIssueNotesContainer table select {
+                font-size: 14px !important;
+                min-height: 32px !important;
+            }
+
+            #cashPaymentContainer input[type="checkbox"],
+            #cashPaymentContainer input[type="radio"],
+            #cashReceiptContainer input[type="checkbox"],
+            #cashReceiptContainer input[type="radio"],
+            .ledger-container input[type="checkbox"],
+            #ib_root input[type="checkbox"],
+            #productionNotesContainer input[type="checkbox"],
+            #materialIssueNotesContainer input[type="checkbox"] {
+                width: 18px !important;
+                height: 18px !important;
+            }
+
+            /* =====================================================================
+               STEP 2: MOBILE LAYOUTS FOR ENTRY FORMS
+               (Cash Payments, Production Notes, Material Issue Notes)
+               ===================================================================== */
+
+            /* --- 2A. Cash Payments (#cashPaymentContainer) & Cash Receipts (#cashReceiptContainer) --- */
+            #cashPaymentContainer > div:nth-of-type(2),
+            #cashReceiptContainer > div:nth-of-type(2) {
+                padding: 6px !important;
+                gap: 8px !important;
+            }
+
+            /* Header row: stack Left info + Right Vendor/Customer/Petty radio box */
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child {
+                flex-direction: column !important;
+                gap: 8px !important;
+                padding: 8px !important;
+            }
+
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child > div:first-child,
+            #cashPaymentContainer > div:nth-of-type(2) > div:nth-of-type(2) > div,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child > div:first-child,
+            #cashReceiptContainer > div:nth-of-type(2) > div:nth-of-type(2) > div {
+                grid-template-columns: 1fr !important;
+                gap: 4px !important;
+            }
+
+            /* Hide empty 30px grid spacer divs on mobile */
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child > div:first-child > div:empty,
+            #cashPaymentContainer > div:nth-of-type(2) > div:nth-of-type(2) > div > div:empty,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child > div:first-child > div:empty,
+            #cashReceiptContainer > div:nth-of-type(2) > div:nth-of-type(2) > div > div:empty {
+                display: none !important;
+            }
+
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child > div:first-child label.po-label,
+            #cashPaymentContainer > div:nth-of-type(2) > div:nth-of-type(2) > div label.po-label,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child > div:first-child label.cr-label,
+            #cashReceiptContainer > div:nth-of-type(2) > div:nth-of-type(2) > div label.cr-label {
+                text-align: left !important;
+                font-size: 12px !important;
+                font-weight: 700 !important;
+                margin-top: 4px !important;
+            }
+
+            #cashReceiptContainer div:has(> #cr_sn) {
+                flex-wrap: wrap !important;
+            }
+
+            #cashPaymentContainer #cp_date,
+            #cashPaymentContainer #cp_job_id,
+            #cashPaymentContainer #cp_employee_id,
+            #cashReceiptContainer #cr_date,
+            #cashReceiptContainer #cr_job_id,
+            #cashReceiptContainer #cr_employee_id {
+                width: 100% !important;
+            }
+
+            /* Payment/Receipt Type radio box full width horizontal */
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child > div:last-child,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child > div:last-child {
+                width: 100% !important;
+                flex-direction: row !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-start !important;
+                gap: 14px !important;
+                padding: 8px !important;
+                box-sizing: border-box !important;
+            }
+
+            #cashPaymentContainer > div:nth-of-type(2) > div:first-child > div:last-child label,
+            #cashReceiptContainer > div:nth-of-type(2) > div:first-child > div:last-child label {
+                font-size: 13px !important;
+            }
+
+            /* Cash Account & Paid To / Received From rows wrap cleanly */
+            #cashPaymentContainer #cp_cash_code,
+            #cashPaymentContainer #cp_paid_to_code,
+            #cashReceiptContainer #cr_cash_code,
+            #cashReceiptContainer #cr_received_from_code {
+                width: 105px !important;
+                flex-shrink: 0 !important;
+            }
+
+            #cashPaymentContainer #cp_cash_name,
+            #cashPaymentContainer #cp_paid_to_name,
+            #cashReceiptContainer #cr_cash_name,
+            #cashReceiptContainer #cr_received_from_name {
+                min-width: 140px !important;
+                flex: 1 1 140px !important;
+            }
+
+            #cashPaymentContainer #cp_cash_balance,
+            #cashPaymentContainer #cp_paid_to_balance,
+            #cashReceiptContainer #cr_cash_balance,
+            #cashReceiptContainer #cr_received_from_balance {
+                width: 120px !important;
+                flex-shrink: 0 !important;
+            }
+
+            #cashPaymentContainer > div:nth-of-type(2) > div:nth-of-type(2) > div > div:last-child,
+            #cashReceiptContainer > div:nth-of-type(2) > div:nth-of-type(2) > div > div:last-child {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            #cashPaymentContainer .po-suggest,
+            #cashReceiptContainer .cr-suggest {
+                width: 100% !important;
+                max-width: 94vw !important;
+                z-index: 9999 !important;
+                max-height: 220px !important;
+            }
+
+            /* Cash Payments & Cash Receipts Grid & Footer horizontal swipe without squashing */
+            #cashPaymentContainer #cpGridTitle,
+            #cashReceiptContainer #crGridTitle {
+                flex-direction: column !important;
+                gap: 2px !important;
+                padding: 6px 8px !important;
+                font-size: 11px !important;
+            }
+
+            #cashPaymentContainer #cpGrid,
+            #cashReceiptContainer #crGrid {
+                min-width: 780px !important;
+                width: 780px !important;
+            }
+
+            #cashPaymentContainer #cpVendorFooter,
+            #cashReceiptContainer #crCustomerFooter {
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+
+            #cashPaymentContainer #cpVendorFooter table,
+            #cashReceiptContainer #crCustomerFooter table {
+                min-width: 780px !important;
+                width: 780px !important;
+            }
+
+            /* --- 2B. Production Notes & Material Issue Notes --- */
+            #productionNotesContainer,
+            #materialIssueNotesContainer {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer > div:nth-of-type(3),
+            #materialIssueNotesContainer > div:nth-of-type(3) {
+                overflow-x: hidden !important;
+                padding: 8px !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer > div:nth-of-type(3) > div:first-child,
+            #materialIssueNotesContainer > div:nth-of-type(3) > div:first-child {
+                flex-direction: column !important;
+                gap: 8px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer > div:nth-of-type(3) > div:first-child > div,
+            #materialIssueNotesContainer > div:nth-of-type(3) > div:first-child > div {
+                flex: none !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                padding-top: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer > div:nth-of-type(3) > div:first-child > div:first-child,
+            #materialIssueNotesContainer > div:nth-of-type(3) > div:first-child > div:first-child {
+                grid-template-columns: 1fr !important;
+                gap: 4px !important;
+            }
+
+            #productionNotesContainer .so-input,
+            #materialIssueNotesContainer .so-input {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer .so-label,
+            #materialIssueNotesContainer .so-label {
+                width: auto !important;
+                text-align: left !important;
+                font-size: 12px !important;
+                font-weight: 700 !important;
+                margin-top: 4px !important;
+            }
+
+            /* Fix absolute Serial No nav & Cancel/Formula/POSTED badges */
+            #productionNotesContainer #pn_sn,
+            #materialIssueNotesContainer #min_sn {
+                flex: 1 1 80px !important;
+                width: auto !important;
+                min-width: 70px !important;
+            }
+
+            #productionNotesContainer div:has(> #pn_sn),
+            #materialIssueNotesContainer div:has(> #min_sn) {
+                width: 100% !important;
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+                position: static !important;
+                box-sizing: border-box !important;
+            }
+
+            #productionNotesContainer div:has(> #pn_sn) > button,
+            #materialIssueNotesContainer div:has(> #min_sn) > button {
+                position: static !important;
+                left: auto !important;
+                right: auto !important;
+                width: 38px !important;
+                height: 36px !important;
+                flex-shrink: 0 !important;
+            }
+
+            #productionNotesContainer div:has(> #pn_sn) > div,
+            #materialIssueNotesContainer div:has(> #min_sn) > div {
+                position: static !important;
+                left: auto !important;
+                right: auto !important;
+                margin-left: 0 !important;
+                flex: 1 0 100% !important;
+                width: 100% !important;
+                flex-wrap: wrap !important;
+                gap: 10px !important;
+                min-height: 30px !important;
+                height: auto !important;
+                margin-top: 2px !important;
+            }
+
+            #productionNotesContainer #pn_date,
+            #productionNotesContainer #pn_reference_no,
+            #materialIssueNotesContainer #min_date,
+            #materialIssueNotesContainer #min_requisition_no {
+                width: 100% !important;
+            }
+
+            /* Fix 22px height wrappers around Material Issue Location / Formula / Job */
+            #materialIssueNotesContainer div:has(> #min_location_id),
+            #materialIssueNotesContainer div:has(> #min_job_id) {
+                height: auto !important;
+                min-height: 36px !important;
+            }
+
+            /* Debit & Credit Account rows stack nicely */
+            #productionNotesContainer div:has(> #pn_dr_code),
+            #productionNotesContainer div:has(> #pn_cr_code),
+            #materialIssueNotesContainer div:has(> #min_dr_code),
+            #materialIssueNotesContainer div:has(> #min_cr_code) {
+                flex-wrap: nowrap !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                gap: 0 !important;
+            }
+
+            #productionNotesContainer #pn_dr_code,
+            #productionNotesContainer #pn_cr_code,
+            #materialIssueNotesContainer #min_dr_code,
+            #materialIssueNotesContainer #min_cr_code {
+                width: 96px !important;
+                flex: 0 0 96px !important;
+            }
+
+            #productionNotesContainer #pn_dr_name,
+            #productionNotesContainer #pn_cr_name,
+            #materialIssueNotesContainer #min_dr_name,
+            #materialIssueNotesContainer #min_cr_name {
+                flex: 1 1 auto !important;
+                width: auto !important;
+                min-width: 0 !important;
+            }
+
+            #productionNotesContainer > div:nth-of-type(3) > div:first-child > div:last-child > div,
+            #materialIssueNotesContainer > div:nth-of-type(3) > div:first-child > div:last-child > div {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 4px !important;
+            }
+
+            #productionNotesContainer .so-suggest-box,
+            #materialIssueNotesContainer .so-suggest-box {
+                width: 100% !important;
+                max-width: 94vw !important;
+                z-index: 9999 !important;
+                max-height: 220px !important;
+            }
+
+            /* Grid tables horizontal touch swipe with readable column widths */
+            #productionNotesContainer #pn_grid,
+            #materialIssueNotesContainer #min_grid {
+                min-width: 780px !important;
+                width: 780px !important;
+            }
+
+            #productionNotesContainer div:has(> #pn_grid),
+            #materialIssueNotesContainer div:has(> #min_grid) {
+                min-height: 250px !important;
+                max-height: 55vh !important;
+                overflow: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+
+            /* Footer Remarks stack */
+            #productionNotesContainer div:has(> #pn_remarks),
+            #materialIssueNotesContainer div:has(> #min_remarks) {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 4px !important;
+            }
+
+            /* =====================================================================
+               STEP 3: MOBILE LAYOUTS FOR REPORT SCREENS
+               (Accounts Ledgers & Inventory Balances)
+               ===================================================================== */
+
+            /* --- 3A. Accounts Ledgers (.ledger-container) --- */
+            .ledger-container .filter-section {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                margin: 4px !important;
+                padding: 8px !important;
+                gap: 10px !important;
+            }
+
+            /* Hide empty 95px left spacer divs */
+            .ledger-container .filter-section > div:first-child > div > div:first-child:empty {
+                display: none !important;
+            }
+
+            /* Account Search, Period, and Tax/Inv filter rows wrap cleanly */
+            .ledger-container .filter-section > div:first-child > div {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+                margin-top: 4px !important;
+            }
+
+            .ledger-container .filter-section label[style*="width: 95px"] {
+                width: 100% !important;
+                text-align: left !important;
+                margin-right: 0 !important;
+                font-weight: 700 !important;
+            }
+
+            .ledger-container .ledger-search-wrapper {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+                width: 100% !important;
+            }
+
+            .ledger-container #ledger-account-search {
+                width: 110px !important;
+                flex-shrink: 0 !important;
+            }
+
+            .ledger-container #ledger-account-name-display {
+                width: auto !important;
+                flex: 1 1 160px !important;
+                min-width: 140px !important;
+            }
+
+            .ledger-container #ledger-from-date,
+            .ledger-container #ledger-to-date,
+            .ledger-container #ledger-tax-filter,
+            .ledger-container #ledger-inv-filter {
+                width: auto !important;
+                flex: 1 1 130px !important;
+                min-width: 120px !important;
+            }
+
+            .ledger-container .filter-section > div:first-child > div > div[style*="width: 75px"] {
+                width: auto !important;
+                margin-left: 0 !important;
+                text-align: left !important;
+                padding-right: 0 !important;
+            }
+
+            /* Action buttons wrap cleanly on mobile */
+            .ledger-container .filter-section > div:last-child {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+                width: 100% !important;
+            }
+
+            .ledger-container .filter-section > div:last-child .al-btn {
+                flex: 1 1 auto !important;
+                min-width: 90px !important;
+            }
+
+            /* Ledger table horizontal + vertical swipe without squashing */
+            .ledger-container div:has(> #ledger-table) {
+                overflow: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                max-height: 58vh !important;
+                min-height: 240px !important;
+                margin: 0 4px 4px 4px !important;
+            }
+
+            .ledger-container #ledger-table {
+                min-width: 760px !important;
+                width: 760px !important;
+                height: auto !important;
+            }
+
+            .ledger-container #ledger-table tbody[style*="height: 100%"] {
+                display: none !important;
+            }
+
+            .ledger-container #ledger-table-footer input {
+                font-size: 13px !important;
+                min-height: 28px !important;
+            }
+
+            /* Print Multiple Ledgers modal mobile fit */
+            #multiple-ledgers-modal > div {
+                width: 95vw !important;
+                max-width: 95vw !important;
+                max-height: 90dvh !important;
+                overflow-y: auto !important;
+            }
+
+            #multiple-ledgers-modal > div > div:nth-child(2) > div > div {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            /* --- 3B. Inventory Balances (#ib_root) --- */
+            #ib_root .ib-filter-panel {
+                margin: 4px !important;
+                padding: 8px !important;
+            }
+
+            #ib_root .ib-filter-panel > div:first-child {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 6px !important;
+                margin-bottom: 8px !important;
+            }
+
+            #ib_root .ib-filter-panel > div:first-child > div:last-child {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            #ib_root .ib-filter-panel > div:first-child > div:last-child .ib-tool-btn {
+                flex: 1 1 auto !important;
+            }
+
+            #ib_root .ib-filter-grid {
+                grid-template-columns: 1fr !important;
+                gap: 8px !important;
+            }
+
+            #ib_root .ib-field-row {
+                flex-wrap: wrap !important;
+                gap: 4px !important;
+            }
+
+            #ib_root .ib-field-label {
+                width: 100% !important;
+                font-size: 12px !important;
+            }
+
+            #ib_root .ib-select,
+            #ib_root .ib-input {
+                width: 100% !important;
+                flex: 1 1 100% !important;
+            }
+
+            #ib_root .ib-filter-grid > div:nth-child(3) > div {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            #ib_root #ib_as_of_date,
+            #ib_root #ib_from_date,
+            #ib_root #ib_to_date {
+                max-width: none !important;
+                flex: 1 1 130px !important;
+            }
+
+            #ib_root #ib_btn_search {
+                width: 100% !important;
+                height: 40px !important;
+                flex-direction: row !important;
+                gap: 8px !important;
+                font-size: 14px !important;
+            }
+
+            /* Summary cards: 2-column compact grid */
+            #ib_root .ib-cards-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 6px !important;
+                padding: 4px !important;
+            }
+
+            #ib_root .ib-card {
+                height: auto !important;
+                min-height: 42px !important;
+                padding: 6px 8px !important;
+            }
+
+            #ib_root .ib-card-content {
+                flex-direction: column !important;
+                gap: 1px !important;
+                white-space: normal !important;
+            }
+
+            #ib_root .ib-card-val {
+                font-size: 12px !important;
+                white-space: normal !important;
+            }
+
+            /* Stock table horizontal + vertical swipe without crushing columns */
+            #ib_root .ib-table-wrap {
+                margin: 0 4px 4px 4px !important;
+                min-height: 280px !important;
+                overflow: visible !important;
+            }
+
+            #ib_root .ib-table-scroll {
+                overflow: auto !important;
+                max-height: 55vh !important;
+                min-height: 260px !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+
+            #ib_root .ib-main-table {
+                min-width: 820px !important;
+                width: 820px !important;
+            }
+
+            #ib_root .ib-report-options {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+                padding: 6px 8px !important;
+            }
+
             /* Main Layout Spacing on Mobile for bottom nav */
             .main-window {
                 padding-bottom: 60px !important;
@@ -2367,6 +3060,236 @@
                 color: #334155 !important;
                 line-height: 1.2 !important;
             }
+
+            /* Step 4: Mobile 5-Module Quick Access Bar & Dashboard Polish (Never shown in POS) */
+            html.pos-only .mobile-5mod-bar,
+            body.pos-only .mobile-5mod-bar {
+                display: none !important;
+            }
+
+            body:not(.pos-only) .welcome-card {
+                padding: 12px 14px !important;
+                gap: 4px !important;
+            }
+
+            body:not(.pos-only) .welcome-card .dashboard-logo {
+                position: static !important;
+                transform: none !important;
+                height: 40px !important;
+                margin: 0 auto 4px auto !important;
+                padding: 4px 10px !important;
+            }
+
+            body:not(.pos-only) .welcome-card .softifyx-title {
+                font-size: 20px !important;
+                letter-spacing: 1.5px !important;
+                line-height: 1.1 !important;
+            }
+
+            body:not(.pos-only) .welcome-card .licensed-text {
+                font-size: 10px !important;
+            }
+
+            body:not(.pos-only) .welcome-card .company-badge {
+                font-size: 12px !important;
+                padding: 4px 12px !important;
+            }
+
+            body:not(.pos-only) .search-date-bar .date-wrapper {
+                width: 100% !important;
+                justify-content: space-between !important;
+            }
+
+            body:not(.pos-only) .search-date-bar .date-wrapper input {
+                width: auto !important;
+                min-width: 138px !important;
+                text-align: right !important;
+            }
+
+            .mobile-5mod-bar {
+                display: block !important;
+                background: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 10px !important;
+                padding: 10px !important;
+                margin: 8px 0 10px 0 !important;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+            }
+
+            .mobile-5mod-header {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                font-size: 12px !important;
+                font-weight: 700 !important;
+                color: #1e293b !important;
+                margin-bottom: 8px !important;
+                padding-bottom: 6px !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+            }
+
+            .mobile-5mod-header small {
+                font-size: 10px !important;
+                font-weight: 600 !important;
+                color: #64748b !important;
+                background: #f1f5f9 !important;
+                padding: 2px 7px !important;
+                border-radius: 999px !important;
+            }
+
+            .mobile-5mod-header i {
+                color: #2563eb !important;
+                margin-right: 4px !important;
+            }
+
+            .mobile-5mod-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 6px !important;
+            }
+
+            .mobile-5mod-btn {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 5px !important;
+                padding: 8px 4px !important;
+                background: #f8fafc !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 8px !important;
+                cursor: pointer !important;
+                text-align: center !important;
+                -webkit-tap-highlight-color: transparent !important;
+            }
+
+            .mobile-5mod-btn:active {
+                transform: scale(0.95) !important;
+                background: #f1f5f9 !important;
+            }
+
+            .mobile-5mod-btn i {
+                width: 32px !important;
+                height: 32px !important;
+                border-radius: 8px !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                font-size: 14px !important;
+            }
+
+            .mobile-5mod-btn span {
+                font-size: 11px !important;
+                font-weight: 600 !important;
+                color: #334155 !important;
+                line-height: 1.15 !important;
+            }
+
+            /* Mobile Modal Header: Visible Back Button & 100dvh Fix (Non-POS) */
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]):not(.modal-minimized) {
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                box-sizing: border-box !important;
+            }
+
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]) .modal-body {
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]) .modal-header {
+                height: 46px !important;
+                min-height: 46px !important;
+                padding: 0 10px !important;
+                gap: 8px !important;
+                justify-content: space-between !important;
+            }
+
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]) .modal-header h2 {
+                flex: 1 1 auto !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                font-size: 13.5px !important;
+            }
+
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]) .modal-controls {
+                display: flex !important;
+                align-items: center !important;
+                gap: 6px !important;
+                flex-shrink: 0 !important;
+            }
+
+            body:not(.pos-only) .modal-container:not([class*="modal-pos"]) .modal-controls .modal-size-wrap {
+                display: none !important;
+            }
+
+            .mob-modal-back-btn {
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 5px !important;
+                background: rgba(255, 255, 255, 0.2) !important;
+                color: #ffffff !important;
+                border: 1px solid rgba(255, 255, 255, 0.35) !important;
+                border-radius: 6px !important;
+                padding: 5px 10px !important;
+                font-size: 12.5px !important;
+                font-weight: 700 !important;
+                line-height: 1.2 !important;
+                cursor: pointer !important;
+                flex-shrink: 0 !important;
+                -webkit-tap-highlight-color: transparent !important;
+            }
+
+            .mob-modal-back-btn:active {
+                background: rgba(255, 255, 255, 0.32) !important;
+                transform: scale(0.95) !important;
+            }
+
+            /* Clean Mobile View: Show Profile in top bar & hide bottom bar + extra dashboard clutter (Non-POS only) */
+            body:not(.pos-only) .welcome-user {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                width: 32px !important;
+                height: 32px !important;
+                padding: 0 !important;
+                border-radius: 50% !important;
+                background: rgba(255, 255, 255, 0.15) !important;
+                border: 1px solid rgba(255, 255, 255, 0.25) !important;
+                color: #ffffff !important;
+                flex-shrink: 0 !important;
+            }
+
+            body:not(.pos-only) .welcome-user i {
+                font-size: 15px !important;
+                margin: 0 !important;
+            }
+
+            body:not(.pos-only) .welcome-user span {
+                display: none !important;
+            }
+
+            body:not(.pos-only) #mobileBottomNav,
+            body:not(.pos-only) .mobile-bottom-nav {
+                display: none !important;
+            }
+
+            body:not(.pos-only) .main-window,
+            body:not(.pos-only) .dashboard-layout {
+                padding-bottom: 12px !important;
+            }
+
+            body:not(.pos-only) #main-content .search-date-bar,
+            body:not(.pos-only) #main-content .stats-grid,
+            body:not(.pos-only) #main-content .financial-grid,
+            body:not(.pos-only) #main-content .charts-grid,
+            body:not(.pos-only) .right-sidebar,
+            body:not(.pos-only) .main-window > .footer {
+                display: none !important;
+            }
         }
 
         /* Desktop: hide mobile elements */
@@ -2375,7 +3298,10 @@
             .mobile-bottom-nav,
             .mobile-drawer-sheet,
             .mobile-drawer-backdrop,
-            #mobileDrawersContainer {
+            #mobileDrawersContainer,
+            #mobile5ModuleBar,
+            .mobile-5mod-bar,
+            .mob-modal-back-btn {
                 display: none !important;
             }
         }

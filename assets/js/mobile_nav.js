@@ -9,9 +9,77 @@
         init: function() {
             if (document.getElementById('mobileBottomNav')) return;
             this.injectHTML();
+            this.injectQuickModuleBar();
+            this.observeMainContent();
             this.bindEvents();
             this.observeModalState();
             this.syncModalVisibilityState();
+        },
+
+        isPosOnly: function() {
+            return document.documentElement.classList.contains('pos-only') ||
+                   document.body.classList.contains('pos-only');
+        },
+
+        observeMainContent: function() {
+            if (this._mainObserver || this.isPosOnly()) return;
+            const mainContent = document.getElementById('main-content');
+            if (!mainContent) return;
+            this._mainObserver = new MutationObserver(() => {
+                if (!document.getElementById('mobile5ModuleBar') &&
+                    (mainContent.querySelector('.welcome-card') || mainContent.querySelector('.search-date-bar'))) {
+                    this.injectQuickModuleBar();
+                }
+            });
+            this._mainObserver.observe(mainContent, { childList: true });
+        },
+
+        injectQuickModuleBar: function() {
+            if (this.isPosOnly() || document.getElementById('mobile5ModuleBar')) return;
+            const mainContent = document.getElementById('main-content');
+            if (!mainContent) return;
+
+            const quickBar = document.createElement('div');
+            quickBar.id = 'mobile5ModuleBar';
+            quickBar.className = 'mobile-5mod-bar';
+            quickBar.innerHTML = `
+                <div class="mobile-5mod-header">
+                    <span><i class="fas fa-bolt"></i> Quick Modules</span>
+                    <small>Mobile View</small>
+                </div>
+                <div class="mobile-5mod-grid">
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Purchases/cash_payments.html', 'fa-money-bill-wave', 'Cash Payments', () => window.initCashPaymentModule && window.initCashPaymentModule(), 'Cash Payments')">
+                        <i class="fas fa-money-bill-wave" style="color:#dc2626; background:#fef2f2;"></i>
+                        <span>Cash Payment</span>
+                    </button>
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Sales/cash_receipts.html', 'fa-hand-holding-usd', 'Cash Receipts', () => window.initCashReceiptModule && window.initCashReceiptModule(), 'Cash Receipts')">
+                        <i class="fas fa-hand-holding-usd" style="color:#16a34a; background:#ecfdf5;"></i>
+                        <span>Cash Receipt</span>
+                    </button>
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Accounts Ledgers', () => { if(window.AccountLedgerModule) window.AccountLedgerModule.init(); }, 'View Account Ledger')">
+                        <i class="fas fa-book" style="color:#1d4ed8; background:#eff6ff;"></i>
+                        <span>Account Ledger</span>
+                    </button>
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Reports/inventory_balances.html', 'fa-cubes', 'Inventory Balances', () => window.InventoryBalancesModule && window.InventoryBalancesModule.init(), 'Inventory Balances')">
+                        <i class="fas fa-cubes" style="color:#d97706; background:#fef3c7;"></i>
+                        <span>Inventory Bal.</span>
+                    </button>
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Store/production_notes.html', 'fa-industry', 'Production Notes', () => window.PNModule && window.PNModule.init(), 'Production Notes')">
+                        <i class="fas fa-industry" style="color:#0284c7; background:#e0f2fe;"></i>
+                        <span>Production Note</span>
+                    </button>
+                    <button type="button" class="mobile-5mod-btn" onclick="MobileNav.triggerOpen('Navigation/Store/material_issue_notes.html', 'fa-clipboard-list', 'Material Issue Notes', () => window.MINModule && window.MINModule.init(), 'Material Issue Notes')">
+                        <i class="fas fa-clipboard-list" style="color:#7c3aed; background:#f3e8ff;"></i>
+                        <span>Material Issue</span>
+                    </button>
+                </div>
+            `;
+            const welcomeCard = mainContent.querySelector('.welcome-card');
+            if (welcomeCard && welcomeCard.nextSibling) {
+                mainContent.insertBefore(quickBar, welcomeCard.nextSibling);
+            } else {
+                mainContent.insertBefore(quickBar, mainContent.firstChild);
+            }
         },
 
         syncModalVisibilityState: function() {
@@ -20,11 +88,80 @@
             document.body.classList.toggle('modal-open-mobile', hasActiveModal);
             const nav = document.getElementById('mobileBottomNav');
             if (nav) {
-                if (hasActiveModal) {
+                if (!this.isPosOnly() || hasActiveModal) {
                     nav.style.display = 'none';
                 } else if (isMobile) {
                     nav.style.display = 'flex';
                 }
+            }
+            if (isMobile && !this.isPosOnly()) {
+                this.enhanceOpenModals();
+            }
+        },
+
+        isPosModal: function(el) {
+            if (!el) return false;
+            if (this.isPosOnly()) return true;
+            const cls = String(el.className || '');
+            return cls.includes('modal-pos');
+        },
+
+        enhanceOpenModals: function() {
+            const modals = document.querySelectorAll('.modal-container:not(.modal-minimized)');
+            modals.forEach(modal => {
+                if (this.isPosModal(modal)) return;
+
+                // 1. Inject visible top-left Back button in .modal-header
+                const header = modal.querySelector('.modal-header');
+                if (header && !header.querySelector('.mob-modal-back-btn')) {
+                    const backBtn = document.createElement('button');
+                    backBtn.type = 'button';
+                    backBtn.className = 'mob-modal-back-btn';
+                    backBtn.title = 'Back to Dashboard';
+                    backBtn.innerHTML = '<i class="fas fa-arrow-left"></i><span>Back</span>';
+                    backBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        this.closeModalWithHistory(modal);
+                    };
+                    header.insertBefore(backBtn, header.firstChild);
+                }
+
+                // 2. Hook .btn-close to also clean up history state
+                const closeBtn = header && header.querySelector('.btn-close');
+                if (closeBtn && !closeBtn.dataset.mobHistoryHooked) {
+                    closeBtn.dataset.mobHistoryHooked = '1';
+                    closeBtn.addEventListener('click', () => {
+                        if (modal.dataset.mobHistoryPushed === '1' &&
+                            window.history.state &&
+                            window.history.state.mobileModalId === modal.id &&
+                            !this._closingFromPopstate) {
+                            this._ignoreNextPopstate = true;
+                            window.history.back();
+                        }
+                    });
+                }
+
+                // 3. Push history state so phone hardware Back closes modal instead of going to login
+                if (modal.id && modal.dataset.mobHistoryPushed !== '1') {
+                    modal.dataset.mobHistoryPushed = '1';
+                    try {
+                        window.history.pushState({ mobileModalId: modal.id }, '');
+                    } catch (e) {}
+                }
+            });
+        },
+
+        closeModalWithHistory: function(modal) {
+            if (!modal || !modal.id) return;
+            const pushed = modal.dataset.mobHistoryPushed === '1';
+            if (typeof window.closeModal === 'function') {
+                window.closeModal(modal.id);
+            } else {
+                modal.remove();
+            }
+            if (pushed && window.history.state && window.history.state.mobileModalId === modal.id && !this._closingFromPopstate) {
+                this._ignoreNextPopstate = true;
+                window.history.back();
             }
         },
 
@@ -127,6 +264,14 @@
                             <div class="mob-grid-icon" style="background: #fff1f2; color: #e11d48;"><i class="fas fa-undo"></i></div>
                             <span>Purchase Return</span>
                         </div>
+                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Store/production_notes.html', 'fa-industry', 'Production Notes', () => window.PNModule && window.PNModule.init(), 'Production Notes')">
+                            <div class="mob-grid-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fas fa-industry"></i></div>
+                            <span>Production Note</span>
+                        </div>
+                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Store/material_issue_notes.html', 'fa-clipboard-list', 'Material Issue Notes', () => window.MINModule && window.MINModule.init(), 'Material Issue Notes')">
+                            <div class="mob-grid-icon" style="background: #f3e8ff; color: #7c3aed;"><i class="fas fa-clipboard-list"></i></div>
+                            <span>Material Issue</span>
+                        </div>
                     </div>
                 </div>
 
@@ -137,7 +282,7 @@
                         <button type="button" class="drawer-close-btn" onclick="MobileNav.closeDrawer()">&times;</button>
                     </div>
                     <div class="mobile-drawer-grid">
-                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Accounts\' Ledgers', () => { if(window.AccountLedgerModule) window.AccountLedgerModule.init(); }, 'View Account Ledger')">
+                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Accounts Ledgers', () => { if(window.AccountLedgerModule) window.AccountLedgerModule.init(); }, 'View Account Ledger')">
                             <div class="mob-grid-icon" style="background: #eff6ff; color: #1d4ed8;"><i class="fas fa-book"></i></div>
                             <span>Accounts' Ledger</span>
                         </div>
@@ -161,7 +306,7 @@
                             <div class="mob-grid-icon" style="background: #f8fafc; color: #475569;"><i class="fas fa-list-alt"></i></div>
                             <span>Purchase Reg.</span>
                         </div>
-                        <div class="mob-grid-item" onclick="MobileNav.triggerTarget('Navigation/Reports/inventory_balances.html', 'Inventory Balances')">
+                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Reports/inventory_balances.html', 'fa-cubes', 'Inventory Balances', () => window.InventoryBalancesModule && window.InventoryBalancesModule.init(), 'Inventory Balances')">
                             <div class="mob-grid-icon" style="background: #fef3c7; color: #d97706;"><i class="fas fa-cubes"></i></div>
                             <span>Inventory Bal</span>
                         </div>
@@ -299,6 +444,30 @@
         },
 
         bindEvents: function() {
+            // Handle phone hardware/browser Back button while a non-POS modal is open on mobile
+            window.addEventListener('popstate', () => {
+                if (this._ignoreNextPopstate) {
+                    this._ignoreNextPopstate = false;
+                    return;
+                }
+                if (window.innerWidth > 768 || this.isPosOnly()) return;
+                const openModals = Array.from(document.querySelectorAll('.modal-container:not(.modal-minimized)'))
+                    .filter(m => !this.isPosModal(m));
+                if (openModals.length > 0) {
+                    const topModal = openModals[openModals.length - 1];
+                    this._closingFromPopstate = true;
+                    try {
+                        if (typeof window.closeModal === 'function') {
+                            window.closeModal(topModal.id);
+                        } else {
+                            topModal.remove();
+                        }
+                    } finally {
+                        this._closingFromPopstate = false;
+                    }
+                }
+            });
+
             // Close drawers on Escape key
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && this.activeDrawer) {
@@ -312,7 +481,7 @@
                 const nav = document.getElementById('mobileBottomNav');
                 if (!nav) return;
                 this.syncModalVisibilityState();
-                if (document.body.classList.contains('modal-open-mobile') || window.innerHeight < initialHeight - 150) {
+                if (!this.isPosOnly() || document.body.classList.contains('modal-open-mobile') || window.innerHeight < initialHeight - 150) {
                     nav.style.display = 'none';
                 } else if (window.innerWidth <= 768) {
                     nav.style.display = 'flex';
