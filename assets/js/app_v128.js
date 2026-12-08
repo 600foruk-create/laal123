@@ -4227,7 +4227,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     isWide = true;
                     if (url.includes('user_guide.html')) {
                         titleIcon = 'fa-book-reader';
-                        titleText = 'ERP User Guide (صارفین کی رہنمائی)';
+                        titleText = 'ERP User Guide (English / اردو)';
                     } else if (url.includes('factory_brochure.html')) {
                         titleIcon = 'fa-industry';
                         titleText = 'Factory Product Brochure (Product Catalog)';
@@ -4268,6 +4268,9 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
                     if (url.includes('factory_brochure.html')) {
                         setTimeout(() => { if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo(); }, 10);
+                    }
+                    if (url.includes('user_guide.html')) {
+                        setTimeout(() => { if (window.ERPUserGuideModule && typeof window.ERPUserGuideModule.init === 'function') window.ERPUserGuideModule.init(); }, 10);
                     }
 
                     if (url.includes('clear_transactions.html')) {
