@@ -620,8 +620,11 @@ switch ($action) {
                     $totalFactoryKg += $it['system_stock_kgs'];
                 }
 
-                // Default physical = system
+                // Default physical = system (all unit columns aligned)
                 $it['physical_stock'] = $it['system_stock'];
+                $it['physical_stock_ctn'] = $it['system_stock_ctn'];
+                $it['physical_stock_pcs'] = $it['system_stock_pcs'];
+                $it['physical_stock_kgs'] = $it['system_stock_kgs'];
                 $it['variance_qty'] = 0.0;
                 $it['variance_value'] = 0.0;
             }

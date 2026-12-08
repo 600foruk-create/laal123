@@ -163,6 +163,16 @@
                 return;
             }
 
+            // When physical still equals system (or was not edited), copy exact system unit columns
+            if (Math.abs((Number(it.physical_stock) || 0) - sysQty) < 0.0001) {
+                if (it.physical_stock_ctn === undefined) it.physical_stock_ctn = sysCtn;
+                if (it.physical_stock_pcs === undefined) it.physical_stock_pcs = sysPcs;
+                if (it.physical_stock_kgs === undefined) it.physical_stock_kgs = sysKgs;
+                if (it.physical_stock_ctn !== undefined && it.physical_stock_pcs !== undefined && it.physical_stock_kgs !== undefined) {
+                    return;
+                }
+            }
+
             if (it.physical_stock_ctn === undefined || it.physical_stock_pcs === undefined || it.physical_stock_kgs === undefined) {
                 const phys = Number(it.physical_stock) || 0;
                 const grp = it.group || 'Others';

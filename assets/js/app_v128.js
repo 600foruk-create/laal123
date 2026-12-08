@@ -182,7 +182,15 @@ if (!window.CursorLoading) {
             urlLower.includes('backup.php') ||
             urlLower.includes('restore') ||
             urlLower.includes('export') ||
-            urlLower.includes('import');
+            urlLower.includes('import') ||
+            urlLower.includes('balance_sheet.php') ||
+            urlLower.includes('monthly_inventory_closing.php') ||
+            urlLower.includes('raw_material_flow.php') ||
+            urlLower.includes('production_costing.php') ||
+            urlLower.includes('profit_and_loss.php') ||
+            urlLower.includes('trial_balance.php') ||
+            urlLower.includes('account_ledger.php') ||
+            urlLower.includes('inventory.php');
 
         if (urlLower.includes('action=delete') || urlLower.includes('delete_')) {
             isDelete = true;
@@ -325,7 +333,9 @@ if (!window.CursorLoading) {
                     message: friendlyMsg
                 }, 503);
             }
-            throw err;
+            throw isTimeout
+                ? new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s — server busy ya report heavy hai, barah-e-karam dobara try karein.`)
+                : err;
         } finally {
             if (mutationKey) {
                 inFlightMutations.delete(mutationKey);
