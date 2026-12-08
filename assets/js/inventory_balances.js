@@ -420,20 +420,7 @@ window.InventoryBalancesModule = {
     },
 
     filterGroupItems: function(grp) {
-        const onlyWithStock = document.getElementById('ib_opt_only_stock')?.checked ?? false;
-        const showZeroStock = document.getElementById('ib_opt_zero_stock')?.checked ?? true;
-        const showNegStock  = document.getElementById('ib_opt_neg_stock')?.checked ?? true;
-
-        return (grp.items || []).filter(it => {
-            const isZero = (it.cb_primary === 0 && it.cb_sec === 0);
-            const isNeg  = (it.cb_primary < 0 || it.cb_sec < 0);
-            const hasStock = (it.cb_primary > 0 || it.cb_sec > 0);
-
-            if (onlyWithStock && !hasStock) return false;
-            if (!showZeroStock && isZero) return false;
-            if (!showNegStock && isNeg) return false;
-            return true;
-        });
+        return grp.items || [];
     },
 
     buildTableColgroupHtml: function(isFitting) {
