@@ -30,6 +30,9 @@
 
         <!-- Right: Actions Buttons -->
         <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn" id="micBtnRefresh" onclick="window.MonthlyClosingModule.refreshPreview(this)" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 5px;" title="Taza inventory stock aur rates reload karein">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
             <button type="button" class="btn" onclick="window.MonthlyClosingModule.printStockSheet()" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                 <i class="fas fa-print" style="color: #64748b;"></i> Print Godown Sheet
             </button>

@@ -88,6 +88,23 @@
             }
         },
 
+        refreshPreview: async function(btnEl) {
+            const btn = btnEl || document.getElementById('micBtnRefresh');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Refreshing...';
+            }
+            try {
+                await this.loadMonthPreview();
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml || '<i class="fas fa-sync-alt"></i> Refresh';
+                }
+            }
+        },
+
         renderUI: function() {
             const isClosed = this.data.isClosed;
             const policy = this.data.closingPolicy || 'continuous';
