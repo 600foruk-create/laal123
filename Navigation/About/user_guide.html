@@ -29,13 +29,19 @@
         </div>
     </div>
 
-    <!-- Search Bar -->
-    <div class="no-print" style="display: flex; gap: 8px; align-items: center; margin-bottom: 14px;">
-        <div style="position: relative; flex: 1;">
+    <!-- Search Bar & Accordion Controls -->
+    <div class="no-print" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;">
+        <div style="position: relative; flex: 1; min-width: 220px;">
             <input type="text" id="ugSearchInput" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" oninput="window.ERPUserGuideModule && window.ERPUserGuideModule.filterSearch(this.value)" placeholder="Search any module, feature, or rule..." style="width: 100%; box-sizing: border-box; padding: 8px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #ffffff; color: #0f172a; outline: none;">
         </div>
-        <button type="button" id="ugBtnClearSearch" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.clearSearch()" style="background: #e2e8f0; border: 1px solid #cbd5e1; color: #334155; padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+        <button type="button" id="ugBtnClearSearch" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.clearSearch()" style="background: #e2e8f0; border: 1px solid #cbd5e1; color: #334155; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
             Clear
+        </button>
+        <button type="button" id="ugBtnExpandAll" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.setAllCards(true)" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+            Expand All
+        </button>
+        <button type="button" id="ugBtnCollapseAll" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.setAllCards(false)" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #475569; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+            Collapse All
         </button>
     </div>
 

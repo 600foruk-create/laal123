@@ -13,6 +13,8 @@
             printBtn: 'Print Guide / Save PDF',
             searchPlaceholder: 'Search any screen, feature, or rule (e.g. FBR, Negative Stock, Closing, WIP, POS, JV)...',
             clearBtn: 'Clear',
+            expandAllBtn: 'Expand All',
+            collapseAllBtn: 'Collapse All',
             showAllBtn: 'All Sections',
             footerNote: 'For technical assistance, rights management, or database backups, contact your System Administrator.',
             noMatch: 'No matching guide section found for your search.'
@@ -24,6 +26,8 @@
             printBtn: 'پرنٹ گائیڈ / Save PDF',
             searchPlaceholder: 'کوئی بھی فیچر یا اصول تلاش کریں (مثلاً FBR, Negative Stock, Closing, WIP, POS, JV)...',
             clearBtn: 'صاف کریں',
+            expandAllBtn: 'سب کھولیں',
+            collapseAllBtn: 'سب بند کریں',
             showAllBtn: 'تمام حصے',
             footerNote: 'کسی بھی تکنیکی مدد، یوزر رائٹس یا ڈیٹا بیس بیک اپ کے لیے سسٹم ایڈمنسٹریٹر سے رابطہ فرمائیں۔',
             noMatch: 'آپ کی تلاش کے مطابق کوئی سیکشن نہیں ملا۔'
@@ -32,9 +36,12 @@
 
     function card(title, bodyHtml, accent = '#1e3a8a', bg = '#ffffff') {
         return `
-            <div class="ug-card" style="background:${bg}; border:1px solid #e2e8f0; border-radius:10px; padding:16px 18px; margin-bottom:14px; border-inline-start:4px solid ${accent}; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-                <h4 style="margin:0 0 8px 0; color:${accent}; font-size:15px; font-weight:800;">${title}</h4>
-                <div style="font-size:13.5px; line-height:1.75; color:#334155;">${bodyHtml}</div>
+            <div class="ug-card" style="background:${bg}; border:1px solid #cbd5e1; border-radius:10px; margin-bottom:10px; border-inline-start:4px solid ${accent}; box-shadow:0 1px 2px rgba(0,0,0,0.04); overflow:hidden;">
+                <div class="ug-card-hdr" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.toggleCard(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.ERPUserGuideModule.toggleCard(this);}" style="padding:12px 16px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; user-select:none; background:rgba(248,250,252,0.7);">
+                    <h4 style="margin:0; color:${accent}; font-size:14.5px; font-weight:800;">${title}</h4>
+                    <span class="ug-chevron" style="color:${accent}; font-size:12.5px; transition:transform 0.18s; transform:rotate(-90deg); flex-shrink:0;"><i class="fas fa-chevron-down"></i></span>
+                </div>
+                <div class="ug-card-body" style="display:none; padding:10px 16px 14px 16px; border-top:1px solid #e2e8f0; font-size:13.5px; line-height:1.75; color:#334155;">${bodyHtml}</div>
             </div>
         `;
     }
@@ -592,6 +599,8 @@
             const printEl = document.getElementById('ugPrintLabel');
             const searchEl = document.getElementById('ugSearchInput');
             const clearEl = document.getElementById('ugBtnClearSearch');
+            const expAllEl = document.getElementById('ugBtnExpandAll');
+            const colAllEl = document.getElementById('ugBtnCollapseAll');
             const footerEl = document.getElementById('ugFooterText');
 
             if (titleEl) titleEl.textContent = ui.title;
@@ -599,6 +608,8 @@
             if (printEl) printEl.textContent = ui.printBtn;
             if (searchEl) searchEl.placeholder = ui.searchPlaceholder;
             if (clearEl) clearEl.textContent = ui.clearBtn;
+            if (expAllEl) expAllEl.textContent = ui.expandAllBtn;
+            if (colAllEl) colAllEl.textContent = ui.collapseAllBtn;
             if (footerEl) footerEl.textContent = ui.footerNote;
 
             // Toggle button active highlight
@@ -677,6 +688,43 @@
                 `;
             });
             contentEl.innerHTML = html;
+
+            if (q) {
+                contentEl.querySelectorAll('.ug-card').forEach(c => {
+                    const text = (c.textContent || '').toLowerCase();
+                    if (text.includes(q)) {
+                        this.setCardState(c, true);
+                    } else {
+                        c.style.display = 'none';
+                    }
+                });
+            }
+        },
+
+        setCardState: function(cardEl, open) {
+            if (!cardEl) return;
+            const body = cardEl.querySelector('.ug-card-body');
+            const chev = cardEl.querySelector('.ug-chevron');
+            if (body) body.style.display = open ? 'block' : 'none';
+            if (chev) chev.style.transform = open ? 'rotate(0deg)' : 'rotate(-90deg)';
+        },
+
+        toggleCard: function(hdrEl) {
+            const cardEl = hdrEl ? hdrEl.closest('.ug-card') : null;
+            if (!cardEl) return;
+            const body = cardEl.querySelector('.ug-card-body');
+            const isOpen = body && body.style.display !== 'none';
+            this.setCardState(cardEl, !isOpen);
+        },
+
+        setAllCards: function(open) {
+            const contentEl = document.getElementById('guideContentArea');
+            if (!contentEl) return;
+            contentEl.querySelectorAll('.ug-card').forEach(c => {
+                if (c.style.display !== 'none') {
+                    this.setCardState(c, !!open);
+                }
+            });
         },
 
         printGuide: function() {
@@ -706,6 +754,8 @@
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b; background: #ffffff; margin: 0; padding: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .ug-header { background: #1e3a8a; color: #ffffff; padding: 16px 20px; border-radius: 8px; margin-bottom: 18px; }
         .ug-card { break-inside: avoid; }
+        .ug-card-body { display: block !important; }
+        .ug-chevron { display: none !important; }
     </style>
 </head>
 <body>
