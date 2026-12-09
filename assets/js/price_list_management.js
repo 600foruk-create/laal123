@@ -76,7 +76,6 @@ window.PriceListManagementModule = {
                 // Print Dialog Dropdowns
                 this.populateSelect('plm_print_brand_select', data.brands, 'id', 'name', 'All Brands');
                 this.populateSelect('plm_print_cat_select', data.categories, 'id', 'name', 'All Categories');
-                this.populateSelect('plm_print_cust_select', data.customers, 'id', 'name', '-- Select Customer --');
 
                 const revNoInp = document.getElementById('plm_rev_no');
                 if (revNoInp) revNoInp.value = data.next_revision_no || 'PR-00001';
@@ -862,19 +861,33 @@ ${data.message}`);
     // 9. Tab 2: Customer Price List & Searchable Dropdowns
     modalBrandList: [],
 
+    _getCustSearchEls: function(target) {
+        const map = {
+            filter: { input: 'plm_cust_search_input', hidden: 'plm_cust_list_filter', dd: 'plm_cust_search_dropdown', clear: 'plm_cust_clear_btn' },
+            modal:  { input: 'plm_modal_cust_search',  hidden: 'plm_modal_cust_select',  dd: 'plm_modal_cust_dropdown',  clear: null },
+            print:  { input: 'plm_print_cust_search',  hidden: 'plm_print_cust_select',  dd: 'plm_print_cust_dropdown',  clear: 'plm_print_cust_clear_btn' }
+        };
+        const cfg = map[target] || map.modal;
+        return {
+            input: document.getElementById(cfg.input),
+            hidden: document.getElementById(cfg.hidden),
+            dd: document.getElementById(cfg.dd),
+            clearBtn: cfg.clear ? document.getElementById(cfg.clear) : null
+        };
+    },
+
     openCustomerSearchDropdown: async function(target) {
         if (!this.meta || !this.meta.customers || this.meta.customers.length === 0) {
             await this.loadMeta();
         }
         this.filterCustomerSearch(target);
-        const dd = document.getElementById(target === 'filter' ? 'plm_cust_search_dropdown' : 'plm_modal_cust_dropdown');
+        const { dd } = this._getCustSearchEls(target);
         if (dd) dd.style.display = 'block';
     },
 
     filterCustomerSearch: function(target) {
         const isFilter = (target === 'filter');
-        const input = document.getElementById(isFilter ? 'plm_cust_search_input' : 'plm_modal_cust_search');
-        const dd = document.getElementById(isFilter ? 'plm_cust_search_dropdown' : 'plm_modal_cust_dropdown');
+        const { input, dd } = this._getCustSearchEls(target);
         if (!input || !dd) return;
 
         const val = input.value.toLowerCase().trim();
@@ -903,7 +916,7 @@ ${data.message}`);
             filtered.forEach(c => {
                 const codeBadge = c.code ? `<span style="font-size: 10px; background: #e2e8f0; color: #334155; padding: 1px 5px; border-radius: 3px; margin-right: 6px; font-weight: 600;">${c.code}</span>` : '';
                 html += `
-                    <div style="padding: 7px 10px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 11px; transition: background 0.15s;" onmouseover="this.style.background='#eef3fc'" onmouseout="this.style.background='#ffffff'" onmousedown="window.PriceListManagementModule.selectCustomer('${target}', ${c.id}, '${encodeURIComponent(c.name)}', '${c.code || ''}')">
+                    <div style="padding: 7px 10px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 11px; color: #0f172a; transition: background 0.15s;" onmouseover="this.style.background='#eef3fc'" onmouseout="this.style.background='#ffffff'" onmousedown="window.PriceListManagementModule.selectCustomer('${target}', ${c.id}, '${encodeURIComponent(c.name)}', '${c.code || ''}')">
                         ${codeBadge}<strong>${c.name}</strong>
                     </div>
                 `;
@@ -949,9 +962,7 @@ ${data.message}`);
     },
 
     onCustomerSearchEnter: function(target) {
-        const isFilter = (target === 'filter');
-        const input = document.getElementById(isFilter ? 'plm_cust_search_input' : 'plm_modal_cust_search');
-        const dd = document.getElementById(isFilter ? 'plm_cust_search_dropdown' : 'plm_modal_cust_dropdown');
+        const { input, dd } = this._getCustSearchEls(target);
         if (!input) return;
         const val = input.value.toLowerCase().trim();
         const customers = this.meta?.customers || [];
@@ -961,7 +972,7 @@ ${data.message}`);
             return name.includes(val) || code.includes(val);
         });
         if (matched.length > 0) {
-            this.selectCustomer(target, matched[0].id, matched[0].name, matched[0].code || '');
+            this.selectCustomer(target, matched[0].id, encodeURIComponent(matched[0].name || ''), matched[0].code || '');
         }
         if (dd) dd.style.display = 'none';
     },
@@ -969,16 +980,13 @@ ${data.message}`);
     selectCustomer: function(target, id, encodedName, code) {
         const isFilter = (target === 'filter');
         const name = decodeURIComponent(encodedName || '');
-        const input = document.getElementById(isFilter ? 'plm_cust_search_input' : 'plm_modal_cust_search');
-        const hidden = document.getElementById(isFilter ? 'plm_cust_list_filter' : 'plm_modal_cust_select');
-        const dd = document.getElementById(isFilter ? 'plm_cust_search_dropdown' : 'plm_modal_cust_dropdown');
-        const clearBtn = document.getElementById('plm_cust_clear_btn');
+        const { input, hidden, dd, clearBtn } = this._getCustSearchEls(target);
 
         if (hidden) hidden.value = id || '';
         if (input) {
             input.value = id ? `${code ? code + ' - ' : ''}${name}` : (isFilter ? '🔍 All Customers with Custom Pricing' : '');
         }
-        if (clearBtn && isFilter) {
+        if (clearBtn) {
             clearBtn.style.display = id ? 'block' : 'none';
         }
         if (dd) dd.style.display = 'none';
@@ -1873,16 +1881,21 @@ ${data.message}`);
         modal.style.display = 'flex';
 
         // Pre-fill active filters
-        const activeTab = document.querySelector('.plm-tab-btn.active')?.getAttribute('data-tab');
+        const isCustomerPaneActive = document.getElementById('plm_pane_customer')?.classList.contains('active');
+        const activeTab = document.querySelector('.plm-tab-btn.active')?.getAttribute('data-tab') || (isCustomerPaneActive ? 'customer' : '');
         const priceTypeSelect = document.getElementById('plm_print_price_type');
         const brandSelect = document.getElementById('plm_print_brand_select');
-        const custSelect = document.getElementById('plm_print_cust_select');
 
         if (activeTab === 'customer') {
             if (priceTypeSelect) priceTypeSelect.value = 'customer';
             this.onPrintPriceTypeChange('customer');
             const activeCust = document.getElementById('plm_cust_list_filter')?.value;
-            if (custSelect && activeCust) custSelect.value = activeCust;
+            if (activeCust) {
+                const cObj = (this.meta?.customers || []).find(c => String(c.id) === String(activeCust));
+                this.selectCustomer('print', activeCust, encodeURIComponent(cObj?.name || ''), cObj?.code || '');
+            } else {
+                this.selectCustomer('print', '', '', '');
+            }
             const activeBrand = document.getElementById('plm_cust_brand_filter')?.value;
             if (brandSelect && activeBrand) brandSelect.value = activeBrand;
         } else {
@@ -3571,6 +3584,10 @@ document.addEventListener('click', function(e) {
     if (!e.target.closest('#plm_modal_cust_search') && !e.target.closest('#plm_modal_cust_dropdown')) {
         const d2 = document.getElementById('plm_modal_cust_dropdown');
         if (d2) d2.style.display = 'none';
+    }
+    if (!e.target.closest('#plm_print_cust_search') && !e.target.closest('#plm_print_cust_dropdown')) {
+        const d3 = document.getElementById('plm_print_cust_dropdown');
+        if (d3) d3.style.display = 'none';
     }
 });
 
