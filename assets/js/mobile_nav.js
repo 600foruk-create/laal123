@@ -322,7 +322,7 @@
                             <div class="mob-grid-icon" style="background: #ecfeff; color: #0891b2;"><i class="fas fa-tasks"></i></div>
                             <span>PO Tracker</span>
                         </div>
-                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Reports/raw_material_purchase_report.html?v=3', 'fa-cubes', 'Raw Material Purchase & Rate Trend', () => { if(window.RawMaterialPurchaseReport) window.RawMaterialPurchaseReport.init(); }, 'Raw Material Purchase & Rate Trend')">
+                        <div class="mob-grid-item" onclick="MobileNav.triggerOpen('Navigation/Reports/raw_material_purchase_report.html?v=4', 'fa-cubes', 'Raw Material Purchase & Rate Trend', () => { if(window.RawMaterialPurchaseReport) window.RawMaterialPurchaseReport.init(); }, 'Raw Material Purchase & Rate Trend')">
                             <div class="mob-grid-icon" style="background: #ecfdf5; color: #047857;"><i class="fas fa-cubes"></i></div>
                             <span>RM Rate Trend</span>
                         </div>
