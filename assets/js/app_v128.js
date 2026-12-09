@@ -3193,6 +3193,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 "Sale Order Tracking", "Purchase Summary", "Purchase Register",
                 "Party Purchase Summary", "Payments Reports", "Purchase Activity Report - Invoice Wise",
                 "Purchase Activity Report - Party Wise", "Item Purchase Summary", "Item Purchase Analysis",
+                "Raw Material Purchase & Rate Trend",
                 "Accounts Payable Aging", "Material Consumption Report", "Production Report",
                 "Sale Summary", "Sale Register", "Party Sale Summary", "Recovery/Receipts Reports",
                 "Sale Activity Report - Invoice Wise", "Sale Activity Report - Party Wise",
@@ -5167,7 +5168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // Load Navbar
-        const navRes = await fetch('components/navbar.html?v=20261201b');
+        const navRes = await fetch('components/navbar.html?v=20261209-rmpr');
         if(navRes.ok) {
             document.getElementById('navbar-container').innerHTML = await navRes.text();
             if (typeof updateNames === 'function') updateNames();
@@ -18109,6 +18110,7 @@ window.smartSearchFilterAndSort = function(items, query) {
         { name: 'Purchase Activity Report - Party Wise', category: 'Reports' },
         { name: 'Item Purchase Summary', category: 'Reports' },
         { name: 'Item Purchase Analysis', category: 'Reports' },
+        { name: 'Raw Material Purchase & Rate Trend', category: 'Reports' },
         { name: 'Inventory Balances', category: 'Reports' },
         { name: 'View Inventory Ledgers', category: 'Reports' },
         { name: 'Print Inventory Ledgers', category: 'Reports' },

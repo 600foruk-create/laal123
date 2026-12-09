@@ -168,6 +168,7 @@
         { category: 'Reports', name: 'Purchase Activity Report - Party Wise', desc: 'Vendor Purchases History' },
         { category: 'Reports', name: 'Item Purchase Summary', desc: 'Item-wise Purchases Total' },
         { category: 'Reports', name: 'Item Purchase Analysis', desc: 'Item Purchase Cost Trend' },
+        { category: 'Reports', name: 'Raw Material Purchase & Rate Trend', desc: 'Raw Material Per KG / Bag Purchase Rate Comparison' },
         { category: 'Reports', name: 'Inventory Balances', desc: 'Current Live Godown Stock Balances' },
         { category: 'Reports', name: 'View Inventory Ledgers', desc: 'Item In / Out Movement Stock Ledger' },
         { category: 'Reports', name: 'Print Inventory Ledgers', desc: 'Printable Stock Ledger Sheet' },
