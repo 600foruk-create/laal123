@@ -89,6 +89,7 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
+    try { $pdo->exec("ALTER TABLE price_revision_items ADD COLUMN tier_key VARCHAR(30) DEFAULT NULL AFTER customer_id"); } catch (Exception $eCol2) {}
     try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN price_updated_at DATETIME DEFAULT NULL"); } catch (Exception $ePCol) {}
     try { $pdo->exec("UPDATE IGNORE tier_item_prices SET tier_key = 'Dealer / Wholesaler' WHERE tier_key IN ('Dealer', 'Wholesaler')"); } catch (Exception $eT) {}
     try { $pdo->exec("UPDATE price_revisions SET price_tier = 'Dealer / Wholesaler' WHERE price_tier IN ('Dealer', 'Wholesaler')"); } catch (Exception $eR) {}
@@ -99,11 +100,22 @@ try {
 
 function normalizePriceTier($tier) {
     $t = strtolower(trim((string)($tier ?? 'General')));
+    if (in_array($t, ['all', 'all tiers', 'all price lists'], true)) return 'All';
     if ($t === 'retailer') return 'Retailer';
     if (in_array($t, ['dealer / wholesaler', 'dealer/wholesaler', 'dealer_wholesaler', 'dealer', 'wholesaler'], true)) {
         return 'Dealer / Wholesaler';
     }
     return 'General';
+}
+
+function getTargetTiers($priceTier) {
+    return ($priceTier === 'All') ? ['General', 'Retailer', 'Dealer / Wholesaler'] : [$priceTier];
+}
+
+function computeAdjustedPrice($basePrice, $method, $value, $adjType) {
+    $delta = ($method === 'Percentage') ? (($basePrice * $value) / 100.0) : $value;
+    if ($adjType === 'Decrease') $delta = -$delta;
+    return max(0, round($basePrice + $delta, 2));
 }
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -119,7 +131,7 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
 
     $pdo->beginTransaction();
     try {
-        $itemsStmt = $pdo->prepare("SELECT item_id, customer_id, new_price FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
+        $itemsStmt = $pdo->prepare("SELECT item_id, customer_id, tier_key, new_price FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
         $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
         $upsertTier = $pdo->prepare("
             INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
@@ -141,11 +153,12 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
                 $itmId = intval($ri['item_id']);
                 $newP = floatval($ri['new_price']);
                 $cid = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
+                $rowTier = !empty($ri['tier_key']) ? normalizePriceTier($ri['tier_key']) : ($revTier === 'All' ? 'General' : $revTier);
                 if ($cid === null) {
-                    if ($revTier === 'General') {
+                    if ($rowTier === 'General') {
                         $updItem->execute([$newP, $itmId, $company_id]);
                     } else {
-                        $upsertTier->execute([$company_id, $revTier, $itmId, $newP, $current_user]);
+                        $upsertTier->execute([$company_id, $rowTier, $itmId, $newP, $current_user]);
                     }
                 } else {
                     $upsertCust->execute([$company_id, $cid, $itmId, $newP, $noteTag, $current_user]);
@@ -753,28 +766,32 @@ try {
                 }
             }
 
-            // Fetch tier prices if revising Wholesaler or Dealer tier
-            $tierRateMap = [];
+            // Fetch tier prices if revising Retailer, Dealer / Wholesaler, or All tiers
+            $tierRateMap = []; // [tier_key][item_id] => price
             if ($price_tier !== 'General' && !empty($itemIds)) {
                 $inTierQuery = implode(',', array_fill(0, count($itemIds), '?'));
-                $trStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inTierQuery)");
-                $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
-                while ($tRow = $trStmt->fetch()) {
-                    $tierRateMap[intval($tRow['item_id'])] = floatval($tRow['price']);
+                if ($price_tier === 'All') {
+                    $trStmt = $pdo->prepare("SELECT tier_key, item_id, price FROM tier_item_prices WHERE company_id = ? AND item_id IN ($inTierQuery)");
+                    $trStmt->execute(array_merge([$company_id], $itemIds));
+                } else {
+                    $trStmt = $pdo->prepare("SELECT tier_key, item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inTierQuery)");
+                    $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
+                }
+                while ($tRow = $trStmt->fetch(PDO::FETCH_ASSOC)) {
+                    $tk = normalizePriceTier($tRow['tier_key']);
+                    $tierRateMap[$tk][intval($tRow['item_id'])] = floatval($tRow['price']);
                 }
             }
 
+            $targetTiers = getTargetTiers($price_tier);
             $previewRows = [];
             $totalIncRs = 0;
             $totalIncPct = 0;
-            $itemsCount = count($targetItems);
 
             foreach ($targetItems as $idx => $item) {
                 $itmId = intval($item['id']);
                 $bId = intval($item['brand_id']);
-                $oldGeneralPrice = ($price_tier !== 'General' && isset($tierRateMap[$itmId]))
-                    ? $tierRateMap[$itmId]
-                    : floatval($item['selling_price']);
+                $baseGenPrice = floatval($item['selling_price']);
 
                 // If specific brand rules are provided, skip items of unselected brands
                 if (!empty($enabledBrandIds) && !isset($brand_rules[$bId])) {
@@ -789,43 +806,34 @@ try {
                     $useValue = $brand_rules[$bId]['value'];
                 }
 
-                // Calculate General Rate New
-                $genDelta = 0;
-                if ($useMethod === 'Percentage') {
-                    $genDelta = ($oldGeneralPrice * $useValue) / 100.0;
-                } else {
-                    $genDelta = $useValue;
+                // Compute old/new rates for target tier(s)
+                $tierRates = [];
+                $itemDeltaSum = 0.0;
+                $itemPctSum = 0.0;
+                foreach ($targetTiers as $tk) {
+                    $oldT = ($tk === 'General') ? $baseGenPrice : ($tierRateMap[$tk][$itmId] ?? $baseGenPrice);
+                    $newT = computeAdjustedPrice($oldT, $useMethod, $useValue, $adjustment_type);
+                    $dT = $newT - $oldT;
+                    $tierRates[$tk] = ['old' => $oldT, 'new' => $newT, 'delta' => $dT];
+                    $itemDeltaSum += $dT;
+                    if ($oldT > 0) $itemPctSum += ($dT / $oldT) * 100.0;
                 }
-                if ($adjustment_type === 'Decrease') {
-                    $genDelta = -$genDelta;
-                }
-                $newGeneralPrice = max(0, round($oldGeneralPrice + $genDelta, 2));
+                $tierCnt = max(1, count($targetTiers));
+                $totalIncRs += ($itemDeltaSum / $tierCnt);
+                $totalIncPct += ($itemPctSum / $tierCnt);
 
-                $actualDelta = $newGeneralPrice - $oldGeneralPrice;
-                $totalIncRs += $actualDelta;
-                if ($oldGeneralPrice > 0) {
-                    $totalIncPct += (($actualDelta) / $oldGeneralPrice) * 100.0;
-                }
+                $primaryTier = ($price_tier === 'All') ? 'General' : $price_tier;
+                $oldGeneralPrice = $tierRates[$primaryTier]['old'];
+                $newGeneralPrice = $tierRates[$primaryTier]['new'];
+                $actualDelta     = $tierRates[$primaryTier]['delta'];
 
                 // Calculate for preview customers
                 $custPreview = [];
                 foreach ($sampleCustomers as $c) {
                     $cid = intval($c['id']);
-                    // If customer has customized price, use it; else base on general price
+                    // If customer has customized price, use it; else base on general/tier price
                     $oldCustPrice = isset($customRateMap[$itmId][$cid]) ? $customRateMap[$itmId][$cid] : $oldGeneralPrice;
-                    
-                    // CRITICAL ERP RULE: Apply the increase to each customer's existing price,
-                    // preserving customer-specific difference!
-                    $custDelta = 0;
-                    if ($useMethod === 'Percentage') {
-                        $custDelta = ($oldCustPrice * $useValue) / 100.0;
-                    } else {
-                        $custDelta = $useValue;
-                    }
-                    if ($adjustment_type === 'Decrease') {
-                        $custDelta = -$custDelta;
-                    }
-                    $newCustPrice = max(0, round($oldCustPrice + $custDelta, 2));
+                    $newCustPrice = computeAdjustedPrice($oldCustPrice, $useMethod, $useValue, $adjustment_type);
 
                     $custPreview[] = [
                         'customer_id' => $cid,
@@ -845,6 +853,10 @@ try {
                     'brand_name' => $item['brand_name'] ?: 'General',
                     'old_general_rate' => $oldGeneralPrice,
                     'new_general_rate' => $newGeneralPrice,
+                    'old_retailer_rate' => $tierRates['Retailer']['old'] ?? null,
+                    'new_retailer_rate' => $tierRates['Retailer']['new'] ?? null,
+                    'old_dealer_rate' => $tierRates['Dealer / Wholesaler']['old'] ?? null,
+                    'new_dealer_rate' => $tierRates['Dealer / Wholesaler']['new'] ?? null,
                     'adjustment_value' => $actualDelta,
                     'customer_previews' => $custPreview
                 ];
@@ -994,16 +1006,23 @@ try {
                 $customByItem[$cr['item_id']][] = $cr;
             }
 
-            // Existing tier rates when applying revision to Wholesaler / Dealer
-            $tierRateMap = [];
+            // Existing tier rates when applying revision to Retailer, Dealer / Wholesaler, or All tiers
+            $tierRateMap = []; // [tier_key][item_id] => price
             if ($price_tier !== 'General' && !empty($itemIds)) {
-                $trStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inQuery)");
-                $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
+                if ($price_tier === 'All') {
+                    $trStmt = $pdo->prepare("SELECT tier_key, item_id, price FROM tier_item_prices WHERE company_id = ? AND item_id IN ($inQuery)");
+                    $trStmt->execute(array_merge([$company_id], $itemIds));
+                } else {
+                    $trStmt = $pdo->prepare("SELECT tier_key, item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inQuery)");
+                    $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
+                }
                 foreach ($trStmt->fetchAll(PDO::FETCH_ASSOC) as $tr) {
-                    $tierRateMap[intval($tr['item_id'])] = floatval($tr['price']);
+                    $tk = normalizePriceTier($tr['tier_key']);
+                    $tierRateMap[$tk][intval($tr['item_id'])] = floatval($tr['price']);
                 }
             }
 
+            $targetTiers = getTargetTiers($price_tier);
             $processedItemsCount = 0;
             $totalIncRs = 0;
             $totalIncPct = 0;
@@ -1023,8 +1042,8 @@ try {
 
             // Prepare statements for price_revision_items and updating rates
             $insRevItem = $pdo->prepare("
-                INSERT INTO price_revision_items (revision_id, item_id, customer_id, old_price, adjustment_value, new_price, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'Applied')
+                INSERT INTO price_revision_items (revision_id, item_id, customer_id, tier_key, old_price, adjustment_value, new_price, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'Applied')
             ");
             $updItemPrice = $pdo->prepare("UPDATE inv_items SET selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
             $upsertTierPrice = $pdo->prepare("
@@ -1043,9 +1062,7 @@ try {
             foreach ($targetItems as $itm) {
                 $itmId = intval($itm['id']);
                 $bId = intval($itm['brand_id']);
-                $oldGenPrice = ($price_tier !== 'General' && isset($tierRateMap[$itmId]))
-                    ? $tierRateMap[$itmId]
-                    : floatval($itm['selling_price']);
+                $baseGenPrice = floatval($itm['selling_price']);
 
                 // If specific brand rules are provided, skip items of unselected brands
                 if (!empty($enabledBrandIds) && !isset($brand_rules[$bId])) {
@@ -1063,41 +1080,44 @@ try {
                 $processedItemsCount++;
 
                 if (!$customer_id) {
-                    $genDelta = ($useMethod === 'Percentage') ? (($oldGenPrice * $useValue) / 100.0) : $useValue;
-                    if ($adj_type === 'Decrease') $genDelta = -$genDelta;
-                    $newGenPrice = max(0, round($oldGenPrice + $genDelta, 2));
+                    $itemDeltaSum = 0.0;
+                    $itemPctSum = 0.0;
+                    foreach ($targetTiers as $tk) {
+                        $oldTierPrice = ($tk === 'General') ? $baseGenPrice : ($tierRateMap[$tk][$itmId] ?? $baseGenPrice);
+                        $newTierPrice = computeAdjustedPrice($oldTierPrice, $useMethod, $useValue, $adj_type);
+                        $actualDelta = $newTierPrice - $oldTierPrice;
+                        $itemDeltaSum += $actualDelta;
+                        if ($oldTierPrice > 0) $itemPctSum += ($actualDelta / $oldTierPrice) * 100.0;
 
-                    $actualDelta = $newGenPrice - $oldGenPrice;
-                    $totalIncRs += $actualDelta;
-                    if ($oldGenPrice > 0) $totalIncPct += ($actualDelta / $oldGenPrice) * 100.0;
-
-                    // Audit line for Base/Tier Price (customer_id = NULL)
-                    $insRevItem->execute([$revisionId, $itmId, null, $oldGenPrice, $actualDelta, $newGenPrice]);
-                    if ($status === 'Active') {
-                        if ($price_tier === 'General') {
-                            $updItemPrice->execute([$newGenPrice, $itmId, $company_id]);
-                        } else {
-                            $upsertTierPrice->execute([$company_id, $price_tier, $itmId, $newGenPrice, $current_user]);
+                        // Audit line per Base/Tier Price (customer_id = NULL, tier_key = $tk)
+                        $insRevItem->execute([$revisionId, $itmId, null, $tk, $oldTierPrice, $actualDelta, $newTierPrice]);
+                        if ($status === 'Active') {
+                            if ($tk === 'General') {
+                                $updItemPrice->execute([$newTierPrice, $itmId, $company_id]);
+                            } else {
+                                $upsertTierPrice->execute([$company_id, $tk, $itmId, $newTierPrice, $current_user]);
+                            }
                         }
                     }
+                    $tierCnt = max(1, count($targetTiers));
+                    $totalIncRs += ($itemDeltaSum / $tierCnt);
+                    $totalIncPct += ($itemPctSum / $tierCnt);
 
-                    // Preserve difference for existing custom customer prices only on General tier revisions
-                    if ($price_tier === 'General' && isset($customByItem[$itmId])) {
+                    // Preserve difference for existing custom customer prices when General tier is included
+                    if (in_array('General', $targetTiers, true) && isset($customByItem[$itmId])) {
                         foreach ($customByItem[$itmId] as $crRow) {
                             $cid = intval($crRow['customer_id']);
                             $oldCustRate = floatval($crRow['custom_price']);
-                            $custDelta = ($useMethod === 'Percentage') ? (($oldCustRate * $useValue) / 100.0) : $useValue;
-                            if ($adj_type === 'Decrease') $custDelta = -$custDelta;
-                            $newCustRate = max(0, round($oldCustRate + $custDelta, 2));
+                            $newCustRate = computeAdjustedPrice($oldCustRate, $useMethod, $useValue, $adj_type);
 
-                            $insRevItem->execute([$revisionId, $itmId, $cid, $oldCustRate, ($newCustRate - $oldCustRate), $newCustRate]);
+                            $insRevItem->execute([$revisionId, $itmId, $cid, 'Custom', $oldCustRate, ($newCustRate - $oldCustRate), $newCustRate]);
                             if ($status === 'Active') {
                                 $updCustPrice->execute([$newCustRate, $current_user, $crRow['id']]);
                             }
                         }
                     }
                 } else {
-                    // Selected Customer: update existing custom price or create new custom row from general rate
+                    // Selected Customer: update existing custom price or create new custom row from base/tier rate
                     $existingCr = null;
                     if (isset($customByItem[$itmId])) {
                         foreach ($customByItem[$itmId] as $crRow) {
@@ -1108,16 +1128,16 @@ try {
                         }
                     }
 
+                    $refTier = ($price_tier === 'All') ? 'General' : $price_tier;
+                    $oldGenPrice = ($refTier === 'General') ? $baseGenPrice : ($tierRateMap[$refTier][$itmId] ?? $baseGenPrice);
                     $oldCustRate = $existingCr ? floatval($existingCr['custom_price']) : $oldGenPrice;
-                    $custDelta = ($useMethod === 'Percentage') ? (($oldCustRate * $useValue) / 100.0) : $useValue;
-                    if ($adj_type === 'Decrease') $custDelta = -$custDelta;
-                    $newCustRate = max(0, round($oldCustRate + $custDelta, 2));
+                    $newCustRate = computeAdjustedPrice($oldCustRate, $useMethod, $useValue, $adj_type);
                     $actualCustDelta = $newCustRate - $oldCustRate;
 
                     $totalIncRs += $actualCustDelta;
                     if ($oldCustRate > 0) $totalIncPct += ($actualCustDelta / $oldCustRate) * 100.0;
 
-                    $insRevItem->execute([$revisionId, $itmId, $customer_id, $oldCustRate, $actualCustDelta, $newCustRate]);
+                    $insRevItem->execute([$revisionId, $itmId, $customer_id, 'Custom', $oldCustRate, $actualCustDelta, $newCustRate]);
                     if ($status === 'Active') {
                         if ($existingCr) {
                             $updCustPrice->execute([$newCustRate, $current_user, $existingCr['id']]);
@@ -1139,7 +1159,7 @@ try {
 
             // Activity Log
             if (function_exists('logActivity')) {
-                logActivity('Price Revision', 'Apply Revision', $rev_no, "Price Revision $rev_no applied ($adj_type: $avgIncRs Rs / $avgIncPct %)");
+                logActivity('Price Revision', 'Apply Revision', $rev_no, "Price Revision $rev_no applied ($price_tier / $adj_type: $avgIncRs Rs / $avgIncPct %)");
             }
 
             echo json_encode([
@@ -1147,7 +1167,7 @@ try {
                 'message' => "Price Revision $rev_no applied successfully! (" . ($status === 'Future' ? 'Scheduled for effective date: ' . $eff_date : 'Effective immediately') . ")",
                 'revision_id' => $revisionId,
                 'revision_no' => $rev_no,
-                'items_affected' => $itemsAffectedCount,
+                'items_affected' => $processedItemsCount,
                 'status_type' => $status
             ]);
             break;
@@ -1310,12 +1330,13 @@ try {
                     $oldPrice = floatval($ri['old_price']);
                     $itmId = intval($ri['item_id']);
                     $custId = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
+                    $rowTier = !empty($ri['tier_key']) ? normalizePriceTier($ri['tier_key']) : ($revTier === 'All' ? 'General' : $revTier);
 
                     if ($custId === null) {
-                        if ($revTier === 'General') {
+                        if ($rowTier === 'General') {
                             $updItem->execute([$oldPrice, $itmId, $company_id]);
                         } else {
-                            $updTier->execute([$oldPrice, $current_user, $company_id, $revTier, $itmId]);
+                            $updTier->execute([$oldPrice, $current_user, $company_id, $rowTier, $itmId]);
                         }
                     } else {
                         $chkCustNote->execute([$company_id, $custId, $itmId]);

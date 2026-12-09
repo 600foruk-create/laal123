@@ -419,15 +419,26 @@ window.PriceListManagementModule = {
 
         // Update Dynamic Header Columns
         const tierLabel = sum.price_tier || data.price_tier || 'General';
+        const isAllTiers = (tierLabel === 'All');
         const thead = document.getElementById('plm_preview_thead');
         let headerHtml = `
             <tr>
                 <th style="width: 32px; text-align: center;">#</th>
                 <th style="width: 110px;">Brand</th>
                 <th>Item Name</th>
+        `;
+        if (isAllTiers) {
+            headerHtml += `
+                <th class="num-cell" style="width: 135px;">General<br><span style="font-size:9.5px; opacity:0.85; font-weight:normal;">(Old &rarr; New)</span></th>
+                <th class="num-cell" style="width: 135px;">Retailer<br><span style="font-size:9.5px; opacity:0.85; font-weight:normal;">(Old &rarr; New)</span></th>
+                <th class="num-cell" style="width: 145px; background:#15803d; border-right:2px solid #ffffff;">Dealer / Wholesaler<br><span style="font-size:9.5px; opacity:0.9; font-weight:normal;">(Old &rarr; New)</span></th>
+            `;
+        } else {
+            headerHtml += `
                 <th class="num-cell" style="width: 115px;">${tierLabel} Rate (Old)</th>
                 <th class="num-cell" style="width: 125px; background:#15803d; border-right:2px solid #ffffff;">${tierLabel} Rate (New)</th>
-        `;
+            `;
+        }
 
         if (sampleCusts.length > 0) {
             sampleCusts.forEach(c => {
@@ -441,11 +452,13 @@ window.PriceListManagementModule = {
 
         // Render Table Body Rows
         const tbody = document.getElementById('plm_preview_tbody');
+        const baseCols = isAllTiers ? 6 : 5;
         if (items.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="${5 + sampleCusts.length}" style="text-align:center; padding:30px; color:#64748b;">No items match selected filters.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${baseCols + Math.max(1, sampleCusts.length)}" style="text-align:center; padding:30px; color:#64748b;">No items match selected filters.</td></tr>`;
             return;
         }
 
+        const fmtTierPair = (oldV, newV) => `${parseFloat(oldV || 0).toFixed(2)} &rarr; <b style="color:#15803d;">${parseFloat(newV || 0).toFixed(2)}</b>`;
         let bodyHtml = '';
         items.forEach((row, i) => {
             bodyHtml += `
@@ -453,9 +466,19 @@ window.PriceListManagementModule = {
                     <td style="text-align:center; color:#64748b;">${row.seq || (i + 1)}</td>
                     <td style="font-weight:700; color:#1e293b;">${row.brand_name || '-'}</td>
                     <td><b>${row.item_name}</b> <span style="color:#64748b; font-size:10px;">(${row.item_code})</span></td>
+            `;
+            if (isAllTiers) {
+                bodyHtml += `
+                    <td class="num-cell" style="font-size:11px;">${fmtTierPair(row.old_general_rate, row.new_general_rate)}</td>
+                    <td class="num-cell" style="font-size:11px;">${fmtTierPair(row.old_retailer_rate, row.new_retailer_rate)}</td>
+                    <td class="plm-highlight-cell" style="font-size:11px;">${fmtTierPair(row.old_dealer_rate, row.new_dealer_rate)}</td>
+                `;
+            } else {
+                bodyHtml += `
                     <td class="num-cell">${row.old_general_rate.toFixed(2)}</td>
                     <td class="plm-highlight-cell">${row.new_general_rate.toFixed(2)}</td>
-            `;
+                `;
+            }
 
             if (Array.isArray(row.customer_previews) && row.customer_previews.length > 0) {
                 row.customer_previews.forEach(cp => {
@@ -478,7 +501,8 @@ window.PriceListManagementModule = {
         if (footerSum) {
             const adjWord = sum.adjustment_type === 'Decrease' ? 'decrease' : 'increase';
             const valWord = sum.adjustment_method === 'Percentage' ? `${sum.adjustment_value}%` : `Rs. ${sum.adjustment_value.toFixed(2)}`;
-            footerSum.innerHTML = `<b>Result:</b> ${sum.total_items || items.length} item prices will be updated for ${sum.total_customers || 1} customers. General rate will ${adjWord} by ${valWord} (as per selected criteria).`;
+            const targetDesc = isAllTiers ? 'All 3 Price Lists (General + Retailer + Dealer / Wholesaler)' : `${tierLabel} rates`;
+            footerSum.innerHTML = `<b>Result:</b> ${sum.total_items || items.length} item prices will be updated across ${targetDesc} (${sum.total_customers || 1} customers affected). Rate will ${adjWord} by ${valWord} (as per selected criteria).`;
         }
     },
 
@@ -514,8 +538,9 @@ window.PriceListManagementModule = {
             }
         });
 
+        const tierDisplay = priceTier === 'All' ? 'All Price Lists (General + Retailer + Dealer / Wholesaler)' : priceTier;
         const confirmMsg = `Apply Price Revision "${revNo}"?\n` +
-                           `• Price Tier: ${priceTier} | Target: ${applyTo}\n` +
+                           `• Price Tier: ${tierDisplay} | Target: ${applyTo}\n` +
                            `• Type: ${adjType} | Method: ${method} (${adjValue}) | Effective: ${effDate}`;
         const adminPassword = typeof window.requestERPAdminPassword === 'function'
             ? await window.requestERPAdminPassword(confirmMsg)
@@ -1787,7 +1812,7 @@ ${data.message}`);
                             <td>${row.revision_date}</td>
                             <td style="font-weight:600;">${row.effective_date}</td>
                             <td style="text-align:center;">${row.adjustment_type}</td>
-                            <td>${(row.apply_to || 'All Customers')}${row.price_tier && row.price_tier !== 'General' ? ` <span style="background:#dbeafe;color:#1d4ed8;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:700;">${row.price_tier}</span>` : ''}</td>
+                            <td>${(row.apply_to || 'All Customers')}${row.price_tier && row.price_tier !== 'General' ? ` <span style="background:${row.price_tier === 'All' ? '#dcfce7' : '#dbeafe'};color:${row.price_tier === 'All' ? '#15803d' : '#1d4ed8'};padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:700;">${row.price_tier === 'All' ? 'All 3 Price Lists' : row.price_tier}</span>` : ''}</td>
                             <td>${row.adjustment_method}</td>
                             <td class="num-cell" style="font-weight:700;">${row.adjustment_method === 'Percentage' ? row.adjustment_value + '%' : 'Rs. ' + parseFloat(row.adjustment_value).toFixed(2)}</td>
                             <td class="num-cell">${row.total_items_affected || 0}</td>
