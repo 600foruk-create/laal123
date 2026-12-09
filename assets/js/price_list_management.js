@@ -1870,7 +1870,9 @@ ${data.message}`);
             if (brandSelect && activeBrand) brandSelect.value = activeBrand;
         } else {
             const activeTier = (document.getElementById('plm_gen_tier_filter')?.value || 'General').toLowerCase();
-            if (priceTypeSelect) priceTypeSelect.value = (activeTier === 'wholesaler' || activeTier === 'dealer') ? activeTier : 'general';
+            if (priceTypeSelect) {
+                priceTypeSelect.value = activeTier === 'retailer' ? 'retailer' : (activeTier.includes('dealer') || activeTier.includes('wholesaler') ? 'dealer_wholesaler' : 'general');
+            }
             this.onPrintPriceTypeChange(priceTypeSelect ? priceTypeSelect.value : 'general');
             const activeBrand = document.getElementById('plm_gen_brand_filter')?.value;
             if (brandSelect && activeBrand) brandSelect.value = activeBrand;
@@ -1957,7 +1959,7 @@ ${data.message}`);
                     apiRateDate = data.latest_rate_date || '';
                 }
             } else {
-                const printTier = priceType === 'wholesaler' ? 'Wholesaler' : (priceType === 'dealer' ? 'Dealer' : 'General');
+                const printTier = priceType === 'retailer' ? 'Retailer' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler' : 'General');
                 let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(printTier)}`;
                 if (catId) url += `&category_id=${catId}`;
                 if (brandId) url += `&brand_id=${brandId}`;
@@ -2010,7 +2012,7 @@ ${data.message}`);
 
             const printWindow = window.open('', '_blank', 'width=1050,height=800');
 
-            const tierPrintTitle = priceType === 'wholesaler' ? 'Wholesaler Price List' : (priceType === 'dealer' ? 'Dealer Price List' : 'Price list');
+            const tierPrintTitle = priceType === 'retailer' ? 'Retailer Price List' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler Price List' : 'Price list');
             const custSubheader = customerName ? `<div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:6px; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px;">Customer: <span style="color:#ea580c;">${customerName}</span></div>` : '';
 
             // Common Header Graphic HTML
@@ -2972,7 +2974,7 @@ ${data.message}`);
             this.currentSharedImage = {
                 jpgDataUrl: imgRes.jpgDataUrl,
                 fileUrl: imgRes.fileUrl,
-                fileName: `${tier}_Price_List_${dateStr}.jpg`,
+                fileName: `${tier.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Price_List_${dateStr}.jpg`,
                 canvas: imgRes.canvas,
                 phone: '',
                 email: '',
@@ -3031,7 +3033,7 @@ ${data.message}`);
                     apiRateDate = data.latest_rate_date || '';
                 }
             } else {
-                const shareTier = priceType === 'wholesaler' ? 'Wholesaler' : (priceType === 'dealer' ? 'Dealer' : 'General');
+                const shareTier = priceType === 'retailer' ? 'Retailer' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler' : 'General');
                 let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(shareTier)}`;
                 if (catId) url += `&category_id=${catId}`;
                 if (brandId) url += `&brand_id=${brandId}`;

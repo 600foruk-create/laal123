@@ -196,6 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN cnic VARCHAR(50) DEFAULT NULL AFTER ntn_cnic"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN buyer_type_id INT DEFAULT NULL AFTER cust_tax_type_id"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER buyer_type_id"); } catch(PDOException $e) {}
+        try { $pdo->exec("UPDATE customers SET price_tier = 'Dealer / Wholesaler' WHERE price_tier IN ('Dealer', 'Wholesaler')"); } catch(PDOException $e) {}
 
         $stmt = $pdo->prepare("
             SELECT cl.*, c.contact_person, c.address, c.region_id, c.sub_region_id, c.list_region_id,
@@ -203,7 +204,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                    c.st_reg_no, c.ntn_cnic, COALESCE(c.cnic, '') AS cnic,
                    c.business_sector_id, c.acc_manager_id,
                    c.credit_limit, c.credit_terms, c.remarks, c.cust_tax_type_id,
-                   c.buyer_type_id, COALESCE(NULLIF(c.price_tier, ''), 'General') AS price_tier,
+                   c.buyer_type_id,
+                   CASE
+                       WHEN c.price_tier IN ('Dealer', 'Wholesaler', 'Dealer / Wholesaler', 'Dealer/Wholesaler') THEN 'Dealer / Wholesaler'
+                       WHEN c.price_tier = 'Retailer' THEN 'Retailer'
+                       ELSE 'General'
+                   END AS price_tier,
                    COALESCE(bt.name, '') AS buyer_type_name,
                    COALESCE(bt.buyer_code, '') AS buyer_code,
                    COALESCE(c.sales_tax_rate, bt.sales_tax_rate, 0.00) AS sales_tax_rate,
@@ -690,8 +696,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $whTaxRate = isset($data['wh_tax_rate']) && $data['wh_tax_rate'] !== '' ? floatval($data['wh_tax_rate']) : (isset($data['tax_rate']) && $data['tax_rate'] !== '' ? floatval($data['tax_rate']) : 0.00);
             $cnic = isset($data['cnic']) ? trim($data['cnic']) : null;
             $buyerTypeId = !empty($data['buyer_type_id']) ? intval($data['buyer_type_id']) : null;
-            $rawTier = trim((string)($data['price_tier'] ?? 'General'));
-            $priceTier = in_array($rawTier, ['General', 'Wholesaler', 'Dealer'], true) ? $rawTier : 'General';
+            $rawTier = strtolower(trim((string)($data['price_tier'] ?? 'General')));
+            if ($rawTier === 'retailer') {
+                $priceTier = 'Retailer';
+            } elseif (in_array($rawTier, ['dealer / wholesaler', 'dealer/wholesaler', 'dealer_wholesaler', 'dealer', 'wholesaler'], true)) {
+                $priceTier = 'Dealer / Wholesaler';
+            } else {
+                $priceTier = 'General';
+            }
 
             if ($custExists) {
                 $sql = "UPDATE customers SET

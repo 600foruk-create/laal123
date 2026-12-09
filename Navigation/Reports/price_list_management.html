@@ -353,8 +353,8 @@
                             <span class="plm-form-label">Price Tier</span>
                             <select id="plm_rev_tier" class="plm-select" style="font-weight:700; color:#1e3a8a;" onchange="window.PriceListManagementModule.calculatePreview()">
                                 <option value="General">General Price List</option>
-                                <option value="Wholesaler">Wholesaler Price List</option>
-                                <option value="Dealer">Dealer Price List</option>
+                                <option value="Retailer">Retailer Price List</option>
+                                <option value="Dealer / Wholesaler">Dealer / Wholesaler Price List</option>
                             </select>
                         </div>
 
@@ -569,10 +569,10 @@
             <div class="plm-card" style="padding: 6px 12px; flex-shrink: 0; background: #ffffff;">
                 <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between;">
                     <div style="display: flex; gap: 10px; align-items: center; flex: 1;">
-                        <select id="plm_gen_tier_filter" class="plm-select" style="width: 155px; font-weight:700; color:#1e3a8a; border-color:#93c5fd;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
+                        <select id="plm_gen_tier_filter" class="plm-select" style="width: 185px; font-weight:700; color:#1e3a8a; border-color:#93c5fd;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
                             <option value="General">General Rate List</option>
-                            <option value="Wholesaler">Wholesaler Price List</option>
-                            <option value="Dealer">Dealer Price List</option>
+                            <option value="Retailer">Retailer Price List</option>
+                            <option value="Dealer / Wholesaler">Dealer / Wholesaler Price List</option>
                         </select>
                         <input type="text" id="plm_gen_search" class="plm-input" style="width: 220px;" placeholder="Search item code or name..." oninput="window.PriceListManagementModule.loadGeneralPrices()">
                         <select id="plm_gen_cat_filter" class="plm-select" style="width: 150px;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
@@ -895,8 +895,8 @@
                     <span style="width:110px; font-weight:700; color:#1e293b;">Price Type:</span>
                     <select id="plm_print_price_type" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="window.PriceListManagementModule.onPrintPriceTypeChange(this.value)">
                         <option value="general">General Price List (Standard Selling Rates)</option>
-                        <option value="wholesaler">Wholesaler Price List</option>
-                        <option value="dealer">Dealer Price List</option>
+                        <option value="retailer">Retailer Price List</option>
+                        <option value="dealer_wholesaler">Dealer / Wholesaler Price List</option>
                         <option value="customer">Customer Negotiated Price List (Specific Customer)</option>
                     </select>
                 </div>

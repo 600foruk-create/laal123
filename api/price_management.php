@@ -71,7 +71,7 @@ try {
         FOREIGN KEY (revision_id) REFERENCES price_revisions(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-    // 4. Multi-Tier Item Prices (Wholesaler / Dealer)
+    // 4. Multi-Tier Item Prices (Retailer / Dealer & Wholesaler)
     $pdo->exec("CREATE TABLE IF NOT EXISTS tier_item_prices (
         id INT AUTO_INCREMENT PRIMARY KEY,
         company_id INT NOT NULL,
@@ -88,14 +88,20 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
+    try { $pdo->exec("UPDATE IGNORE tier_item_prices SET tier_key = 'Dealer / Wholesaler' WHERE tier_key IN ('Dealer', 'Wholesaler')"); } catch (Exception $eT) {}
+    try { $pdo->exec("UPDATE price_revisions SET price_tier = 'Dealer / Wholesaler' WHERE price_tier IN ('Dealer', 'Wholesaler')"); } catch (Exception $eR) {}
 
 } catch (Exception $e) {
     // Migration error fallback
 }
 
 function normalizePriceTier($tier) {
-    $t = ucfirst(strtolower(trim((string)($tier ?? 'General'))));
-    return in_array($t, ['General', 'Wholesaler', 'Dealer'], true) ? $t : 'General';
+    $t = strtolower(trim((string)($tier ?? 'General')));
+    if ($t === 'retailer') return 'Retailer';
+    if (in_array($t, ['dealer / wholesaler', 'dealer/wholesaler', 'dealer_wholesaler', 'dealer', 'wholesaler'], true)) {
+        return 'Dealer / Wholesaler';
+    }
+    return 'General';
 }
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -184,7 +190,11 @@ try {
                 SELECT cl.id, cl.code, cl.name,
                        COALESCE(c.mobile, c.telephone, '') as phone,
                        COALESCE(c.email, '') as email,
-                       COALESCE(NULLIF(c.price_tier, ''), 'General') as price_tier
+                       CASE
+                           WHEN c.price_tier IN ('Dealer', 'Wholesaler', 'Dealer / Wholesaler', 'Dealer/Wholesaler') THEN 'Dealer / Wholesaler'
+                           WHEN c.price_tier = 'Retailer' THEN 'Retailer'
+                           ELSE 'General'
+                       END as price_tier
                 FROM coa_list cl
                 LEFT JOIN customers c ON cl.id = c.coa_list_id AND c.company_id = cl.company_id
                 WHERE cl.company_id = ? 
@@ -252,15 +262,15 @@ try {
             $query = "
                 SELECT i.id, i.code, i.name, i.unit, i.purchase_price,
                        i.selling_price as general_price,
-                       COALESCE(tip_w.price, i.selling_price) as wholesaler_price,
-                       COALESCE(tip_d.price, i.selling_price) as dealer_price,
-                       CASE WHEN tip_w.id IS NOT NULL THEN 1 ELSE 0 END as has_wholesaler_override,
-                       CASE WHEN tip_d.id IS NOT NULL THEN 1 ELSE 0 END as has_dealer_override,
+                       COALESCE(tip_r.price, i.selling_price) as retailer_price,
+                       COALESCE(tip_dw.price, i.selling_price) as dealer_wholesaler_price,
+                       CASE WHEN tip_r.id IS NOT NULL THEN 1 ELSE 0 END as has_retailer_override,
+                       CASE WHEN tip_dw.id IS NOT NULL THEN 1 ELSE 0 END as has_dealer_wholesaler_override,
                        " . (
-                           $tier === 'Wholesaler'
-                           ? "COALESCE(tip_w.price, i.selling_price) as selling_price, CASE WHEN tip_w.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
-                           : ($tier === 'Dealer'
-                               ? "COALESCE(tip_d.price, i.selling_price) as selling_price, CASE WHEN tip_d.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                           $tier === 'Retailer'
+                           ? "COALESCE(tip_r.price, i.selling_price) as selling_price, CASE WHEN tip_r.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                           : ($tier === 'Dealer / Wholesaler'
+                               ? "COALESCE(tip_dw.price, i.selling_price) as selling_price, CASE WHEN tip_dw.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
                                : "i.selling_price as selling_price, 1 as has_tier_override,")
                        ) . "
                        i.size, i.carton, i.qty_per_piece,
@@ -272,8 +282,8 @@ try {
                 LEFT JOIN inv_brands b ON i.brand_id = b.id
                 LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
                 LEFT JOIN inv_main_categories c ON sc.main_id = c.id
-                LEFT JOIN tier_item_prices tip_w ON tip_w.company_id = i.company_id AND tip_w.tier_key = 'Wholesaler' AND tip_w.item_id = i.id
-                LEFT JOIN tier_item_prices tip_d ON tip_d.company_id = i.company_id AND tip_d.tier_key = 'Dealer' AND tip_d.item_id = i.id
+                LEFT JOIN tier_item_prices tip_r ON tip_r.company_id = i.company_id AND tip_r.tier_key = 'Retailer' AND tip_r.item_id = i.id
+                LEFT JOIN tier_item_prices tip_dw ON tip_dw.company_id = i.company_id AND tip_dw.tier_key = 'Dealer / Wholesaler' AND tip_dw.item_id = i.id
                 WHERE i.company_id = ? AND (i.is_inactive = 0 OR i.is_inactive IS NULL)
             ";
             $params = [$company_id];
