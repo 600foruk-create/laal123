@@ -6683,6 +6683,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 document.getElementById('custAccManager').value = cust.acc_manager_id || '';
                 document.getElementById('custCreditLimit').value = cust.credit_limit || 0;
                 document.getElementById('custCreditTerms').value = cust.credit_terms || 'CASH';
+                if (document.getElementById('custPriceTier')) document.getElementById('custPriceTier').value = cust.price_tier || 'General';
                 document.getElementById('custRemarks').value = cust.remarks || '';
                 
                 // Enable fields
@@ -6696,7 +6697,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'custRegion', 'custSubRegion', 'custTelephone', 'custListRegion', 'custFax',
                 'custWebsite', 'custEmail', 'custStReg', 'custNtn', 'custCnic', 'custBuyerType', 'custTaxType', 
                 'custWhTaxRate', 'custSalesTaxRate', 'custFurtherTaxRate', 'custTaxRate', 'custSector',
-                'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custRemarks'
+                'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custPriceTier', 'custRemarks'
             ];
             fields.forEach(f => {
                 const el = document.getElementById(f);
@@ -6767,6 +6768,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 acc_manager_id: document.getElementById('custAccManager').value || null,
                 credit_limit: document.getElementById('custCreditLimit').value,
                 credit_terms: document.getElementById('custCreditTerms').value,
+                price_tier: document.getElementById('custPriceTier')?.value || 'General',
                 remarks: document.getElementById('custRemarks').value
             };
 
@@ -6891,13 +6893,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                     'custRegion', 'custSubRegion', 'custTelephone', 'custListRegion', 'custFax',
                     'custWebsite', 'custEmail', 'custStReg', 'custNtn', 'custCnic', 'custBuyerType', 'custTaxType', 
                     'custWhTaxRate', 'custSalesTaxRate', 'custFurtherTaxRate', 'custTaxRate', 'custSector',
-                    'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custRemarks'
+                    'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custPriceTier', 'custRemarks'
                 ];
                 fields.forEach(f => {
                     const el = document.getElementById(f);
                     if(el) {
                         if(f === 'custCreditLimit') el.value = 0;
                         else if(f === 'custCreditTerms') el.value = 'CASH';
+                        else if(f === 'custPriceTier') el.value = 'General';
                         else if(f === 'custWhTaxRate' || f === 'custSalesTaxRate' || f === 'custFurtherTaxRate' || f === 'custTaxRate') el.value = '0.00';
                         else el.value = '';
                     }
@@ -6926,13 +6929,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                         'custRegion', 'custSubRegion', 'custTelephone', 'custListRegion', 'custFax',
                         'custWebsite', 'custEmail', 'custStReg', 'custNtn', 'custCnic', 'custBuyerType', 'custTaxType',
                         'custWhTaxRate', 'custSalesTaxRate', 'custFurtherTaxRate', 'custTaxRate', 'custSector',
-                        'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custRemarks'
+                        'custAccManager', 'custCreditLimit', 'custCreditTerms', 'custPriceTier', 'custRemarks'
                     ];
                     fields.forEach(f => {
                         const el = document.getElementById(f);
                         if(el) {
                             if(f === 'custCreditLimit') el.value = 0;
                             else if(f === 'custCreditTerms') el.value = 'CASH';
+                            else if(f === 'custPriceTier') el.value = 'General';
                             else if(f === 'custWhTaxRate' || f === 'custSalesTaxRate' || f === 'custFurtherTaxRate' || f === 'custTaxRate') el.value = '0.00';
                             else el.value = '';
                         }

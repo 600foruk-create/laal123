@@ -220,6 +220,14 @@
                     <input type="number" id="custCreditLimit" class="coa-input" value="0" disabled>
                     <input type="hidden" id="custTaxRate" value="0.00">
 
+                    <label class="coa-label">Price List Tier</label>
+                    <select id="custPriceTier" class="coa-input" disabled>
+                        <option value="General">General (Default)</option>
+                        <option value="Wholesaler">Wholesaler</option>
+                        <option value="Dealer">Dealer</option>
+                    </select>
+                    <span style="grid-column: span 2; font-size: 11px; color: #64748b; align-self: center; padding-left: 4px;">(Sale Invoice rate priority: Custom &gt; Tier &gt; General)</span>
+
                     <label class="coa-label" style="align-self: start; padding-top: 3px;">Remarks</label>
                     <textarea id="custRemarks" class="coa-input"
                         style="grid-column: span 3; height: 38px; resize: none; padding-top: 3px; font-size: 12px;" disabled></textarea>

@@ -343,6 +343,7 @@ window.PriceListManagementModule = {
     // 4. Calculate Price Update Preview
     calculatePreview: async function() {
         const adjType = document.getElementById('plm_adj_type')?.value || 'Increase';
+        const priceTier = document.getElementById('plm_rev_tier')?.value || 'General';
         const applyTo = document.getElementById('plm_apply_to')?.value || 'All Customers';
         const catId = document.getElementById('plm_category')?.value || null;
         const brandId = document.getElementById('plm_brand')?.value || null;
@@ -366,6 +367,7 @@ window.PriceListManagementModule = {
             company_id: this.getCompanyId(),
             adjustment_type: adjType,
             apply_to: applyTo,
+            price_tier: priceTier,
             category_id: catId,
             brand_id: brandId,
             item_id: itemId,
@@ -417,14 +419,15 @@ window.PriceListManagementModule = {
         if (kpiPct) kpiPct.innerText = `${(sum.avg_increase_pct || 0).toFixed(2)} %`;
 
         // Update Dynamic Header Columns
+        const tierLabel = sum.price_tier || data.price_tier || 'General';
         const thead = document.getElementById('plm_preview_thead');
         let headerHtml = `
             <tr>
                 <th style="width: 32px; text-align: center;">#</th>
                 <th style="width: 110px;">Brand</th>
                 <th>Item Name</th>
-                <th class="num-cell" style="width: 110px;">General Rate (Old)</th>
-                <th class="num-cell" style="width: 120px; background:#15803d; border-right:2px solid #ffffff;">General Rate (New)</th>
+                <th class="num-cell" style="width: 115px;">${tierLabel} Rate (Old)</th>
+                <th class="num-cell" style="width: 125px; background:#15803d; border-right:2px solid #ffffff;">${tierLabel} Rate (New)</th>
         `;
 
         if (sampleCusts.length > 0) {
@@ -486,6 +489,7 @@ window.PriceListManagementModule = {
         const revDate = document.getElementById('plm_rev_date')?.value;
         const effDate = document.getElementById('plm_eff_date')?.value;
         const adjType = document.getElementById('plm_adj_type')?.value || 'Increase';
+        const priceTier = document.getElementById('plm_rev_tier')?.value || 'General';
         const applyTo = document.getElementById('plm_apply_to')?.value || 'All Customers';
         const catId = document.getElementById('plm_category')?.value || null;
         const brandId = document.getElementById('plm_brand')?.value || null;
@@ -512,6 +516,7 @@ window.PriceListManagementModule = {
         });
 
         const confirmMsg = `Are you sure you want to apply Price Revision "${revNo}"?\n\n` +
+                           `• Price Tier: ${priceTier}\n` +
                            `• Adjustment Type: ${adjType}\n` +
                            `• Method: ${method} (${adjValue})\n` +
                            `• Effective Date: ${effDate}\n` +
@@ -526,6 +531,7 @@ window.PriceListManagementModule = {
             effective_date: effDate,
             adjustment_type: adjType,
             apply_to: applyTo,
+            price_tier: priceTier,
             category_id: catId,
             brand_id: brandId,
             item_id: itemId,
@@ -572,6 +578,9 @@ window.PriceListManagementModule = {
         const effDate = document.getElementById('plm_eff_date');
         if (revDate) revDate.value = today;
         if (effDate) effDate.value = today;
+
+        const revTier = document.getElementById('plm_rev_tier');
+        if (revTier) revTier.value = 'General';
 
         const adjType = document.getElementById('plm_adj_type');
         if (adjType) adjType.value = 'Increase';
@@ -645,17 +654,21 @@ window.PriceListManagementModule = {
         }
     },
 
-    // 8. Tab 1: General Price List (With Manual Rate Editing for Purchase & Selling)
+    // 8. Tab 1: General / Multi-Tier Price List (With Manual Rate Editing for Purchase & Selling)
     loadGeneralPrices: async function() {
+        const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
         const catId = document.getElementById('plm_gen_cat_filter')?.value || '';
         const brandId = document.getElementById('plm_gen_brand_filter')?.value || '';
         const search = document.getElementById('plm_gen_search')?.value.trim() || '';
+
+        const colHdr = document.getElementById('plm_gen_rate_col_hdr');
+        if (colHdr) colHdr.innerText = `Selling Rate (${tier} Rs)`;
 
         const tbody = document.getElementById('plm_gen_tbody');
         if (!tbody) return;
 
         try {
-            const url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&category_id=${catId}&brand_id=${brandId}&search=${encodeURIComponent(search)}`;
+            const url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(tier)}&category_id=${catId}&brand_id=${brandId}&search=${encodeURIComponent(search)}`;
             const res = await fetch(url);
             const data = await res.json();
 
@@ -667,6 +680,10 @@ window.PriceListManagementModule = {
                 (data.items || []).forEach((item, idx) => {
                     const pur = parseFloat(item.purchase_price || 0);
                     const sel = parseFloat(item.selling_price || 0);
+                    const isFallback = (tier !== 'General' && !parseInt(item.has_tier_override || 0, 10));
+                    const selTitle = tier === 'General'
+                        ? 'Type Selling Rate (General) and press Enter or click Save'
+                        : (isFallback ? `${tier} rate not set yet (showing General Rs. ${parseFloat(item.general_price || 0).toFixed(2)}). Edit & Save to set ${tier} rate.` : `Custom ${tier} rate (General: Rs. ${parseFloat(item.general_price || 0).toFixed(2)})`);
                     html += `
                         <tr data-item-id="${item.id}" id="plm_gen_row_${item.id}">
                             <td style="text-align:center; color:#64748b;">${idx + 1}</td>
@@ -683,12 +700,12 @@ window.PriceListManagementModule = {
                                     title="Type Purchase Rate and press Enter or click Save"
                                     onkeydown="if(event.key==='Enter') window.PriceListManagementModule.saveSingleItemRate(${item.id}, this)">
                             </td>
-                            <td class="num-cell" style="background:#f0fdf4;">
+                            <td class="num-cell" style="background:${isFallback ? '#fffbeb' : '#f0fdf4'};">
                                 <input type="number" step="0.01" class="plm-input num-cell plm-gen-sel" 
-                                    style="width:125px; padding:3px 6px; font-weight:800; color:#15803d; border-color:#86efac; background:#f0fdf4;" 
+                                    style="width:125px; padding:3px 6px; font-weight:800; color:${isFallback ? '#b45309' : '#15803d'}; border-color:${isFallback ? '#fcd34d' : '#86efac'}; background:${isFallback ? '#fffbeb' : '#f0fdf4'};" 
                                     value="${sel.toFixed(2)}" 
                                     data-orig="${sel.toFixed(2)}"
-                                    title="Type Selling Rate (General) and press Enter or click Save"
+                                    title="${selTitle}"
                                     onkeydown="if(event.key==='Enter') window.PriceListManagementModule.saveSingleItemRate(${item.id}, this)">
                             </td>
                             <td style="text-align:center; white-space:nowrap;">
@@ -721,6 +738,7 @@ window.PriceListManagementModule = {
         const purVal = parseFloat(purInp?.value || 0);
         const selVal = parseFloat(selInp?.value || 0);
 
+        const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
         const btn = row.querySelector('button');
         const originalBtnHtml = btn ? btn.innerHTML : '';
         if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
@@ -730,6 +748,7 @@ window.PriceListManagementModule = {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    tier: tier,
                     item_id: itemId,
                     purchase_price: purVal,
                     selling_price: selVal
@@ -739,7 +758,13 @@ window.PriceListManagementModule = {
 
             if (data.status === 'success') {
                 if (purInp) purInp.dataset.orig = purVal.toFixed(2);
-                if (selInp) selInp.dataset.orig = selVal.toFixed(2);
+                if (selInp) {
+                    selInp.dataset.orig = selVal.toFixed(2);
+                    selInp.style.background = '#f0fdf4';
+                    selInp.style.color = '#15803d';
+                    selInp.style.borderColor = '#86efac';
+                    if (selInp.parentElement) selInp.parentElement.style.background = '#f0fdf4';
+                }
 
                 if (btn) {
                     btn.innerHTML = `<i class="fas fa-check"></i> Saved!`;
@@ -750,9 +775,11 @@ window.PriceListManagementModule = {
                     }, 1500);
                 }
 
-                // Update in memory meta items
-                const itm = (this.meta.items || []).find(i => String(i.id) === String(itemId));
-                if (itm) itm.selling_price = selVal;
+                // Update in memory meta items only when editing General tier
+                if (tier === 'General') {
+                    const itm = (this.meta.items || []).find(i => String(i.id) === String(itemId));
+                    if (itm) itm.selling_price = selVal;
+                }
 
                 // Re-trigger preview in background
                 this.triggerAutoPreview();
@@ -796,11 +823,12 @@ window.PriceListManagementModule = {
             return;
         }
 
+        const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
         try {
             const res = await fetch(`api/price_management.php?action=save_item_rates&company_id=${this.getCompanyId()}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items: itemsToUpdate })
+                body: JSON.stringify({ tier: tier, items: itemsToUpdate })
             });
             const data = await res.json();
 
@@ -1697,7 +1725,7 @@ ${data.message}`);
                             <td>${row.revision_date}</td>
                             <td style="font-weight:600;">${row.effective_date}</td>
                             <td style="text-align:center;">${row.adjustment_type}</td>
-                            <td>${row.apply_to || 'All Customers'}</td>
+                            <td>${(row.apply_to || 'All Customers')}${row.price_tier && row.price_tier !== 'General' ? ` <span style="background:#dbeafe;color:#1d4ed8;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:700;">${row.price_tier}</span>` : ''}</td>
                             <td>${row.adjustment_method}</td>
                             <td class="num-cell" style="font-weight:700;">${row.adjustment_method === 'Percentage' ? row.adjustment_value + '%' : 'Rs. ' + parseFloat(row.adjustment_value).toFixed(2)}</td>
                             <td class="num-cell">${row.total_items_affected || 0}</td>
@@ -1841,8 +1869,9 @@ ${data.message}`);
             const activeBrand = document.getElementById('plm_cust_brand_filter')?.value;
             if (brandSelect && activeBrand) brandSelect.value = activeBrand;
         } else {
-            if (priceTypeSelect) priceTypeSelect.value = 'general';
-            this.onPrintPriceTypeChange('general');
+            const activeTier = (document.getElementById('plm_gen_tier_filter')?.value || 'General').toLowerCase();
+            if (priceTypeSelect) priceTypeSelect.value = (activeTier === 'wholesaler' || activeTier === 'dealer') ? activeTier : 'general';
+            this.onPrintPriceTypeChange(priceTypeSelect ? priceTypeSelect.value : 'general');
             const activeBrand = document.getElementById('plm_gen_brand_filter')?.value;
             if (brandSelect && activeBrand) brandSelect.value = activeBrand;
             const activeCat = document.getElementById('plm_gen_cat_filter')?.value;
@@ -1928,7 +1957,8 @@ ${data.message}`);
                     apiRateDate = data.latest_rate_date || '';
                 }
             } else {
-                let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}`;
+                const printTier = priceType === 'wholesaler' ? 'Wholesaler' : (priceType === 'dealer' ? 'Dealer' : 'General');
+                let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(printTier)}`;
                 if (catId) url += `&category_id=${catId}`;
                 if (brandId) url += `&brand_id=${brandId}`;
                 const res = await fetch(url);
@@ -1980,6 +2010,7 @@ ${data.message}`);
 
             const printWindow = window.open('', '_blank', 'width=1050,height=800');
 
+            const tierPrintTitle = priceType === 'wholesaler' ? 'Wholesaler Price List' : (priceType === 'dealer' ? 'Dealer Price List' : 'Price list');
             const custSubheader = customerName ? `<div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:6px; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px;">Customer: <span style="color:#ea580c;">${customerName}</span></div>` : '';
 
             // Common Header Graphic HTML
@@ -1996,7 +2027,7 @@ ${data.message}`);
                 </div>
 
                 <div class="ribbon-bar">
-                    <div class="pill-title">Price list</div>
+                    <div class="pill-title">${tierPrintTitle}</div>
                     <div class="date-badge">Date : ${displayDate}</div>
                 </div>
 
@@ -2425,7 +2456,9 @@ ${data.message}`);
             let rowData = [];
             const cols = r.querySelectorAll('th, td');
             cols.forEach(c => {
-                let text = c.innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/"/g, '""').trim();
+                const inp = c.querySelector('input:not([type="checkbox"]):not([type="radio"])');
+                const rawVal = inp ? inp.value : c.innerText;
+                let text = String(rawVal || '').replace(/(\r\n|\n|\r)/gm, ' ').replace(/"/g, '""').trim();
                 rowData.push(`"${text}"`);
             });
             if (rowData.length > 0) csv.push(rowData.join(','));
@@ -2909,26 +2942,28 @@ ${data.message}`);
     },
 
     shareGeneralPriceList: async function(channel) {
+        const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
         const catId = document.getElementById('plm_gen_cat_filter')?.value || '';
         const brandId = document.getElementById('plm_gen_brand_filter')?.value || '';
 
         try {
-            let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}`;
+            let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(tier)}`;
             if (catId) url += `&category_id=${catId}`;
             if (brandId) url += `&brand_id=${brandId}`;
             const res = await fetch(url);
             const data = await res.json();
 
             if (data.status !== 'success' || !data.items || data.items.length === 0) {
-                alert("General price list men koe items mojod nahi han.");
+                alert(`${tier} price list men koe items mojod nahi han.`);
                 return;
             }
 
             const items = data.items;
             const dateStr = data.latest_rate_date || new Date().toISOString().slice(0, 10);
+            const tierTitle = `${tier} Price List`;
 
             const imgRes = await this.generatePriceListImage({
-                customerName: '',
+                customerName: tier === 'General' ? '' : tierTitle,
                 items: items,
                 isCustomerSpecific: false,
                 date: dateStr
@@ -2937,11 +2972,11 @@ ${data.message}`);
             this.currentSharedImage = {
                 jpgDataUrl: imgRes.jpgDataUrl,
                 fileUrl: imgRes.fileUrl,
-                fileName: `General_Price_List_${dateStr}.jpg`,
+                fileName: `${tier}_Price_List_${dateStr}.jpg`,
                 canvas: imgRes.canvas,
                 phone: '',
                 email: '',
-                customerName: 'General Price List',
+                customerName: tierTitle,
                 date: dateStr
             };
 
@@ -2953,7 +2988,7 @@ ${data.message}`);
                 this.openEmailWithCurrentImage();
             }
 
-            this.showImageShareModal('General Price List', dateStr);
+            this.showImageShareModal(tierTitle, dateStr);
 
         } catch(e) {
             console.error("shareGeneralPriceList error:", e);
@@ -2996,7 +3031,8 @@ ${data.message}`);
                     apiRateDate = data.latest_rate_date || '';
                 }
             } else {
-                let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}`;
+                const shareTier = priceType === 'wholesaler' ? 'Wholesaler' : (priceType === 'dealer' ? 'Dealer' : 'General');
+                let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(shareTier)}`;
                 if (catId) url += `&category_id=${catId}`;
                 if (brandId) url += `&brand_id=${brandId}`;
                 const res = await fetch(url);
@@ -3004,6 +3040,7 @@ ${data.message}`);
                 if (data.status === 'success') {
                     items = data.items || [];
                     apiRateDate = data.latest_rate_date || '';
+                    if (shareTier !== 'General') customerName = `${shareTier} Price List`;
                 }
             }
 

@@ -195,6 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN wh_tax_rate DECIMAL(10,2) DEFAULT 0.00"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN cnic VARCHAR(50) DEFAULT NULL AFTER ntn_cnic"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN buyer_type_id INT DEFAULT NULL AFTER cust_tax_type_id"); } catch(PDOException $e) {}
+        try { $pdo->exec("ALTER TABLE customers ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER buyer_type_id"); } catch(PDOException $e) {}
 
         $stmt = $pdo->prepare("
             SELECT cl.*, c.contact_person, c.address, c.region_id, c.sub_region_id, c.list_region_id,
@@ -202,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                    c.st_reg_no, c.ntn_cnic, COALESCE(c.cnic, '') AS cnic,
                    c.business_sector_id, c.acc_manager_id,
                    c.credit_limit, c.credit_terms, c.remarks, c.cust_tax_type_id,
-                   c.buyer_type_id,
+                   c.buyer_type_id, COALESCE(NULLIF(c.price_tier, ''), 'General') AS price_tier,
                    COALESCE(bt.name, '') AS buyer_type_name,
                    COALESCE(bt.buyer_code, '') AS buyer_code,
                    COALESCE(c.sales_tax_rate, bt.sales_tax_rate, 0.00) AS sales_tax_rate,
@@ -666,6 +667,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN wh_tax_rate DECIMAL(10,2) DEFAULT 0.00"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN cnic VARCHAR(50) DEFAULT NULL AFTER ntn_cnic"); } catch(PDOException $e) {}
         try { $pdo->exec("ALTER TABLE customers ADD COLUMN buyer_type_id INT DEFAULT NULL AFTER cust_tax_type_id"); } catch(PDOException $e) {}
+        try { $pdo->exec("ALTER TABLE customers ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER buyer_type_id"); } catch(PDOException $e) {}
 
         $pdo->beginTransaction();
         try {
@@ -688,6 +690,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $whTaxRate = isset($data['wh_tax_rate']) && $data['wh_tax_rate'] !== '' ? floatval($data['wh_tax_rate']) : (isset($data['tax_rate']) && $data['tax_rate'] !== '' ? floatval($data['tax_rate']) : 0.00);
             $cnic = isset($data['cnic']) ? trim($data['cnic']) : null;
             $buyerTypeId = !empty($data['buyer_type_id']) ? intval($data['buyer_type_id']) : null;
+            $rawTier = trim((string)($data['price_tier'] ?? 'General'));
+            $priceTier = in_array($rawTier, ['General', 'Wholesaler', 'Dealer'], true) ? $rawTier : 'General';
 
             if ($custExists) {
                 $sql = "UPDATE customers SET
@@ -695,6 +699,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         telephone = ?, mobile = ?, fax = ?, email = ?, website = ?,
                         st_reg_no = ?, ntn_cnic = ?, cnic = ?, business_sector_id = ?, acc_manager_id = ?,
                         credit_limit = ?, credit_terms = ?, remarks = ?, cust_tax_type_id = ?, buyer_type_id = ?,
+                        price_tier = ?,
                         sales_tax_rate = ?, further_tax_rate = ?, wh_tax_rate = ?
                         WHERE coa_list_id = ?";
                 $stmt = $pdo->prepare($sql);
@@ -703,6 +708,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $data['telephone'], null, $data['fax'], $data['email'], $data['website'],
                     $data['st_reg_no'], $data['ntn_cnic'], $cnic, $data['business_sector_id'], $data['acc_manager_id'],
                     $data['credit_limit'], $data['credit_terms'], $data['remarks'], $data['cust_tax_type_id'], $buyerTypeId,
+                    $priceTier,
                     $salesTaxRate, $furtherTaxRate, $whTaxRate, $coaId
                 ]);
             } else {
@@ -711,14 +717,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         telephone, mobile, fax, email, website,
                         st_reg_no, ntn_cnic, cnic, business_sector_id, acc_manager_id,
                         credit_limit, credit_terms, remarks, cust_tax_type_id, buyer_type_id,
+                        price_tier,
                         sales_tax_rate, further_tax_rate, wh_tax_rate
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $stmt = $pdo->prepare($sql);
                 $stmt->execute([
                     $company_id, $coaId, $data['contact_person'], $data['address'], $data['region_id'], $data['sub_region_id'], $data['list_region_id'],
                     $data['telephone'], null, $data['fax'], $data['email'], $data['website'],
                     $data['st_reg_no'], $data['ntn_cnic'], $cnic, $data['business_sector_id'], $data['acc_manager_id'],
                     $data['credit_limit'], $data['credit_terms'], $data['remarks'], $data['cust_tax_type_id'], $buyerTypeId,
+                    $priceTier,
                     $salesTaxRate, $furtherTaxRate, $whTaxRate
                 ]);
             }

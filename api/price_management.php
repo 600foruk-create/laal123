@@ -71,8 +71,31 @@ try {
         FOREIGN KEY (revision_id) REFERENCES price_revisions(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
+    // 4. Multi-Tier Item Prices (Wholesaler / Dealer)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS tier_item_prices (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        company_id INT NOT NULL,
+        tier_key VARCHAR(30) NOT NULL,
+        item_id INT NOT NULL,
+        price DECIMAL(20,4) NOT NULL DEFAULT 0,
+        updated_by VARCHAR(100) DEFAULT 'Admin',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY `unique_tier_item` (company_id, tier_key, item_id),
+        INDEX (company_id),
+        INDEX (tier_key),
+        INDEX (item_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+    try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
+
 } catch (Exception $e) {
     // Migration error fallback
+}
+
+function normalizePriceTier($tier) {
+    $t = ucfirst(strtolower(trim((string)($tier ?? 'General'))));
+    return in_array($t, ['General', 'Wholesaler', 'Dealer'], true) ? $t : 'General';
 }
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -81,7 +104,7 @@ $current_user = $_SESSION['username'] ?? 'Admin';
 
 function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System') {
     $today = date('Y-m-d');
-    $dueStmt = $pdo->prepare("SELECT id, revision_no FROM price_revisions WHERE company_id = ? AND status = 'Future' AND effective_date <= ? ORDER BY effective_date ASC, id ASC");
+    $dueStmt = $pdo->prepare("SELECT id, revision_no, COALESCE(NULLIF(price_tier, ''), 'General') AS price_tier FROM price_revisions WHERE company_id = ? AND status = 'Future' AND effective_date <= ? ORDER BY effective_date ASC, id ASC");
     $dueStmt->execute([$company_id, $today]);
     $dueRevs = $dueStmt->fetchAll(PDO::FETCH_ASSOC);
     if (empty($dueRevs)) return;
@@ -90,6 +113,11 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
     try {
         $itemsStmt = $pdo->prepare("SELECT item_id, customer_id, new_price FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
         $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+        $upsertTier = $pdo->prepare("
+            INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE price = VALUES(price), updated_by = VALUES(updated_by)
+        ");
         $upsertCust = $pdo->prepare("
             INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -98,6 +126,7 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
         $markActive = $pdo->prepare("UPDATE price_revisions SET status = 'Active' WHERE id = ?");
 
         foreach ($dueRevs as $rev) {
+            $revTier = normalizePriceTier($rev['price_tier'] ?? 'General');
             $itemsStmt->execute([intval($rev['id'])]);
             $noteTag = 'Auto-created by Revision ' . $rev['revision_no'];
             foreach ($itemsStmt->fetchAll(PDO::FETCH_ASSOC) as $ri) {
@@ -105,7 +134,11 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
                 $newP = floatval($ri['new_price']);
                 $cid = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
                 if ($cid === null) {
-                    $updItem->execute([$newP, $itmId, $company_id]);
+                    if ($revTier === 'General') {
+                        $updItem->execute([$newP, $itmId, $company_id]);
+                    } else {
+                        $upsertTier->execute([$company_id, $revTier, $itmId, $newP, $current_user]);
+                    }
                 } else {
                     $upsertCust->execute([$company_id, $cid, $itmId, $newP, $noteTag, $current_user]);
                 }
@@ -146,11 +179,12 @@ try {
             $catsStmt->execute([$company_id]);
             $categories = $catsStmt->fetchAll();
 
-            // Customers (from coa_list with phone/email from customers)
+            // Customers (from coa_list with phone/email/price_tier from customers)
             $custStmt = $pdo->prepare("
                 SELECT cl.id, cl.code, cl.name,
                        COALESCE(c.mobile, c.telephone, '') as phone,
-                       COALESCE(c.email, '') as email
+                       COALESCE(c.email, '') as email,
+                       COALESCE(NULLIF(c.price_tier, ''), 'General') as price_tier
                 FROM coa_list cl
                 LEFT JOIN customers c ON cl.id = c.coa_list_id AND c.company_id = cl.company_id
                 WHERE cl.company_id = ? 
@@ -213,9 +247,22 @@ try {
             $cat_id = !empty($_GET['category_id']) ? intval($_GET['category_id']) : null;
             $brand_id = !empty($_GET['brand_id']) ? intval($_GET['brand_id']) : null;
             $search = trim($_GET['search'] ?? '');
+            $tier = normalizePriceTier($_GET['tier'] ?? 'General');
 
             $query = "
-                SELECT i.id, i.code, i.name, i.unit, i.purchase_price, i.selling_price, 
+                SELECT i.id, i.code, i.name, i.unit, i.purchase_price,
+                       i.selling_price as general_price,
+                       COALESCE(tip_w.price, i.selling_price) as wholesaler_price,
+                       COALESCE(tip_d.price, i.selling_price) as dealer_price,
+                       CASE WHEN tip_w.id IS NOT NULL THEN 1 ELSE 0 END as has_wholesaler_override,
+                       CASE WHEN tip_d.id IS NOT NULL THEN 1 ELSE 0 END as has_dealer_override,
+                       " . (
+                           $tier === 'Wholesaler'
+                           ? "COALESCE(tip_w.price, i.selling_price) as selling_price, CASE WHEN tip_w.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                           : ($tier === 'Dealer'
+                               ? "COALESCE(tip_d.price, i.selling_price) as selling_price, CASE WHEN tip_d.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                               : "i.selling_price as selling_price, 1 as has_tier_override,")
+                       ) . "
                        i.size, i.carton, i.qty_per_piece,
                        COALESCE(NULLIF(i.carton, 0), NULLIF(CAST(i.qty_per_piece AS UNSIGNED), 0), 0) as pcs_per_carton,
                        i.fitting_type,
@@ -225,6 +272,8 @@ try {
                 LEFT JOIN inv_brands b ON i.brand_id = b.id
                 LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
                 LEFT JOIN inv_main_categories c ON sc.main_id = c.id
+                LEFT JOIN tier_item_prices tip_w ON tip_w.company_id = i.company_id AND tip_w.tier_key = 'Wholesaler' AND tip_w.item_id = i.id
+                LEFT JOIN tier_item_prices tip_d ON tip_d.company_id = i.company_id AND tip_d.tier_key = 'Dealer' AND tip_d.item_id = i.id
                 WHERE i.company_id = ? AND (i.is_inactive = 0 OR i.is_inactive IS NULL)
             ";
             $params = [$company_id];
@@ -250,8 +299,8 @@ try {
             $items = $stmt->fetchAll();
 
             // Fetch latest rate change / revision date
-            $revDateStmt = $pdo->prepare("SELECT effective_date FROM price_revisions WHERE company_id = ? AND status = 'Active' ORDER BY id DESC LIMIT 1");
-            $revDateStmt->execute([$company_id]);
+            $revDateStmt = $pdo->prepare("SELECT effective_date FROM price_revisions WHERE company_id = ? AND status = 'Active' AND COALESCE(NULLIF(price_tier, ''), 'General') = ? ORDER BY id DESC LIMIT 1");
+            $revDateStmt->execute([$company_id, $tier]);
             $latestRateDate = $revDateStmt->fetchColumn();
             if (!$latestRateDate) {
                 $maxItemDate = $pdo->prepare("SELECT MAX(created_at) FROM inv_items WHERE company_id = ?");
@@ -262,6 +311,7 @@ try {
 
             echo json_encode([
                 'status' => 'success',
+                'tier' => $tier,
                 'items' => $items,
                 'count' => count($items),
                 'latest_rate_date' => $rateDate
@@ -326,9 +376,45 @@ try {
             $latestCustRateDate = $custDateStmt->fetchColumn();
             $rateDate = $latestCustRateDate ? substr($latestCustRateDate, 0, 10) : date('Y-m-d');
 
+            // Resolve customer price_tier + effective prices (Priority: Custom > Tier > General)
+            $customerPriceTier = 'General';
+            $effectivePrices = [];
+            if ($customer_id) {
+                $tStmt = $pdo->prepare("SELECT COALESCE(NULLIF(price_tier, ''), 'General') FROM customers WHERE coa_list_id = ? AND company_id = ? LIMIT 1");
+                $tStmt->execute([$customer_id, $company_id]);
+                $customerPriceTier = normalizePriceTier($tStmt->fetchColumn() ?: 'General');
+
+                $effMap = [];
+                if ($customerPriceTier !== 'General') {
+                    $tpStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ?");
+                    $tpStmt->execute([$company_id, $customerPriceTier]);
+                    foreach ($tpStmt->fetchAll(PDO::FETCH_ASSOC) as $tp) {
+                        $iid = intval($tp['item_id']);
+                        $effMap[$iid] = [
+                            'item_id' => $iid,
+                            'effective_price' => floatval($tp['price']),
+                            'source' => 'tier',
+                            'price_tier' => $customerPriceTier
+                        ];
+                    }
+                }
+                foreach ($custom_prices as $cp) {
+                    $iid = intval($cp['item_id']);
+                    $effMap[$iid] = [
+                        'item_id' => $iid,
+                        'effective_price' => floatval($cp['custom_price']),
+                        'source' => 'custom',
+                        'price_tier' => $customerPriceTier
+                    ];
+                }
+                $effectivePrices = array_values($effMap);
+            }
+
             echo json_encode([
                 'status' => 'success',
+                'customer_price_tier' => $customerPriceTier,
                 'customer_prices' => $custom_prices,
+                'effective_prices' => $effectivePrices,
                 'count' => count($custom_prices),
                 'latest_rate_date' => $rateDate
             ]);
@@ -336,10 +422,11 @@ try {
         }
 
         // ==========================================
-        // 3.5. SAVE / UPDATE GENERAL ITEM RATES (PURCHASE & SELLING)
+        // 3.5. SAVE / UPDATE ITEM RATES (GENERAL / WHOLESALER / DEALER)
         // ==========================================
         case 'save_item_rates': {
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $tier = normalizePriceTier($input['tier'] ?? 'General');
             $items = $input['items'] ?? [];
             if (!empty($input['item_id'])) {
                 $items = [[
@@ -354,25 +441,37 @@ try {
                 break;
             }
 
-            $stmt = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ? WHERE id = ? AND company_id = ?");
+            $stmtGen = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ? WHERE id = ? AND company_id = ?");
+            $stmtPur = $pdo->prepare("UPDATE inv_items SET purchase_price = ? WHERE id = ? AND company_id = ?");
+            $stmtTier = $pdo->prepare("
+                INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE price = VALUES(price), updated_by = VALUES(updated_by)
+            ");
             $updatedCount = 0;
             foreach ($items as $it) {
                 $itemId = intval($it['item_id'] ?? 0);
                 $purPrice = floatval($it['purchase_price'] ?? 0);
                 $selPrice = floatval($it['selling_price'] ?? 0);
                 if ($itemId > 0) {
-                    $stmt->execute([$purPrice, $selPrice, $itemId, $company_id]);
+                    if ($tier === 'General') {
+                        $stmtGen->execute([$purPrice, $selPrice, $itemId, $company_id]);
+                    } else {
+                        $stmtPur->execute([$purPrice, $itemId, $company_id]);
+                        $stmtTier->execute([$company_id, $tier, $itemId, $selPrice, $current_user]);
+                    }
                     $updatedCount++;
                 }
             }
 
             if (function_exists('logActivity')) {
-                logActivity('Price Management', 'Update Item Rates', "$updatedCount items", "Updated rates for $updatedCount items");
+                logActivity('Price Management', "Update $tier Item Rates", "$updatedCount items", "Updated $tier rates for $updatedCount items");
             }
 
             echo json_encode([
                 'status' => 'success',
-                'message' => "Rates updated successfully for $updatedCount item(s)!",
+                'tier' => $tier,
+                'message' => "$tier rates updated successfully for $updatedCount item(s)!",
                 'updated_count' => $updatedCount
             ]);
             break;
@@ -489,6 +588,7 @@ try {
 
             $adjustment_type = $input['adjustment_type'] ?? 'Increase'; // Increase / Decrease
             $apply_to = $input['apply_to'] ?? 'All Customers';         // All Customers / Selected Customers
+            $price_tier = normalizePriceTier($input['price_tier'] ?? 'General');
             $category_id = !empty($input['category_id']) ? intval($input['category_id']) : null;
             $brand_id = !empty($input['brand_id']) ? intval($input['brand_id']) : null;
             $item_id = !empty($input['item_id']) ? intval($input['item_id']) : null;
@@ -589,6 +689,17 @@ try {
                 }
             }
 
+            // Fetch tier prices if revising Wholesaler or Dealer tier
+            $tierRateMap = [];
+            if ($price_tier !== 'General' && !empty($itemIds)) {
+                $inTierQuery = implode(',', array_fill(0, count($itemIds), '?'));
+                $trStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inTierQuery)");
+                $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
+                while ($tRow = $trStmt->fetch()) {
+                    $tierRateMap[intval($tRow['item_id'])] = floatval($tRow['price']);
+                }
+            }
+
             $previewRows = [];
             $totalIncRs = 0;
             $totalIncPct = 0;
@@ -597,7 +708,9 @@ try {
             foreach ($targetItems as $idx => $item) {
                 $itmId = intval($item['id']);
                 $bId = intval($item['brand_id']);
-                $oldGeneralPrice = floatval($item['selling_price']);
+                $oldGeneralPrice = ($price_tier !== 'General' && isset($tierRateMap[$itmId]))
+                    ? $tierRateMap[$itmId]
+                    : floatval($item['selling_price']);
 
                 // If specific brand rules are provided, skip items of unselected brands
                 if (!empty($enabledBrandIds) && !isset($brand_rules[$bId])) {
@@ -679,6 +792,7 @@ try {
 
             echo json_encode([
                 'status' => 'success',
+                'price_tier' => $price_tier,
                 'summary' => [
                     'total_items' => $itemsCount,
                     'total_customers' => $totalCustomerCount,
@@ -686,7 +800,8 @@ try {
                     'avg_increase_pct' => $avgIncPct,
                     'adjustment_type' => $adjustment_type,
                     'adjustment_method' => $method,
-                    'adjustment_value' => $value
+                    'adjustment_value' => $value,
+                    'price_tier' => $price_tier
                 ],
                 'sample_customers' => $sampleCustomers,
                 'preview_rows' => $previewRows
@@ -705,6 +820,7 @@ try {
             $eff_date = $input['effective_date'] ?? date('Y-m-d');
             $adj_type = $input['adjustment_type'] ?? 'Increase';
             $apply_to = $input['apply_to'] ?? 'All Customers';
+            $price_tier = normalizePriceTier($input['price_tier'] ?? 'General');
             $cat_id = !empty($input['category_id']) ? intval($input['category_id']) : null;
             $brand_id = !empty($input['brand_id']) ? intval($input['brand_id']) : null;
             $item_id = !empty($input['item_id']) ? intval($input['item_id']) : null;
@@ -809,6 +925,16 @@ try {
                 $customByItem[$cr['item_id']][] = $cr;
             }
 
+            // Existing tier rates when applying revision to Wholesaler / Dealer
+            $tierRateMap = [];
+            if ($price_tier !== 'General' && !empty($itemIds)) {
+                $trStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id IN ($inQuery)");
+                $trStmt->execute(array_merge([$company_id, $price_tier], $itemIds));
+                foreach ($trStmt->fetchAll(PDO::FETCH_ASSOC) as $tr) {
+                    $tierRateMap[intval($tr['item_id'])] = floatval($tr['price']);
+                }
+            }
+
             $processedItemsCount = 0;
             $totalIncRs = 0;
             $totalIncPct = 0;
@@ -816,11 +942,11 @@ try {
             // Prepare revision master insert
             $insRev = $pdo->prepare("
                 INSERT INTO price_revisions 
-                (company_id, revision_no, revision_date, effective_date, adjustment_type, apply_to, category_id, brand_id, item_id, customer_id, adjustment_method, adjustment_value, brand_adjustments_json, total_items_affected, total_customers_affected, avg_increase_rs, avg_increase_pct, remarks, status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (company_id, revision_no, revision_date, effective_date, adjustment_type, apply_to, price_tier, category_id, brand_id, item_id, customer_id, adjustment_method, adjustment_value, brand_adjustments_json, total_items_affected, total_customers_affected, avg_increase_rs, avg_increase_pct, remarks, status, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $insRev->execute([
-                $company_id, $rev_no, $rev_date, $eff_date, $adj_type, $apply_to, $cat_id, $brand_id, $item_id, $customer_id,
+                $company_id, $rev_no, $rev_date, $eff_date, $adj_type, $apply_to, $price_tier, $cat_id, $brand_id, $item_id, $customer_id,
                 $method, $value, !empty($brand_rules) ? json_encode($brand_adjustments) : null,
                 0, $totalCustomerCount, 0, 0, $remarks, $status, $current_user
             ]);
@@ -832,6 +958,11 @@ try {
                 VALUES (?, ?, ?, ?, ?, ?, 'Applied')
             ");
             $updItemPrice = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+            $upsertTierPrice = $pdo->prepare("
+                INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE price = VALUES(price), updated_by = VALUES(updated_by)
+            ");
             $updCustPrice = $pdo->prepare("UPDATE customer_item_prices SET custom_price = ?, updated_by = ? WHERE id = ?");
             $insCustPrice = $pdo->prepare("
                 INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
@@ -843,7 +974,9 @@ try {
             foreach ($targetItems as $itm) {
                 $itmId = intval($itm['id']);
                 $bId = intval($itm['brand_id']);
-                $oldGenPrice = floatval($itm['selling_price']);
+                $oldGenPrice = ($price_tier !== 'General' && isset($tierRateMap[$itmId]))
+                    ? $tierRateMap[$itmId]
+                    : floatval($itm['selling_price']);
 
                 // If specific brand rules are provided, skip items of unselected brands
                 if (!empty($enabledBrandIds) && !isset($brand_rules[$bId])) {
@@ -869,14 +1002,18 @@ try {
                     $totalIncRs += $actualDelta;
                     if ($oldGenPrice > 0) $totalIncPct += ($actualDelta / $oldGenPrice) * 100.0;
 
-                    // Audit line for General Price (customer_id = NULL)
+                    // Audit line for Base/Tier Price (customer_id = NULL)
                     $insRevItem->execute([$revisionId, $itmId, null, $oldGenPrice, $actualDelta, $newGenPrice]);
                     if ($status === 'Active') {
-                        $updItemPrice->execute([$newGenPrice, $itmId, $company_id]);
+                        if ($price_tier === 'General') {
+                            $updItemPrice->execute([$newGenPrice, $itmId, $company_id]);
+                        } else {
+                            $upsertTierPrice->execute([$company_id, $price_tier, $itmId, $newGenPrice, $current_user]);
+                        }
                     }
 
-                    // Preserve difference for existing custom customer prices
-                    if (isset($customByItem[$itmId])) {
+                    // Preserve difference for existing custom customer prices only on General tier revisions
+                    if ($price_tier === 'General' && isset($customByItem[$itmId])) {
                         foreach ($customByItem[$itmId] as $crRow) {
                             $cid = intval($crRow['customer_id']);
                             $oldCustRate = floatval($crRow['custom_price']);
@@ -1088,6 +1225,8 @@ try {
                 $revItems = $itemsStmt->fetchAll();
 
                 $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+                $updTier = $pdo->prepare("UPDATE tier_item_prices SET price = ?, updated_by = ? WHERE company_id = ? AND tier_key = ? AND item_id = ?");
+                $revTier = normalizePriceTier($rev['price_tier'] ?? 'General');
                 $chkCustNote = $pdo->prepare("SELECT id, notes FROM customer_item_prices WHERE company_id = ? AND customer_id = ? AND item_id = ?");
                 $delCust = $pdo->prepare("DELETE FROM customer_item_prices WHERE id = ?");
                 $updCust = $pdo->prepare("UPDATE customer_item_prices SET custom_price = ?, updated_by = ? WHERE company_id = ? AND customer_id = ? AND item_id = ?");
@@ -1099,7 +1238,11 @@ try {
                     $custId = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
 
                     if ($custId === null) {
-                        $updItem->execute([$oldPrice, $itmId, $company_id]);
+                        if ($revTier === 'General') {
+                            $updItem->execute([$oldPrice, $itmId, $company_id]);
+                        } else {
+                            $updTier->execute([$oldPrice, $current_user, $company_id, $revTier, $itmId]);
+                        }
                     } else {
                         $chkCustNote->execute([$company_id, $custId, $itmId]);
                         $cRow = $chkCustNote->fetch(PDO::FETCH_ASSOC);
@@ -1149,8 +1292,10 @@ try {
                 break;
             }
 
-            // Check if customer has a customized price
+            // Priority 1: Customer-specific custom price
             $customPrice = null;
+            $customerTier = 'General';
+            $tierPrice = null;
             if ($customer_id) {
                 $cpStmt = $pdo->prepare("SELECT custom_price FROM customer_item_prices WHERE company_id = ? AND customer_id = ? AND item_id = ?");
                 $cpStmt->execute([$company_id, $customer_id, $item_id]);
@@ -1158,21 +1303,36 @@ try {
                 if ($val !== false && $val !== null) {
                     $customPrice = floatval($val);
                 }
+
+                // Priority 2: Customer's Price Tier (Wholesaler / Dealer)
+                $ctStmt = $pdo->prepare("SELECT COALESCE(NULLIF(price_tier, ''), 'General') FROM customers WHERE coa_list_id = ? AND company_id = ? LIMIT 1");
+                $ctStmt->execute([$customer_id, $company_id]);
+                $customerTier = normalizePriceTier($ctStmt->fetchColumn() ?: 'General');
+                if ($customerTier !== 'General') {
+                    $tpStmt = $pdo->prepare("SELECT price FROM tier_item_prices WHERE company_id = ? AND tier_key = ? AND item_id = ?");
+                    $tpStmt->execute([$company_id, $customerTier, $item_id]);
+                    $tVal = $tpStmt->fetchColumn();
+                    if ($tVal !== false && $tVal !== null) {
+                        $tierPrice = floatval($tVal);
+                    }
+                }
             }
 
-            // Fetch general item price
+            // Priority 3: General item price
             $gStmt = $pdo->prepare("SELECT selling_price FROM inv_items WHERE id = ? AND company_id = ?");
             $gStmt->execute([$item_id, $company_id]);
             $generalPrice = floatval($gStmt->fetchColumn() ?: 0);
 
-            $effectivePrice = ($customPrice !== null) ? $customPrice : $generalPrice;
+            $effectivePrice = ($customPrice !== null) ? $customPrice : (($tierPrice !== null) ? $tierPrice : $generalPrice);
 
             echo json_encode([
                 'status' => 'success',
                 'item_id' => $item_id,
                 'customer_id' => $customer_id,
+                'price_tier' => $customerTier,
                 'is_customized' => ($customPrice !== null),
                 'custom_price' => $customPrice,
+                'tier_price' => $tierPrice,
                 'general_price' => $generalPrice,
                 'effective_price' => $effectivePrice
             ]);

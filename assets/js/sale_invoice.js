@@ -961,17 +961,23 @@ window.SIModule = {
                 if (payTermsEl) payTermsEl.value = 'Cash';
             }
 
-            // Load customer-specific customized pricing
+            // Load customer-specific customized & price-tier pricing (Priority: Custom > Tier > General)
             this.customerPricesMap = {};
             try {
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const compId = session.company_id || 1;
                 const pRes = await fetch(`api/price_management.php?action=get_customer_price_list&company_id=${compId}&customer_id=${v.id || v.coa_list_id}&_t=${Date.now()}`);
                 const pData = await pRes.json();
-                if (pData.status === 'success' && Array.isArray(pData.customer_prices)) {
-                    pData.customer_prices.forEach(cp => {
-                        this.customerPricesMap[cp.item_id] = parseFloat(cp.custom_price);
-                    });
+                if (pData.status === 'success') {
+                    if (Array.isArray(pData.effective_prices)) {
+                        pData.effective_prices.forEach(ep => {
+                            this.customerPricesMap[ep.item_id] = parseFloat(ep.effective_price);
+                        });
+                    } else if (Array.isArray(pData.customer_prices)) {
+                        pData.customer_prices.forEach(cp => {
+                            this.customerPricesMap[cp.item_id] = parseFloat(cp.custom_price);
+                        });
+                    }
                 }
             } catch (cpErr) {}
 
