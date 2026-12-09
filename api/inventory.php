@@ -138,7 +138,8 @@ try {
         'pipe_sub_type' => "VARCHAR(50) DEFAULT 'uPVC'",
         'pipe_length' => "VARCHAR(50) DEFAULT NULL",
         'is_inactive' => "TINYINT(1) DEFAULT 0",
-        'hs_code' => "VARCHAR(100) DEFAULT NULL"
+        'hs_code' => "VARCHAR(100) DEFAULT NULL",
+        'price_updated_at' => "DATETIME DEFAULT NULL"
     ];
     foreach ($invColumns as $colName => $colDef) {
         try {
@@ -548,7 +549,9 @@ try {
 
             $before_data = $id ? fetchRecordData('inv_items', null, null, $id) : null;
             if ($id) {
+                $priceChanged = !$before_data || (round(floatval($before_data['selling_price'] ?? 0), 4) !== round(floatval($data['selling_price'] ?? 0), 4));
                 $setPart = implode(', ', array_map(fn($f) => "$f = :$f", array_slice($fields, 1)));
+                if ($priceChanged) $setPart .= ", price_updated_at = NOW()";
                 $stmt = $pdo->prepare("UPDATE inv_items SET $setPart WHERE id = :id AND company_id = :company_id");
                 $data['company_id'] = $company_id;
                 $stmt->execute(array_intersect_key($data, array_flip(array_merge($fields, ['id']))));
@@ -556,8 +559,8 @@ try {
                 logActivity('Inventory Items', 'UPDATE', $id, $data['name'] ?? '', $before_data, $after_data);
                 echo json_encode(['status' => 'success', 'id' => $id]);
             } else {
-                $cols = implode(', ', $fields);
-                $params = implode(', ', array_map(fn($f) => ":$f", $fields));
+                $cols = implode(', ', $fields) . ', price_updated_at';
+                $params = implode(', ', array_map(fn($f) => ":$f", $fields)) . ', NOW()';
                 $stmt = $pdo->prepare("INSERT INTO inv_items ($cols) VALUES ($params)");
                 $data['company_id'] = $company_id;
                 $stmt->execute(array_intersect_key($data, array_flip($fields)));
@@ -1222,9 +1225,11 @@ try {
 
             $pdo->beginTransaction();
             try {
-                $stmt = $pdo->prepare("UPDATE inv_items SET selling_price = ?, purchase_price = ? WHERE id = ? AND company_id = ?");
+                $stmt = $pdo->prepare("UPDATE inv_items SET price_updated_at = IF(ROUND(COALESCE(selling_price, 0), 4) <> ROUND(?, 4), NOW(), COALESCE(price_updated_at, NOW())), selling_price = ?, purchase_price = ? WHERE id = ? AND company_id = ?");
                 foreach ($data['prices'] as $row) {
-                    $stmt->execute([$row['selling_price'], $row['purchase_price'], $row['item_id'], $company_id]);
+                    $sp = floatval($row['selling_price'] ?? 0);
+                    $pp = floatval($row['purchase_price'] ?? 0);
+                    $stmt->execute([$sp, $sp, $pp, $row['item_id'], $company_id]);
                 }
                 $pdo->commit();
                 logActivity('Inventory Items Bulk Price Settings', 'UPDATE', $company_id, 'Bulk Prices Update', null, $data['prices']);

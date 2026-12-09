@@ -2158,8 +2158,9 @@ ${data.message}`);
             matrixTableHtml = `<div style="padding:12px; border:1px dashed #cbd5e1; text-align:center; color:#64748b; font-size:11px;">No class-wise pipe items found matching the top filter.</div>`;
         }
 
-        // 2. Bottom Brand-wise Summary (Strictly user-checked brands, independent of top Category/Brand filter)
+        // 2. Bottom Brand-wise Summary (Strictly user-checked brands, compact unified table without repeated centered brand headings)
         let bottomBrandsHtml = '';
+        const combinedSummaryLines = [];
         if (checkedBrandIds.length > 0) {
             const allBrandsList = this.meta?.brands || [];
             checkedBrandIds.forEach(bIdStr => {
@@ -2182,7 +2183,6 @@ ${data.message}`);
                     else otherItems.push(entry);
                 });
 
-                const summaryLines = [];
                 const addSlabLines = (list, slabTitle) => {
                     if (list.length === 0) return;
                     const uniqueRates = [...new Set(list.map(x => `${x.rate.toFixed(2)}|${x.unitLbl}`))];
@@ -2190,7 +2190,7 @@ ${data.message}`);
                         const [rateVal, uLbl] = uniqueRates[0].split('|');
                         const rNum = parseFloat(rateVal);
                         const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                        summaryLines.push({ label: `${bName} ${slabTitle}`, rateText: dispR, unitText: uLbl });
+                        combinedSummaryLines.push({ label: `${bName} ${slabTitle}`, rateText: dispR, unitText: uLbl });
                     } else {
                         const byRate = new Map();
                         list.forEach(x => {
@@ -2203,7 +2203,7 @@ ${data.message}`);
                             const rNum = parseFloat(rateVal);
                             const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                             const uniqSizes = [...new Set(sizesArr)].join(', ');
-                            summaryLines.push({ label: `${bName} ${slabTitle} (${uniqSizes})`, rateText: dispR, unitText: uLbl });
+                            combinedSummaryLines.push({ label: `${bName} ${slabTitle} (${uniqSizes})`, rateText: dispR, unitText: uLbl });
                         });
                     }
                 };
@@ -2213,63 +2213,89 @@ ${data.message}`);
                 if (otherItems.length > 0 && below2.length === 0 && twoAndAbove.length === 0) {
                     addSlabLines(otherItems, 'Rates');
                 }
-
-                if (summaryLines.length > 0) {
-                    let lineRows = summaryLines.map((ln, lIdx) => `
-                        <tr>
-                            <td style="width:28px; font-weight:700; padding:3px 6px;">${lIdx + 1}</td>
-                            <td style="font-weight:600; padding:3px 6px;">${ln.label}</td>
-                            <td style="width:90px; text-align:right; font-weight:800; padding:3px 8px;">${ln.rateText}</td>
-                            <td style="width:55px; text-align:left; font-weight:700; padding:3px 4px;">${ln.unitText}</td>
-                        </tr>
-                    `).join('');
-                    bottomBrandsHtml += `
-                        <div style="margin-top:16px; page-break-inside:avoid;">
-                            <div style="text-align:center; font-size:14px; font-weight:800; color:#0f172a; margin-bottom:6px; letter-spacing:0.3px;">${bName}</div>
-                            <table style="width:72%; margin:0 auto; border-collapse:collapse; font-size:11.5px;">
-                                <tbody>${lineRows}</tbody>
-                            </table>
-                        </div>
-                    `;
-                }
             });
         }
 
+        if (combinedSummaryLines.length > 0) {
+            const lineRows = combinedSummaryLines.map((ln, lIdx) => `
+                <tr>
+                    <td style="width:32px; font-weight:700; padding:4px 8px; border-bottom:1px solid #f1f5f9;">${lIdx + 1}</td>
+                    <td style="font-weight:700; padding:4px 8px; color:#0f172a; border-bottom:1px solid #f1f5f9;">${ln.label}</td>
+                    <td style="width:95px; text-align:right; font-weight:800; padding:4px 10px; color:#0f172a; border-bottom:1px solid #f1f5f9;">${ln.rateText}</td>
+                    <td style="width:55px; text-align:left; font-weight:700; padding:4px 6px; color:#334155; border-bottom:1px solid #f1f5f9;">${ln.unitText}</td>
+                </tr>
+            `).join('');
+            bottomBrandsHtml = `
+                <div style="margin-top:16px; page-break-inside:avoid;">
+                    <table style="width:76%; margin:0 auto; border-collapse:collapse; font-size:11.5px;">
+                        <tbody>${lineRows}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        const headerBlock = opts.forImage
+            ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${compLogo ? `<img src="${compLogo}" style="max-height:46px; max-width:90px; object-fit:contain;">` : `<div style="width:40px; height:40px; background:#ea580c; color:#fff; border-radius:4px; font-size:20px; font-weight:900; display:flex; align-items:center; justify-content:center;">${compName ? compName.charAt(0) : 'S'}</div>`}
+                        <div>
+                            <div style="font-size:19px; font-weight:900; color:#334155; text-transform:uppercase; line-height:1.1;">${compName}</div>
+                            ${compAddr || compPhone ? `<div style="font-size:10px; color:#ea580c; font-weight:700; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; background:#ea580c; height:32px; border-radius:4px; position:relative; padding:0 12px; margin-bottom:8px;">
+                    <div style="position:absolute; left:50%; transform:translateX(-50%); background:#334155; color:#fff; font-size:14px; font-weight:800; padding:3px 28px; border-radius:16px; border:2px solid #ea580c;">Price list</div>
+                    <div style="margin-left:auto; color:#fff; font-size:11px; font-weight:800;">Date : ${displayDate}</div>
+                </div>
+            `
+            : `
+                <div class="catalog-header">
+                    <div class="header-brand-box">
+                        ${compLogo ? `<img src="${compLogo}" class="logo-img">` : `<div class="logo-fallback">${compName ? compName.charAt(0) : 'S'}</div>`}
+                        <div class="comp-title-box">
+                            <span class="comp-name-main">${compName}</span>
+                            ${compAddr || compPhone ? `<span class="comp-sub-details">${compAddr}${compPhone ? ' | ' + compPhone : ''}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="header-swoop"></div>
+                </div>
+                <div class="ribbon-bar">
+                    <div class="pill-title">Price list</div>
+                    <div class="date-badge">Date : ${displayDate}</div>
+                </div>
+            `;
+
         return `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:3px solid #1F4E79; padding-bottom:6px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    ${compLogo ? `<img src="${compLogo}" style="max-height:46px; max-width:95px; object-fit:contain;">` : `<div style="width:40px; height:40px; background:#1F4E79; color:#fff; border-radius:4px; font-size:20px; font-weight:900; display:flex; align-items:center; justify-content:center;">${compName ? compName.charAt(0) : 'S'}</div>`}
-                    <div>
-                        <div style="font-size:17px; font-weight:900; color:#0f172a; text-transform:uppercase;">${compName}</div>
-                        ${compAddr || compPhone ? `<div style="font-size:10px; color:#475569; font-weight:600;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>` : ''}
+            <div style="${opts.forImage ? '' : 'min-height:272mm; display:flex; flex-direction:column;'}">
+                <div style="flex:1;">
+                    ${headerBlock}
+
+                    <div style="text-align:center; margin:4px 0 6px;">
+                        <div style="font-size:14px; font-weight:900; color:#0f172a; letter-spacing:0.3px;">${matrixHeading} <span style="font-size:11px; font-weight:700; color:#475569;">(${tierBadge})</span></div>
                     </div>
+
+                    ${matrixTableHtml}
+
+                    ${bottomBrandsHtml}
                 </div>
-                <div style="text-align:right; font-size:10.5px; font-weight:700; color:#0f172a;">
-                    Applicable from ${displayDate}
-                </div>
-            </div>
 
-            <div style="text-align:center; margin:4px 0 6px;">
-                <div style="font-size:15px; font-weight:900; color:#0f172a;">${matrixHeading}</div>
-                <div style="font-size:12px; font-weight:800; color:#1e293b; letter-spacing:1px;">***PRICE LIST***</div>
-                <div style="font-size:10.5px; font-weight:700; color:#1e3a8a; margin-top:1px;">${tierBadge}</div>
-            </div>
-
-            ${matrixTableHtml}
-
-            ${bottomBrandsHtml}
-
-            <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #cbd5e1; padding-top:8px;">
-                <div style="font-size:10.5px; color:#1e293b; line-height:1.5;">
-                    <div style="font-weight:800;">Terms &amp; Conditions</div>
-                    <div>${matrixTerms}</div>
-                    <div style="font-size:10px; color:#475569; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
-                </div>
-                <div style="display:flex; align-items:flex-end; gap:14px;">
-                    ${qrBoxHtml}
-                    <div style="text-align:center; width:130px;">
-                        <div style="border-top:1px solid #0f172a; padding-top:3px; font-size:10px; font-weight:700; color:#0f172a;">Authorized Signature</div>
+                <div style="margin-top:auto; padding-top:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1.5px solid #000; padding-top:8px;">
+                        <div style="font-size:10.5px; color:#0f172a; line-height:1.45;">
+                            <div style="font-weight:800; font-style:italic;">Terms &amp; Conditions</div>
+                            <div style="font-weight:700;">${matrixTerms}</div>
+                            <div style="font-size:10.5px; font-style:italic; font-weight:700; color:#334155; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
+                        </div>
+                        <div style="display:flex; align-items:flex-end; gap:14px;">
+                            ${qrBoxHtml}
+                            <div style="text-align:center; width:135px;">
+                                <div style="border-top:1px solid #0f172a; padding-top:3px; font-size:10px; font-weight:700; color:#0f172a;">Authorized Signature</div>
+                            </div>
+                        </div>
                     </div>
+                    <div class="catalog-bottom-bar" style="width:100%; height:14px; background:#334155; border-bottom:5px solid #ea580c; margin-top:8px; border-radius:2px;"></div>
                 </div>
             </div>
         `;
@@ -2378,7 +2404,6 @@ ${data.message}`);
 
             const printWindow = window.open('', '_blank', 'width=1050,height=800');
 
-            const tierPrintTitle = priceType === 'retailer' ? 'Retailer Price List' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler Price List' : 'Price list');
             const custSubheader = customerName ? `<div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:6px; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px;">Customer: <span style="color:#ea580c;">${customerName}</span></div>` : '';
 
             // Common Header Graphic HTML
@@ -3478,7 +3503,8 @@ ${data.message}`);
                     compAddr: co.address || '',
                     compPhone: co.phone ? `Tel: ${co.phone}` : '',
                     compLogo: co.logo_data || '',
-                    displayDate: dateStr
+                    displayDate: dateStr,
+                    forImage: true
                 });
             }
 
