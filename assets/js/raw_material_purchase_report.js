@@ -7,6 +7,11 @@ window.RawMaterialPurchaseReport = {
     lastData: null,
     activeView: 'history',
     debounceTimer: null,
+    comboState: {
+        item:   { list: [], allLabel: 'All Raw Materials', inputId: 'rmpr_item_search', hiddenId: 'rmpr_item_filter', clearId: 'rmpr_item_clear', ddId: 'rmpr_item_dropdown', activeIdx: -1 },
+        vendor: { list: [], allLabel: 'All Suppliers',     inputId: 'rmpr_vendor_search', hiddenId: 'rmpr_vendor_filter', clearId: 'rmpr_vendor_clear', ddId: 'rmpr_vendor_dropdown', activeIdx: -1 }
+    },
+    outsideClickBound: false,
 
     getCompanyId: function() {
         try {
@@ -16,9 +21,23 @@ window.RawMaterialPurchaseReport = {
     },
 
     init: async function() {
+        this.bindOutsideClick();
         await this.loadMeta();
         this.applyPreset('this_month', false);
         await this.loadReport();
+    },
+
+    bindOutsideClick: function() {
+        if (this.outsideClickBound) return;
+        this.outsideClickBound = true;
+        document.addEventListener('mousedown', (e) => {
+            ['item', 'vendor'].forEach(key => {
+                const combo = document.getElementById(key === 'item' ? 'rmpr_item_combo' : 'rmpr_vendor_combo');
+                if (combo && !combo.contains(e.target)) {
+                    this.closeCombo(key, true);
+                }
+            });
+        });
     },
 
     loadMeta: async function() {
@@ -28,9 +47,8 @@ window.RawMaterialPurchaseReport = {
             if (data.status === 'success') {
                 this.meta = data;
                 const rawOnly = document.getElementById('rmpr_raw_only')?.checked ?? true;
-                const itemList = rawOnly ? (data.raw_materials || []) : (data.all_items || []);
-                this.populateDropdown('rmpr_item_filter', itemList, 'id', 'name', rawOnly ? 'All Raw Materials' : 'All Inventory Items', true);
-                this.populateDropdown('rmpr_vendor_filter', data.suppliers || [], 'id', 'name', 'All Suppliers', true);
+                this.setComboData('item', rawOnly ? (data.raw_materials || []) : (data.all_items || []), rawOnly ? 'All Raw Materials' : 'All Inventory Items');
+                this.setComboData('vendor', data.suppliers || [], 'All Suppliers');
 
                 const fromEl = document.getElementById('rmpr_from_date');
                 const toEl = document.getElementById('rmpr_to_date');
@@ -42,19 +60,171 @@ window.RawMaterialPurchaseReport = {
         }
     },
 
-    populateDropdown: function(elId, list, valKey, lblKey, defaultText, showCode = false) {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        const prevVal = el.value;
-        let html = `<option value="">${defaultText}</option>`;
-        list.forEach(item => {
-            const prefix = (showCode && item.code) ? `[${item.code}] ` : '';
-            html += `<option value="${item[valKey]}">${prefix}${item[lblKey]}</option>`;
-        });
-        el.innerHTML = html;
-        if (prevVal && list.some(x => String(x[valKey]) === String(prevVal))) {
-            el.value = prevVal;
+    setComboData: function(key, list, allLabel) {
+        const cfg = this.comboState[key];
+        if (!cfg) return;
+        cfg.list = list || [];
+        cfg.allLabel = allLabel || cfg.allLabel;
+        const input = document.getElementById(cfg.inputId);
+        const hidden = document.getElementById(cfg.hiddenId);
+        if (input) input.placeholder = cfg.allLabel;
+        if (hidden && hidden.value) {
+            const found = cfg.list.find(x => String(x.id) === String(hidden.value));
+            if (found) {
+                this.syncComboDisplay(key, found);
+            } else {
+                this.selectComboOption(key, '', '', false);
+            }
         }
+    },
+
+    formatOptionLabel: function(item) {
+        if (!item) return '';
+        return (item.code ? `[${item.code}] ` : '') + (item.name || '');
+    },
+
+    syncComboDisplay: function(key, item) {
+        const cfg = this.comboState[key];
+        const input = document.getElementById(cfg.inputId);
+        const clear = document.getElementById(cfg.clearId);
+        if (input) input.value = item ? this.formatOptionLabel(item) : '';
+        if (clear) clear.style.display = item ? 'inline-block' : 'none';
+    },
+
+    openCombo: function(key, showAll = false) {
+        const other = key === 'item' ? 'vendor' : 'item';
+        this.closeCombo(other, true);
+        const cfg = this.comboState[key];
+        const input = document.getElementById(cfg.inputId);
+        if (showAll && input && input.value) {
+            input.select();
+        }
+        this.renderComboDropdown(key, showAll ? '' : (input?.value || ''));
+    },
+
+    toggleCombo: function(key) {
+        const cfg = this.comboState[key];
+        const dd = document.getElementById(cfg.ddId);
+        if (dd && dd.style.display === 'block') {
+            this.closeCombo(key, true);
+        } else {
+            this.openCombo(key, true);
+            const input = document.getElementById(cfg.inputId);
+            if (input) input.focus();
+        }
+    },
+
+    closeCombo: function(key, restoreLabel = false) {
+        const cfg = this.comboState[key];
+        const dd = document.getElementById(cfg.ddId);
+        if (dd) dd.style.display = 'none';
+        cfg.activeIdx = -1;
+        if (restoreLabel) {
+            const hidden = document.getElementById(cfg.hiddenId);
+            const curId = hidden?.value || '';
+            const found = curId ? cfg.list.find(x => String(x.id) === String(curId)) : null;
+            this.syncComboDisplay(key, found || null);
+        }
+    },
+
+    filterCombo: function(key) {
+        const cfg = this.comboState[key];
+        const input = document.getElementById(cfg.inputId);
+        const hidden = document.getElementById(cfg.hiddenId);
+        const q = (input?.value || '').trim();
+        if (!q && hidden && hidden.value) {
+            hidden.value = '';
+            const clear = document.getElementById(cfg.clearId);
+            if (clear) clear.style.display = 'none';
+            this.loadReport();
+        }
+        this.renderComboDropdown(key, q);
+    },
+
+    escHtml: function(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
+
+    renderComboDropdown: function(key, query) {
+        const cfg = this.comboState[key];
+        const dd = document.getElementById(cfg.ddId);
+        const hidden = document.getElementById(cfg.hiddenId);
+        if (!dd) return;
+
+        const q = (query || '').trim().toLowerCase();
+        const curVal = hidden?.value || '';
+        const matches = q
+            ? cfg.list.filter(x => {
+                const hay = `${x.code || ''} ${x.name || ''}`.toLowerCase();
+                return hay.includes(q);
+            })
+            : cfg.list;
+
+        let html = `<div class="rmpr-combo-opt rmpr-combo-opt-all ${curVal === '' ? 'active' : ''}" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.selectComboOption('${key}', '', '')">${this.escHtml(cfg.allLabel)}</div>`;
+
+        if (matches.length === 0) {
+            html += `<div style="padding:8px 10px; font-size:11px; color:#94a3b8; font-style:italic;">No match found for "${this.escHtml(query)}"</div>`;
+        } else {
+            matches.slice(0, 120).forEach(item => {
+                const lbl = this.formatOptionLabel(item);
+                const encLbl = encodeURIComponent(lbl).split("'").join('%27');
+                const isSel = String(curVal) === String(item.id);
+                html += `<div class="rmpr-combo-opt ${isSel ? 'active' : ''}" data-val="${item.id}" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.selectComboOption('${key}', '${item.id}', '${encLbl}')">${this.escHtml(lbl)}</div>`;
+            });
+            if (matches.length > 120) {
+                html += `<div style="padding:5px 10px; font-size:10px; color:#64748b; background:#f8fafc;">Type to narrow down (${matches.length} items)...</div>`;
+            }
+        }
+        dd.innerHTML = html;
+        dd.style.display = 'block';
+        cfg.activeIdx = -1;
+    },
+
+    selectComboOption: function(key, val, encodedLabel, triggerLoad = true) {
+        const cfg = this.comboState[key];
+        const hidden = document.getElementById(cfg.hiddenId);
+        const input = document.getElementById(cfg.inputId);
+        const clear = document.getElementById(cfg.clearId);
+        if (hidden) hidden.value = val ? String(val) : '';
+        if (input) input.value = val ? decodeURIComponent(encodedLabel || '') : '';
+        if (clear) clear.style.display = val ? 'inline-block' : 'none';
+        this.closeCombo(key, false);
+        if (triggerLoad) this.loadReport();
+    },
+
+    onComboKeyDown: function(key, e) {
+        const cfg = this.comboState[key];
+        const dd = document.getElementById(cfg.ddId);
+        if (!dd || dd.style.display !== 'block') {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                this.openCombo(key, true);
+            }
+            return;
+        }
+        const opts = dd.querySelectorAll('.rmpr-combo-opt');
+        if (!opts.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            cfg.activeIdx = (cfg.activeIdx + 1) % opts.length;
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            cfg.activeIdx = (cfg.activeIdx <= 0) ? opts.length - 1 : cfg.activeIdx - 1;
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const target = cfg.activeIdx >= 0 ? opts[cfg.activeIdx] : (opts.length > 1 ? opts[1] : opts[0]);
+            if (target) target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            return;
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            this.closeCombo(key, true);
+            return;
+        } else {
+            return;
+        }
+        opts.forEach((o, i) => o.classList.toggle('active', i === cfg.activeIdx));
+        if (opts[cfg.activeIdx]) opts[cfg.activeIdx].scrollIntoView({ block: 'nearest' });
     },
 
     applyPreset: function(forcePreset = null, triggerLoad = true) {
@@ -100,7 +270,7 @@ window.RawMaterialPurchaseReport = {
         if (this.meta) {
             const rawOnly = document.getElementById('rmpr_raw_only')?.checked ?? true;
             const itemList = rawOnly ? (this.meta.raw_materials || []) : (this.meta.all_items || []);
-            this.populateDropdown('rmpr_item_filter', itemList, 'id', 'name', rawOnly ? 'All Raw Materials' : 'All Inventory Items', true);
+            this.setComboData('item', itemList, rawOnly ? 'All Raw Materials' : 'All Inventory Items');
         }
         this.loadReport();
     },
@@ -131,8 +301,14 @@ window.RawMaterialPurchaseReport = {
     },
 
     drillToMaterial: function(itemId) {
-        const itemSel = document.getElementById('rmpr_item_filter');
-        if (itemSel) itemSel.value = String(itemId);
+        const list = this.comboState.item.list || [];
+        const found = list.find(x => String(x.id) === String(itemId));
+        if (found) {
+            this.selectComboOption('item', found.id, encodeURIComponent(this.formatOptionLabel(found)), false);
+        } else {
+            const itemSel = document.getElementById('rmpr_item_filter');
+            if (itemSel) itemSel.value = String(itemId);
+        }
         this.switchView('history');
         this.loadReport();
     },

@@ -43,6 +43,19 @@
         .rmpr-diff-up   { color:#dc2626; font-weight:800; background:#fef2f2; }
         .rmpr-diff-down { color:#15803d; font-weight:800; background:#f0fdf4; }
         .rmpr-diff-flat { color:#64748b; font-weight:700; }
+        .rmpr-combo { position:relative; display:inline-block; }
+        .rmpr-combo-input { width:100%; box-sizing:border-box; padding-right:34px !important; cursor:text; font-weight:700; text-overflow:ellipsis; }
+        .rmpr-combo-arrow { position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:10px; cursor:pointer; padding:2px 3px; }
+        .rmpr-combo-clear { position:absolute; right:22px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:11px; font-weight:800; cursor:pointer; padding:1px 3px; }
+        .rmpr-combo-clear:hover { color:#dc2626; }
+        .rmpr-combo-dd {
+            display:none; position:absolute; top:calc(100% + 2px); left:0; min-width:100%; width:max-content; max-width:340px;
+            max-height:260px; overflow-y:auto; background:#ffffff; border:1px solid #94a3b8; border-radius:4px;
+            box-shadow:0 10px 25px rgba(15,23,42,0.18); z-index:9999;
+        }
+        .rmpr-combo-opt { padding:6px 10px; font-size:11px; color:#0f172a; cursor:pointer; border-bottom:1px solid #f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .rmpr-combo-opt:hover, .rmpr-combo-opt.active { background:#eff6ff; color:#1e3a8a; }
+        .rmpr-combo-opt-all { font-weight:800; color:#1e40af; background:#f8fafc; }
     </style>
 
     <!-- Header Banner -->
@@ -55,7 +68,7 @@
     </div>
 
     <!-- Filters Bar -->
-    <div class="rmpr-card" style="padding:8px 12px; display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
+    <div class="rmpr-card" style="padding:8px 12px; display:flex; flex-direction:column; gap:7px; flex-shrink:0; position:relative; z-index:20;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="rmpr-label">From:</span>
             <input type="date" id="rmpr_from_date" class="rmpr-input" style="width:118px;" onchange="window.RawMaterialPurchaseReport.onManualDateChange()">
@@ -71,14 +84,30 @@
             </select>
 
             <span class="rmpr-label" style="margin-left:2px;">Raw Material:</span>
-            <select id="rmpr_item_filter" class="rmpr-select" style="width:190px; font-weight:700;" onchange="window.RawMaterialPurchaseReport.loadReport()">
-                <option value="">All Raw Materials</option>
-            </select>
+            <div class="rmpr-combo" id="rmpr_item_combo" style="width:205px;">
+                <input type="text" id="rmpr_item_search" class="rmpr-input rmpr-combo-input" placeholder="All Raw Materials" autocomplete="off"
+                    onfocus="window.RawMaterialPurchaseReport.openCombo('item', true)"
+                    onclick="window.RawMaterialPurchaseReport.openCombo('item', true)"
+                    oninput="window.RawMaterialPurchaseReport.filterCombo('item')"
+                    onkeydown="window.RawMaterialPurchaseReport.onComboKeyDown('item', event)">
+                <input type="hidden" id="rmpr_item_filter" value="">
+                <span id="rmpr_item_clear" class="rmpr-combo-clear" style="display:none;" title="Clear Raw Material" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.selectComboOption('item', '', '')">✕</span>
+                <span class="rmpr-combo-arrow" title="Show Materials List" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.toggleCombo('item')"><i class="fas fa-chevron-down"></i></span>
+                <div id="rmpr_item_dropdown" class="rmpr-combo-dd"></div>
+            </div>
 
             <span class="rmpr-label">Vendor:</span>
-            <select id="rmpr_vendor_filter" class="rmpr-select" style="width:170px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
-                <option value="">All Suppliers</option>
-            </select>
+            <div class="rmpr-combo" id="rmpr_vendor_combo" style="width:185px;">
+                <input type="text" id="rmpr_vendor_search" class="rmpr-input rmpr-combo-input" placeholder="All Suppliers" autocomplete="off"
+                    onfocus="window.RawMaterialPurchaseReport.openCombo('vendor', true)"
+                    onclick="window.RawMaterialPurchaseReport.openCombo('vendor', true)"
+                    oninput="window.RawMaterialPurchaseReport.filterCombo('vendor')"
+                    onkeydown="window.RawMaterialPurchaseReport.onComboKeyDown('vendor', event)">
+                <input type="hidden" id="rmpr_vendor_filter" value="">
+                <span id="rmpr_vendor_clear" class="rmpr-combo-clear" style="display:none;" title="Clear Vendor" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.selectComboOption('vendor', '', '')">✕</span>
+                <span class="rmpr-combo-arrow" title="Show Suppliers List" onmousedown="event.preventDefault(); window.RawMaterialPurchaseReport.toggleCombo('vendor')"><i class="fas fa-chevron-down"></i></span>
+                <div id="rmpr_vendor_dropdown" class="rmpr-combo-dd"></div>
+            </div>
 
             <div style="margin-left:auto; display:flex; align-items:center; gap:5px;">
                 <button type="button" class="rmpr-btn rmpr-btn-primary" onclick="window.RawMaterialPurchaseReport.loadReport()">
