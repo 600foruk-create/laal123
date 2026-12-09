@@ -2062,6 +2062,219 @@ ${data.message}`);
         };
     },
 
+    buildClassMatrixSheetHtml: function(items, opts) {
+        const matrixHeading = (opts.matrixHeading || '').trim() || 'BSS-3505';
+        const matrixTerms = (opts.matrixTerms || '').trim() || 'Rates are Ex-Factory | Subject to change whenever market rates change.';
+        const checkedBrandIds = opts.checkedBrandIds || [];
+        const tierBadge = opts.tierBadge || 'General Rate List';
+        const brandId = opts.brandId || '';
+        const catId = opts.catId || '';
+        const compName = opts.compName || 'SOFTIFYX ERP';
+        const compAddr = opts.compAddr || '';
+        const compPhone = opts.compPhone || '';
+        const compLogo = opts.compLogo || '';
+        const displayDate = opts.displayDate || '';
+        const qrBoxHtml = opts.qrBoxHtml || '';
+
+        // 1. Top Class Matrix (filtered by optional Top Category & Top Brand)
+        const matrixItems = items.filter(it => {
+            if (brandId && String(it.brand_id || '') !== String(brandId)) return false;
+            if (catId && String(it.category_id || '') !== String(catId)) return false;
+            return true;
+        });
+        const classOrder = ['B', 'C', 'D', 'E'];
+        const classMap = new Map();
+        const sizeRowsMap = new Map();
+
+        matrixItems.forEach(it => {
+            const cls = this.parsePipeClassLabel(it.class, it.item_name || it.name);
+            if (!cls) return;
+            if (!classMap.has(cls.key)) classMap.set(cls.key, cls.label);
+
+            const sz = this.parsePipeSizeInches(it.size, it.item_name || it.name);
+            if (!sizeRowsMap.has(sz.label)) {
+                sizeRowsMap.set(sz.label, { sortVal: sz.val, label: sz.label, cells: {} });
+            }
+            const calc = this.computePipeFeetMeterRates(it);
+            if (calc) {
+                sizeRowsMap.get(sz.label).cells[cls.key] = calc;
+            }
+        });
+
+        const sortedClasses = Array.from(classMap.entries()).sort((a, b) => {
+            const ia = classOrder.indexOf(a[0]);
+            const ib = classOrder.indexOf(b[0]);
+            if (ia !== -1 && ib !== -1) return ia - ib;
+            if (ia !== -1) return -1;
+            if (ib !== -1) return 1;
+            return a[0].localeCompare(b[0]);
+        });
+        const sortedSizes = Array.from(sizeRowsMap.values()).sort((a, b) => a.sortVal - b.sortVal);
+
+        let matrixTableHtml = '';
+        if (sortedClasses.length > 0 && sortedSizes.length > 0) {
+            const fmtNum = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            let clsHeaders = '';
+            let ratePerHeaders = '';
+            let unitHeaders = '';
+            sortedClasses.forEach(([, clsLabel]) => {
+                clsHeaders += `<th colspan="2" style="background:#e2e8f0; color:#0f172a; font-size:11px; padding:4px; border:1px solid #000;">${clsLabel}</th>`;
+                ratePerHeaders += `<th colspan="2" style="background:#f8fafc; color:#1e293b; font-size:10px; padding:3px; border:1px solid #000;">Rate Per</th>`;
+                unitHeaders += `<th style="background:#f8fafc; color:#0f172a; font-size:10px; padding:3px; border:1px solid #000;">Feet</th><th style="background:#f8fafc; color:#0f172a; font-size:10px; padding:3px; border:1px solid #000;">Meter</th>`;
+            });
+
+            let bodyRowsHtml = '';
+            sortedSizes.forEach((rowObj, idx) => {
+                const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                bodyRowsHtml += `<tr style="background:${rowBg};">`;
+                bodyRowsHtml += `<td style="text-align:center; font-weight:700; padding:3px 6px; border:1px solid #000; background:#eef2ff;">${rowObj.label}</td>`;
+                sortedClasses.forEach(([clsKey]) => {
+                    const cData = rowObj.cells[clsKey];
+                    if (cData) {
+                        bodyRowsHtml += `<td style="text-align:right; font-weight:600; padding:3px 6px; border:1px solid #000;">${fmtNum(cData.perFeet)}</td>`;
+                        bodyRowsHtml += `<td style="text-align:right; font-weight:600; padding:3px 6px; border:1px solid #000;">${fmtNum(cData.perMeter)}</td>`;
+                    } else {
+                        bodyRowsHtml += `<td style="text-align:center; color:#94a3b8; padding:3px 6px; border:1px solid #000;">-</td>`;
+                        bodyRowsHtml += `<td style="text-align:center; color:#94a3b8; padding:3px 6px; border:1px solid #000;">-</td>`;
+                    }
+                });
+                bodyRowsHtml += `</tr>`;
+            });
+
+            matrixTableHtml = `
+                <table style="width:100%; border-collapse:collapse; margin-top:4px; border:1.5px solid #000;">
+                    <thead>
+                        <tr>
+                            <th rowspan="3" style="width:70px; background:#e2e8f0; color:#0f172a; font-size:11px; vertical-align:middle; text-align:center; border:1px solid #000;">Size</th>
+                            ${clsHeaders}
+                        </tr>
+                        <tr>${ratePerHeaders}</tr>
+                        <tr>${unitHeaders}</tr>
+                    </thead>
+                    <tbody>${bodyRowsHtml}</tbody>
+                </table>
+            `;
+        } else {
+            matrixTableHtml = `<div style="padding:12px; border:1px dashed #cbd5e1; text-align:center; color:#64748b; font-size:11px;">No class-wise pipe items found matching the top filter.</div>`;
+        }
+
+        // 2. Bottom Brand-wise Summary (Strictly user-checked brands, independent of top Category/Brand filter)
+        let bottomBrandsHtml = '';
+        if (checkedBrandIds.length > 0) {
+            const allBrandsList = this.meta?.brands || [];
+            checkedBrandIds.forEach(bIdStr => {
+                const bMeta = allBrandsList.find(b => String(b.id) === bIdStr);
+                const bName = bMeta ? bMeta.name : (items.find(it => String(it.brand_id || '') === bIdStr)?.brand_name || 'Brand');
+                const bItems = items.filter(it => String(it.brand_id || '') === bIdStr);
+                if (bItems.length === 0) return;
+
+                const below2 = [];
+                const twoAndAbove = [];
+                const otherItems = [];
+                bItems.forEach(it => {
+                    const r = parseFloat(it.custom_price !== undefined ? it.custom_price : (it.selling_price || 0));
+                    if (!(r > 0)) return;
+                    const sz = this.parsePipeSizeInches(it.size, it.item_name || it.name);
+                    const unitLbl = (it.unit || 'Kgs').toLowerCase().includes('kg') ? '/Kg' : ('/' + (it.unit || 'Pc'));
+                    const entry = { rate: r, unitLbl, sizeLabel: sz.label, name: it.item_name || it.name || '-' };
+                    if (sz.val < 2) below2.push(entry);
+                    else if (sz.val >= 2 && sz.val < 9000) twoAndAbove.push(entry);
+                    else otherItems.push(entry);
+                });
+
+                const summaryLines = [];
+                const addSlabLines = (list, slabTitle) => {
+                    if (list.length === 0) return;
+                    const uniqueRates = [...new Set(list.map(x => `${x.rate.toFixed(2)}|${x.unitLbl}`))];
+                    if (uniqueRates.length === 1) {
+                        const [rateVal, uLbl] = uniqueRates[0].split('|');
+                        const rNum = parseFloat(rateVal);
+                        const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        summaryLines.push({ label: `${bName} ${slabTitle}`, rateText: dispR, unitText: uLbl });
+                    } else {
+                        const byRate = new Map();
+                        list.forEach(x => {
+                            const key = `${x.rate.toFixed(2)}|${x.unitLbl}`;
+                            if (!byRate.has(key)) byRate.set(key, []);
+                            byRate.get(key).push(x.sizeLabel);
+                        });
+                        byRate.forEach((sizesArr, key) => {
+                            const [rateVal, uLbl] = key.split('|');
+                            const rNum = parseFloat(rateVal);
+                            const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const uniqSizes = [...new Set(sizesArr)].join(', ');
+                            summaryLines.push({ label: `${bName} ${slabTitle} (${uniqSizes})`, rateText: dispR, unitText: uLbl });
+                        });
+                    }
+                };
+
+                addSlabLines(below2, 'Below 2"');
+                addSlabLines(twoAndAbove, '2" & Above');
+                if (otherItems.length > 0 && below2.length === 0 && twoAndAbove.length === 0) {
+                    addSlabLines(otherItems, 'Rates');
+                }
+
+                if (summaryLines.length > 0) {
+                    let lineRows = summaryLines.map((ln, lIdx) => `
+                        <tr>
+                            <td style="width:28px; font-weight:700; padding:3px 6px;">${lIdx + 1}</td>
+                            <td style="font-weight:600; padding:3px 6px;">${ln.label}</td>
+                            <td style="width:90px; text-align:right; font-weight:800; padding:3px 8px;">${ln.rateText}</td>
+                            <td style="width:55px; text-align:left; font-weight:700; padding:3px 4px;">${ln.unitText}</td>
+                        </tr>
+                    `).join('');
+                    bottomBrandsHtml += `
+                        <div style="margin-top:16px; page-break-inside:avoid;">
+                            <div style="text-align:center; font-size:14px; font-weight:800; color:#0f172a; margin-bottom:6px; letter-spacing:0.3px;">${bName}</div>
+                            <table style="width:72%; margin:0 auto; border-collapse:collapse; font-size:11.5px;">
+                                <tbody>${lineRows}</tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        return `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:3px solid #1F4E79; padding-bottom:6px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    ${compLogo ? `<img src="${compLogo}" style="max-height:46px; max-width:95px; object-fit:contain;">` : `<div style="width:40px; height:40px; background:#1F4E79; color:#fff; border-radius:4px; font-size:20px; font-weight:900; display:flex; align-items:center; justify-content:center;">${compName ? compName.charAt(0) : 'S'}</div>`}
+                    <div>
+                        <div style="font-size:17px; font-weight:900; color:#0f172a; text-transform:uppercase;">${compName}</div>
+                        ${compAddr || compPhone ? `<div style="font-size:10px; color:#475569; font-weight:600;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>` : ''}
+                    </div>
+                </div>
+                <div style="text-align:right; font-size:10.5px; font-weight:700; color:#0f172a;">
+                    Applicable from ${displayDate}
+                </div>
+            </div>
+
+            <div style="text-align:center; margin:4px 0 6px;">
+                <div style="font-size:15px; font-weight:900; color:#0f172a;">${matrixHeading}</div>
+                <div style="font-size:12px; font-weight:800; color:#1e293b; letter-spacing:1px;">***PRICE LIST***</div>
+                <div style="font-size:10.5px; font-weight:700; color:#1e3a8a; margin-top:1px;">${tierBadge}</div>
+            </div>
+
+            ${matrixTableHtml}
+
+            ${bottomBrandsHtml}
+
+            <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #cbd5e1; padding-top:8px;">
+                <div style="font-size:10.5px; color:#1e293b; line-height:1.5;">
+                    <div style="font-weight:800;">Terms &amp; Conditions</div>
+                    <div>${matrixTerms}</div>
+                    <div style="font-size:10px; color:#475569; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
+                </div>
+                <div style="display:flex; align-items:flex-end; gap:14px;">
+                    ${qrBoxHtml}
+                    <div style="text-align:center; width:130px;">
+                        <div style="border-top:1px solid #0f172a; padding-top:3px; font-size:10px; font-weight:700; color:#0f172a;">Authorized Signature</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
     onPrintPriceTypeChange: function(type) {
         const custRow = document.getElementById('plm_print_cust_row');
         if (custRow) custRow.style.display = type === 'customer' ? 'flex' : 'none';
@@ -2114,7 +2327,7 @@ ${data.message}`);
             } else {
                 const printTier = priceType === 'retailer' ? 'Retailer' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler' : 'General');
                 let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(printTier)}`;
-                if (catId) url += `&category_id=${catId}`;
+                if (catId && format !== 'class_matrix') url += `&category_id=${catId}`;
                 if (brandId && format !== 'class_matrix') url += `&brand_id=${brandId}`;
                 const res = await fetch(url);
                 const data = await res.json();
@@ -2512,161 +2725,10 @@ ${data.message}`);
                     ? (customerName ? `Customer: ${customerName}` : 'Customer Negotiated')
                     : (priceType === 'retailer' ? 'Retailer Rate List' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler Rate List' : 'General Rate List'));
 
-                // 1. Build Top Class Matrix (items with Class matching optional Filter Brand)
-                const matrixItems = items.filter(it => !brandId || String(it.brand_id || '') === String(brandId));
-                const classOrder = ['B', 'C', 'D', 'E'];
-                const classMap = new Map(); // key -> label
-                const sizeRowsMap = new Map(); // sizeLabel -> { sortVal, label, cells: { classKey: { perFeet, perMeter } } }
-
-                matrixItems.forEach(it => {
-                    const cls = this.parsePipeClassLabel(it.class, it.item_name || it.name);
-                    if (!cls) return;
-                    if (!classMap.has(cls.key)) classMap.set(cls.key, cls.label);
-
-                    const sz = this.parsePipeSizeInches(it.size, it.item_name || it.name);
-                    if (!sizeRowsMap.has(sz.label)) {
-                        sizeRowsMap.set(sz.label, { sortVal: sz.val, label: sz.label, cells: {} });
-                    }
-                    const calc = this.computePipeFeetMeterRates(it);
-                    if (calc) {
-                        sizeRowsMap.get(sz.label).cells[cls.key] = calc;
-                    }
+                const innerSheetHtml = this.buildClassMatrixSheetHtml(items, {
+                    matrixHeading, matrixTerms, checkedBrandIds, tierBadge,
+                    brandId, catId, compName, compAddr, compPhone, compLogo, displayDate, qrBoxHtml
                 });
-
-                const sortedClasses = Array.from(classMap.entries()).sort((a, b) => {
-                    const ia = classOrder.indexOf(a[0]);
-                    const ib = classOrder.indexOf(b[0]);
-                    if (ia !== -1 && ib !== -1) return ia - ib;
-                    if (ia !== -1) return -1;
-                    if (ib !== -1) return 1;
-                    return a[0].localeCompare(b[0]);
-                });
-                const sortedSizes = Array.from(sizeRowsMap.values()).sort((a, b) => a.sortVal - b.sortVal);
-
-                let matrixTableHtml = '';
-                if (sortedClasses.length > 0 && sortedSizes.length > 0) {
-                    const fmtNum = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    let clsHeaders = '';
-                    let ratePerHeaders = '';
-                    let unitHeaders = '';
-                    sortedClasses.forEach(([, clsLabel]) => {
-                        clsHeaders += `<th colspan="2" style="background:#e2e8f0; color:#0f172a; font-size:11px; padding:4px; border:1px solid #000;">${clsLabel}</th>`;
-                        ratePerHeaders += `<th colspan="2" style="background:#f8fafc; color:#1e293b; font-size:10px; padding:3px; border:1px solid #000;">Rate Per</th>`;
-                        unitHeaders += `<th style="background:#f8fafc; color:#0f172a; font-size:10px; padding:3px; border:1px solid #000;">Feet</th><th style="background:#f8fafc; color:#0f172a; font-size:10px; padding:3px; border:1px solid #000;">Meter</th>`;
-                    });
-
-                    let bodyRowsHtml = '';
-                    sortedSizes.forEach((rowObj, idx) => {
-                        const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-                        bodyRowsHtml += `<tr style="background:${rowBg};">`;
-                        bodyRowsHtml += `<td style="text-align:center; font-weight:700; padding:3px 6px; border:1px solid #000; background:#eef2ff;">${rowObj.label}</td>`;
-                        sortedClasses.forEach(([clsKey]) => {
-                            const cData = rowObj.cells[clsKey];
-                            if (cData) {
-                                bodyRowsHtml += `<td style="text-align:right; font-weight:600; padding:3px 6px; border:1px solid #000;">${fmtNum(cData.perFeet)}</td>`;
-                                bodyRowsHtml += `<td style="text-align:right; font-weight:600; padding:3px 6px; border:1px solid #000;">${fmtNum(cData.perMeter)}</td>`;
-                            } else {
-                                bodyRowsHtml += `<td style="text-align:center; color:#94a3b8; padding:3px 6px; border:1px solid #000;">-</td>`;
-                                bodyRowsHtml += `<td style="text-align:center; color:#94a3b8; padding:3px 6px; border:1px solid #000;">-</td>`;
-                            }
-                        });
-                        bodyRowsHtml += `</tr>`;
-                    });
-
-                    matrixTableHtml = `
-                        <table style="width:100%; border-collapse:collapse; margin-top:4px; border:1.5px solid #000;">
-                            <thead>
-                                <tr>
-                                    <th rowspan="3" style="width:70px; background:#e2e8f0; color:#0f172a; font-size:11px; vertical-align:middle; text-align:center; border:1px solid #000;">Size</th>
-                                    ${clsHeaders}
-                                </tr>
-                                <tr>${ratePerHeaders}</tr>
-                                <tr>${unitHeaders}</tr>
-                            </thead>
-                            <tbody>${bodyRowsHtml}</tbody>
-                        </table>
-                    `;
-                } else {
-                    matrixTableHtml = `<div style="padding:12px; border:1px dashed #cbd5e1; text-align:center; color:#64748b; font-size:11px;">No class-wise pipe items found matching the top filter.</div>`;
-                }
-
-                // 2. Build Bottom Brand-wise Summary Sections (Strictly checked brands)
-                let bottomBrandsHtml = '';
-                if (checkedBrandIds.length > 0) {
-                    const allBrandsList = this.meta?.brands || [];
-                    checkedBrandIds.forEach(bIdStr => {
-                        const bMeta = allBrandsList.find(b => String(b.id) === bIdStr);
-                        const bName = bMeta ? bMeta.name : (items.find(it => String(it.brand_id || '') === bIdStr)?.brand_name || 'Brand');
-                        const bItems = items.filter(it => String(it.brand_id || '') === bIdStr);
-                        if (bItems.length === 0) return;
-
-                        const below2 = [];
-                        const twoAndAbove = [];
-                        const otherItems = [];
-                        bItems.forEach(it => {
-                            const r = parseFloat(it.custom_price !== undefined ? it.custom_price : (it.selling_price || 0));
-                            if (!(r > 0)) return;
-                            const sz = this.parsePipeSizeInches(it.size, it.item_name || it.name);
-                            const unitLbl = (it.unit || 'Kgs').toLowerCase().includes('kg') ? '/Kg' : ('/' + (it.unit || 'Pc'));
-                            const entry = { rate: r, unitLbl, sizeLabel: sz.label, name: it.item_name || it.name || '-' };
-                            if (sz.val < 2) below2.push(entry);
-                            else if (sz.val >= 2 && sz.val < 9000) twoAndAbove.push(entry);
-                            else otherItems.push(entry);
-                        });
-
-                        const summaryLines = [];
-                        const addSlabLines = (list, slabTitle) => {
-                            if (list.length === 0) return;
-                            const uniqueRates = [...new Set(list.map(x => `${x.rate.toFixed(2)}|${x.unitLbl}`))];
-                            if (uniqueRates.length === 1) {
-                                const [rateVal, uLbl] = uniqueRates[0].split('|');
-                                const rNum = parseFloat(rateVal);
-                                const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                summaryLines.push({ label: `${bName} ${slabTitle}`, rateText: dispR, unitText: uLbl });
-                            } else {
-                                // Group by unique rate with matching sizes
-                                const byRate = new Map();
-                                list.forEach(x => {
-                                    const key = `${x.rate.toFixed(2)}|${x.unitLbl}`;
-                                    if (!byRate.has(key)) byRate.set(key, []);
-                                    byRate.get(key).push(x.sizeLabel);
-                                });
-                                byRate.forEach((sizesArr, key) => {
-                                    const [rateVal, uLbl] = key.split('|');
-                                    const rNum = parseFloat(rateVal);
-                                    const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                    const uniqSizes = [...new Set(sizesArr)].join(', ');
-                                    summaryLines.push({ label: `${bName} ${slabTitle} (${uniqSizes})`, rateText: dispR, unitText: uLbl });
-                                });
-                            }
-                        };
-
-                        addSlabLines(below2, 'Below 2"');
-                        addSlabLines(twoAndAbove, '2" & Above');
-                        if (otherItems.length > 0 && below2.length === 0 && twoAndAbove.length === 0) {
-                            addSlabLines(otherItems, 'Rates');
-                        }
-
-                        if (summaryLines.length > 0) {
-                            let lineRows = summaryLines.map((ln, lIdx) => `
-                                <tr>
-                                    <td style="width:28px; font-weight:700; padding:3px 6px;">${lIdx + 1}</td>
-                                    <td style="font-weight:600; padding:3px 6px;">${ln.label}</td>
-                                    <td style="width:90px; text-align:right; font-weight:800; padding:3px 8px;">${ln.rateText}</td>
-                                    <td style="width:55px; text-align:left; font-weight:700; padding:3px 4px;">${ln.unitText}</td>
-                                </tr>
-                            `).join('');
-                            bottomBrandsHtml += `
-                                <div style="margin-top:16px; page-break-inside:avoid;">
-                                    <div style="text-align:center; font-size:14px; font-weight:800; color:#0f172a; margin-bottom:6px; letter-spacing:0.3px;">${bName}</div>
-                                    <table style="width:72%; margin:0 auto; border-collapse:collapse; font-size:11.5px;">
-                                        <tbody>${lineRows}</tbody>
-                                    </table>
-                                </div>
-                            `;
-                        }
-                    });
-                }
 
                 const matrixHtml = `
 <!DOCTYPE html>
@@ -2678,43 +2740,7 @@ ${data.message}`);
 </head>
 <body>
     <div class="catalog-container">
-        <div class="catalog-header" style="margin-bottom:8px;">
-            <div class="header-brand-box">
-                ${compLogo ? `<img src="${compLogo}" class="logo-img">` : `<div class="logo-fallback">${compName ? compName.charAt(0) : 'S'}</div>`}
-                <div class="comp-title-box">
-                    <span class="comp-name-main">${compName}</span>
-                    ${compAddr || compPhone ? `<span class="comp-sub-details">${compAddr}${compPhone ? ' | ' + compPhone : ''}</span>` : ''}
-                </div>
-            </div>
-            <div class="header-swoop"></div>
-        </div>
-
-        <div style="text-align:center; margin:4px 0 2px;">
-            <div style="font-size:15px; font-weight:900; color:#0f172a;">${matrixHeading}</div>
-            <div style="font-size:12px; font-weight:800; color:#1e293b; letter-spacing:1px;">***PRICE LIST***</div>
-            <div style="font-size:10.5px; font-weight:700; color:#1e3a8a; margin-top:1px;">${tierBadge}</div>
-        </div>
-        <div style="text-align:right; font-size:10.5px; font-weight:700; color:#0f172a; margin-bottom:4px;">
-            Applicable from ${displayDate}
-        </div>
-
-        ${matrixTableHtml}
-
-        ${bottomBrandsHtml}
-
-        <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #cbd5e1; padding-top:8px;">
-            <div style="font-size:10.5px; color:#1e293b; line-height:1.5;">
-                <div style="font-weight:800;">Terms &amp; Conditions</div>
-                <div>${matrixTerms}</div>
-                <div style="font-size:10px; color:#475569; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
-            </div>
-            <div style="display:flex; align-items:flex-end; gap:14px;">
-                ${qrBoxHtml}
-                <div style="text-align:center; width:130px;">
-                    <div style="border-top:1px solid #0f172a; padding-top:3px; font-size:10px; font-weight:700; color:#0f172a;">Authorized Signature</div>
-                </div>
-            </div>
-        </div>
+        ${innerSheetHtml}
     </div>
 </body>
 </html>
@@ -3026,6 +3052,9 @@ ${data.message}`);
             z-index: -999;
         `;
 
+        if (opts.customInnerHtml) {
+            container.innerHTML = opts.customInnerHtml;
+        } else {
         // Table Rows HTML
         let tableRowsHtml = '';
         items.forEach((it, idx) => {
@@ -3111,6 +3140,7 @@ ${data.message}`);
                 </div>
             </div>
         `;
+        }
 
         document.body.appendChild(container);
 
@@ -3374,6 +3404,7 @@ ${data.message}`);
     },
 
     shareFromPrintModal: async function(channel) {
+        const format = document.getElementById('plm_print_format')?.value || 'catalog';
         const priceType = document.getElementById('plm_print_price_type')?.value || 'general';
         const custId = document.getElementById('plm_print_cust_select')?.value || '';
         const brandId = document.getElementById('plm_print_brand_select')?.value || '';
@@ -3394,7 +3425,7 @@ ${data.message}`);
 
             if (priceType === 'customer') {
                 let url = `api/price_management.php?action=get_customer_price_list&company_id=${this.getCompanyId()}&customer_id=${custId}`;
-                if (brandId) url += `&brand_id=${brandId}`;
+                if (brandId && format !== 'class_matrix') url += `&brand_id=${brandId}`;
                 const res = await fetch(url);
                 const data = await res.json();
                 if (data.status === 'success') {
@@ -3410,8 +3441,8 @@ ${data.message}`);
             } else {
                 const shareTier = priceType === 'retailer' ? 'Retailer' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler' : 'General');
                 let url = `api/price_management.php?action=get_general_price_list&company_id=${this.getCompanyId()}&tier=${encodeURIComponent(shareTier)}`;
-                if (catId) url += `&category_id=${catId}`;
-                if (brandId) url += `&brand_id=${brandId}`;
+                if (catId && format !== 'class_matrix') url += `&category_id=${catId}`;
+                if (brandId && format !== 'class_matrix') url += `&brand_id=${brandId}`;
                 const res = await fetch(url);
                 const data = await res.json();
                 if (data.status === 'success') {
@@ -3427,13 +3458,37 @@ ${data.message}`);
             }
 
             const dateStr = apiRateDate || document.getElementById('plm_print_date')?.value || new Date().toISOString().slice(0, 10);
+            let customInnerHtml = '';
+            if (format === 'class_matrix') {
+                const co = this.meta?.company || {};
+                const matrixHeading = (document.getElementById('plm_matrix_heading')?.value || '').trim() || 'BSS-3505';
+                const matrixTerms = (document.getElementById('plm_matrix_terms')?.value || '').trim() || 'Rates are Ex-Factory | Subject to change whenever market rates change.';
+                const checkedBrandIds = Array.from(document.querySelectorAll('#plm_matrix_brands_box .plm-matrix-brand-cb:checked')).map(cb => String(cb.value));
+                const tierBadge = priceType === 'customer'
+                    ? (customerName ? `Customer: ${customerName}` : 'Customer Negotiated')
+                    : (priceType === 'retailer' ? 'Retailer Rate List' : (priceType === 'dealer_wholesaler' ? 'Dealer / Wholesaler Rate List' : 'General Rate List'));
+                customInnerHtml = this.buildClassMatrixSheetHtml(items, {
+                    matrixHeading,
+                    matrixTerms,
+                    checkedBrandIds,
+                    tierBadge,
+                    brandId,
+                    catId,
+                    compName: co.name || 'SOFTIFYX ERP',
+                    compAddr: co.address || '',
+                    compPhone: co.phone ? `Tel: ${co.phone}` : '',
+                    compLogo: co.logo_data || '',
+                    displayDate: dateStr
+                });
+            }
 
             const imgRes = await this.generatePriceListImage({
                 customerName: customerName,
                 customerCode: customerCode,
                 items: items,
                 isCustomerSpecific: (priceType === 'customer'),
-                date: dateStr
+                date: dateStr,
+                customInnerHtml: customInnerHtml
             });
 
             this.currentSharedImage = {

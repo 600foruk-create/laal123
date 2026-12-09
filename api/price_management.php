@@ -278,7 +278,7 @@ try {
                        COALESCE(NULLIF(i.carton, 0), NULLIF(CAST(i.qty_per_piece AS UNSIGNED), 0), 0) as pcs_per_carton,
                        i.fitting_type,
                        sc.id as sub_id, sc.name as sub_name, sc.image_path as sub_image,
-                       b.name as brand_name, c.name as category_name, c.category_type, i.created_at as updated_at
+                       b.name as brand_name, c.id as category_id, c.name as category_name, c.category_type, i.created_at as updated_at
                 FROM inv_items i
                 LEFT JOIN inv_brands b ON i.brand_id = b.id
                 LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
@@ -348,7 +348,7 @@ try {
                        COALESCE(NULLIF(i.carton, 0), NULLIF(CAST(i.qty_per_piece AS UNSIGNED), 0), 0) as pcs_per_carton,
                        i.fitting_type,
                        sc.id as sub_id, sc.name as sub_name, sc.image_path as sub_image,
-                       b.name as brand_name, c.name as category_name, c.category_type,
+                       b.name as brand_name, c.id as category_id, c.name as category_name, c.category_type,
                        i.selling_price as general_price, cip.custom_price,
                        (cip.custom_price - i.selling_price) as diff_amount,
                        cip.updated_at, cip.notes
