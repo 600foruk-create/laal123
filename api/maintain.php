@@ -17,9 +17,10 @@ if ($company_id <= 0) {
     }
 }
 
-// MIGRATION: Ensure coa_opening_balances table exists
-try {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS coa_opening_balances (
+// MIGRATION: Run at most once per session to prevent MySQL metadata locks on concurrent GETs
+if (empty($_SESSION['maintain_schema_checked'])) {
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS coa_opening_balances (
         id INT AUTO_INCREMENT PRIMARY KEY,
         company_id INT NOT NULL,
         coa_id INT NOT NULL,
@@ -125,6 +126,8 @@ try {
 try {
     $pdo->exec("ALTER TABLE employees ADD COLUMN job_left TINYINT(1) DEFAULT 0;");
 } catch (Exception $e) {}
+    $_SESSION['maintain_schema_checked'] = 1;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($action === 'get_coa_main') {

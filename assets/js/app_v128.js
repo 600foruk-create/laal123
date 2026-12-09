@@ -718,6 +718,22 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                                 onCustomerTypeSelect(custTypeEl.value);
                             }
                         }
+                        const vendTypeEl = document.getElementById('vendorTypeList');
+                        if (vendTypeEl && (vendTypeEl.options.length === 0 || vendTypeEl.options[0].disabled) && typeof renderVendorTypeList === 'function') {
+                            renderVendorTypeList();
+                            if (vendTypeEl.options.length > 0 && !vendTypeEl.options[0].disabled && typeof onVendorTypeSelect === 'function') {
+                                vendTypeEl.selectedIndex = 0;
+                                onVendorTypeSelect(vendTypeEl.value);
+                            }
+                        }
+                        const bankTypeEl = document.getElementById('bankTypeList');
+                        if (bankTypeEl && (bankTypeEl.options.length === 0 || bankTypeEl.options[0].disabled) && typeof renderBankTypeList === 'function') {
+                            renderBankTypeList();
+                            if (bankTypeEl.options.length > 0 && !bankTypeEl.options[0].disabled && typeof onBankTypeSelect === 'function') {
+                                bankTypeEl.selectedIndex = 0;
+                                onBankTypeSelect(bankTypeEl.value);
+                            }
+                        }
 
                         if (currRes.ok) {
                             const cData = await currRes.json();
@@ -7195,18 +7211,27 @@ document.addEventListener('DOMContentLoaded', async () => {
             printWindow.document.close();
         }
 
+        function findVendorCoaMain() {
+            if (!Array.isArray(coaMain)) return null;
+            return coaMain.find(m => {
+                const n = (m.name || '').toLowerCase();
+                return n.includes('vendor') || n.includes('supplier') || n.includes('creditor') || n.includes('payable') || String(m.code || '').trim() === '210';
+            }) || null;
+        }
+
         // --- VENDORS MODULE LOGIC ---
         function initVendorsView() {
             console.log("SoftifyX Diagnostic: Initializing Vendors View...");
             let retries = 0;
-            const checkAndRender = setInterval(() => {
+            const checkAndRender = setInterval(async () => {
                 const list = document.getElementById('vendorTypeList');
                 if (list) {
                     clearInterval(checkAndRender);
+                    await ensureCoaLoaded();
                     renderVendorTypeList();
                     
                     // AUTO-SELECT FIRST ITEM IF AVAILABLE
-                    if (list.options.length > 0) {
+                    if (list.options.length > 0 && !list.options[0].disabled) {
                         list.selectedIndex = 0;
                         onVendorTypeSelect(list.value);
                     } else {
@@ -7224,11 +7249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         function renderVendorTypeList() {
             const list = document.getElementById('vendorTypeList');
             if(!list) return;
-            // Improved search to include 'payable'
-            const vendMain = coaMain.find(m => {
-                const n = m.name.toLowerCase();
-                return n.includes('vendor') || n.includes('supplier') || n.includes('creditor') || n.includes('payable');
-            });
+            const vendMain = findVendorCoaMain();
             
             console.log("SoftifyX Diagnostic: Found vendMain:", vendMain);
             
@@ -7774,12 +7795,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         function initBankAccountsView() {
             console.log("SoftifyX Diagnostic: Initializing Bank Accounts View...");
             let retries = 0;
-            const checkAndRender = setInterval(() => {
+            const checkAndRender = setInterval(async () => {
                 const list = document.getElementById('bankTypeList');
                 if (list) {
                     clearInterval(checkAndRender);
+                    await ensureCoaLoaded();
                     renderBankTypeList();
-                    if (list.options.length > 0) {
+                    if (list.options.length > 0 && !list.options[0].disabled) {
                         list.selectedIndex = 0;
                         const codeToSelect = list.options[0].value;
                         if (codeToSelect) {
