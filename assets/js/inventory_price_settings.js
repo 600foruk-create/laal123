@@ -338,12 +338,13 @@ window.PriceSettingsModule = {
     },
 
     applyMargin: function() {
-        const margin = parseFloat(document.getElementById('profitMarginInput').value) || 0;
-        if (margin === 0) return;
+        const rawVal = String(document.getElementById('profitMarginInput')?.value ?? '').trim();
+        const margin = parseFloat(rawVal);
+        if (rawVal === '' || isNaN(margin)) return;
         this.data.forEach(item => {
             const purchase = parseFloat(item.purchase_price) || 0;
             if (purchase > 0) {
-                item.selling_price = purchase + (purchase * (margin / 100));
+                item.selling_price = Math.max(0, Math.round((purchase + (purchase * (margin / 100))) * 100) / 100);
             }
         });
         this.render();
