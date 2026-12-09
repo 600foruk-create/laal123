@@ -324,7 +324,7 @@
         <div id="plm_pane_bulk_revision" class="plm-tab-pane active">
             
             <!-- Top Grid: 3 Columns (Setup, Brand Adjustments, KPI Summary) -->
-            <div style="display: grid; grid-template-columns: 310px 1fr 340px; gap: 8px; flex-shrink: 0;">
+            <div style="display: grid; grid-template-columns: 315px 1fr 295px; gap: 8px; flex-shrink: 0; align-items: stretch;">
                 
                 <!-- 1. Price Revision Setup Card -->
                 <div class="plm-card">
@@ -332,7 +332,7 @@
                         <span><i class="fas fa-cog mr-1"></i> Price Revision Setup</span>
                         <span id="plm_setup_badge" class="badge" style="background:#e0f2fe; color:#0369a1; font-size:10px; padding:2px 6px; border-radius:3px;">Draft</span>
                     </div>
-                    <div style="padding: 8px 10px; overflow-y: auto; max-height: 250px;">
+                    <div style="padding: 7px 10px;">
                         
                         <div class="plm-form-row">
                             <span class="plm-form-label">Revision No.</span>
@@ -386,7 +386,7 @@
                             </select>
                         </div>
 
-                        <div class="plm-form-row" id="plm_cust_row" style="display: flex;">
+                        <div class="plm-form-row" id="plm_cust_row" style="display: none;">
                             <span class="plm-form-label">Customer</span>
                             <select id="plm_customer" class="plm-select">
                                 <option value="">All Customers</option>
@@ -395,11 +395,11 @@
 
                         <div class="plm-form-row">
                             <span class="plm-form-label">Method</span>
-                            <div style="display: flex; gap: 14px; align-items: center;">
-                                <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:pointer;">
-                                    <input type="radio" name="plm_method" value="Fixed" checked onchange="window.PriceListManagementModule.syncBrandTableDisplay()"> Fixed Amount
+                            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                                <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:pointer; font-size:11px;">
+                                    <input type="radio" name="plm_method" value="Fixed" checked onchange="window.PriceListManagementModule.syncBrandTableDisplay()"> Fixed
                                 </label>
-                                <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:pointer;">
+                                <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:pointer; font-size:11px;">
                                     <input type="radio" name="plm_method" value="Percentage" onchange="window.PriceListManagementModule.syncBrandTableDisplay()"> Percentage (%)
                                 </label>
                             </div>
@@ -412,11 +412,11 @@
 
                         <div class="plm-form-row" style="align-items: flex-start;">
                             <span class="plm-form-label">Remarks</span>
-                            <textarea id="plm_remarks" class="plm-textarea" rows="2" placeholder="e.g. General price increase Rs. 5 for all customers"></textarea>
+                            <textarea id="plm_remarks" class="plm-textarea" rows="1" placeholder="e.g. General price increase Rs. 5"></textarea>
                         </div>
 
                         <div style="margin-top: 6px;">
-                            <button class="plm-btn plm-btn-success" style="width: 100%; justify-content: center; height: 30px; font-size: 12px;" onclick="window.PriceListManagementModule.calculatePreview()">
+                            <button type="button" class="plm-btn plm-btn-success" style="width: 100%; justify-content: center; height: 30px; font-size: 12px;" onclick="window.PriceListManagementModule.calculatePreview()">
                                 <i class="fas fa-calculator mr-1"></i> Preview Price Update
                             </button>
                         </div>
@@ -430,7 +430,7 @@
                         <span><i class="fas fa-layer-group mr-1"></i> Bulk Brand-wise Adjustment (Optional)</span>
                         <span style="font-size: 10px; color: #64748b; font-weight: 600;">Select brands to update (Rate synced from setup)</span>
                     </div>
-                    <div style="flex: 1; overflow-y: auto; max-height: 250px;">
+                    <div style="flex: 1; min-height: 0; overflow-y: auto; max-height: 360px;">
                         <table class="plm-table" id="plm_brand_table">
                             <thead>
                                 <tr>

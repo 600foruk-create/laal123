@@ -996,6 +996,18 @@ window.SIModule = {
                     if (ftAmtInput) ftAmtInput.value = '0.00';
                 }
                 const itemCode = r.querySelector('.item-code-search')?.value.trim();
+                const coaId = r.dataset.coaId;
+                if (itemCode && coaId && r.dataset.manualRate !== "1" && r.dataset.baseSellingPrice !== undefined) {
+                    const rateEl = r.querySelector('.rate');
+                    const customR = (this.customerPricesMap && this.customerPricesMap[coaId] !== undefined)
+                        ? parseFloat(this.customerPricesMap[coaId])
+                        : null;
+                    const baseR = parseFloat(r.dataset.baseSellingPrice || 0);
+                    const nextRate = (customR !== null && !isNaN(customR)) ? customR : (baseR > 0 ? baseR : null);
+                    if (rateEl && nextRate !== null) {
+                        rateEl.value = nextRate.toFixed(4);
+                    }
+                }
                 if (itemCode) {
                     this.calculateRow(r);
                 }
@@ -1835,7 +1847,7 @@ window.SIModule = {
 
         const rateInput = tr.querySelector('.rate');
         if (rateInput) {
-            rateInput.oninput = () => { tr.dataset.manualGross = "0"; this.calculateRow(tr, 'rate'); };
+            rateInput.oninput = () => { tr.dataset.manualRate = "1"; tr.dataset.manualGross = "0"; this.calculateRow(tr, 'rate'); };
             rateInput.onblur = () => {
                 const val = parseFloat(rateInput.value);
                 if (!isNaN(val) && val > 0) {
@@ -1914,7 +1926,8 @@ window.SIModule = {
         const itemCode = item.item_code || item.code || '';
         const hsCode = item.hs_code || '';
         const itemDesc = item.item_name || item.name || item.description || '';
-        let rate = parseFloat(item.sales_price || item.selling_price || item.rate || 0);
+        const baseSellingRate = parseFloat(item.sales_price || item.selling_price || item.rate || 0);
+        let rate = baseSellingRate;
         const effectiveItemId = item.id || item.item_coa_id || item.item_id;
         if (this.customerPricesMap && effectiveItemId && this.customerPricesMap[effectiveItemId] !== undefined) {
             rate = this.customerPricesMap[effectiveItemId];
@@ -1944,6 +1957,8 @@ window.SIModule = {
             delete tr.dataset.empty;
             tr.dataset.categoryKey = catKey;
             tr.dataset.coaId = item.id || item.item_coa_id || '';
+            tr.dataset.baseSellingPrice = baseSellingRate;
+            tr.dataset.manualRate = "0";
             tr.dataset.pipeLength = pipeLength;
             tr.dataset.unitWeight = unitWeight;
             tr.dataset.carton = pcsPerCarton;
@@ -1992,6 +2007,8 @@ window.SIModule = {
             const oldCatKey = tr.dataset.categoryKey;
             tr.dataset.categoryKey = catKey;
             tr.dataset.coaId = item.id || item.item_coa_id || '';
+            tr.dataset.baseSellingPrice = baseSellingRate;
+            tr.dataset.manualRate = "0";
             tr.dataset.pipeLength = pipeLength;
             tr.dataset.unitWeight = unitWeight;
             tr.dataset.carton = pcsPerCarton;

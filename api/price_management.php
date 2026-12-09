@@ -79,7 +79,47 @@ $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $company_id = intval($_GET['company_id'] ?? $_POST['company_id'] ?? $_SESSION['company_id'] ?? 1);
 $current_user = $_SESSION['username'] ?? 'Admin';
 
+function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System') {
+    $today = date('Y-m-d');
+    $dueStmt = $pdo->prepare("SELECT id, revision_no FROM price_revisions WHERE company_id = ? AND status = 'Future' AND effective_date <= ? ORDER BY effective_date ASC, id ASC");
+    $dueStmt->execute([$company_id, $today]);
+    $dueRevs = $dueStmt->fetchAll(PDO::FETCH_ASSOC);
+    if (empty($dueRevs)) return;
+
+    $pdo->beginTransaction();
+    try {
+        $itemsStmt = $pdo->prepare("SELECT item_id, customer_id, new_price FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
+        $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+        $upsertCust = $pdo->prepare("
+            INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), updated_by = VALUES(updated_by)
+        ");
+        $markActive = $pdo->prepare("UPDATE price_revisions SET status = 'Active' WHERE id = ?");
+
+        foreach ($dueRevs as $rev) {
+            $itemsStmt->execute([intval($rev['id'])]);
+            $noteTag = 'Auto-created by Revision ' . $rev['revision_no'];
+            foreach ($itemsStmt->fetchAll(PDO::FETCH_ASSOC) as $ri) {
+                $itmId = intval($ri['item_id']);
+                $newP = floatval($ri['new_price']);
+                $cid = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
+                if ($cid === null) {
+                    $updItem->execute([$newP, $itmId, $company_id]);
+                } else {
+                    $upsertCust->execute([$company_id, $cid, $itmId, $newP, $noteTag, $current_user]);
+                }
+            }
+            $markActive->execute([intval($rev['id'])]);
+        }
+        $pdo->commit();
+    } catch (Exception $eAct) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+    }
+}
+
 try {
+    activateDueFutureRevisions($pdo, $company_id, $current_user);
     switch ($action) {
 
         // ==========================================
@@ -210,7 +250,7 @@ try {
             $items = $stmt->fetchAll();
 
             // Fetch latest rate change / revision date
-            $revDateStmt = $pdo->prepare("SELECT effective_date FROM price_revisions WHERE company_id = ? AND status = 'Applied' ORDER BY id DESC LIMIT 1");
+            $revDateStmt = $pdo->prepare("SELECT effective_date FROM price_revisions WHERE company_id = ? AND status = 'Active' ORDER BY id DESC LIMIT 1");
             $revDateStmt->execute([$company_id]);
             $latestRateDate = $revDateStmt->fetchColumn();
             if (!$latestRateDate) {
@@ -769,7 +809,7 @@ try {
                 $customByItem[$cr['item_id']][] = $cr;
             }
 
-            $itemsAffectedCount = count($targetItems);
+            $processedItemsCount = 0;
             $totalIncRs = 0;
             $totalIncPct = 0;
 
@@ -782,7 +822,7 @@ try {
             $insRev->execute([
                 $company_id, $rev_no, $rev_date, $eff_date, $adj_type, $apply_to, $cat_id, $brand_id, $item_id, $customer_id,
                 $method, $value, !empty($brand_rules) ? json_encode($brand_adjustments) : null,
-                $itemsAffectedCount, $totalCustomerCount, 0, 0, $remarks, $status, $current_user
+                0, $totalCustomerCount, 0, 0, $remarks, $status, $current_user
             ]);
             $revisionId = $pdo->lastInsertId();
 
@@ -793,6 +833,12 @@ try {
             ");
             $updItemPrice = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
             $updCustPrice = $pdo->prepare("UPDATE customer_item_prices SET custom_price = ?, updated_by = ? WHERE id = ?");
+            $insCustPrice = $pdo->prepare("
+                INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), updated_by = VALUES(updated_by)
+            ");
+            $autoNoteTag = "Auto-created by Revision " . $rev_no;
 
             foreach ($targetItems as $itm) {
                 $itmId = intval($itm['id']);
@@ -812,48 +858,75 @@ try {
                     $useValue = $brand_rules[$bId]['value'];
                 }
 
-                $genDelta = ($useMethod === 'Percentage') ? (($oldGenPrice * $useValue) / 100.0) : $useValue;
-                if ($adj_type === 'Decrease') $genDelta = -$genDelta;
-                $newGenPrice = max(0, round($oldGenPrice + $genDelta, 2));
+                $processedItemsCount++;
 
-                $actualDelta = $newGenPrice - $oldGenPrice;
-                $totalIncRs += $actualDelta;
-                if ($oldGenPrice > 0) $totalIncPct += ($actualDelta / $oldGenPrice) * 100.0;
-
-                // 1. Audit line for General Price (customer_id = NULL)
-                // If only specific customer was selected, we do NOT change general price
                 if (!$customer_id) {
+                    $genDelta = ($useMethod === 'Percentage') ? (($oldGenPrice * $useValue) / 100.0) : $useValue;
+                    if ($adj_type === 'Decrease') $genDelta = -$genDelta;
+                    $newGenPrice = max(0, round($oldGenPrice + $genDelta, 2));
+
+                    $actualDelta = $newGenPrice - $oldGenPrice;
+                    $totalIncRs += $actualDelta;
+                    if ($oldGenPrice > 0) $totalIncPct += ($actualDelta / $oldGenPrice) * 100.0;
+
+                    // Audit line for General Price (customer_id = NULL)
                     $insRevItem->execute([$revisionId, $itmId, null, $oldGenPrice, $actualDelta, $newGenPrice]);
                     if ($status === 'Active') {
                         $updItemPrice->execute([$newGenPrice, $itmId, $company_id]);
                     }
-                }
 
-                // 2. Update existing customer custom prices for this item
-                if (isset($customByItem[$itmId])) {
-                    foreach ($customByItem[$itmId] as $crRow) {
-                        $cid = intval($crRow['customer_id']);
-                        if ($customer_id && $cid !== $customer_id) continue;
+                    // Preserve difference for existing custom customer prices
+                    if (isset($customByItem[$itmId])) {
+                        foreach ($customByItem[$itmId] as $crRow) {
+                            $cid = intval($crRow['customer_id']);
+                            $oldCustRate = floatval($crRow['custom_price']);
+                            $custDelta = ($useMethod === 'Percentage') ? (($oldCustRate * $useValue) / 100.0) : $useValue;
+                            if ($adj_type === 'Decrease') $custDelta = -$custDelta;
+                            $newCustRate = max(0, round($oldCustRate + $custDelta, 2));
 
-                        $oldCustRate = floatval($crRow['custom_price']);
-                        $custDelta = ($useMethod === 'Percentage') ? (($oldCustRate * $useValue) / 100.0) : $useValue;
-                        if ($adj_type === 'Decrease') $custDelta = -$custDelta;
-                        $newCustRate = max(0, round($oldCustRate + $custDelta, 2));
+                            $insRevItem->execute([$revisionId, $itmId, $cid, $oldCustRate, ($newCustRate - $oldCustRate), $newCustRate]);
+                            if ($status === 'Active') {
+                                $updCustPrice->execute([$newCustRate, $current_user, $crRow['id']]);
+                            }
+                        }
+                    }
+                } else {
+                    // Selected Customer: update existing custom price or create new custom row from general rate
+                    $existingCr = null;
+                    if (isset($customByItem[$itmId])) {
+                        foreach ($customByItem[$itmId] as $crRow) {
+                            if (intval($crRow['customer_id']) === $customer_id) {
+                                $existingCr = $crRow;
+                                break;
+                            }
+                        }
+                    }
 
-                        // Audit line for this customer
-                        $insRevItem->execute([$revisionId, $itmId, $cid, $oldCustRate, ($newCustRate - $oldCustRate), $newCustRate]);
-                        if ($status === 'Active') {
-                            $updCustPrice->execute([$newCustRate, $current_user, $crRow['id']]);
+                    $oldCustRate = $existingCr ? floatval($existingCr['custom_price']) : $oldGenPrice;
+                    $custDelta = ($useMethod === 'Percentage') ? (($oldCustRate * $useValue) / 100.0) : $useValue;
+                    if ($adj_type === 'Decrease') $custDelta = -$custDelta;
+                    $newCustRate = max(0, round($oldCustRate + $custDelta, 2));
+                    $actualCustDelta = $newCustRate - $oldCustRate;
+
+                    $totalIncRs += $actualCustDelta;
+                    if ($oldCustRate > 0) $totalIncPct += ($actualCustDelta / $oldCustRate) * 100.0;
+
+                    $insRevItem->execute([$revisionId, $itmId, $customer_id, $oldCustRate, $actualCustDelta, $newCustRate]);
+                    if ($status === 'Active') {
+                        if ($existingCr) {
+                            $updCustPrice->execute([$newCustRate, $current_user, $existingCr['id']]);
+                        } else {
+                            $insCustPrice->execute([$company_id, $customer_id, $itmId, $newCustRate, $autoNoteTag, $current_user]);
                         }
                     }
                 }
             }
 
-            // Update averages in revision master
-            $avgIncRs = $itemsAffectedCount > 0 ? round($totalIncRs / $itemsAffectedCount, 2) : 0;
-            $avgIncPct = $itemsAffectedCount > 0 ? round($totalIncPct / $itemsAffectedCount, 2) : 0;
-            $updRevMaster = $pdo->prepare("UPDATE price_revisions SET avg_increase_rs = ?, avg_increase_pct = ? WHERE id = ?");
-            $updRevMaster->execute([$avgIncRs, $avgIncPct, $revisionId]);
+            // Update averages & exact processed items count in revision master
+            $avgIncRs = $processedItemsCount > 0 ? round($totalIncRs / $processedItemsCount, 2) : 0;
+            $avgIncPct = $processedItemsCount > 0 ? round($totalIncPct / $processedItemsCount, 2) : 0;
+            $updRevMaster = $pdo->prepare("UPDATE price_revisions SET total_items_affected = ?, avg_increase_rs = ?, avg_increase_pct = ? WHERE id = ?");
+            $updRevMaster->execute([$processedItemsCount, $avgIncRs, $avgIncPct, $revisionId]);
 
             // Commit Transaction
             $pdo->commit();
@@ -1007,28 +1080,37 @@ try {
 
             $pdo->beginTransaction();
 
-            // Fetch revision items that were applied
-            $itemsStmt = $pdo->prepare("SELECT * FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
-            $itemsStmt->execute([$rev_id]);
-            $revItems = $itemsStmt->fetchAll();
-
-            $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
-            $updCust = $pdo->prepare("UPDATE customer_item_prices SET custom_price = ?, updated_by = ? WHERE company_id = ? AND customer_id = ? AND item_id = ?");
-
             $restoredCount = 0;
-            foreach ($revItems as $ri) {
-                $oldPrice = floatval($ri['old_price']);
-                $itmId = intval($ri['item_id']);
-                $custId = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
+            if ($rev['status'] !== 'Future') {
+                // Fetch revision items that were applied
+                $itemsStmt = $pdo->prepare("SELECT * FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
+                $itemsStmt->execute([$rev_id]);
+                $revItems = $itemsStmt->fetchAll();
 
-                if ($custId === null) {
-                    // Restore General Price
-                    $updItem->execute([$oldPrice, $itmId, $company_id]);
-                } else {
-                    // Restore Customer Custom Price
-                    $updCust->execute([$oldPrice, $current_user, $company_id, $custId, $itmId]);
+                $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+                $chkCustNote = $pdo->prepare("SELECT id, notes FROM customer_item_prices WHERE company_id = ? AND customer_id = ? AND item_id = ?");
+                $delCust = $pdo->prepare("DELETE FROM customer_item_prices WHERE id = ?");
+                $updCust = $pdo->prepare("UPDATE customer_item_prices SET custom_price = ?, updated_by = ? WHERE company_id = ? AND customer_id = ? AND item_id = ?");
+                $autoNoteTag = "Auto-created by Revision " . $rev['revision_no'];
+
+                foreach ($revItems as $ri) {
+                    $oldPrice = floatval($ri['old_price']);
+                    $itmId = intval($ri['item_id']);
+                    $custId = !empty($ri['customer_id']) ? intval($ri['customer_id']) : null;
+
+                    if ($custId === null) {
+                        $updItem->execute([$oldPrice, $itmId, $company_id]);
+                    } else {
+                        $chkCustNote->execute([$company_id, $custId, $itmId]);
+                        $cRow = $chkCustNote->fetch(PDO::FETCH_ASSOC);
+                        if ($cRow && trim((string)($cRow['notes'] ?? '')) === $autoNoteTag) {
+                            $delCust->execute([intval($cRow['id'])]);
+                        } else {
+                            $updCust->execute([$oldPrice, $current_user, $company_id, $custId, $itmId]);
+                        }
+                    }
+                    $restoredCount++;
                 }
-                $restoredCount++;
             }
 
             // Mark revision items as Reversed

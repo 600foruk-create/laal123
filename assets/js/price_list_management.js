@@ -228,7 +228,7 @@ window.PriceListManagementModule = {
         const btns = document.querySelectorAll('.plm-tab-btn');
         btns.forEach(btn => {
             if (btn.innerText.toLowerCase().includes(tabKey.replace('_', ' ')) || 
-               (tabKey === 'bulk_revision' && btn.innerText.includes('Revision')) ||
+               (tabKey === 'bulk_revision' && (btn.innerText.includes('Bulk') || btn.innerText.includes('Revision'))) ||
                (tabKey === 'general' && btn.innerText.includes('General')) ||
                (tabKey === 'customer' && btn.innerText.includes('Customer')) ||
                (tabKey === 'brand' && btn.innerText.includes('Brand')) ||
@@ -252,10 +252,11 @@ window.PriceListManagementModule = {
         if (custRow) {
             if (applyTo === 'Selected Customers') {
                 custRow.style.display = 'grid';
-                document.getElementById('plm_customer').focus();
+                document.getElementById('plm_customer')?.focus();
             } else {
-                custRow.style.display = 'grid';
-                document.getElementById('plm_customer').value = '';
+                custRow.style.display = 'none';
+                const custEl = document.getElementById('plm_customer');
+                if (custEl) custEl.value = '';
             }
         }
     },
@@ -533,6 +534,7 @@ window.PriceListManagementModule = {
         const checkAll = document.getElementById('plm_brand_check_all');
         if (checkAll) checkAll.checked = false;
 
+        this.onApplyToChange();
         this.syncBrandTableDisplay();
         this.filterItemsDropdown();
 
