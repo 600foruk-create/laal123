@@ -120,7 +120,7 @@ window.PriceListManagementModule = {
         (this.meta.brands || []).forEach((b, idx) => {
             html += `
                 <tr data-brand-id="${b.id}">
-                    <td style="text-align:center; color:#64748b;">${idx + 1}</td>
+                    <td class="plm-brand-seq" style="text-align:center; color:#64748b;">${idx + 1}</td>
                     <td style="text-align:center;">
                         <input type="checkbox" class="plm-brand-check" onchange="window.PriceListManagementModule.onBrandCheckChange()">
                     </td>
@@ -139,25 +139,92 @@ window.PriceListManagementModule = {
             html = `<tr><td colspan="5" style="text-align:center; padding:15px; color:#94a3b8;">No brands configured in inventory</td></tr>`;
         }
         tbody.innerHTML = html;
+        this.filterBrandAdjustmentGrid();
+    },
+
+    filterBrandAdjustmentGrid: function() {
+        const catId = document.getElementById('plm_category')?.value || '';
+        const brandId = document.getElementById('plm_brand')?.value || '';
+        const rows = document.querySelectorAll('#plm_brand_tbody tr[data-brand-id]');
+
+        let allowedBrandIds = null;
+        if (brandId) {
+            allowedBrandIds = new Set([String(brandId)]);
+        } else if (catId) {
+            allowedBrandIds = new Set();
+            (this.meta.items || []).forEach(it => {
+                if (String(it.category_id || '') === String(catId) && it.brand_id) {
+                    allowedBrandIds.add(String(it.brand_id));
+                }
+            });
+        }
+
+        let seq = 1;
+        rows.forEach(r => {
+            const bId = String(r.dataset.brandId || '');
+            const cb = r.querySelector('.plm-brand-check');
+            const isVisible = !allowedBrandIds || allowedBrandIds.has(bId);
+            r.style.display = isVisible ? '' : 'none';
+            if (!isVisible) {
+                if (cb) cb.checked = false;
+            } else {
+                const seqEl = r.querySelector('.plm-brand-seq');
+                if (seqEl) seqEl.textContent = seq++;
+                if (brandId && cb) {
+                    cb.checked = true;
+                }
+            }
+        });
+
+        const checkAll = document.getElementById('plm_brand_check_all');
+        if (checkAll) {
+            const visCbs = Array.from(rows).filter(r => r.style.display !== 'none').map(r => r.querySelector('.plm-brand-check')).filter(Boolean);
+            checkAll.checked = visCbs.length > 0 && visCbs.every(cb => cb.checked);
+        }
+
+        this.syncBrandTableDisplay();
     },
 
     syncBrandTableDisplay: function() {
         const method = document.querySelector('input[name="plm_method"]:checked')?.value || 'Fixed';
         const methodLabel = method === 'Percentage' ? 'Percentage (%)' : 'Fixed Amount';
         const val = parseFloat(document.getElementById('plm_adj_value')?.value || 0).toFixed(2);
+        const brandId = document.getElementById('plm_brand')?.value || '';
 
-        const methodDisplays = document.querySelectorAll('.plm-brand-method-display');
-        methodDisplays.forEach(el => el.innerText = methodLabel);
+        const rows = Array.from(document.querySelectorAll('#plm_brand_tbody tr[data-brand-id]'));
+        const anyChecked = rows.some(r => r.style.display !== 'none' && r.querySelector('.plm-brand-check')?.checked);
 
-        const valInputs = document.querySelectorAll('.plm-brand-val');
-        valInputs.forEach(el => el.value = val);
+        rows.forEach(r => {
+            const mEl = r.querySelector('.plm-brand-method-display');
+            const vEl = r.querySelector('.plm-brand-val');
+            const isChecked = !!r.querySelector('.plm-brand-check')?.checked;
+            const applyRate = isChecked || (!anyChecked && !brandId);
+            if (mEl) mEl.innerText = methodLabel;
+            if (vEl) {
+                vEl.value = applyRate ? val : '0.00';
+                vEl.style.color = applyRate ? '#0f172a' : '#94a3b8';
+            }
+        });
     },
 
     onBrandCheckChange: function() {
+        const rows = Array.from(document.querySelectorAll('#plm_brand_tbody tr[data-brand-id]'));
+        const visCbs = rows.filter(r => r.style.display !== 'none').map(r => r.querySelector('.plm-brand-check')).filter(Boolean);
+        const checkAll = document.getElementById('plm_brand_check_all');
+        if (checkAll) {
+            checkAll.checked = visCbs.length > 0 && visCbs.every(cb => cb.checked);
+        }
+        this.syncBrandTableDisplay();
         this.filterItemsDropdown();
     },
 
     onCategoryOrBrandChange: function() {
+        const brandId = document.getElementById('plm_brand')?.value || '';
+        if (!brandId) {
+            // Clear stale single-brand auto-check when returning to All Brands
+            document.querySelectorAll('#plm_brand_tbody .plm-brand-check').forEach(cb => { cb.checked = false; });
+        }
+        this.filterBrandAdjustmentGrid();
         this.filterItemsDropdown();
     },
 
@@ -207,8 +274,13 @@ window.PriceListManagementModule = {
     },
 
     toggleAllBrands: function(masterCheckbox) {
-        const checkboxes = document.querySelectorAll('.plm-brand-check');
-        checkboxes.forEach(cb => cb.checked = masterCheckbox.checked);
+        const rows = document.querySelectorAll('#plm_brand_tbody tr[data-brand-id]');
+        rows.forEach(r => {
+            const cb = r.querySelector('.plm-brand-check');
+            if (!cb) return;
+            cb.checked = (r.style.display !== 'none') ? masterCheckbox.checked : false;
+        });
+        this.syncBrandTableDisplay();
         this.filterItemsDropdown();
     },
 
@@ -535,7 +607,7 @@ window.PriceListManagementModule = {
         if (checkAll) checkAll.checked = false;
 
         this.onApplyToChange();
-        this.syncBrandTableDisplay();
+        this.filterBrandAdjustmentGrid();
         this.filterItemsDropdown();
 
         // Reset KPIs
