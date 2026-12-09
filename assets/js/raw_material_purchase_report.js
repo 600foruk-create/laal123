@@ -27,9 +27,9 @@ window.RawMaterialPurchaseReport = {
             const data = await res.json();
             if (data.status === 'success') {
                 this.meta = data;
-                this.populateDropdown('rmpr_cat_filter', data.categories || [], 'id', 'name', 'All Categories');
-                this.populateDropdown('rmpr_brand_filter', data.brands || [], 'id', 'name', 'All Brands');
-                this.populateDropdown('rmpr_item_filter', data.raw_materials || [], 'id', 'name', 'All Raw Materials', true);
+                const rawOnly = document.getElementById('rmpr_raw_only')?.checked ?? true;
+                const itemList = rawOnly ? (data.raw_materials || []) : (data.all_items || []);
+                this.populateDropdown('rmpr_item_filter', itemList, 'id', 'name', rawOnly ? 'All Raw Materials' : 'All Inventory Items', true);
                 this.populateDropdown('rmpr_vendor_filter', data.suppliers || [], 'id', 'name', 'All Suppliers', true);
 
                 const fromEl = document.getElementById('rmpr_from_date');
@@ -96,6 +96,15 @@ window.RawMaterialPurchaseReport = {
         this.loadReport();
     },
 
+    onRawOnlyChange: function() {
+        if (this.meta) {
+            const rawOnly = document.getElementById('rmpr_raw_only')?.checked ?? true;
+            const itemList = rawOnly ? (this.meta.raw_materials || []) : (this.meta.all_items || []);
+            this.populateDropdown('rmpr_item_filter', itemList, 'id', 'name', rawOnly ? 'All Raw Materials' : 'All Inventory Items', true);
+        }
+        this.loadReport();
+    },
+
     debouncedLoad: function() {
         clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(() => this.loadReport(), 280);
@@ -129,17 +138,16 @@ window.RawMaterialPurchaseReport = {
     },
 
     loadReport: async function() {
-        const fromDate  = document.getElementById('rmpr_from_date')?.value || '';
-        const toDate    = document.getElementById('rmpr_to_date')?.value || '';
-        const itemId    = document.getElementById('rmpr_item_filter')?.value || '';
-        const catId     = document.getElementById('rmpr_cat_filter')?.value || '';
-        const brandId   = document.getElementById('rmpr_brand_filter')?.value || '';
-        const vendorId  = document.getElementById('rmpr_vendor_filter')?.value || '';
-        const taxFilter = document.getElementById('rmpr_tax_filter')?.value || 'all';
-        const rateBasis = document.getElementById('rmpr_rate_basis')?.value || 'excl_tax';
-        const sortOrder = document.getElementById('rmpr_sort_order')?.value || 'desc';
-        const rawOnly   = document.getElementById('rmpr_raw_only')?.checked ? 1 : 0;
-        const search    = document.getElementById('rmpr_search')?.value.trim() || '';
+        const fromDate   = document.getElementById('rmpr_from_date')?.value || '';
+        const toDate     = document.getElementById('rmpr_to_date')?.value || '';
+        const itemId     = document.getElementById('rmpr_item_filter')?.value || '';
+        const vendorId   = document.getElementById('rmpr_vendor_filter')?.value || '';
+        const taxFilter  = document.getElementById('rmpr_tax_filter')?.value || 'all';
+        const rateBasis  = document.getElementById('rmpr_rate_basis')?.value || 'excl_tax';
+        const diffFilter = document.getElementById('rmpr_diff_filter')?.value || 'all';
+        const sortOrder  = document.getElementById('rmpr_sort_order')?.value || 'desc';
+        const rawOnly    = document.getElementById('rmpr_raw_only')?.checked ? 1 : 0;
+        const search     = document.getElementById('rmpr_search')?.value.trim() || '';
 
         const badge = document.getElementById('rmpr_period_badge');
         if (badge) {
@@ -152,11 +160,10 @@ window.RawMaterialPurchaseReport = {
             from_date: fromDate,
             to_date: toDate,
             item_id: itemId,
-            category_id: catId,
-            brand_id: brandId,
             vendor_id: vendorId,
             tax_filter: taxFilter,
             rate_basis: rateBasis,
+            diff_filter: diffFilter,
             raw_only: rawOnly,
             sort: sortOrder,
             search: search,

@@ -31,26 +31,15 @@ function resolveKgPerBag($it) {
 
 if ($action === 'get_meta') {
     try {
-        $stmtCats = $pdo->prepare("
-            SELECT id, name, category_type
-            FROM inv_main_categories
-            WHERE company_id = ?
-            ORDER BY name ASC
-        ");
-        $stmtCats->execute([$company_id]);
-        $categories = $stmtCats->fetchAll(PDO::FETCH_ASSOC);
-
         $stmtItems = $pdo->prepare("
             SELECT i.id, i.code, i.name, i.unit, i.purchase_price, i.category_type,
                    COALESCE(i.unit_weight, 0) as unit_weight,
                    COALESCE(i.qty_per_piece, 0) as qty_per_piece,
                    sc.id as sub_id, sc.name as sub_name,
-                   sc.main_id as category_id, mc.name as category_name,
-                   b.id as brand_id, b.name as brand_name
+                   sc.main_id as category_id, mc.name as category_name
             FROM inv_items i
             LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
             LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
-            LEFT JOIN inv_brands b ON i.brand_id = b.id
             WHERE i.company_id = ? AND (i.is_inactive = 0 OR i.is_inactive IS NULL)
             ORDER BY i.name ASC
         ");
@@ -59,18 +48,18 @@ if ($action === 'get_meta') {
 
         $rawItems = array_values(array_filter($allItems, 'isRawMaterialItemRow'));
 
-        $stmtBrands = $pdo->prepare("SELECT id, name FROM inv_brands WHERE company_id = ? ORDER BY name ASC");
-        $stmtBrands->execute([$company_id]);
-        $brands = $stmtBrands->fetchAll(PDO::FETCH_ASSOC);
-
         $stmtSuppliers = $pdo->prepare("
-            SELECT cl.id, cl.code, cl.name
+            SELECT DISTINCT cl.id, cl.code, cl.name
             FROM coa_list cl
-            INNER JOIN vendors v ON cl.id = v.coa_list_id
+            LEFT JOIN vendors v ON cl.id = v.coa_list_id
             WHERE cl.company_id = ?
+              AND (v.id IS NOT NULL OR EXISTS (
+                  SELECT 1 FROM purchase_invoices pi
+                  WHERE pi.vendor_coa_id = cl.id AND pi.company_id = ? AND pi.is_cancelled = 0
+              ))
             ORDER BY cl.name ASC
         ");
-        $stmtSuppliers->execute([$company_id]);
+        $stmtSuppliers->execute([$company_id, $company_id]);
         $suppliers = $stmtSuppliers->fetchAll(PDO::FETCH_ASSOC);
 
         $compRow = [];
@@ -83,8 +72,6 @@ if ($action === 'get_meta') {
         echo json_encode([
             'status' => 'success',
             'company' => $compRow,
-            'categories' => $categories,
-            'brands' => $brands,
             'raw_materials' => !empty($rawItems) ? $rawItems : $allItems,
             'all_items' => $allItems,
             'suppliers' => $suppliers,
@@ -103,11 +90,10 @@ if ($action === 'get_report') {
         $fromDate   = trim($_GET['from_date'] ?? '');
         $toDate     = trim($_GET['to_date'] ?? '');
         $itemId     = !empty($_GET['item_id']) ? intval($_GET['item_id']) : 0;
-        $categoryId = !empty($_GET['category_id']) ? intval($_GET['category_id']) : 0;
-        $brandId    = !empty($_GET['brand_id']) ? intval($_GET['brand_id']) : 0;
         $vendorId   = !empty($_GET['vendor_id']) ? intval($_GET['vendor_id']) : 0;
         $taxFilter  = trim($_GET['tax_filter'] ?? 'all');      // all | tax | non_tax
         $rateBasis  = trim($_GET['rate_basis'] ?? 'excl_tax'); // excl_tax | incl_tax | landed
+        $diffFilter = trim($_GET['diff_filter'] ?? 'all');     // all | hide_zero | increased | decreased
         $rawOnly    = isset($_GET['raw_only']) ? (intval($_GET['raw_only']) === 1) : true;
         $search     = trim($_GET['search'] ?? '');
         $sortOrder  = strtolower(trim($_GET['sort'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
@@ -117,7 +103,7 @@ if ($action === 'get_report') {
         if ($rateBasis === 'landed') {
             $totSql = "
                 SELECT pii.invoice_id,
-                       SUM(COALESCE(NULLIF(pii.net_amount, 0), pii.quantity * pii.rate, 0)) as total_line_net
+                       SUM(COALESCE(NULLIF(pii.net_amount, 0), NULLIF(pii.gross_amount, 0), pii.quantity * pii.rate, 0)) as total_line_net
                 FROM purchase_invoice_items pii
                 INNER JOIN purchase_invoices pi ON pii.invoice_id = pi.id
                 WHERE pi.company_id = ? AND pi.is_cancelled = 0
@@ -130,7 +116,7 @@ if ($action === 'get_report') {
             }
         }
 
-        // Query ALL historical rows matching structural filters chronologically so Prev Rate works even across period boundaries
+        // Query ALL historical rows chronologically (filtered by item_id if given) so Prev Rate remains accurate across periods/vendors
         $sql = "
             SELECT
                 pi.id as invoice_id,
@@ -153,7 +139,6 @@ if ($action === 'get_report') {
                 sc.name as sub_name,
                 mc.id as category_id,
                 mc.name as category_name,
-                b.name as brand_name,
                 pii.pieces,
                 pii.quantity,
                 pii.unit as line_unit,
@@ -169,7 +154,6 @@ if ($action === 'get_report') {
             LEFT JOIN coa_list cl ON pi.vendor_coa_id = cl.id
             LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
             LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
-            LEFT JOIN inv_brands b ON i.brand_id = b.id
             WHERE pi.company_id = ?
               AND pi.is_cancelled = 0
               AND (pi.is_posted = 1 OR pi.is_posted IS NULL)
@@ -179,23 +163,6 @@ if ($action === 'get_report') {
         if ($itemId > 0) {
             $sql .= " AND pii.item_coa_id = ?";
             $params[] = $itemId;
-        }
-        if ($categoryId > 0) {
-            $sql .= " AND mc.id = ?";
-            $params[] = $categoryId;
-        }
-        if ($brandId > 0) {
-            $sql .= " AND i.brand_id = ?";
-            $params[] = $brandId;
-        }
-        if ($vendorId > 0) {
-            $sql .= " AND pi.vendor_coa_id = ?";
-            $params[] = $vendorId;
-        }
-        if ($taxFilter === 'tax') {
-            $sql .= " AND pi.is_tax_invoice = 1";
-        } elseif ($taxFilter === 'non_tax') {
-            $sql .= " AND (pi.is_tax_invoice = 0 OR pi.is_tax_invoice IS NULL)";
         }
 
         $sql .= " ORDER BY pii.item_coa_id ASC, pi.invoice_date ASC, pi.serial_no ASC, pii.id ASC";
@@ -286,7 +253,7 @@ if ($action === 'get_report') {
             $billNo = (intval($r['is_tax_invoice']) === 1 ? 'TI-' : 'PI-') . str_pad($r['serial_no'], 4, '0', STR_PAD_LEFT);
             $invDate = $r['invoice_date'];
 
-            // Always update prevByItem before date-range filtering so in-period purchases reflect prior history
+            // Always update prevByItem BEFORE display filters so in-period/vendor/diff views compare against true chronological prior purchase
             $prevByItem[$iid] = [
                 'rate_kg'  => $rateKg,
                 'rate_bag' => $rateBag,
@@ -298,6 +265,24 @@ if ($action === 'get_report') {
             if ($fromDate !== '' && $invDate < $fromDate) continue;
             if ($toDate !== '' && $invDate > $toDate) continue;
 
+            // Apply Vendor filter
+            if ($vendorId > 0 && intval($r['vendor_coa_id']) !== $vendorId) continue;
+
+            // Apply Tax Type filter
+            $isTaxInv = intval($r['is_tax_invoice']);
+            if ($taxFilter === 'tax' && $isTaxInv !== 1) continue;
+            if ($taxFilter === 'non_tax' && $isTaxInv === 1) continue;
+
+            // Apply Rate Diff filter (0 diff / rate increases / rate decreases)
+            $diffRounded = ($diffKg !== null) ? round($diffKg, 2) : null;
+            if ($diffFilter === 'hide_zero') {
+                if ($diffRounded !== null && abs($diffRounded) < 0.01) continue;
+            } elseif ($diffFilter === 'increased') {
+                if ($diffRounded === null || $diffRounded <= 0) continue;
+            } elseif ($diffFilter === 'decreased') {
+                if ($diffRounded === null || $diffRounded >= 0) continue;
+            }
+
             // Apply Search filter
             if ($search !== '') {
                 $sLow = strtolower($search);
@@ -307,16 +292,16 @@ if ($action === 'get_report') {
 
             $rowObj = [
                 'invoice_id'        => intval($r['invoice_id']),
+                'line_id'           => intval($r['line_id']),
                 'bill_no'           => $billNo,
                 'serial_no'         => intval($r['serial_no']),
                 'vendor_invoice_no' => $r['vendor_invoice_no'] ?: '',
                 'invoice_date'      => $invDate,
-                'is_tax_invoice'    => intval($r['is_tax_invoice']),
+                'is_tax_invoice'    => $isTaxInv,
                 'item_id'           => $iid,
                 'item_code'         => $r['item_code'],
                 'item_name'         => $r['item_name'],
                 'category_name'     => $r['category_name'] ?: '-',
-                'brand_name'        => $r['brand_name'] ?: '-',
                 'vendor_id'         => intval($r['vendor_coa_id']),
                 'vendor_name'       => $r['vendor_name'] ?: '-',
                 'kg_per_bag'        => round($kgPerBag, 2),
@@ -417,13 +402,16 @@ if ($action === 'get_report') {
             $totAmt  += $fr['amount'];
             if ($minRow === null || $fr['rate_kg'] < $minRow['rate_kg']) $minRow = $fr;
             if ($maxRow === null || $fr['rate_kg'] > $maxRow['rate_kg']) $maxRow = $fr;
-            if ($latestRow === null || $fr['invoice_date'] >= $latestRow['invoice_date']) $latestRow = $fr;
+            if ($latestRow === null || $fr['invoice_date'] > $latestRow['invoice_date'] || ($fr['invoice_date'] === $latestRow['invoice_date'] && $fr['serial_no'] >= $latestRow['serial_no'])) {
+                $latestRow = $fr;
+            }
         }
 
-        // Sort output rows by date + serial
+        // Sort output rows by date + serial + line_id
         usort($filteredRows, function($a, $b) use ($sortOrder) {
             $cmp = strcmp($a['invoice_date'], $b['invoice_date']);
             if ($cmp === 0) $cmp = ($a['serial_no'] <=> $b['serial_no']);
+            if ($cmp === 0) $cmp = ($a['line_id'] <=> $b['line_id']);
             return ($sortOrder === 'desc') ? -$cmp : $cmp;
         });
 

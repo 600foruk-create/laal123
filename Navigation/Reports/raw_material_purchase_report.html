@@ -56,12 +56,12 @@
 
     <!-- Filters Bar -->
     <div class="rmpr-card" style="padding:8px 12px; display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="rmpr-label">From:</span>
-            <input type="date" id="rmpr_from_date" class="rmpr-input" style="width:128px;" onchange="window.RawMaterialPurchaseReport.onManualDateChange()">
+            <input type="date" id="rmpr_from_date" class="rmpr-input" style="width:118px;" onchange="window.RawMaterialPurchaseReport.onManualDateChange()">
             <span class="rmpr-label">To:</span>
-            <input type="date" id="rmpr_to_date" class="rmpr-input" style="width:128px;" onchange="window.RawMaterialPurchaseReport.onManualDateChange()">
-            <select id="rmpr_preset" class="rmpr-select" style="width:125px;" onchange="window.RawMaterialPurchaseReport.applyPreset()">
+            <input type="date" id="rmpr_to_date" class="rmpr-input" style="width:118px;" onchange="window.RawMaterialPurchaseReport.onManualDateChange()">
+            <select id="rmpr_preset" class="rmpr-select" style="width:116px;" onchange="window.RawMaterialPurchaseReport.applyPreset()">
                 <option value="this_month" selected>This Month</option>
                 <option value="last_month">Last Month</option>
                 <option value="last_90">Last 3 Months</option>
@@ -70,17 +70,17 @@
                 <option value="custom">Custom Range</option>
             </select>
 
-            <span class="rmpr-label" style="margin-left:4px;">Raw Material:</span>
-            <select id="rmpr_item_filter" class="rmpr-select" style="width:205px; font-weight:700;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+            <span class="rmpr-label" style="margin-left:2px;">Raw Material:</span>
+            <select id="rmpr_item_filter" class="rmpr-select" style="width:190px; font-weight:700;" onchange="window.RawMaterialPurchaseReport.loadReport()">
                 <option value="">All Raw Materials</option>
             </select>
 
             <span class="rmpr-label">Vendor:</span>
-            <select id="rmpr_vendor_filter" class="rmpr-select" style="width:175px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+            <select id="rmpr_vendor_filter" class="rmpr-select" style="width:170px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
                 <option value="">All Suppliers</option>
             </select>
 
-            <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
+            <div style="margin-left:auto; display:flex; align-items:center; gap:5px;">
                 <button type="button" class="rmpr-btn rmpr-btn-primary" onclick="window.RawMaterialPurchaseReport.loadReport()">
                     <i class="fas fa-search"></i> Display
                 </button>
@@ -93,42 +93,40 @@
             </div>
         </div>
 
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-top:5px; border-top:1px dashed #e2e8f0;">
-            <span class="rmpr-label">Category:</span>
-            <select id="rmpr_cat_filter" class="rmpr-select" style="width:145px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
-                <option value="">All Categories</option>
-            </select>
-
-            <span class="rmpr-label">Brand:</span>
-            <select id="rmpr_brand_filter" class="rmpr-select" style="width:130px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
-                <option value="">All Brands</option>
-            </select>
-
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:5px; border-top:1px dashed #e2e8f0;">
             <span class="rmpr-label">Tax Type:</span>
-            <select id="rmpr_tax_filter" class="rmpr-select" style="width:115px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+            <select id="rmpr_tax_filter" class="rmpr-select" style="width:118px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
                 <option value="all">All Bills</option>
                 <option value="tax">Sales Tax Only</option>
                 <option value="non_tax">Non-Tax Only</option>
             </select>
 
             <span class="rmpr-label">Rate Basis:</span>
-            <select id="rmpr_rate_basis" class="rmpr-select" style="width:155px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+            <select id="rmpr_rate_basis" class="rmpr-select" style="width:152px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
                 <option value="excl_tax">Basic Rate (Excl. Tax)</option>
                 <option value="incl_tax">Invoice Rate (Incl. Tax)</option>
                 <option value="landed">Landed Rate (+ Freight)</option>
             </select>
 
+            <span class="rmpr-label">Rate Diff:</span>
+            <select id="rmpr_diff_filter" class="rmpr-select" style="width:172px; font-weight:700;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+                <option value="all">All Rates (Show All)</option>
+                <option value="hide_zero">Hide 0 Diff (Changes Only)</option>
+                <option value="increased">Rate Increased Only (▲)</option>
+                <option value="decreased">Rate Decreased Only (▼)</option>
+            </select>
+
             <span class="rmpr-label">Order:</span>
-            <select id="rmpr_sort_order" class="rmpr-select" style="width:115px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
+            <select id="rmpr_sort_order" class="rmpr-select" style="width:112px;" onchange="window.RawMaterialPurchaseReport.loadReport()">
                 <option value="desc">Newest First</option>
                 <option value="asc">Oldest First</option>
             </select>
 
             <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; color:#1e293b; cursor:pointer; margin:0;">
-                <input type="checkbox" id="rmpr_raw_only" checked onchange="window.RawMaterialPurchaseReport.loadReport()"> Only Raw Materials
+                <input type="checkbox" id="rmpr_raw_only" checked onchange="window.RawMaterialPurchaseReport.onRawOnlyChange()"> Only Raw Materials
             </label>
 
-            <input type="text" id="rmpr_search" class="rmpr-input" style="width:175px; margin-left:auto;" placeholder="Search material, vendor, PI#..." oninput="window.RawMaterialPurchaseReport.debouncedLoad()">
+            <input type="text" id="rmpr_search" class="rmpr-input" style="width:190px; margin-left:auto;" placeholder="Search material, vendor, PI#..." oninput="window.RawMaterialPurchaseReport.debouncedLoad()">
         </div>
     </div>
 
