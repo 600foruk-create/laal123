@@ -935,28 +935,23 @@ ${data.message}`);
         const tbody = document.getElementById('plm_cust_tbody');
         if (!tbody) return;
         const q = (query || '').toLowerCase().trim();
-        const rows = tbody.querySelectorAll('tr[data-cust-name]');
+        const clearSearch = (!q || q.startsWith('🔍') || q.startsWith('★'));
+        const headers = tbody.querySelectorAll('tr.plm-cust-header');
 
-        if (!q || q.startsWith('🔍') || q.startsWith('★')) {
-            rows.forEach(r => r.style.display = '');
-            return;
-        }
+        headers.forEach(hdr => {
+            const cId = hdr.getAttribute('data-cust-id');
+            const cName = (hdr.getAttribute('data-cust-name') || '').toLowerCase();
+            const isMatch = clearSearch || cName.includes(q);
+            const isExpanded = (hdr.dataset.expanded === '1');
 
-        const matchingCustIds = new Set();
-        rows.forEach(r => {
-            const cName = (r.getAttribute('data-cust-name') || '').toLowerCase();
-            const cId = r.getAttribute('data-cust-id');
-            if (cName.includes(q)) {
-                matchingCustIds.add(cId);
-            }
-        });
-
-        rows.forEach(r => {
-            const cId = r.getAttribute('data-cust-id');
-            if (matchingCustIds.has(cId)) {
-                r.style.display = '';
-            } else {
-                r.style.display = 'none';
+            hdr.style.display = isMatch ? '' : 'none';
+            tbody.querySelectorAll(`tr.plm-cust-child[data-cust-id="${cId}"]`).forEach(ch => {
+                ch.style.display = (isMatch && isExpanded) ? '' : 'none';
+            });
+            if (!isMatch || !isExpanded) {
+                tbody.querySelectorAll(`tr.plm-brand-detail-row[data-cust-id="${cId}"]`).forEach(det => {
+                    det.style.display = 'none';
+                });
             }
         });
     },
@@ -1064,6 +1059,7 @@ ${data.message}`);
 
                     let totalBrandsCount = 0;
                     let html = '';
+                    const autoExpand = !!custId;
 
                     customerList.forEach((cust) => {
                         // Group this customer's items by brand
@@ -1090,12 +1086,13 @@ ${data.message}`);
 
                         const codeBadge = cust.customer_code ? `<span style="font-size: 10px; background: #e2e8f0; color: #334155; padding: 1px 6px; border-radius: 3px; font-weight: 700; margin-left: 4px;">${cust.customer_code}</span>` : '';
 
-                        // Group Header Row for this Customer
+                        // Group Header Row for this Customer (Collapsible)
                         html += `
-                            <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" style="background: #eef2f6; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                            <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" data-expanded="${autoExpand ? '1' : '0'}" class="plm-cust-header" style="background: #eef2f6; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; cursor: pointer;" onclick="window.PriceListManagementModule.toggleCustomerCollapse('${cust.customer_id}')" title="Click to expand / collapse customer">
                                 <td colspan="8" style="padding: 7px 12px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
+                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:#1e3a8a; font-size:11px; width:12px;"></i>
                                             <span style="font-size: 13px; font-weight: 800; color: #1e3a8a;">
                                                 <i class="fas fa-user-circle mr-1" style="color: #2563eb;"></i> ${cust.customer_name}
                                             </span>
@@ -1104,7 +1101,7 @@ ${data.message}`);
                                                 <i class="fas fa-layer-group mr-1"></i> ${brandList.length} ${brandList.length === 1 ? 'Brand' : 'Brands'} Configured (${cust.items.length} Items)
                                             </span>
                                         </div>
-                                        <div style="display: flex; gap: 6px; align-items: center;">
+                                        <div style="display: flex; gap: 6px; align-items: center;" onclick="event.stopPropagation();">
                                             <button type="button" class="plm-btn" style="background:#475569; color:#ffffff; font-size:10.5px; font-weight:600; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;" onclick="window.PriceListManagementModule.openSetCustomerPriceModalFor(${cust.customer_id})" title="Add or update brands for this customer">
                                                 <i class="fas fa-plus mr-1"></i> Set Brands
                                             </button>
@@ -1159,7 +1156,7 @@ ${data.message}`);
                             });
 
                             html += `
-                                <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-brand-row" style="background: #ffffff; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'" onclick="window.PriceListManagementModule.toggleBrandCollapse('${cust.customer_id}', '${bIdx}')" title="Click to view items of this brand">
+                                <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-brand-row plm-cust-child" style="display: ${autoExpand ? '' : 'none'}; background: #ffffff; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'" onclick="window.PriceListManagementModule.toggleBrandCollapse('${cust.customer_id}', '${bIdx}')" title="Click to view items of this brand">
                                     <td style="text-align: center; color: #64748b; font-size: 11px;">
                                         <i id="plm_brand_icon_${cust.customer_id}_${bIdx}" class="fas fa-chevron-right" style="transition: transform 0.2s; font-size: 10px; color:#0284c7; margin-right: 3px;"></i>${bIdx + 1}
                                     </td>
@@ -1186,7 +1183,7 @@ ${data.message}`);
                                 </tr>
 
                                 <!-- EXPANDABLE ITEMS PANEL DIRECTLY UNDER BRAND -->
-                                <tr id="plm_brand_items_${cust.customer_id}_${bIdx}" data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" style="display: none; background: #f8fafc;">
+                                <tr id="plm_brand_items_${cust.customer_id}_${bIdx}" data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-brand-detail-row" style="display: none; background: #f8fafc;">
                                     <td colspan="8" style="padding: 2px 14px 10px 32px; background: #f8fafc;">
                                         <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 5px; overflow: hidden; margin-top: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
                                             <div style="background: #f1f5f9; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #1e3a8a; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
@@ -1246,15 +1243,17 @@ ${data.message}`);
                     if (countEl) countEl.innerText = `${customerList.length} Customers • ${rawItems.length} Items`;
 
                     let html = '';
+                    const autoExpand = !!custId;
                     customerList.forEach((cust) => {
                         const codeBadge = cust.customer_code ? `<span style="font-size: 10px; background: #e2e8f0; color: #334155; padding: 1px 6px; border-radius: 3px; font-weight: 700; margin-left: 4px;">${cust.customer_code}</span>` : '';
 
-                        // Customer Group Header
+                        // Customer Group Header (Collapsible)
                         html += `
-                            <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" style="background: #eef2f6; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                            <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" data-expanded="${autoExpand ? '1' : '0'}" class="plm-cust-header" style="background: #eef2f6; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; cursor: pointer;" onclick="window.PriceListManagementModule.toggleCustomerCollapse('${cust.customer_id}')" title="Click to expand / collapse customer">
                                 <td colspan="9" style="padding: 7px 12px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
+                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:#1e3a8a; font-size:11px; width:12px;"></i>
                                             <span style="font-size: 13px; font-weight: 800; color: #1e3a8a;">
                                                 <i class="fas fa-user-circle mr-1" style="color: #2563eb;"></i> ${cust.customer_name}
                                             </span>
@@ -1277,7 +1276,7 @@ ${data.message}`);
                             const diffSign = diff > 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2);
 
                             html += `
-                                <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" style="background: #ffffff; border-bottom: 1px solid #f1f5f9;">
+                                <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-cust-child" style="display: ${autoExpand ? '' : 'none'}; background: #ffffff; border-bottom: 1px solid #f1f5f9;">
                                     <td style="text-align: center; color: #64748b; font-size: 11px;">${iIdx + 1}</td>
                                     <td style="font-weight: 600; padding-left: 18px;">${row.item_code}</td>
                                     <td>${row.item_name}</td>
@@ -1305,6 +1304,44 @@ ${data.message}`);
         } catch (e) {
             console.error("PriceListManagementModule: Error loading customer prices:", e);
         }
+    },
+
+    toggleCustomerCollapse: function(custId, forceState = null) {
+        const tbody = document.getElementById('plm_cust_tbody');
+        if (!tbody) return;
+        const hdr = tbody.querySelector(`tr.plm-cust-header[data-cust-id="${custId}"]`);
+        if (!hdr) return;
+
+        const expand = (forceState !== null) ? !!forceState : (hdr.dataset.expanded !== '1');
+        hdr.dataset.expanded = expand ? '1' : '0';
+
+        const icon = document.getElementById(`plm_cust_icon_${custId}`);
+        if (icon) icon.className = `fas ${expand ? 'fa-chevron-down' : 'fa-chevron-right'}`;
+
+        tbody.querySelectorAll(`tr.plm-cust-child[data-cust-id="${custId}"]`).forEach(ch => {
+            ch.style.display = expand ? '' : 'none';
+        });
+
+        if (!expand) {
+            tbody.querySelectorAll(`tr.plm-brand-detail-row[data-cust-id="${custId}"]`).forEach(det => {
+                det.style.display = 'none';
+            });
+            tbody.querySelectorAll(`tr.plm-brand-row[data-cust-id="${custId}"] [id^="plm_btn_icon_"]`).forEach(ic => {
+                ic.className = 'fas fa-list-ul mr-1';
+            });
+            tbody.querySelectorAll(`tr.plm-brand-row[data-cust-id="${custId}"] [id^="plm_brand_icon_"]`).forEach(ic => {
+                ic.className = 'fas fa-chevron-right';
+            });
+        }
+    },
+
+    toggleAllCustomers: function(expand) {
+        const tbody = document.getElementById('plm_cust_tbody');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr.plm-cust-header').forEach(hdr => {
+            if (hdr.style.display === 'none') return;
+            this.toggleCustomerCollapse(hdr.getAttribute('data-cust-id'), !!expand);
+        });
     },
 
     toggleBrandCollapse: function(custId, bIdx) {
