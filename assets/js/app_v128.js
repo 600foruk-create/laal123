@@ -574,23 +574,47 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     }
                 }
 
-                // 2. Dashboard Summary
+                // 2. Dashboard Summary (with retry guard if concurrent startup call hit lock/timeout)
+                const applySummaryPayload = (summary) => {
+                    if (!summary || summary.summary_error) return false;
+                    dailySummary = {
+                        sales: parseFloat(summary.sales || 0), cashOpening: parseFloat(summary.cash_opening || 0), cashReceipts: parseFloat(summary.cash_receipts || 0), cashPayments: parseFloat(summary.cash_payments || 0),
+                        bankOpening: parseFloat(summary.bank_opening || 0), bankReceipts: parseFloat(summary.bank_receipts || 0), bankPayments: parseFloat(summary.bank_payments || 0), bankBalance: parseFloat(summary.bank_balance || 0), recOpening: parseFloat(summary.rec_opening || 0), recSales: parseFloat(summary.rec_sales || 0), recReceipts: parseFloat(summary.rec_receipts || 0),
+                        payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
+                        customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
+                        posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
+                        digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                    };
+                    window.dailySummary = dailySummary;
+                    try {
+                        localStorage.setItem(`softifyx_cached_summary_${companyId}`, JSON.stringify(dailySummary));
+                    } catch(e) {}
+                    return true;
+                };
+
+                let summaryApplied = false;
                 if (summaryRes.ok) {
-                    const summary = await summaryRes.json();
-                    if (summary) {
-                        dailySummary = {
-                            sales: parseFloat(summary.sales || 0), cashOpening: parseFloat(summary.cash_opening || 0), cashReceipts: parseFloat(summary.cash_receipts || 0), cashPayments: parseFloat(summary.cash_payments || 0),
-                            bankOpening: parseFloat(summary.bank_opening || 0), bankReceipts: parseFloat(summary.bank_receipts || 0), bankPayments: parseFloat(summary.bank_payments || 0), bankBalance: parseFloat(summary.bank_balance || 0), recOpening: parseFloat(summary.rec_opening || 0), recSales: parseFloat(summary.rec_sales || 0), recReceipts: parseFloat(summary.rec_receipts || 0),
-                            payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
-                            customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
-                            posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
-                            digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
-                        };
-                        window.dailySummary = dailySummary;
-                        try {
-                            localStorage.setItem(`softifyx_cached_summary_${companyId}`, JSON.stringify(dailySummary));
-                        } catch(e) {}
-                    }
+                    try {
+                        const summary = await summaryRes.json();
+                        summaryApplied = applySummaryPayload(summary);
+                    } catch(e) {}
+                }
+                if (!summaryApplied) {
+                    setTimeout(async () => {
+                        for (let attempt = 1; attempt <= 2; attempt++) {
+                            try {
+                                const r = await fetch(`api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&_retry=${attempt}&_cb=${Date.now()}`);
+                                if (r.ok) {
+                                    const s = await r.json();
+                                    if (applySummaryPayload(s)) {
+                                        updateDashboardSummary();
+                                        break;
+                                    }
+                                }
+                            } catch (e) {}
+                            await new Promise(res => setTimeout(res, 900));
+                        }
+                    }, 600);
                 }
 
                 // 3. Profile Photo Sync
@@ -632,11 +656,26 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 }
 
                 // 5. Load weekly sales trend
+                let weeklyLoaded = false;
                 if (weeklySalesRes && weeklySalesRes.ok) {
                     try {
                         const wData = await weeklySalesRes.json();
-                        updateWeeklyTrend(wData);
+                        if (Array.isArray(wData) && wData.length > 0) {
+                            updateWeeklyTrend(wData);
+                            weeklyLoaded = true;
+                        }
                     } catch(e) {}
+                }
+                if (!weeklyLoaded) {
+                    setTimeout(async () => {
+                        try {
+                            const wr = await fetch(`api/admin.php?action=get_weekly_sales&company_id=${companyId}&_retry=1&_cb=${Date.now()}`);
+                            if (wr.ok) {
+                                const wd = await wr.json();
+                                if (Array.isArray(wd) && wd.length > 0) updateWeeklyTrend(wd);
+                            }
+                        } catch(e) {}
+                    }, 700);
                 }
                 
                 const businessNameTop = document.getElementById('businessNameTop');

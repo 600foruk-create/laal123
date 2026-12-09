@@ -7,60 +7,63 @@ $action = $_GET['action'] ?? '';
 // Robust ID Retrieval: Prefer GET parameter, then session, then default.
 $company_id = $_GET['company_id'] ?? $_SESSION['company_id'] ?? 1;
 
-// ONE-TIME MIGRATION: Ensure 'status' column exists in companies table
-try {
-    // Check if column exists by attempting to fetch it (standard SQL approach for compatibility)
-    $stmt = $pdo->query("SHOW COLUMNS FROM companies LIKE 'status'");
-    if (!$stmt->fetch()) {
-        $pdo->exec("ALTER TABLE companies ADD COLUMN status TINYINT(1) DEFAULT 1");
-    }
-    
-    // ONE-TIME MIGRATION: Ensure 'profile_photo' column exists in users table
-    $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'profile_photo'");
-    if (!$stmt->fetch()) {
-        $pdo->exec("ALTER TABLE users ADD COLUMN profile_photo LONGTEXT DEFAULT NULL");
-    }
-
-    // ONE-TIME MIGRATION: Ensure 'branch_id' column exists in users table
-    $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'branch_id'");
-    if (!$stmt->fetch()) {
-        $pdo->exec("ALTER TABLE users ADD COLUMN branch_id INT DEFAULT NULL");
-    }
-
-    // MIGRATION: Add can_edit, can_view, can_create, can_delete, can_print columns to user_rights
-    $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_edit'");
-    if (!$stmt->fetch()) {
-        $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_edit TINYINT(1) DEFAULT 0");
-    }
-    $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_view'");
-    if (!$stmt->fetch()) {
-        $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_view TINYINT(1) DEFAULT 0");
-    }
+// ONE-TIME MIGRATION: Run at most once per session to prevent MySQL metadata locks under concurrent GETs
+if (empty($_SESSION['admin_schema_checked'])) {
     try {
-        $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_create'");
+        $stmt = $pdo->query("SHOW COLUMNS FROM companies LIKE 'status'");
         if (!$stmt->fetch()) {
-            $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_create TINYINT(1) DEFAULT 0");
+            $pdo->exec("ALTER TABLE companies ADD COLUMN status TINYINT(1) DEFAULT 1");
         }
-    } catch (Exception $e) {}
-    try {
-        $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_delete'");
-        if (!$stmt->fetch()) {
-            $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_delete TINYINT(1) DEFAULT 0");
-        }
-    } catch (Exception $e) {}
-    try {
-        $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_print'");
-        if (!$stmt->fetch()) {
-            $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_print TINYINT(1) DEFAULT 0");
-        }
-    } catch (Exception $e) {}
 
-    // MIGRATION: Update users role enum to Admin/User and migrate old roles
-    try {
-        $pdo->exec("ALTER TABLE users MODIFY COLUMN role ENUM('Admin', 'User', 'POS') DEFAULT 'User'");
-        $pdo->exec("UPDATE users SET role = 'User' WHERE role NOT IN ('Admin', 'User', 'POS')");
-    } catch (Exception $e) { /* Role enum already updated */ }
-} catch (Exception $e) { /* Final migration block end */ }
+        $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'profile_photo'");
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN profile_photo LONGTEXT DEFAULT NULL");
+        }
+
+        $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'branch_id'");
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN branch_id INT DEFAULT NULL");
+        }
+
+        $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_edit'");
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_edit TINYINT(1) DEFAULT 0");
+        }
+        $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_view'");
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_view TINYINT(1) DEFAULT 0");
+        }
+        try {
+            $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_create'");
+            if (!$stmt->fetch()) {
+                $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_create TINYINT(1) DEFAULT 0");
+            }
+        } catch (Exception $e) {}
+        try {
+            $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_delete'");
+            if (!$stmt->fetch()) {
+                $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_delete TINYINT(1) DEFAULT 0");
+            }
+        } catch (Exception $e) {}
+        try {
+            $stmt = $pdo->query("SHOW COLUMNS FROM user_rights LIKE 'can_print'");
+            if (!$stmt->fetch()) {
+                $pdo->exec("ALTER TABLE user_rights ADD COLUMN can_print TINYINT(1) DEFAULT 0");
+            }
+        } catch (Exception $e) {}
+
+        // Only alter users.role if not already enum('Admin','User','POS')
+        try {
+            $roleCol = $pdo->query("SHOW COLUMNS FROM users LIKE 'role'")->fetch(PDO::FETCH_ASSOC);
+            if ($roleCol && stripos($roleCol['Type'] ?? '', "'POS'") === false) {
+                $pdo->exec("ALTER TABLE users MODIFY COLUMN role ENUM('Admin', 'User', 'POS') DEFAULT 'User'");
+                $pdo->exec("UPDATE users SET role = 'User' WHERE role NOT IN ('Admin', 'User', 'POS')");
+            }
+        } catch (Exception $e) {}
+
+        $_SESSION['admin_schema_checked'] = 1;
+    } catch (Exception $e) { /* Final migration block end */ }
+}
 
 // Explicitly set PDO error mode to Exception for robust error trapping
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -437,7 +440,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $summary['digital_connected'] = $fbrConnected;
             $summary['digital_status'] = $fbrStatusText;
 
-        } catch (Exception $e) {}
+        } catch (Exception $e) {
+            error_log("get_summary error: " . $e->getMessage());
+            $summary['summary_error'] = $e->getMessage();
+        }
 
         sendResponse($summary);
     }
