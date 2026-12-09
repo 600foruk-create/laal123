@@ -274,6 +274,7 @@ try {
                                : "i.selling_price as selling_price, 1 as has_tier_override,")
                        ) . "
                        i.size, i.carton, i.qty_per_piece,
+                       i.brand_id, i.class, i.unit_weight, i.length, i.pipe_length, i.length_unit, i.billing_mode,
                        COALESCE(NULLIF(i.carton, 0), NULLIF(CAST(i.qty_per_piece AS UNSIGNED), 0), 0) as pcs_per_carton,
                        i.fitting_type,
                        sc.id as sub_id, sc.name as sub_name, sc.image_path as sub_image,
@@ -343,6 +344,7 @@ try {
                        COALESCE(cust.email, '') as customer_email,
                        cip.item_id, i.code as item_code, i.name as item_name, i.unit,
                        i.size, i.carton, i.qty_per_piece,
+                       i.brand_id, i.class, i.unit_weight, i.length, i.pipe_length, i.length_unit, i.billing_mode,
                        COALESCE(NULLIF(i.carton, 0), NULLIF(CAST(i.qty_per_piece AS UNSIGNED), 0), 0) as pcs_per_carton,
                        i.fitting_type,
                        sc.id as sub_id, sc.name as sub_name, sc.image_path as sub_image,
