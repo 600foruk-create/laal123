@@ -671,6 +671,14 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         if (document.getElementById('mainAccountList') && typeof renderCOAMainList === 'function') {
                             renderCOAMainList();
                         }
+                        const custTypeEl = document.getElementById('customerTypeList');
+                        if (custTypeEl && (custTypeEl.options.length === 0 || custTypeEl.options[0].disabled) && typeof renderCustomerTypeList === 'function') {
+                            renderCustomerTypeList();
+                            if (custTypeEl.options.length > 0 && !custTypeEl.options[0].disabled && typeof onCustomerTypeSelect === 'function') {
+                                custTypeEl.selectedIndex = 0;
+                                onCustomerTypeSelect(custTypeEl.value);
+                            }
+                        }
 
                         if (currRes.ok) {
                             const cData = await currRes.json();
@@ -5544,18 +5552,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const companyId = sessionData.company_id || (window.companyData ? window.companyData.id : 1);
 
                     if (!coaMain || coaMain.length === 0) {
-                        try {
-                            const [mRes, sRes, lRes] = await Promise.all([
-                                fetch(`api/maintain.php?action=get_coa_main&company_id=${companyId}`),
-                                fetch(`api/maintain.php?action=get_coa_sub&company_id=${companyId}&main_id=ALL`),
-                                fetch(`api/maintain.php?action=get_coa_list&company_id=${companyId}&sub_id=ALL`)
-                            ]);
-                            if (mRes.ok) coaMain = await mRes.json();
-                            if (sRes.ok) coaSub = await sRes.json();
-                            if (lRes.ok) coaList = await lRes.json();
-                        } catch(e) {
-                            console.error("COA auto-sync error:", e);
-                        }
+                        await ensureCoaLoaded();
                     }
                     renderCOAMainList();
                 } else if (++retries >= maxRetries) {
@@ -6431,6 +6428,36 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.filterFindAccountTable = filterFindAccountTable;
         window.selectFindAccount = selectFindAccount;
 
+        async function ensureCoaLoaded(force = false) {
+            if (!force && Array.isArray(coaMain) && coaMain.length > 0 && Array.isArray(coaSub) && coaSub.length > 0) {
+                return true;
+            }
+            try {
+                const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const companyId = sessionData.company_id || (window.companyData ? window.companyData.id : 1);
+                const cb = `_t=${Date.now()}`;
+                const [mRes, sRes, lRes] = await Promise.all([
+                    fetch(`api/maintain.php?action=get_coa_main&company_id=${companyId}&${cb}`),
+                    fetch(`api/maintain.php?action=get_coa_sub&company_id=${companyId}&main_id=ALL&${cb}`),
+                    fetch(`api/maintain.php?action=get_coa_list&company_id=${companyId}&sub_id=ALL&${cb}`)
+                ]);
+                if (mRes.ok) coaMain = await mRes.json();
+                if (sRes.ok) coaSub = await sRes.json();
+                if (lRes.ok) coaList = await lRes.json();
+            } catch (e) {
+                console.error("COA auto-sync error:", e);
+            }
+            return Array.isArray(coaMain) && coaMain.length > 0;
+        }
+
+        function findCustomerCoaMain() {
+            if (!Array.isArray(coaMain)) return null;
+            return coaMain.find(m => {
+                const n = (m.name || '').toLowerCase();
+                return n.includes('customer') || n.includes('debtor') || n.includes('receivable') || String(m.code || '').trim() === '120';
+            }) || null;
+        }
+
         // --- CUSTOMERS MODULE LOGIC ---
         function initCustomersView() {
             if (typeof window.applyCustomRegionLabels === 'function') {
@@ -6444,6 +6471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (typeof window.applyCustomRegionLabels === 'function') {
                         window.applyCustomRegionLabels();
                     }
+                    await ensureCoaLoaded();
                     renderCustomerTypeList();
                     await loadCustomerLookups();
                     
@@ -6593,9 +6621,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         function renderCustomerTypeList() {
             const list = document.getElementById('customerTypeList');
             if(!list) return;
-            // Filter COA Sub Accounts that belong to "Customers" (typically a main account)
-            // For now, let's look for a main account named "Customers" or "Sundry Debtors"
-            const custMain = coaMain.find(m => m.name.toLowerCase().includes('customer') || m.name.toLowerCase().includes('debtor'));
+            const custMain = findCustomerCoaMain();
             if(!custMain) {
                 list.innerHTML = '<option disabled>No Customer category found in COA</option>';
                 return;
@@ -6708,7 +6734,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         async function saveCustomerType() {
             // Mirrors saveCOASub but uses CUSTOMERS logic
-            const custMain = coaMain.find(m => m.name.toLowerCase().includes('customer') || m.name.toLowerCase().includes('debtor'));
+            const custMain = findCustomerCoaMain();
             if(!custMain) return alert("Main Customer category not found!");
 
             const name = document.getElementById('custTypeName').value.trim();
@@ -6851,7 +6877,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 document.getElementById('custSubTypeCode').value = '';
                 document.getElementById('custTypeName').value = '';
                 document.getElementById('customerTypeList').value = '';
-                const custMain = coaMain.find(m => m.name.toLowerCase().includes('customer') || m.name.toLowerCase().includes('debtor'));
+                const custMain = findCustomerCoaMain();
                 if(custMain) {
                     const siblings = coaSub.filter(s => s.main_id == custMain.id);
                     let nextNum = 1;
@@ -7043,7 +7069,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             let htmlRows = '';
             
             if (level === 'type') {
-                const custMain = coaMain.find(m => m.name.toLowerCase().includes('customer') || m.name.toLowerCase().includes('debtor'));
+                const custMain = findCustomerCoaMain();
                 const types = custMain ? coaSub.filter(s => s.main_id == custMain.id) : [];
                 types.forEach(type => {
                     htmlRows += `
