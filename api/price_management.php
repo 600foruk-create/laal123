@@ -658,6 +658,71 @@ try {
         }
 
         // ==========================================
+        // 4b. DELETE / REMOVE CUSTOMER CUSTOM BRAND OR ITEM RATE (REVERT TO TIER/GENERAL)
+        // ==========================================
+        case 'delete_customer_price': {
+            $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $auth = verifyAdminAuthorization($pdo, $company_id, $data['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
+                break;
+            }
+            $cust_id = intval($data['customer_id'] ?? 0);
+            $mode = trim($data['mode'] ?? 'item');
+            $brand_id = intval($data['brand_id'] ?? 0);
+            $item_id = intval($data['item_id'] ?? 0);
+
+            if (!$cust_id) {
+                echo json_encode(['status' => 'error', 'message' => 'Customer is required']);
+                break;
+            }
+
+            if ($mode === 'brand') {
+                if ($brand_id > 0) {
+                    $delStmt = $pdo->prepare("
+                        DELETE cip FROM customer_item_prices cip
+                        INNER JOIN inv_items i ON cip.item_id = i.id
+                        WHERE cip.company_id = ? AND cip.customer_id = ? AND i.brand_id = ?
+                    ");
+                    $delStmt->execute([$company_id, $cust_id, $brand_id]);
+                } else {
+                    $delStmt = $pdo->prepare("
+                        DELETE cip FROM customer_item_prices cip
+                        INNER JOIN inv_items i ON cip.item_id = i.id
+                        WHERE cip.company_id = ? AND cip.customer_id = ? AND (i.brand_id IS NULL OR i.brand_id = 0)
+                    ");
+                    $delStmt->execute([$company_id, $cust_id]);
+                }
+                $deleted = $delStmt->rowCount();
+                if (function_exists('logActivity')) {
+                    logActivity('Price Management', 'Remove Customer Brand Price', "Customer $cust_id, Brand $brand_id", "Removed $deleted custom item rate(s) - reverted to Tier/General rate");
+                }
+                echo json_encode([
+                    'status' => 'success',
+                    'deleted_count' => $deleted,
+                    'message' => "Removed $deleted custom rate(s) for this brand. Customer will now use their assigned Price Tier / General Price List."
+                ]);
+            } else {
+                if (!$item_id) {
+                    echo json_encode(['status' => 'error', 'message' => 'Item is required']);
+                    break;
+                }
+                $delStmt = $pdo->prepare("DELETE FROM customer_item_prices WHERE company_id = ? AND customer_id = ? AND item_id = ?");
+                $delStmt->execute([$company_id, $cust_id, $item_id]);
+                $deleted = $delStmt->rowCount();
+                if (function_exists('logActivity')) {
+                    logActivity('Price Management', 'Remove Customer Item Price', "Customer $cust_id, Item $item_id", "Removed custom item rate ($deleted row) - reverted to Tier/General rate");
+                }
+                echo json_encode([
+                    'status' => 'success',
+                    'deleted_count' => $deleted,
+                    'message' => 'Custom rate removed for this item. Customer will now use their assigned Price Tier / General Price List.'
+                ]);
+            }
+            break;
+        }
+
+        // ==========================================
         // 5. CALCULATE PRICE REVISION PREVIEW
         // ==========================================
         case 'calculate_preview': {

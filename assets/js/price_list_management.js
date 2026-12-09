@@ -1077,7 +1077,7 @@ ${data.message}`);
                                 <th class="num-cell" style="width: 130px; background:#15803d; color:#fff;">Customized Rate</th>
                                 <th class="num-cell" style="width: 100px;">Difference</th>
                                 <th style="width: 160px;">Notes / Special Terms</th>
-                                <th style="width: 140px; text-align: center;">Action</th>
+                                <th style="width: 195px; text-align: center;">Action</th>
                             </tr>
                         `;
                     }
@@ -1171,9 +1171,12 @@ ${data.message}`);
                                         <td class="plm-highlight-cell" style="font-weight:700; background:#f0fdf4; color:#15803d; padding:5px 8px;">${itemCust.toFixed(2)}</td>
                                         <td class="num-cell" style="font-weight:700; color:${itemDiffColor}; padding:5px 8px;">${itemDiffSign}</td>
                                         <td style="font-size:10.5px; color:#475569; padding:5px 8px;">${it.notes || '-'}</td>
-                                        <td style="text-align:center; padding:5px 8px;">
-                                            <button type="button" class="plm-btn" style="padding:1px 6px; font-size:10px;" onclick="window.PriceListManagementModule.editCustomerPrice(${cust.customer_id}, ${it.item_id}, ${itemCust}, '${encodeURIComponent(it.notes || '')}')" title="Edit rate for this item">
+                                        <td style="text-align:center; padding:5px 8px; white-space:nowrap;">
+                                            <button type="button" class="plm-btn" style="padding:1px 6px; font-size:10px; margin-right:3px;" onclick="window.PriceListManagementModule.editCustomerPrice(${cust.customer_id}, ${it.item_id}, ${itemCust}, '${encodeURIComponent(it.notes || '')}')" title="Edit rate for this item">
                                                 <i class="fas fa-edit"></i> Edit
+                                            </button>
+                                            <button type="button" class="plm-btn" style="padding:1px 6px; font-size:10px; color:#dc2626; border-color:#fca5a5; background:#fef2f2;" onclick="window.PriceListManagementModule.removeCustomerCustomRate({ mode: 'item', customerId: ${cust.customer_id}, customerName: '${encodeURIComponent(cust.customer_name || '').split("'").join('%27')}', itemId: ${it.item_id}, itemName: '${encodeURIComponent(it.item_name || '').split("'").join('%27')}' })" title="Remove custom rate & revert to Tier/General">
+                                                <i class="fas fa-trash-alt"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -1201,8 +1204,11 @@ ${data.message}`);
                                         <button type="button" class="plm-btn" style="padding: 2px 8px; font-size: 10.5px; margin-right: 4px;" onclick="window.PriceListManagementModule.openBrandPriceEdit(${cust.customer_id}, '${encodeURIComponent(grp.brand_name)}', ${allSameCust ? custPrices[0] : avgCust}, '${encodeURIComponent(grp.notes || '')}', ${grp.brand_id || 0})" title="Edit rate for all items of this brand">
                                             <i class="fas fa-edit"></i> Edit
                                         </button>
-                                        <button type="button" class="plm-btn" style="padding: 2px 8px; font-size: 10px; background: #f8fafc;" onclick="window.PriceListManagementModule.toggleBrandCollapse('${cust.customer_id}', '${bIdx}')" title="Expand / Collapse items">
+                                        <button type="button" class="plm-btn" style="padding: 2px 8px; font-size: 10px; background: #f8fafc; margin-right: 4px;" onclick="window.PriceListManagementModule.toggleBrandCollapse('${cust.customer_id}', '${bIdx}')" title="Expand / Collapse items">
                                             <i id="plm_btn_icon_${cust.customer_id}_${bIdx}" class="fas fa-list-ul mr-1"></i> Items
+                                        </button>
+                                        <button type="button" class="plm-btn" style="padding: 2px 7px; font-size: 10px; color: #dc2626; border-color: #fca5a5; background: #fef2f2;" onclick="window.PriceListManagementModule.removeCustomerCustomRate({ mode: 'brand', customerId: ${cust.customer_id}, customerName: '${encodeURIComponent(cust.customer_name || '').split("'").join('%27')}', brandId: ${grp.brand_id || 0}, brandName: '${encodeURIComponent(grp.brand_name || '').split("'").join('%27')}', count: ${grp.items.length} })" title="Remove brand custom rate (revert to Customer Tier / General)">
+                                            <i class="fas fa-trash-alt"></i> Remove
                                         </button>
                                     </td>
                                 </tr>
@@ -1226,7 +1232,7 @@ ${data.message}`);
                                                         <th class="num-cell" style="width: 110px; color: #15803d; font-weight: 700; background: #f0fdf4;">Customer Rate</th>
                                                         <th class="num-cell" style="width: 90px;">Difference</th>
                                                         <th style="width: 140px;">Notes</th>
-                                                        <th style="width: 70px; text-align: center;">Action</th>
+                                                        <th style="width: 110px; text-align: center;">Action</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -1260,7 +1266,7 @@ ${data.message}`);
                                 <th class="num-cell" style="width: 120px; background:#15803d; color:#fff;">Customized Rate</th>
                                 <th class="num-cell" style="width: 100px;">Difference</th>
                                 <th style="width: 160px;">Notes / Special Terms</th>
-                                <th style="width: 80px; text-align: center;">Action</th>
+                                <th style="width: 110px; text-align: center;">Action</th>
                             </tr>
                         `;
                     }
@@ -1310,9 +1316,12 @@ ${data.message}`);
                                     <td class="plm-highlight-cell" style="font-weight: 700; background: #f0fdf4; color: #15803d;">${custRate.toFixed(2)}</td>
                                     <td class="num-cell" style="font-weight: 700; color: ${diffColor};">${diffSign}</td>
                                     <td style="font-size: 10.5px; color: #475569;">${row.notes || '-'}</td>
-                                    <td style="text-align: center;">
-                                        <button class="plm-btn" style="padding: 2px 6px; font-size: 10px;" onclick="window.PriceListManagementModule.editCustomerPrice(${row.customer_id}, ${row.item_id}, ${custRate}, '${encodeURIComponent(row.notes || '')}')">
+                                    <td style="text-align: center; white-space: nowrap;">
+                                        <button type="button" class="plm-btn" style="padding: 2px 6px; font-size: 10px; margin-right: 3px;" onclick="window.PriceListManagementModule.editCustomerPrice(${row.customer_id}, ${row.item_id}, ${custRate}, '${encodeURIComponent(row.notes || '')}')">
                                             <i class="fas fa-edit"></i> Edit
+                                        </button>
+                                        <button type="button" class="plm-btn" style="padding: 2px 6px; font-size: 10px; color:#dc2626; border-color:#fca5a5; background:#fef2f2;" onclick="window.PriceListManagementModule.removeCustomerCustomRate({ mode: 'item', customerId: ${row.customer_id}, customerName: '${encodeURIComponent(cust.customer_name || '').split("'").join('%27')}', itemId: ${row.item_id}, itemName: '${encodeURIComponent(row.item_name || '').split("'").join('%27')}' })" title="Remove custom rate & revert to Tier/General">
+                                            <i class="fas fa-trash-alt"></i>
                                         </button>
                                     </td>
                                 </tr>
@@ -1722,6 +1731,48 @@ ${data.message}`);
         } catch (e) {
             console.error(e);
             alert("Network error while saving custom price.");
+        }
+    },
+
+    removeCustomerCustomRate: async function(opts = {}) {
+        const mode = opts.mode || 'item';
+        const custName = decodeURIComponent(opts.customerName || 'Customer');
+        const label = mode === 'brand'
+            ? `Brand "${decodeURIComponent(opts.brandName || '')}" (${opts.count || 0} items)`
+            : `Item "${decodeURIComponent(opts.itemName || '')}"`;
+
+        const promptMsg = `Remove custom rates for ${label} from "${custName}"?\n` +
+                          `• Is ke baad yeh customer khud-ba-khud apne assigned Price Tier ya General Price List par wapas chala jayega.`;
+
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(promptMsg)
+            : prompt(`${promptMsg}\n\nEnter Admin Password to confirm:`);
+        if (!adminPassword) return;
+
+        try {
+            const res = await fetch(`api/price_management.php?action=delete_customer_price&company_id=${this.getCompanyId()}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    company_id: this.getCompanyId(),
+                    customer_id: opts.customerId,
+                    mode: mode,
+                    brand_id: opts.brandId || 0,
+                    item_id: opts.itemId || 0,
+                    admin_password: adminPassword
+                })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                alert('✓ ' + (data.message || 'Custom rate removed!'));
+                this.loadCustomerPrices();
+                this.calculatePreview();
+            } else {
+                alert('✕ Error: ' + (data.message || 'Failed to remove custom rate'));
+            }
+        } catch (e) {
+            console.error('removeCustomerCustomRate error:', e);
+            alert('Network error while removing custom rate.');
         }
     },
 
