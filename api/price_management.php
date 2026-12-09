@@ -88,6 +88,7 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
+    try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN price_updated_at DATETIME DEFAULT NULL"); } catch (Exception $ePCol) {}
     try { $pdo->exec("UPDATE IGNORE tier_item_prices SET tier_key = 'Dealer / Wholesaler' WHERE tier_key IN ('Dealer', 'Wholesaler')"); } catch (Exception $eT) {}
     try { $pdo->exec("UPDATE price_revisions SET price_tier = 'Dealer / Wholesaler' WHERE price_tier IN ('Dealer', 'Wholesaler')"); } catch (Exception $eR) {}
 
@@ -118,7 +119,7 @@ function activateDueFutureRevisions($pdo, $company_id, $current_user = 'System')
     $pdo->beginTransaction();
     try {
         $itemsStmt = $pdo->prepare("SELECT item_id, customer_id, new_price FROM price_revision_items WHERE revision_id = ? AND status = 'Applied'");
-        $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+        $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
         $upsertTier = $pdo->prepare("
             INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
             VALUES (?, ?, ?, ?, ?)
@@ -309,16 +310,53 @@ try {
             $stmt->execute($params);
             $items = $stmt->fetchAll();
 
-            // Fetch latest rate change / revision date
-            $revDateStmt = $pdo->prepare("SELECT effective_date FROM price_revisions WHERE company_id = ? AND status = 'Active' AND COALESCE(NULLIF(price_tier, ''), 'General') = ? ORDER BY id DESC LIMIT 1");
+            // Fetch latest rate change / revision date (combining revisions + manual tier/general updates)
+            $candidateDates = [];
+            $revDateStmt = $pdo->prepare("SELECT MAX(effective_date) FROM price_revisions WHERE company_id = ? AND status = 'Active' AND COALESCE(NULLIF(price_tier, ''), 'General') = ?");
             $revDateStmt->execute([$company_id, $tier]);
-            $latestRateDate = $revDateStmt->fetchColumn();
-            if (!$latestRateDate) {
-                $maxItemDate = $pdo->prepare("SELECT MAX(created_at) FROM inv_items WHERE company_id = ?");
-                $maxItemDate->execute([$company_id]);
-                $latestRateDate = $maxItemDate->fetchColumn();
+            $revDt = $revDateStmt->fetchColumn();
+            if ($revDt) $candidateDates[] = substr($revDt, 0, 10);
+
+            if ($tier === 'General') {
+                $genUpdSql = "
+                    SELECT DATE(MAX(COALESCE(i.price_updated_at, i.created_at)))
+                    FROM inv_items i
+                    LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
+                    LEFT JOIN inv_main_categories c ON sc.main_id = c.id
+                    WHERE i.company_id = ? AND (i.is_inactive = 0 OR i.is_inactive IS NULL)
+                ";
+                $genUpdParams = [$company_id];
+                if ($cat_id) { $genUpdSql .= " AND c.id = ?"; $genUpdParams[] = $cat_id; }
+                if ($brand_id) { $genUpdSql .= " AND i.brand_id = ?"; $genUpdParams[] = $brand_id; }
+                $genUpdStmt = $pdo->prepare($genUpdSql);
+                $genUpdStmt->execute($genUpdParams);
+                $genDt = $genUpdStmt->fetchColumn();
+                if ($genDt) $candidateDates[] = substr($genDt, 0, 10);
+            } else {
+                $tierUpdSql = "
+                    SELECT DATE(MAX(tip.updated_at))
+                    FROM tier_item_prices tip
+                    INNER JOIN inv_items i ON tip.item_id = i.id
+                    LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
+                    LEFT JOIN inv_main_categories c ON sc.main_id = c.id
+                    WHERE tip.company_id = ? AND tip.tier_key = ?
+                ";
+                $tierUpdParams = [$company_id, $tier];
+                if ($cat_id) { $tierUpdSql .= " AND c.id = ?"; $tierUpdParams[] = $cat_id; }
+                if ($brand_id) { $tierUpdSql .= " AND i.brand_id = ?"; $tierUpdParams[] = $brand_id; }
+                $tierUpdStmt = $pdo->prepare($tierUpdSql);
+                $tierUpdStmt->execute($tierUpdParams);
+                $tierDt = $tierUpdStmt->fetchColumn();
+                if ($tierDt) {
+                    $candidateDates[] = substr($tierDt, 0, 10);
+                } elseif (empty($candidateDates)) {
+                    $genFallback = $pdo->prepare("SELECT DATE(MAX(COALESCE(price_updated_at, created_at))) FROM inv_items WHERE company_id = ?");
+                    $genFallback->execute([$company_id]);
+                    $fbDt = $genFallback->fetchColumn();
+                    if ($fbDt) $candidateDates[] = substr($fbDt, 0, 10);
+                }
             }
-            $rateDate = $latestRateDate ? substr($latestRateDate, 0, 10) : date('Y-m-d');
+            $rateDate = !empty($candidateDates) ? max($candidateDates) : date('Y-m-d');
 
             echo json_encode([
                 'status' => 'success',
@@ -381,9 +419,11 @@ try {
             $stmt->execute($params);
             $custom_prices = $stmt->fetchAll();
 
-            $custDateStmt = $pdo->prepare("SELECT MAX(updated_at) FROM customer_item_prices WHERE company_id = ? " . ($customer_id ? "AND customer_id = ?" : ""));
+            $custDateSql = "SELECT MAX(cip.updated_at) FROM customer_item_prices cip INNER JOIN inv_items i ON cip.item_id = i.id WHERE cip.company_id = ?";
             $custDateParams = [$company_id];
-            if ($customer_id) $custDateParams[] = $customer_id;
+            if ($customer_id) { $custDateSql .= " AND cip.customer_id = ?"; $custDateParams[] = $customer_id; }
+            if ($brand_id) { $custDateSql .= " AND i.brand_id = ?"; $custDateParams[] = $brand_id; }
+            $custDateStmt = $pdo->prepare($custDateSql);
             $custDateStmt->execute($custDateParams);
             $latestCustRateDate = $custDateStmt->fetchColumn();
             $rateDate = $latestCustRateDate ? substr($latestCustRateDate, 0, 10) : date('Y-m-d');
@@ -453,7 +493,7 @@ try {
                 break;
             }
 
-            $stmtGen = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ? WHERE id = ? AND company_id = ?");
+            $stmtGen = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
             $stmtPur = $pdo->prepare("UPDATE inv_items SET purchase_price = ? WHERE id = ? AND company_id = ?");
             $stmtTier = $pdo->prepare("
                 INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
@@ -969,7 +1009,7 @@ try {
                 INSERT INTO price_revision_items (revision_id, item_id, customer_id, old_price, adjustment_value, new_price, status)
                 VALUES (?, ?, ?, ?, ?, ?, 'Applied')
             ");
-            $updItemPrice = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+            $updItemPrice = $pdo->prepare("UPDATE inv_items SET selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
             $upsertTierPrice = $pdo->prepare("
                 INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
                 VALUES (?, ?, ?, ?, ?)
@@ -1236,7 +1276,7 @@ try {
                 $itemsStmt->execute([$rev_id]);
                 $revItems = $itemsStmt->fetchAll();
 
-                $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ? WHERE id = ? AND company_id = ?");
+                $updItem = $pdo->prepare("UPDATE inv_items SET selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
                 $updTier = $pdo->prepare("UPDATE tier_item_prices SET price = ?, updated_by = ? WHERE company_id = ? AND tier_key = ? AND item_id = ?");
                 $revTier = normalizePriceTier($rev['price_tier'] ?? 'General');
                 $chkCustNote = $pdo->prepare("SELECT id, notes FROM customer_item_prices WHERE company_id = ? AND customer_id = ? AND item_id = ?");

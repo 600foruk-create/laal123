@@ -1882,14 +1882,14 @@ ${data.message}`);
         }
 
         // Apply user-defined default checkbox selections:
-        // Checked: S.No, Brand, Pcs/Carton, Size, Rate/Carton, Fitting Photo
-        // Unchecked: Item Code, Notes/Terms, Live QR Code
+        // Checked: S.No, Pcs/Carton, Size, Rate/Carton, Fitting Photo (Items Name & Rate locked checked)
+        // Unchecked: Item Code, Brand, Notes/Terms, Live QR Code
         const colSno = document.getElementById('plm_col_sno');
         if (colSno) colSno.checked = true;
         const colCode = document.getElementById('plm_col_code');
         if (colCode) colCode.checked = false;
         const colBrand = document.getElementById('plm_col_brand');
-        if (colBrand) colBrand.checked = true;
+        if (colBrand) colBrand.checked = false;
         const colSize = document.getElementById('plm_col_size');
         if (colSize) colSize.checked = true;
         const colCtn = document.getElementById('plm_col_ctn');
@@ -2395,7 +2395,7 @@ ${data.message}`);
                 </div>
 
                 <div class="ribbon-bar">
-                    <div class="pill-title">${tierPrintTitle}</div>
+                    <div class="pill-title">Price list</div>
                     <div class="date-badge">Date : ${displayDate}</div>
                 </div>
 
