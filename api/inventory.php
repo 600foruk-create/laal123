@@ -1219,7 +1219,13 @@ try {
         case 'save_bulk_prices':
             $data = json_decode(file_get_contents('php://input'), true);
             if (!isset($data['prices']) || !is_array($data['prices'])) {
-                echo json_encode(['error' => 'Invalid data']);
+                echo json_encode(['status' => 'error', 'message' => 'Invalid data']);
+                exit;
+            }
+
+            $auth = verifyAdminAuthorization($pdo, $company_id, $data['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
                 exit;
             }
 
@@ -1232,7 +1238,7 @@ try {
                     $stmt->execute([$sp, $sp, $pp, $row['item_id'], $company_id]);
                 }
                 $pdo->commit();
-                logActivity('Inventory Items Bulk Price Settings', 'UPDATE', $company_id, 'Bulk Prices Update', null, $data['prices']);
+                logActivity('Inventory Items Bulk Price Settings', 'UPDATE', $company_id, 'Bulk Prices Update (Admin: ' . ($auth['admin_user'] ?? 'Admin') . ')', null, $data['prices']);
                 echo json_encode(['status' => 'success']);
             } catch (Exception $e) {
                 $pdo->rollBack();

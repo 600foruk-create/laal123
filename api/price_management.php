@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 require_once 'db_config.php';
+require_once 'security_pin_helpers.php';
 
 session_write_close(); // Prevent session locking
 
@@ -478,6 +479,12 @@ try {
         // ==========================================
         case 'save_item_rates': {
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $auth = verifyAdminAuthorization($pdo, $company_id, $input['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
+                break;
+            }
+            $authAdmin = $auth['admin_user'] ?? $current_user;
             $tier = normalizePriceTier($input['tier'] ?? 'General');
             $items = $input['items'] ?? [];
             if (!empty($input['item_id'])) {
@@ -517,7 +524,7 @@ try {
             }
 
             if (function_exists('logActivity')) {
-                logActivity('Price Management', "Update $tier Item Rates", "$updatedCount items", "Updated $tier rates for $updatedCount items");
+                logActivity('Price Management', "Update $tier Item Rates", "$updatedCount items", "Updated $tier rates for $updatedCount items (Authorized by Admin: $authAdmin)");
             }
 
             echo json_encode([
@@ -534,6 +541,11 @@ try {
         // ==========================================
         case 'save_customer_price': {
             $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $auth = verifyAdminAuthorization($pdo, $company_id, $data['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
+                break;
+            }
             $cust_id = intval($data['customer_id'] ?? 0);
             $mode = trim($data['mode'] ?? 'item');
             $custom_price = floatval($data['custom_price'] ?? 0);
@@ -866,6 +878,11 @@ try {
         // ==========================================
         case 'apply_revision': {
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $auth = verifyAdminAuthorization($pdo, $company_id, $input['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
+                break;
+            }
 
             $rev_no = trim($input['revision_no'] ?? '');
             $rev_date = $input['revision_date'] ?? date('Y-m-d');
@@ -1245,6 +1262,11 @@ try {
         // ==========================================
         case 'rollback_revision': {
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $auth = verifyAdminAuthorization($pdo, $company_id, $input['admin_password'] ?? '');
+            if (!$auth['ok']) {
+                echo json_encode(['status' => 'error', 'auth_failed' => true, 'message' => $auth['message']]);
+                break;
+            }
             $rev_id = intval($input['revision_id'] ?? 0);
 
             if (!$rev_id) {

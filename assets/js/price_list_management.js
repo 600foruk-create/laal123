@@ -515,17 +515,17 @@ window.PriceListManagementModule = {
             }
         });
 
-        const confirmMsg = `Are you sure you want to apply Price Revision "${revNo}"?\n\n` +
-                           `• Price Tier: ${priceTier}\n` +
-                           `• Adjustment Type: ${adjType}\n` +
-                           `• Method: ${method} (${adjValue})\n` +
-                           `• Effective Date: ${effDate}\n` +
-                           `• Target: ${applyTo}\n\n` +
-                           `All customer-specific price differences will be preserved independently.`;
-        if (!confirm(confirmMsg)) return;
+        const confirmMsg = `Apply Price Revision "${revNo}"?\n` +
+                           `• Price Tier: ${priceTier} | Target: ${applyTo}\n` +
+                           `• Type: ${adjType} | Method: ${method} (${adjValue}) | Effective: ${effDate}`;
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(confirmMsg)
+            : prompt(`${confirmMsg}\n\nEnter Admin Password to confirm:`);
+        if (!adminPassword) return;
 
         const payload = {
             company_id: this.getCompanyId(),
+            admin_password: adminPassword,
             revision_no: revNo,
             revision_date: revDate,
             effective_date: effDate,
@@ -739,6 +739,11 @@ window.PriceListManagementModule = {
         const selVal = parseFloat(selInp?.value || 0);
 
         const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(`Updating ${tier} rate (Purchase: Rs. ${purVal.toFixed(2)}, Selling: Rs. ${selVal.toFixed(2)})`)
+            : prompt(`Enter Admin Password to save ${tier} rate:`);
+        if (!adminPassword) return;
+
         const btn = row.querySelector('button');
         const originalBtnHtml = btn ? btn.innerHTML : '';
         if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
@@ -749,6 +754,7 @@ window.PriceListManagementModule = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     tier: tier,
+                    admin_password: adminPassword,
                     item_id: itemId,
                     purchase_price: purVal,
                     selling_price: selVal
@@ -824,11 +830,16 @@ window.PriceListManagementModule = {
         }
 
         const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(`Saving ${itemsToUpdate.length} modified item rate(s) under ${tier} Price List.`)
+            : prompt(`Enter Admin Password to save ${itemsToUpdate.length} ${tier} rate(s):`);
+        if (!adminPassword) return;
+
         try {
             const res = await fetch(`api/price_management.php?action=save_item_rates&company_id=${this.getCompanyId()}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tier: tier, items: itemsToUpdate })
+                body: JSON.stringify({ tier: tier, admin_password: adminPassword, items: itemsToUpdate })
             });
             const data = await res.json();
 
@@ -1615,6 +1626,12 @@ ${data.message}`);
             payload.notes = notes;
         }
 
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(`Saving customer customized price(s) (${mode === 'brand' ? payload.brands.length + ' Brand(s)' : 'Single Item'}).`)
+            : prompt('Enter Admin Password to save customer customized price:');
+        if (!adminPassword) return;
+        payload.admin_password = adminPassword;
+
         try {
             const res = await fetch(`api/price_management.php?action=save_customer_price&company_id=${this.getCompanyId()}`, {
                 method: 'POST',
@@ -1820,17 +1837,17 @@ ${data.message}`);
 
     // 13. Rollback Revision
     rollbackRevision: async function(revId, revNo) {
-        const confirmMsg = `⚠️ ROLLBACK CONFIRMATION:\n\n` +
-                           `Are you sure you want to reverse Revision "${revNo}"?\n\n` +
-                           `This will restore all item general rates and customer custom prices back to their exact previous rates.\n` +
-                           `An audit log entry will be created and the revision will be marked as "Reversed".`;
-        if (!confirm(confirmMsg)) return;
+        const confirmMsg = `⚠️ ROLLBACK Revision "${revNo}"?\nAll item/tier & customer custom prices from this revision will be restored to previous rates.`;
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(confirmMsg)
+            : prompt(`${confirmMsg}\n\nEnter Admin Password to confirm rollback:`);
+        if (!adminPassword) return;
 
         try {
             const res = await fetch(`api/price_management.php?action=rollback_revision&company_id=${this.getCompanyId()}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ revision_id: revId })
+                body: JSON.stringify({ revision_id: revId, admin_password: adminPassword })
             });
             const data = await res.json();
 

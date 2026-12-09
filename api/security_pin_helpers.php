@@ -247,3 +247,51 @@ if (!function_exists('resolveMainAdministratorUser')) {
         ];
     }
 }
+
+if (!function_exists('verifyAdminAuthorization')) {
+    /**
+     * Verify an Admin user's live database password for sensitive actions (e.g. price updates).
+     * Supports both Bcrypt hashes (via verifyAndUpgradePassword) and legacy plaintext passwords.
+     */
+    function verifyAdminAuthorization($pdo, $companyId, $adminPassword) {
+        $pwd = trim((string)($adminPassword ?? ''));
+        if ($pwd === '') {
+            return ['ok' => false, 'message' => 'Two-Step Verification Required: Please enter Admin Password to update prices.'];
+        }
+
+        try {
+            $stmt = $pdo->prepare("
+                SELECT id, username, role, password, status, company_id
+                FROM users
+                WHERE (LOWER(role) = 'admin' OR LOWER(username) = 'administrator')
+                ORDER BY (company_id = ?) DESC, id ASC
+            ");
+            $stmt->execute([intval($companyId)]);
+            $candidates = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($candidates as $u) {
+                $stLow = strtolower(trim((string)($u['status'] ?? 'active')));
+                if ($stLow !== '' && $stLow !== 'active' && $stLow !== '1') {
+                    continue;
+                }
+                $stored = (string)($u['password'] ?? '');
+                $uid = intval($u['id'] ?? 0);
+                $matched = function_exists('verifyAndUpgradePassword')
+                    ? verifyAndUpgradePassword($pwd, $stored, $uid, $pdo)
+                    : (password_verify($pwd, $stored) || trim($stored) === $pwd);
+
+                if ($matched) {
+                    return [
+                        'ok' => true,
+                        'admin_id' => $uid,
+                        'admin_user' => (string)($u['username'] ?? 'Admin')
+                    ];
+                }
+            }
+        } catch (Exception $e) {
+            return ['ok' => false, 'message' => 'Admin authorization check failed: ' . $e->getMessage()];
+        }
+
+        return ['ok' => false, 'message' => 'Incorrect Admin Password! Price update blocked.'];
+    }
+}

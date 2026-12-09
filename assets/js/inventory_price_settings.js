@@ -352,7 +352,15 @@ window.PriceSettingsModule = {
     save: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
-        const payload = { prices: this.data.map(i => ({ item_id: i.id, selling_price: i.selling_price, purchase_price: i.purchase_price })) };
+        const adminPassword = typeof window.requestERPAdminPassword === 'function'
+            ? await window.requestERPAdminPassword(`Saving Item Price Settings (${this.data.length} item(s)) to General Price List.`)
+            : prompt(`Enter Admin Password to save Item Price Settings (${this.data.length} items):`);
+        if (!adminPassword) return;
+
+        const payload = {
+            admin_password: adminPassword,
+            prices: this.data.map(i => ({ item_id: i.id, selling_price: i.selling_price, purchase_price: i.purchase_price }))
+        };
 
         try {
             const res = await fetch(`api/inventory.php?action=save_bulk_prices&company_id=${companyId}`, {

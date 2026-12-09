@@ -18533,6 +18533,125 @@ window.smartSearchFilterAndSort = function(items, query) {
     }
 })();
 
+// Shared Two-Step Admin Password Verification Modal (Used for Price Updates)
+window.requestERPAdminPassword = function(actionSummary = '') {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('erpAdminAuthModal');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'erpAdminAuthModal';
+        overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:99999999; display:flex; align-items:center; justify-content:center; padding:12px; font-family:inherit;';
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#ffffff; border-radius:8px; width:400px; max-width:95vw; box-shadow:0 14px 36px rgba(0,0,0,0.35); border:1px solid #cbd5e1; overflow:hidden;';
+
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'background:var(--theme-primary, #1F4E79); color:#ffffff; padding:10px 14px; font-weight:800; font-size:12.5px; display:flex; align-items:center; justify-content:space-between;';
+        hdr.innerHTML = '<span><i class="fas fa-shield-alt" style="margin-right:6px;"></i> Two-Step Verification (Admin Password)</span>';
+
+        const closeBtn = document.createElement('span');
+        closeBtn.textContent = '×';
+        closeBtn.style.cssText = 'cursor:pointer; font-size:18px; line-height:1; font-weight:700;';
+        hdr.appendChild(closeBtn);
+
+        const body = document.createElement('div');
+        body.style.cssText = 'padding:14px; font-size:11.5px; color:#1e293b; background:#ffffff;';
+
+        if (actionSummary) {
+            const sumBox = document.createElement('div');
+            sumBox.style.cssText = 'background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:5px; padding:7px 10px; margin-bottom:10px; font-size:11px; font-weight:700; white-space:pre-line;';
+            sumBox.textContent = actionSummary;
+            body.appendChild(sumBox);
+        }
+
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:block; font-weight:700; color:#0f172a; margin-bottom:5px; font-size:11px;';
+        lbl.textContent = 'Enter Admin Password to Confirm Price Update:';
+        body.appendChild(lbl);
+
+        const inpWrap = document.createElement('div');
+        inpWrap.style.cssText = 'position:relative; display:flex; align-items:center;';
+
+        const inp = document.createElement('input');
+        inp.type = 'password';
+        inp.id = 'erpAdminAuthPwdInput';
+        inp.autocomplete = 'new-password';
+        inp.placeholder = 'Admin password...';
+        inp.style.cssText = 'width:100%; height:32px; padding:4px 34px 4px 10px; font-size:12px; font-weight:700; background:#ffffff; color:#0f172a; border:1.5px solid #94a3b8; border-radius:5px; outline:none; box-sizing:border-box;';
+        inpWrap.appendChild(inp);
+
+        const eyeBtn = document.createElement('button');
+        eyeBtn.type = 'button';
+        eyeBtn.innerHTML = '<i class="fas fa-eye"></i>';
+        eyeBtn.title = 'Show / Hide Password';
+        eyeBtn.style.cssText = 'position:absolute; right:6px; background:transparent; border:none; color:#64748b; cursor:pointer; padding:4px; font-size:12px;';
+        eyeBtn.onclick = () => {
+            const isPwd = inp.type === 'password';
+            inp.type = isPwd ? 'text' : 'password';
+            eyeBtn.innerHTML = isPwd ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+            inp.focus();
+        };
+        inpWrap.appendChild(eyeBtn);
+        body.appendChild(inpWrap);
+
+        const errEl = document.createElement('div');
+        errEl.style.cssText = 'color:#dc2626; font-size:10.5px; font-weight:700; margin-top:6px; display:none;';
+        body.appendChild(errEl);
+
+        const footer = document.createElement('div');
+        footer.style.cssText = 'padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px;';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.style.cssText = 'padding:5px 12px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:11px; font-weight:700; border-radius:4px; cursor:pointer;';
+
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.innerHTML = '<i class="fas fa-check" style="margin-right:4px;"></i> Verify &amp; Save';
+        okBtn.style.cssText = 'padding:5px 14px; border:none; background:#15803d; color:#ffffff; font-size:11px; font-weight:700; border-radius:4px; cursor:pointer;';
+
+        footer.appendChild(cancelBtn);
+        footer.appendChild(okBtn);
+        card.appendChild(hdr);
+        card.appendChild(body);
+        card.appendChild(footer);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+
+        const cleanup = (val) => {
+            document.removeEventListener('keydown', onKey);
+            if (overlay.parentNode) overlay.remove();
+            resolve(val);
+        };
+
+        const trySubmit = () => {
+            const val = inp.value.trim();
+            if (!val) {
+                errEl.textContent = 'Admin password darj karna lazmi hai.';
+                errEl.style.display = 'block';
+                inp.focus();
+                return;
+            }
+            cleanup(val);
+        };
+
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+        };
+        document.addEventListener('keydown', onKey);
+        inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); trySubmit(); }
+        });
+        closeBtn.onclick = () => cleanup(null);
+        cancelBtn.onclick = () => cleanup(null);
+        okBtn.onclick = trySubmit;
+
+        setTimeout(() => inp.focus(), 40);
+    });
+};
+
 
 
 
