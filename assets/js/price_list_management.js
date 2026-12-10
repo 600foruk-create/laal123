@@ -2209,6 +2209,78 @@ ${data.message}`);
         };
     },
 
+    getBannerAssetUrl: function(style) {
+        if (style === 'fittings') return 'assets/images/banner_fittings.png';
+        if (style === 'pipes') return 'assets/images/banner_pipes.png';
+        if (style === 'pipes_fittings') return 'assets/images/banner_pipes_fittings.png';
+        return '';
+    },
+
+    buildExecutiveHeaderHtml: function(opts = {}) {
+        const co = this.meta?.company || {};
+        const compName = opts.compName || co.name || 'SOFTIFYX ERP';
+        const compDeals = opts.compDeals !== undefined ? opts.compDeals : (co.deals_in || '');
+        const compLogo = opts.compLogo !== undefined ? opts.compLogo : (co.logo_data || '');
+        const displayDate = opts.displayDate || '';
+        const titleSuffix = (opts.titleSuffix || '').trim();
+        const pillText = titleSuffix ? `Price List ${titleSuffix}` : 'Price List';
+        const bannerStyle = opts.bannerStyle || 'pipes_fittings';
+        const bannerUrl = this.getBannerAssetUrl(bannerStyle);
+
+        return `
+            <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; overflow:hidden; border-radius:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 6px 8px 6px; min-height:74px; position:relative; z-index:2;">
+                    <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '62%' : '100%'};">
+                        ${compLogo
+                            ? `<img src="${compLogo}" style="max-height:58px; max-width:105px; object-fit:contain; flex-shrink:0;">`
+                            : `<div style="width:48px; height:48px; background:#ea580c; color:#ffffff; border-radius:8px; font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${compName ? compName.charAt(0) : 'S'}</div>`}
+                        <div style="border-left:2px solid #cbd5e1; padding-left:10px;">
+                            <div style="font-size:21px; font-weight:900; color:#1e293b; text-transform:uppercase; line-height:1.05; letter-spacing:0.3px;">${compName}</div>
+                            ${compDeals ? `<div style="font-size:11px; font-weight:800; color:#334155; text-transform:uppercase; letter-spacing:0.6px; margin-top:3px;">${compDeals}</div>` : ''}
+                        </div>
+                    </div>
+                    ${bannerUrl ? `<div style="flex-shrink:0; display:flex; align-items:center; justify-content:flex-end;"><img src="${bannerUrl}" style="max-height:74px; max-width:255px; object-fit:contain; display:block;"></div>` : ''}
+                </div>
+
+                <!-- Curved Executive Wave + Overlapping Price List Pill + Date Pill -->
+                <div style="position:relative; height:32px; background:linear-gradient(90deg, #ea580c 0%, #f97316 55%, #ea580c 100%); border-top:3px solid #334155; border-radius:4px; display:flex; align-items:center; justify-content:space-between; padding:0 12px;">
+                    <div style="position:absolute; left:50%; top:-6px; transform:translateX(-50%); background:#334155; color:#ffffff; font-size:15px; font-weight:900; font-style:italic; padding:4px 30px; border-radius:20px; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap; letter-spacing:0.4px; z-index:4;">${pillText}</div>
+                    <div style="margin-left:auto; background:#ffffff; color:#ea580c; font-size:10.5px; font-weight:800; padding:2px 10px; border-radius:12px; border:1px solid #fed7aa; z-index:4;">Date : ${displayDate}</div>
+                </div>
+            </div>
+        `;
+    },
+
+    buildExecutiveFooterHtml: function(opts = {}) {
+        const co = this.meta?.company || {};
+        const compName = opts.compName || co.name || 'SOFTIFYX ERP';
+        const compAddr = opts.compAddr !== undefined ? opts.compAddr : (co.address || '');
+        const compPhone = opts.compPhone !== undefined ? opts.compPhone : (co.phone || '');
+        const cleanPhone = String(compPhone || '').replace(/^Tel:\s*/i, '').trim();
+
+        return `
+            <div style="margin-top:8px; background:linear-gradient(90deg, #1e293b 0%, #334155 72%, #ea580c 72.1%, #f97316 100%); color:#ffffff; border-top:3px solid #ea580c; border-radius:4px; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:10px;">
+                <div style="display:flex; align-items:center; gap:16px; flex:1; min-width:0;">
+                    ${compAddr ? `
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                            <span style="width:20px; height:20px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; flex-shrink:0;">&#9906;</span>
+                            <span style="font-weight:700; color:#f8fafc; line-height:1.25;">${compAddr}</span>
+                        </div>
+                    ` : ''}
+                    ${cleanPhone ? `
+                        <div style="display:flex; align-items:center; gap:6px; white-space:nowrap; flex-shrink:0; border-left:1px solid rgba(255,255,255,0.25); padding-left:12px;">
+                            <span style="width:20px; height:20px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; flex-shrink:0;">&#9742;</span>
+                            <span style="font-weight:800; color:#ffffff; font-size:11px;">${cleanPhone}</span>
+                        </div>
+                    ` : ''}
+                </div>
+                <div style="text-align:right; flex-shrink:0; max-width:25%; padding-left:8px;">
+                    <div style="font-size:11.5px; font-weight:900; font-style:italic; color:#ffffff; text-transform:uppercase; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${compName}</div>
+                </div>
+            </div>
+        `;
+    },
+
     buildClassMatrixSheetHtml: function(items, opts) {
         const matrixHeading = (opts.matrixHeading || '').trim() || 'BSS-3505';
         const matrixTerms = (opts.matrixTerms || '').trim() || 'Rates are Ex-Factory | Subject to change whenever market rates change.';
@@ -2381,38 +2453,20 @@ ${data.message}`);
             `;
         }
 
-        const headerBlock = opts.forImage
-            ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        ${compLogo ? `<img src="${compLogo}" style="max-height:46px; max-width:90px; object-fit:contain;">` : `<div style="width:40px; height:40px; background:#ea580c; color:#fff; border-radius:4px; font-size:20px; font-weight:900; display:flex; align-items:center; justify-content:center;">${compName ? compName.charAt(0) : 'S'}</div>`}
-                        <div>
-                            <div style="font-size:19px; font-weight:900; color:#334155; text-transform:uppercase; line-height:1.1;">${compName}</div>
-                            ${compAddr || compPhone ? `<div style="font-size:10px; color:#ea580c; font-weight:700; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>` : ''}
-                        </div>
-                    </div>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; background:#ea580c; height:32px; border-radius:4px; position:relative; padding:0 12px; margin-bottom:8px;">
-                    <div style="position:absolute; left:50%; transform:translateX(-50%); background:#334155; color:#fff; font-size:14px; font-weight:800; padding:3px 28px; border-radius:16px; border:2px solid #ea580c;">Price list</div>
-                    <div style="margin-left:auto; color:#fff; font-size:11px; font-weight:800;">Date : ${displayDate}</div>
-                </div>
-            `
-            : `
-                <div class="catalog-header">
-                    <div class="header-brand-box">
-                        ${compLogo ? `<img src="${compLogo}" class="logo-img">` : `<div class="logo-fallback">${compName ? compName.charAt(0) : 'S'}</div>`}
-                        <div class="comp-title-box">
-                            <span class="comp-name-main">${compName}</span>
-                            ${compAddr || compPhone ? `<span class="comp-sub-details">${compAddr}${compPhone ? ' | ' + compPhone : ''}</span>` : ''}
-                        </div>
-                    </div>
-                    <div class="header-swoop"></div>
-                </div>
-                <div class="ribbon-bar">
-                    <div class="pill-title">Price list</div>
-                    <div class="date-badge">Date : ${displayDate}</div>
-                </div>
-            `;
+        const headerBlock = this.buildExecutiveHeaderHtml({
+            compName,
+            compDeals: opts.compDeals,
+            compLogo,
+            displayDate,
+            titleSuffix: opts.titleSuffix,
+            bannerStyle: opts.bannerStyle || 'pipes'
+        });
+
+        const footerBlock = this.buildExecutiveFooterHtml({
+            compName,
+            compAddr,
+            compPhone
+        });
 
         return `
             <div style="${opts.forImage ? '' : 'min-height:272mm; display:flex; flex-direction:column;'}">
@@ -2428,12 +2482,11 @@ ${data.message}`);
                     ${bottomBrandsHtml}
                 </div>
 
-                <div style="margin-top:auto; padding-top:16px;">
+                <div style="margin-top:auto; padding-top:14px;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1.5px solid #000; padding-top:8px;">
                         <div style="font-size:10.5px; color:#0f172a; line-height:1.45;">
                             <div style="font-weight:800; font-style:italic;">Terms &amp; Conditions</div>
                             <div style="font-weight:700;">${matrixTerms}</div>
-                            <div style="font-size:10.5px; font-style:italic; font-weight:700; color:#334155; margin-top:2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
                         </div>
                         <div style="display:flex; align-items:flex-end; gap:14px;">
                             ${qrBoxHtml}
@@ -2442,7 +2495,7 @@ ${data.message}`);
                             </div>
                         </div>
                     </div>
-                    <div class="catalog-bottom-bar" style="width:100%; height:14px; background:#334155; border-bottom:5px solid #ea580c; margin-top:8px; border-radius:2px;"></div>
+                    ${footerBlock}
                 </div>
             </div>
         `;
@@ -2518,9 +2571,12 @@ ${data.message}`);
             // Company info from live database
             const co = this.meta?.company || {};
             const compName = co.name || 'SOFTIFYX ERP';
+            const compDeals = co.deals_in || '';
             const compAddr = co.address || '';
             const compPhone = co.phone ? `Tel: ${co.phone}` : '';
             const compLogo = co.logo_data || '';
+            const titleSuffix = (document.getElementById('plm_print_title_suffix')?.value || '').trim();
+            const bannerStyle = document.getElementById('plm_print_banner_style')?.value || (format === 'class_matrix' ? 'pipes' : 'fittings');
 
             // Use the actual date when rates were changed / applied
             const effectiveDate = apiRateDate || printDate;
@@ -2553,26 +2609,23 @@ ${data.message}`);
 
             const custSubheader = customerName ? `<div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:6px; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px;">Customer: <span style="color:#ea580c;">${customerName}</span></div>` : '';
 
-            // Common Header Graphic HTML
+            // Common Header & Footer HTML (Database-driven Executive Design)
             const headerHtml = `
-                <div class="catalog-header">
-                    <div class="header-brand-box">
-                        ${compLogo ? `<img src="${compLogo}" class="logo-img">` : `<div class="logo-fallback">${compName ? compName.charAt(0) : 'S'}</div>`}
-                        <div class="comp-title-box">
-                            <span class="comp-name-main">${compName}</span>
-                            ${compAddr || compPhone ? `<span class="comp-sub-details">${compAddr}${compPhone ? ' | ' + compPhone : ''}</span>` : ''}
-                        </div>
-                    </div>
-                    <div class="header-swoop"></div>
-                </div>
-
-                <div class="ribbon-bar">
-                    <div class="pill-title">Price list</div>
-                    <div class="date-badge">Date : ${displayDate}</div>
-                </div>
-
+                ${this.buildExecutiveHeaderHtml({
+                    compName,
+                    compDeals,
+                    compLogo,
+                    displayDate,
+                    titleSuffix,
+                    bannerStyle
+                })}
                 ${custSubheader}
             `;
+            const footerHtml = this.buildExecutiveFooterHtml({
+                compName,
+                compAddr,
+                compPhone
+            });
 
             // Common Print Styles
             const commonStyles = `
@@ -2707,9 +2760,9 @@ ${data.message}`);
                     font-size: 11px;
                 }
                 table.cat-table th {
-                    border: 1px solid #000;
-                    background: #f1f5f9;
-                    color: #000;
+                    border: 1px solid #9a3412;
+                    background: #ea580c;
+                    color: #ffffff;
                     font-size: 11.5px;
                     font-weight: 900;
                     text-align: center;
@@ -2866,7 +2919,6 @@ ${data.message}`);
                         <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 12px;">
                             <div style="flex:1;">
                                 <div style="font-size:10.5px; font-style:italic; font-weight:800; color:#0f172a;">1. All Prices are subject to change without prior Notice</div>
-                                <div style="font-size:11px; font-style:italic; font-weight:800; color:#334155; margin-top:3px;">${compAddr} ${compPhone ? ' | ' + compPhone : ''}</div>
                             </div>
                             ${qrBoxHtml}
                         </div>
@@ -2875,8 +2927,8 @@ ${data.message}`);
             </tbody>
         </table>
 
-        <!-- Bottom Accent Strip -->
-        <div class="catalog-bottom-bar"></div>
+        <!-- Executive Curved Footer -->
+        ${footerHtml}
     </div>
 </body>
 </html>
@@ -2899,7 +2951,8 @@ ${data.message}`);
 
                 const innerSheetHtml = this.buildClassMatrixSheetHtml(items, {
                     matrixHeading, matrixTerms, checkedBrandIds, tierBadge,
-                    brandId, catId, compName, compAddr, compPhone, compLogo, displayDate, qrBoxHtml
+                    brandId, catId, compName, compDeals, compAddr, compPhone, compLogo, displayDate, qrBoxHtml,
+                    titleSuffix, bannerStyle
                 });
 
                 const matrixHtml = `
@@ -3254,43 +3307,35 @@ ${data.message}`);
         });
 
         container.innerHTML = `
-            <div style="border: 2px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #ffffff;">
-                <!-- Header Graphic like Print Catalog -->
-                <div style="background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%); color: #ffffff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 14px;">
-                        ${compLogo ? `<img src="${compLogo}" style="max-height:55px; max-width:100px; object-fit:contain; background:#ffffff; padding:3px; border-radius:4px;">` : `<div style="font-size:28px; font-weight:900; background:#ffffff; color:#1e3a8a; width:48px; height:48px; border-radius:6px; display:flex; align-items:center; justify-content:center;">${compName.charAt(0)}</div>`}
-                        <div>
-                            <div style="font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px;">${compName}</div>
-                            <div style="font-size: 11px; opacity: 0.9; margin-top: 2px;">${compAddr}${compPhone ? ' | ' + compPhone : ''}</div>
-                        </div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div style="background: #ffffff; color: #1e3a8a; font-weight: 900; font-size: 13px; padding: 4px 14px; border-radius: 20px; text-transform: uppercase; display: inline-block; letter-spacing: 0.5px;">
-                            Official Price List
-                        </div>
-                        <div style="font-size: 11px; margin-top: 4px; opacity: 0.9;">Date: <strong>${displayDate}</strong></div>
-                    </div>
-                </div>
+            <div style="border: 2px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #ffffff; padding: 12px;">
+                ${this.buildExecutiveHeaderHtml({
+                    compName,
+                    compDeals: co.deals_in || '',
+                    compLogo,
+                    displayDate,
+                    titleSuffix: opts.titleSuffix || (customerName ? `- ${customerName}` : ''),
+                    bannerStyle: opts.bannerStyle || 'pipes_fittings'
+                })}
 
                 ${customerName ? `
                 <!-- Customer Sub-banner -->
-                <div style="background: #f1f5f9; padding: 10px 24px; border-bottom: 2px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                <div style="background: #f1f5f9; padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase;">Customer:</span>
-                        <span style="font-size: 14px; color: #0f172a; font-weight: 800; margin-left: 6px;">${customerName}</span>
+                        <span style="font-size: 13.5px; color: #0f172a; font-weight: 800; margin-left: 6px;">${customerName}</span>
                         ${customerCode ? `<span style="font-size: 10.5px; background: #e2e8f0; color: #334155; padding: 2px 7px; border-radius: 4px; font-weight: 700; margin-left: 8px;">${customerCode}</span>` : ''}
                     </div>
-                    <div style="font-size: 11px; color: #1e40af; font-weight: 700;">
+                    <div style="font-size: 11px; color: #ea580c; font-weight: 800;">
                         ${items.length} ${items.length === 1 ? 'Item' : 'Items'} Listed
                     </div>
                 </div>
                 ` : ''}
 
                 <!-- Items Table -->
-                <div style="padding: 16px 20px;">
+                <div>
                     <table style="width: 100%; border-collapse: collapse; font-family: inherit;">
                         <thead>
-                            <tr style="background: #1F4E79; color: #ffffff; font-size: 11.5px; text-align: left;">
+                            <tr style="background: #ea580c; color: #ffffff; font-size: 11.5px; text-align: left;">
                                 <th style="padding: 7px 8px; width: 35px; text-align: center; border-radius: 4px 0 0 0;">#</th>
                                 <th style="padding: 7px 8px;">Item Description</th>
                                 <th style="padding: 7px 8px; width: 130px;">Brand</th>
@@ -3306,10 +3351,11 @@ ${data.message}`);
                 </div>
 
                 <!-- Footer -->
-                <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #64748b;">
-                    <div>Generated via <strong>SOFTIFYX ERP</strong> • Official Price List</div>
-                    <div>Valid from: ${displayDate}</div>
-                </div>
+                ${this.buildExecutiveFooterHtml({
+                    compName,
+                    compAddr,
+                    compPhone
+                })}
             </div>
         `;
         }
