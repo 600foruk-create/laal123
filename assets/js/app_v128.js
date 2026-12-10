@@ -2916,7 +2916,15 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
         }
 
         function setupMenuButtons() {
-            document.getElementById('myCompanyBtn').addEventListener('click', async function() {
+            const bindOnce = (id, handler) => {
+                const el = document.getElementById(id);
+                if (el && !el.dataset.menuBound) {
+                    el.dataset.menuBound = '1';
+                    el.addEventListener('click', handler);
+                }
+            };
+
+            bindOnce('myCompanyBtn', async function() {
                 if (!checkUserRights("My Company")) return showAccessDenied("My Company");
                 
                 // LIVE SYNC: Fetch latest company info before opening
@@ -2998,7 +3006,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 );
             });
 
-            document.getElementById('myLogoBtn').addEventListener('click', function() {
+            bindOnce('myLogoBtn', function() {
                 if (!checkUserRights("My Logo")) return showAccessDenied("My Logo");
                 openModal(
                     { icon: 'fa-image', text: 'Logo Settings' },
@@ -3038,7 +3046,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 );
             });
 
-            document.getElementById('listOfCompaniesBtn').addEventListener('click', function() {
+            bindOnce('listOfCompaniesBtn', function() {
                 if (!checkUserRights("List Of Companies")) return showAccessDenied("List Of Companies");
                 
                 const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
@@ -3135,7 +3143,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
 
             
-            document.getElementById('userLoginsBtn').addEventListener('click', async function() {
+            bindOnce('userLoginsBtn', async function() {
                 if (!checkUserRights("User Logins")) return showAccessDenied("User Logins");
                 
                 // LIVE SYNC: Fetch latest users list before opening
@@ -3157,13 +3165,10 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 );
             });
 
-            const userRightsBtn = document.getElementById('userRightsBtn');
-            if(userRightsBtn) {
-                userRightsBtn.addEventListener('click', function() {
-                    if (!checkUserRights("User Rights")) return showAccessDenied("User Rights");
-                    openModularPopup('Navigation/Administrator/user_rights.html', 'fa-shield-alt', 'User Rights Settings', initUserRightsView, "User Rights");
-                });
-            }
+            bindOnce('userRightsBtn', function() {
+                if (!checkUserRights("User Rights")) return showAccessDenied("User Rights");
+                openModularPopup('Navigation/Administrator/user_rights.html', 'fa-shield-alt', 'User Rights Settings', initUserRightsView, "User Rights");
+            });
         }
 
         async function switchCompanyDataMode(select) {
@@ -5236,6 +5241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('navbar-container').innerHTML = await navRes.text();
             if (typeof updateNames === 'function') updateNames();
             if (window.syncNavbarModules) window.syncNavbarModules();
+            if (typeof setupMenuButtons === 'function') setupMenuButtons();
             if (window.CloudResilience) window.CloudResilience.updateNavbarPill();
 
             // Ensure POS Menu is immediately visible and layout set for POS role
