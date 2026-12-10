@@ -244,11 +244,11 @@ try {
             $items = $itemsStmt->fetchAll();
 
             // Company details for Live Branded Header & Reports
-            $compStmt = $pdo->prepare("SELECT id, name, address, phone, email, website, ntn, gst, logo_data FROM companies WHERE id = ?");
+            $compStmt = $pdo->prepare("SELECT id, name, address, phone, deals_in, email, website, ntn, gst, logo_data FROM companies WHERE id = ?");
             $compStmt->execute([$company_id]);
             $company = $compStmt->fetch(PDO::FETCH_ASSOC);
             if (!$company) {
-                $compStmt2 = $pdo->query("SELECT id, name, address, phone, email, website, ntn, gst, logo_data FROM companies ORDER BY id ASC LIMIT 1");
+                $compStmt2 = $pdo->query("SELECT id, name, address, phone, deals_in, email, website, ntn, gst, logo_data FROM companies ORDER BY id ASC LIMIT 1");
                 $company = $compStmt2 ? $compStmt2->fetch(PDO::FETCH_ASSOC) : [];
             }
 
