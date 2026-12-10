@@ -2430,8 +2430,8 @@ ${data.message}`);
         if (useCustomHeader && customHeaderImg) {
             return `
                 <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
-                    <div style="width:100%; overflow:hidden; margin-bottom:4px;">
-                        <img src="${customHeaderImg}" style="width:100%; max-height:155px; object-fit:contain; display:block;">
+                    <div style="width:100%; overflow:hidden; margin-bottom:2px;">
+                        <img src="${customHeaderImg}" style="width:100%; height:auto; max-height:190px; object-fit:fill; display:block;">
                     </div>
                     ${pillBarHtml}
                 </div>`;
