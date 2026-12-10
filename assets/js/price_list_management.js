@@ -2253,6 +2253,23 @@ ${data.message}`);
         return '';
     },
 
+    buildPvcStandardsHtml: function() {
+        const badge = (txt, bg, fg, sub = '') => `
+            <span style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; background:${bg}; color:${fg}; border:1px solid rgba(15,23,42,0.22); border-radius:3px; padding:1px 5px; line-height:1; min-width:30px; box-shadow:0 1px 1px rgba(0,0,0,0.08);">
+                <span style="font-size:7.5px; font-weight:900; letter-spacing:0.2px;">${txt}</span>
+                ${sub ? `<span style="font-size:5.5px; font-weight:700; opacity:0.9;">${sub}</span>` : ''}
+            </span>`;
+        return `
+            <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <span style="font-size:7px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.2px;">Manufactured According To:</span>
+                ${badge('PSQCA', '#15803d', '#ffffff', 'PAKISTAN')}
+                ${badge('ISO', '#1d4ed8', '#ffffff', '9001')}
+                ${badge('DIN', '#0369a1', '#ffffff', '8061/62')}
+                ${badge('ASTM', '#334155', '#ffffff', 'D-1785')}
+                ${badge('BS', '#1e293b', '#ffffff', '3505')}
+            </div>`;
+    },
+
     buildExecutiveHeaderHtml: function(opts = {}) {
         const co = this.meta?.company || {};
         const compName = opts.compName || co.name || 'SOFTIFYX ERP';
@@ -2263,23 +2280,25 @@ ${data.message}`);
         const pillText = titlePrefix ? `${titlePrefix} Price List` : 'Price List';
         const bannerStyle = opts.bannerStyle || 'pipes_fittings';
         const bannerUrl = this.getBannerAssetUrl(bannerStyle);
+        const showStandards = opts.showStandards !== undefined ? !!opts.showStandards : true;
 
         return `
             <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
                 <!-- Top Brand & Right Product Backdrop matching Executive Sample -->
-                <div style="position:relative; display:flex; justify-content:space-between; align-items:center; min-height:88px; overflow:hidden; background:${bannerUrl ? 'linear-gradient(108deg, #ffffff 0%, #ffffff 53%, #e2e8f0 64%, #475569 84%, #1e3a5f 100%)' : '#ffffff'}; border-radius:4px 4px 0 0; padding:6px 10px 16px 8px;">
-                    <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '58%' : '100%'}; position:relative; z-index:3;">
+                <div style="position:relative; display:flex; justify-content:space-between; align-items:center; min-height:92px; overflow:hidden; background:${bannerUrl ? 'linear-gradient(108deg, #ffffff 0%, #ffffff 54%, #dbeafe 70%, #475569 88%, #1e3a5f 100%)' : '#ffffff'}; border-radius:4px 4px 0 0; padding:6px 10px 18px 8px;">
+                    <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '62%' : '100%'}; position:relative; z-index:3;">
                         ${compLogo
-                            ? `<img src="${compLogo}" style="max-height:62px; max-width:110px; object-fit:contain; flex-shrink:0;">`
+                            ? `<img src="${compLogo}" style="max-height:64px; max-width:110px; object-fit:contain; flex-shrink:0;">`
                             : `<div style="width:52px; height:52px; background:linear-gradient(135deg,#ea580c,#334155); color:#ffffff; border-radius:10px; font-size:26px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${compName ? compName.charAt(0) : 'S'}</div>`}
                         <div style="border-left:2.5px solid #475569; padding-left:10px;">
-                            <div style="font-size:23px; font-weight:900; color:#1e293b; text-transform:uppercase; line-height:1.02; letter-spacing:0.4px; border-bottom:3px solid #ea580c; padding-bottom:2px; display:inline-block;">${compName}</div>
-                            ${compDeals ? `<div style="font-size:11.5px; font-weight:900; color:#1e293b; text-transform:uppercase; letter-spacing:0.6px; margin-top:4px;">${compDeals}</div>` : ''}
+                            <div style="font-size:22px; font-weight:900; color:#1e293b; text-transform:uppercase; line-height:1.02; letter-spacing:0.4px; border-bottom:3px solid #ea580c; padding-bottom:2px; display:inline-block;">${compName}</div>
+                            ${compDeals ? `<div style="font-size:11px; font-weight:900; color:#1e293b; text-transform:uppercase; letter-spacing:0.5px; margin-top:3px;">${compDeals}</div>` : ''}
+                            ${showStandards ? this.buildPvcStandardsHtml() : ''}
                         </div>
                     </div>
                     ${bannerUrl ? `
                         <div style="position:relative; z-index:3; display:flex; align-items:center; justify-content:flex-end; flex-shrink:0;">
-                            <img src="${bannerUrl}" style="max-height:78px; max-width:270px; object-fit:contain; display:block; mix-blend-mode:multiply; filter:contrast(1.04);">
+                            <img src="${bannerUrl}" style="max-height:84px; max-width:270px; object-fit:contain; display:block;">
                         </div>
                     ` : ''}
                     <!-- Curved Orange & Dark Wave along bottom of header -->
@@ -2513,7 +2532,8 @@ ${data.message}`);
             compLogo,
             displayDate,
             titleSuffix: opts.titleSuffix,
-            bannerStyle: opts.bannerStyle || 'pipes'
+            bannerStyle: opts.bannerStyle || 'pipes',
+            showStandards: opts.showStandards
         });
 
         const footerBlock = this.buildExecutiveFooterHtml({
@@ -2631,6 +2651,7 @@ ${data.message}`);
             const compLogo = co.logo_data || '';
             const titleSuffix = (document.getElementById('plm_print_title_suffix')?.value || '').trim();
             const bannerStyle = document.getElementById('plm_print_banner_style')?.value || (format === 'class_matrix' ? 'pipes' : 'fittings');
+            const showStandards = document.getElementById('plm_print_std_logos')?.checked ?? true;
 
             // Use the actual date when rates were changed / applied
             const effectiveDate = apiRateDate || printDate;
@@ -2671,7 +2692,8 @@ ${data.message}`);
                     compLogo,
                     displayDate,
                     titleSuffix,
-                    bannerStyle
+                    bannerStyle,
+                    showStandards
                 })}
                 ${custSubheader}
             `;
@@ -3006,7 +3028,7 @@ ${data.message}`);
                 const innerSheetHtml = this.buildClassMatrixSheetHtml(items, {
                     matrixHeading, matrixTerms, checkedBrandIds, tierBadge,
                     brandId, catId, compName, compDeals, compAddr, compPhone, compLogo, displayDate, qrBoxHtml,
-                    titleSuffix, bannerStyle
+                    titleSuffix, bannerStyle, showStandards
                 });
 
                 const matrixHtml = `
