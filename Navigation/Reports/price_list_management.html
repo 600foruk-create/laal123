@@ -942,6 +942,22 @@
                     <span style="width:110px; font-weight:700; color:#1e293b;">Catalog Date:</span>
                     <input type="date" id="plm_print_date" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:700; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;">
                 </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <span style="width:110px; font-weight:700; color:#1e293b;">Price List Title:</span>
+                    <div style="flex:1; display:flex; align-items:center; border:1px solid #cbd5e1; border-radius:4px; overflow:hidden; background:#ffffff;">
+                        <span style="background:#f1f5f9; color:#1e293b; font-weight:800; font-size:11px; padding:5px 8px; border-right:1px solid #cbd5e1; white-space:nowrap;">Price List</span>
+                        <input type="text" id="plm_print_title_suffix" placeholder="Optional text after Price List (e.g. - Fitting, - Pipes)" style="flex:1; height:26px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:none !important; outline:none;">
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <span style="width:110px; font-weight:700; color:#1e293b;">Header Banner:</span>
+                    <select id="plm_print_banner_style" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="this.dataset.userPicked='1'">
+                        <option value="pipes_fittings">Pipes &amp; Fittings (Combined)</option>
+                        <option value="fittings">Fittings Only</option>
+                        <option value="pipes">Pipes Only</option>
+                        <option value="none">Clean Header (No Product Image)</option>
+                    </select>
+                </div>
 
                 <!-- Class Matrix & Bottom Brand Selection Box (Shown for class_matrix format) -->
                 <div id="plm_print_matrix_options" style="display:none; background:#f8fafc !important; color:#1e293b !important; border:1px solid #cbd5e1; border-radius:6px; padding:10px 12px; margin-top:2px; flex-direction:column; gap:8px;">

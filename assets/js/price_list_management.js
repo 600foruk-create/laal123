@@ -2099,6 +2099,10 @@ ${data.message}`);
         if (colsBox) colsBox.style.display = format === 'class_matrix' ? 'none' : 'block';
         const matrixBox = document.getElementById('plm_print_matrix_options');
         if (matrixBox) matrixBox.style.display = format === 'class_matrix' ? 'flex' : 'none';
+        const bannerSel = document.getElementById('plm_print_banner_style');
+        if (bannerSel && !bannerSel.dataset.userPicked) {
+            bannerSel.value = format === 'class_matrix' ? 'pipes' : (format === 'catalog' ? 'fittings' : 'pipes_fittings');
+        }
     },
 
     parsePipeSizeInches: function(rawSize, itemName) {
