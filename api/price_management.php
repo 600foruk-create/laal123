@@ -88,6 +88,18 @@ try {
         INDEX (item_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
+    // 5. Saved Print Banner & Custom Header Assets
+    $pdo->exec("CREATE TABLE IF NOT EXISTS price_list_print_assets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        company_id INT NOT NULL,
+        asset_key VARCHAR(40) NOT NULL,
+        image_data LONGTEXT NOT NULL,
+        updated_by VARCHAR(100) DEFAULT 'Admin',
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY `unique_company_asset` (company_id, asset_key),
+        INDEX (company_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
     try { $pdo->exec("ALTER TABLE price_revision_items ADD COLUMN tier_key VARCHAR(30) DEFAULT NULL AFTER customer_id"); } catch (Exception $eCol2) {}
     try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN price_updated_at DATETIME DEFAULT NULL"); } catch (Exception $ePCol) {}
@@ -252,6 +264,15 @@ try {
                 $company = $compStmt2 ? $compStmt2->fetch(PDO::FETCH_ASSOC) : [];
             }
 
+            $printAssets = [];
+            try {
+                $paStmt = $pdo->prepare("SELECT asset_key, image_data FROM price_list_print_assets WHERE company_id = ?");
+                $paStmt->execute([$company_id]);
+                foreach ($paStmt->fetchAll(PDO::FETCH_ASSOC) as $paRow) {
+                    $printAssets[$paRow['asset_key']] = $paRow['image_data'];
+                }
+            } catch (Exception $ePa) {}
+
             echo json_encode([
                 'status' => 'success',
                 'next_revision_no' => $nextRevNo,
@@ -260,7 +281,8 @@ try {
                 'categories' => $categories,
                 'customers' => $customers,
                 'items' => $items,
-                'company' => $company
+                'company' => $company,
+                'print_assets' => $printAssets
             ]);
             break;
         }
@@ -1568,6 +1590,49 @@ try {
                 'file_name' => $fileName,
                 'relative_path' => 'uploads/price_lists/' . $fileName
             ]);
+            break;
+        }
+
+        case 'save_print_asset': {
+            $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $assetKey = trim($data['asset_key'] ?? '');
+            $imageData = trim($data['image_data'] ?? '');
+            $allowedKeys = ['pipes_fittings', 'fittings', 'pipes', 'custom_header'];
+
+            if (!in_array($assetKey, $allowedKeys, true)) {
+                echo json_encode(['status' => 'error', 'message' => 'Invalid asset key']);
+                break;
+            }
+            if (strpos($imageData, 'data:image/') !== 0) {
+                echo json_encode(['status' => 'error', 'message' => 'Valid image file is required']);
+                break;
+            }
+
+            $upStmt = $pdo->prepare("
+                INSERT INTO price_list_print_assets (company_id, asset_key, image_data, updated_by)
+                VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE image_data = VALUES(image_data), updated_by = VALUES(updated_by)
+            ");
+            $upStmt->execute([$company_id, $assetKey, $imageData, $current_user]);
+            echo json_encode([
+                'status' => 'success',
+                'asset_key' => $assetKey,
+                'message' => 'Image permanently saved! Jab tak aap nayi image upload nahi karenge yehi print hogi.'
+            ]);
+            break;
+        }
+
+        case 'reset_print_asset': {
+            $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $assetKey = trim($data['asset_key'] ?? '');
+            $allowedKeys = ['pipes_fittings', 'fittings', 'pipes', 'custom_header'];
+            if (!in_array($assetKey, $allowedKeys, true)) {
+                echo json_encode(['status' => 'error', 'message' => 'Invalid asset key']);
+                break;
+            }
+            $delStmt = $pdo->prepare("DELETE FROM price_list_print_assets WHERE company_id = ? AND asset_key = ?");
+            $delStmt->execute([$company_id, $assetKey]);
+            echo json_encode(['status' => 'success', 'asset_key' => $assetKey, 'message' => 'Default image restored.']);
             break;
         }
 

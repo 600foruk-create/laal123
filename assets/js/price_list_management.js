@@ -2051,6 +2051,7 @@ ${data.message}`);
 
         this.populatePrintMatrixBrands();
         this.onPrintFormatChange(document.getElementById('plm_print_format')?.value || 'catalog');
+        this.refreshPrintAssetStatus();
     },
 
     populatePrintMatrixBrands: function() {
@@ -2125,6 +2126,137 @@ ${data.message}`);
         if (titleInput && !titleInput.dataset.userEdited) {
             const brandVal = document.getElementById('plm_print_brand_select')?.value || '';
             if (!brandVal) this.syncDefaultPrintTitle();
+        }
+        this.refreshPrintAssetStatus();
+    },
+
+    onHeaderModeToggle: function(source) {
+        const sysCb = document.getElementById('plm_print_use_sys_header');
+        const custCb = document.getElementById('plm_print_use_custom_header');
+        if (!sysCb || !custCb) return;
+        if (source === 'custom' && custCb.checked) {
+            if (!this.meta?.print_assets?.custom_header) {
+                custCb.checked = false;
+                alert('Pehle "Upload Header" button se apna designed header image upload karein.');
+                return;
+            }
+            sysCb.checked = false;
+        } else if (source === 'sys' && sysCb.checked) {
+            custCb.checked = false;
+        }
+    },
+
+    refreshPrintAssetStatus: function() {
+        const assets = this.meta?.print_assets || {};
+        const bannerKey = document.getElementById('plm_print_banner_style')?.value || 'pipes_fittings';
+        const bannerResetBtn = document.getElementById('plm_banner_reset_btn');
+        if (bannerResetBtn) {
+            bannerResetBtn.style.display = (bannerKey !== 'none' && assets[bannerKey]) ? 'inline-flex' : 'none';
+        }
+        const bannerUploadBtn = document.getElementById('plm_banner_upload_btn');
+        if (bannerUploadBtn) {
+            bannerUploadBtn.style.display = bannerKey === 'none' ? 'none' : 'inline-flex';
+            bannerUploadBtn.innerHTML = assets[bannerKey]
+                ? '<i class="fas fa-check-circle mr-1"></i> Change'
+                : '<i class="fas fa-upload mr-1"></i> Upload';
+        }
+
+        const custBadge = document.getElementById('plm_custom_hdr_badge');
+        const custResetBtn = document.getElementById('plm_custom_hdr_reset_btn');
+        const custCb = document.getElementById('plm_print_use_custom_header');
+        const hasCustHdr = !!assets.custom_header;
+        if (custBadge) {
+            custBadge.textContent = hasCustHdr ? '✓ Saved' : 'Not Uploaded';
+            custBadge.style.color = hasCustHdr ? '#15803d' : '#64748b';
+        }
+        if (custResetBtn) custResetBtn.style.display = hasCustHdr ? 'inline-flex' : 'none';
+        if (custCb && !hasCustHdr) custCb.checked = false;
+    },
+
+    handlePrintAssetUpload: function(targetType, fileInput) {
+        const file = fileInput?.files?.[0];
+        if (!file) return;
+        const assetKey = targetType === 'custom_header'
+            ? 'custom_header'
+            : (document.getElementById('plm_print_banner_style')?.value || 'pipes_fittings');
+        if (assetKey === 'none') {
+            alert('Pehle Header Banner mein Pipes, Fittings, ya Pipes & Fittings select karein.');
+            fileInput.value = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+            const img = new Image();
+            img.onload = async () => {
+                // Resize cleanly only if oversized (>1400px), preserving PNG transparency
+                let dataUrl = ev.target.result;
+                if (img.width > 1400) {
+                    const scale = 1400 / img.width;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 1400;
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    dataUrl = canvas.toDataURL('image/png');
+                }
+                try {
+                    const res = await fetch(`api/price_management.php?action=save_print_asset&company_id=${this.getCompanyId()}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ company_id: this.getCompanyId(), asset_key: assetKey, image_data: dataUrl })
+                    });
+                    const data = await res.json();
+                    if (data.status === 'success') {
+                        if (!this.meta) this.meta = {};
+                        if (!this.meta.print_assets) this.meta.print_assets = {};
+                        this.meta.print_assets[assetKey] = dataUrl;
+                        if (assetKey === 'custom_header') {
+                            const sysCb = document.getElementById('plm_print_use_sys_header');
+                            const custCb = document.getElementById('plm_print_use_custom_header');
+                            if (custCb) custCb.checked = true;
+                            if (sysCb) sysCb.checked = false;
+                        }
+                        this.refreshPrintAssetStatus();
+                        alert('✓ ' + (data.message || 'Saved permanently!'));
+                    } else {
+                        alert('✕ Error: ' + (data.message || 'Upload failed'));
+                    }
+                } catch (e) {
+                    alert('Network error while saving image.');
+                } finally {
+                    fileInput.value = '';
+                }
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    },
+
+    resetPrintAsset: async function(targetType) {
+        const assetKey = targetType === 'custom_header'
+            ? 'custom_header'
+            : (document.getElementById('plm_print_banner_style')?.value || 'pipes_fittings');
+        if (!confirm('Kya aap is uploaded image ko hata kar default par wapas rakhna chahte hain?')) return;
+        try {
+            const res = await fetch(`api/price_management.php?action=reset_print_asset&company_id=${this.getCompanyId()}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ company_id: this.getCompanyId(), asset_key: assetKey })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                if (this.meta?.print_assets) delete this.meta.print_assets[assetKey];
+                if (assetKey === 'custom_header') {
+                    const sysCb = document.getElementById('plm_print_use_sys_header');
+                    const custCb = document.getElementById('plm_print_use_custom_header');
+                    if (custCb) custCb.checked = false;
+                    if (sysCb) sysCb.checked = true;
+                }
+                this.refreshPrintAssetStatus();
+            }
+        } catch (e) {
+            alert('Network error while resetting image.');
         }
     },
 
@@ -2247,9 +2379,12 @@ ${data.message}`);
     },
 
     getBannerAssetUrl: function(style) {
-        if (style === 'fittings') return 'assets/images/banner_fittings.png';
-        if (style === 'pipes') return 'assets/images/banner_pipes.png';
-        if (style === 'pipes_fittings') return 'assets/images/banner_pipes_fittings.png';
+        if (style === 'none') return '';
+        const saved = this.meta?.print_assets?.[style];
+        if (saved) return saved;
+        if (style === 'fittings') return 'assets/images/banner_fittings.png?v=35';
+        if (style === 'pipes') return 'assets/images/banner_pipes.png?v=35';
+        if (style === 'pipes_fittings') return 'assets/images/banner_pipes_fittings.png?v=35';
         return '';
     },
 
@@ -2281,11 +2416,35 @@ ${data.message}`);
         const bannerStyle = opts.bannerStyle || 'pipes_fittings';
         const bannerUrl = this.getBannerAssetUrl(bannerStyle);
         const showStandards = opts.showStandards !== undefined ? !!opts.showStandards : true;
+        const useSysHeader = opts.useSysHeader !== undefined ? !!opts.useSysHeader : true;
+        const useCustomHeader = !!opts.useCustomHeader;
+        const customHeaderImg = this.meta?.print_assets?.custom_header || '';
+
+        const pillBarHtml = `
+            <div style="position:relative; display:flex; align-items:center; justify-content:center; height:32px; margin-top:${(!useSysHeader && !useCustomHeader) ? '2px' : '-4px'}; z-index:5;">
+                <div style="position:absolute; left:0; right:0; top:50%; height:2px; background:#334155; z-index:1;"></div>
+                <div style="position:relative; z-index:2; background:#334155; color:#ffffff; font-size:16px; font-weight:900; font-style:italic; padding:4px 36px; border-radius:20px; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap; letter-spacing:0.5px;">${pillText}</div>
+                <div style="position:absolute; right:4px; z-index:2; background:#ea580c; color:#ffffff; font-size:11px; font-weight:800; padding:3px 14px; border-radius:14px; border:2px solid #ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.18);">Date : ${displayDate}</div>
+            </div>`;
+
+        if (useCustomHeader && customHeaderImg) {
+            return `
+                <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+                    <div style="width:100%; overflow:hidden; margin-bottom:4px;">
+                        <img src="${customHeaderImg}" style="width:100%; max-height:155px; object-fit:contain; display:block;">
+                    </div>
+                    ${pillBarHtml}
+                </div>`;
+        }
+
+        if (!useSysHeader) {
+            return `<div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">${pillBarHtml}</div>`;
+        }
 
         return `
             <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
-                <!-- Top Brand & Right Product Backdrop matching Executive Sample -->
-                <div style="position:relative; display:flex; justify-content:space-between; align-items:center; min-height:92px; overflow:hidden; background:${bannerUrl ? 'linear-gradient(108deg, #ffffff 0%, #ffffff 54%, #dbeafe 70%, #475569 88%, #1e3a5f 100%)' : '#ffffff'}; border-radius:4px 4px 0 0; padding:6px 10px 18px 8px;">
+                <!-- Top Brand & Clean Product Photo + Curved Orange/Charcoal Wave -->
+                <div style="position:relative; display:flex; justify-content:space-between; align-items:center; min-height:92px; overflow:hidden; background:#ffffff; border-radius:4px 4px 0 0; padding:6px 10px 18px 8px;">
                     <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '62%' : '100%'}; position:relative; z-index:3;">
                         ${compLogo
                             ? `<img src="${compLogo}" style="max-height:64px; max-width:110px; object-fit:contain; flex-shrink:0;">`
@@ -2298,7 +2457,7 @@ ${data.message}`);
                     </div>
                     ${bannerUrl ? `
                         <div style="position:relative; z-index:3; display:flex; align-items:center; justify-content:flex-end; flex-shrink:0;">
-                            <img src="${bannerUrl}" style="max-height:84px; max-width:270px; object-fit:contain; display:block;">
+                            <img src="${bannerUrl}" style="max-height:86px; max-width:270px; object-fit:contain; display:block;">
                         </div>
                     ` : ''}
                     <!-- Curved Orange & Dark Wave along bottom of header -->
@@ -2309,12 +2468,7 @@ ${data.message}`);
                     </svg>
                 </div>
 
-                <!-- Center Dark Pill Title + Right Orange Date Pill -->
-                <div style="position:relative; display:flex; align-items:center; justify-content:center; height:32px; margin-top:-4px; z-index:5;">
-                    <div style="position:absolute; left:0; right:0; top:50%; height:2px; background:#334155; z-index:1;"></div>
-                    <div style="position:relative; z-index:2; background:#334155; color:#ffffff; font-size:16px; font-weight:900; font-style:italic; padding:4px 36px; border-radius:20px; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap; letter-spacing:0.5px;">${pillText}</div>
-                    <div style="position:absolute; right:4px; z-index:2; background:#ea580c; color:#ffffff; font-size:11px; font-weight:800; padding:3px 14px; border-radius:14px; border:2px solid #ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.18);">Date : ${displayDate}</div>
-                </div>
+                ${pillBarHtml}
             </div>
         `;
     },
@@ -2533,7 +2687,9 @@ ${data.message}`);
             displayDate,
             titleSuffix: opts.titleSuffix,
             bannerStyle: opts.bannerStyle || 'pipes',
-            showStandards: opts.showStandards
+            showStandards: opts.showStandards,
+            useSysHeader: opts.useSysHeader,
+            useCustomHeader: opts.useCustomHeader
         });
 
         const footerBlock = this.buildExecutiveFooterHtml({
@@ -2652,6 +2808,8 @@ ${data.message}`);
             const titleSuffix = (document.getElementById('plm_print_title_suffix')?.value || '').trim();
             const bannerStyle = document.getElementById('plm_print_banner_style')?.value || (format === 'class_matrix' ? 'pipes' : 'fittings');
             const showStandards = document.getElementById('plm_print_std_logos')?.checked ?? true;
+            const useSysHeader = document.getElementById('plm_print_use_sys_header')?.checked ?? true;
+            const useCustomHeader = document.getElementById('plm_print_use_custom_header')?.checked ?? false;
 
             // Use the actual date when rates were changed / applied
             const effectiveDate = apiRateDate || printDate;
@@ -2693,7 +2851,9 @@ ${data.message}`);
                     displayDate,
                     titleSuffix,
                     bannerStyle,
-                    showStandards
+                    showStandards,
+                    useSysHeader,
+                    useCustomHeader
                 })}
                 ${custSubheader}
             `;
@@ -3028,7 +3188,7 @@ ${data.message}`);
                 const innerSheetHtml = this.buildClassMatrixSheetHtml(items, {
                     matrixHeading, matrixTerms, checkedBrandIds, tierBadge,
                     brandId, catId, compName, compDeals, compAddr, compPhone, compLogo, displayDate, qrBoxHtml,
-                    titleSuffix, bannerStyle, showStandards
+                    titleSuffix, bannerStyle, showStandards, useSysHeader, useCustomHeader
                 });
 
                 const matrixHtml = `

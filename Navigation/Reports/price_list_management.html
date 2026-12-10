@@ -951,12 +951,46 @@
                 </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <span style="width:110px; font-weight:700; color:#1e293b;">Header Banner:</span>
-                    <select id="plm_print_banner_style" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="window.PriceListManagementModule.onPrintBannerChange(this)">
-                        <option value="pipes_fittings">Pipes &amp; Fittings</option>
-                        <option value="fittings">Fittings</option>
-                        <option value="pipes">Pipes</option>
-                        <option value="none">None</option>
-                    </select>
+                    <div style="flex:1; display:flex; align-items:center; gap:6px;">
+                        <select id="plm_print_banner_style" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="window.PriceListManagementModule.onPrintBannerChange(this)">
+                            <option value="pipes_fittings">Pipes &amp; Fittings</option>
+                            <option value="fittings">Fittings</option>
+                            <option value="pipes">Pipes</option>
+                            <option value="none">None</option>
+                        </select>
+                        <input type="file" id="plm_banner_file_input" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="window.PriceListManagementModule.handlePrintAssetUpload('banner', this)">
+                        <button type="button" id="plm_banner_upload_btn" class="plm-btn" style="height:28px; padding:0 9px; font-size:10.5px; background:#eff6ff; color:#1d4ed8; border-color:#93c5fd; white-space:nowrap;" onclick="document.getElementById('plm_banner_file_input').click()" title="Upload permanent image for selected banner option">
+                            <i class="fas fa-upload mr-1"></i> Upload
+                        </button>
+                        <button type="button" id="plm_banner_reset_btn" class="plm-btn" style="display:none; height:28px; padding:0 7px; font-size:10.5px; color:#dc2626; border-color:#fca5a5;" onclick="window.PriceListManagementModule.resetPrintAsset('banner')" title="Reset to default image">
+                            <i class="fas fa-undo"></i>
+                        </button>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
+                    <span style="width:110px; font-weight:700; color:#1e293b; padding-top:3px;">Print Header:</span>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:5px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:5px; padding:7px 10px;">
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:#0f172a !important; font-weight:700; margin:0; font-size:11px;">
+                            <input type="checkbox" id="plm_print_use_sys_header" checked onchange="window.PriceListManagementModule.onHeaderModeToggle('sys')">
+                            Print System Header (Company Logo, Details &amp; Banner)
+                        </label>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:#0f172a !important; font-weight:700; margin:0; font-size:11px;">
+                                <input type="checkbox" id="plm_print_use_custom_header" onchange="window.PriceListManagementModule.onHeaderModeToggle('custom')">
+                                Print Custom Uploaded Header
+                            </label>
+                            <div style="display:flex; align-items:center; gap:5px;">
+                                <span id="plm_custom_hdr_badge" style="font-size:9.5px; font-weight:700; color:#64748b;">Not Uploaded</span>
+                                <input type="file" id="plm_custom_header_file_input" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="window.PriceListManagementModule.handlePrintAssetUpload('custom_header', this)">
+                                <button type="button" class="plm-btn" style="height:23px; padding:0 8px; font-size:10px; background:#ecfdf5; color:#15803d; border-color:#86efac;" onclick="document.getElementById('plm_custom_header_file_input').click()" title="Upload your own full designed header image">
+                                    <i class="fas fa-image mr-1"></i> Upload Header
+                                </button>
+                                <button type="button" id="plm_custom_hdr_reset_btn" class="plm-btn" style="display:none; height:23px; padding:0 6px; font-size:10px; color:#dc2626; border-color:#fca5a5;" onclick="window.PriceListManagementModule.resetPrintAsset('custom_header')" title="Remove uploaded header">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <span style="width:110px; font-weight:700; color:#1e293b;">Standard Logos:</span>
