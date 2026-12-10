@@ -2102,7 +2102,44 @@ ${data.message}`);
         const bannerSel = document.getElementById('plm_print_banner_style');
         if (bannerSel && !bannerSel.dataset.userPicked) {
             bannerSel.value = format === 'class_matrix' ? 'pipes' : (format === 'catalog' ? 'fittings' : 'pipes_fittings');
+            this.syncDefaultPrintTitle();
         }
+    },
+
+    onPrintBrandChange: function(sel) {
+        const titleInput = document.getElementById('plm_print_title_suffix');
+        if (!titleInput) return;
+        const brandVal = sel ? sel.value : '';
+        const brandName = (sel && brandVal && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text.trim() : '';
+        titleInput.dataset.userEdited = '';
+        if (brandName) {
+            titleInput.value = brandName;
+        } else {
+            this.syncDefaultPrintTitle();
+        }
+    },
+
+    onPrintBannerChange: function(sel) {
+        if (sel) sel.dataset.userPicked = '1';
+        const titleInput = document.getElementById('plm_print_title_suffix');
+        if (titleInput && !titleInput.dataset.userEdited) {
+            const brandVal = document.getElementById('plm_print_brand_select')?.value || '';
+            if (!brandVal) this.syncDefaultPrintTitle();
+        }
+    },
+
+    syncDefaultPrintTitle: function() {
+        const titleInput = document.getElementById('plm_print_title_suffix');
+        const brandSel = document.getElementById('plm_print_brand_select');
+        const bannerStyle = document.getElementById('plm_print_banner_style')?.value || 'pipes_fittings';
+        if (!titleInput || titleInput.dataset.userEdited) return;
+        if (brandSel && brandSel.value && brandSel.selectedIndex >= 0) {
+            titleInput.value = brandSel.options[brandSel.selectedIndex].text.trim();
+            return;
+        }
+        if (bannerStyle === 'fittings') titleInput.value = 'FITTING';
+        else if (bannerStyle === 'pipes') titleInput.value = 'PIPES';
+        else titleInput.value = '';
     },
 
     parsePipeSizeInches: function(rawSize, itemName) {
@@ -2222,30 +2259,42 @@ ${data.message}`);
         const compDeals = opts.compDeals !== undefined ? opts.compDeals : (co.deals_in || '');
         const compLogo = opts.compLogo !== undefined ? opts.compLogo : (co.logo_data || '');
         const displayDate = opts.displayDate || '';
-        const titleSuffix = (opts.titleSuffix || '').trim();
-        const pillText = titleSuffix ? `Price List ${titleSuffix}` : 'Price List';
+        const titlePrefix = (opts.titleSuffix || '').trim();
+        const pillText = titlePrefix ? `${titlePrefix} Price List` : 'Price List';
         const bannerStyle = opts.bannerStyle || 'pipes_fittings';
         const bannerUrl = this.getBannerAssetUrl(bannerStyle);
 
         return `
-            <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; overflow:hidden; border-radius:4px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 6px 8px 6px; min-height:74px; position:relative; z-index:2;">
-                    <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '62%' : '100%'};">
+            <div class="exec-hdr-wrap" style="position:relative; margin-bottom:8px; background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+                <!-- Top Brand & Right Product Backdrop matching Executive Sample -->
+                <div style="position:relative; display:flex; justify-content:space-between; align-items:center; min-height:88px; overflow:hidden; background:${bannerUrl ? 'linear-gradient(108deg, #ffffff 0%, #ffffff 53%, #e2e8f0 64%, #475569 84%, #1e3a5f 100%)' : '#ffffff'}; border-radius:4px 4px 0 0; padding:6px 10px 16px 8px;">
+                    <div style="display:flex; align-items:center; gap:12px; max-width:${bannerUrl ? '58%' : '100%'}; position:relative; z-index:3;">
                         ${compLogo
-                            ? `<img src="${compLogo}" style="max-height:58px; max-width:105px; object-fit:contain; flex-shrink:0;">`
-                            : `<div style="width:48px; height:48px; background:#ea580c; color:#ffffff; border-radius:8px; font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${compName ? compName.charAt(0) : 'S'}</div>`}
-                        <div style="border-left:2px solid #cbd5e1; padding-left:10px;">
-                            <div style="font-size:21px; font-weight:900; color:#1e293b; text-transform:uppercase; line-height:1.05; letter-spacing:0.3px;">${compName}</div>
-                            ${compDeals ? `<div style="font-size:11px; font-weight:800; color:#334155; text-transform:uppercase; letter-spacing:0.6px; margin-top:3px;">${compDeals}</div>` : ''}
+                            ? `<img src="${compLogo}" style="max-height:62px; max-width:110px; object-fit:contain; flex-shrink:0;">`
+                            : `<div style="width:52px; height:52px; background:linear-gradient(135deg,#ea580c,#334155); color:#ffffff; border-radius:10px; font-size:26px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${compName ? compName.charAt(0) : 'S'}</div>`}
+                        <div style="border-left:2.5px solid #475569; padding-left:10px;">
+                            <div style="font-size:23px; font-weight:900; color:#1e293b; text-transform:uppercase; line-height:1.02; letter-spacing:0.4px; border-bottom:3px solid #ea580c; padding-bottom:2px; display:inline-block;">${compName}</div>
+                            ${compDeals ? `<div style="font-size:11.5px; font-weight:900; color:#1e293b; text-transform:uppercase; letter-spacing:0.6px; margin-top:4px;">${compDeals}</div>` : ''}
                         </div>
                     </div>
-                    ${bannerUrl ? `<div style="flex-shrink:0; display:flex; align-items:center; justify-content:flex-end;"><img src="${bannerUrl}" style="max-height:74px; max-width:255px; object-fit:contain; display:block;"></div>` : ''}
+                    ${bannerUrl ? `
+                        <div style="position:relative; z-index:3; display:flex; align-items:center; justify-content:flex-end; flex-shrink:0;">
+                            <img src="${bannerUrl}" style="max-height:78px; max-width:270px; object-fit:contain; display:block; mix-blend-mode:multiply; filter:contrast(1.04);">
+                        </div>
+                    ` : ''}
+                    <!-- Curved Orange & Dark Wave along bottom of header -->
+                    <svg viewBox="0 0 1000 42" preserveAspectRatio="none" style="position:absolute; left:0; bottom:0; width:100%; height:24px; z-index:4; pointer-events:none;">
+                        <path d="M0,18 Q280,44 650,24 T1000,14 L1000,42 L0,42 Z" fill="#ffffff"/>
+                        <path d="M0,6 Q290,38 660,18 T1000,6 L1000,15 Q660,26 290,42 Q120,30 0,16 Z" fill="#ea580c"/>
+                        <path d="M0,16 Q290,42 660,22 T1000,13 L1000,19 Q660,29 290,45 Q120,34 0,21 Z" fill="#334155"/>
+                    </svg>
                 </div>
 
-                <!-- Curved Executive Wave + Overlapping Price List Pill + Date Pill -->
-                <div style="position:relative; height:32px; background:linear-gradient(90deg, #ea580c 0%, #f97316 55%, #ea580c 100%); border-top:3px solid #334155; border-radius:4px; display:flex; align-items:center; justify-content:space-between; padding:0 12px;">
-                    <div style="position:absolute; left:50%; top:-6px; transform:translateX(-50%); background:#334155; color:#ffffff; font-size:15px; font-weight:900; font-style:italic; padding:4px 30px; border-radius:20px; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap; letter-spacing:0.4px; z-index:4;">${pillText}</div>
-                    <div style="margin-left:auto; background:#ffffff; color:#ea580c; font-size:10.5px; font-weight:800; padding:2px 10px; border-radius:12px; border:1px solid #fed7aa; z-index:4;">Date : ${displayDate}</div>
+                <!-- Center Dark Pill Title + Right Orange Date Pill -->
+                <div style="position:relative; display:flex; align-items:center; justify-content:center; height:32px; margin-top:-4px; z-index:5;">
+                    <div style="position:absolute; left:0; right:0; top:50%; height:2px; background:#334155; z-index:1;"></div>
+                    <div style="position:relative; z-index:2; background:#334155; color:#ffffff; font-size:16px; font-weight:900; font-style:italic; padding:4px 36px; border-radius:20px; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap; letter-spacing:0.5px;">${pillText}</div>
+                    <div style="position:absolute; right:4px; z-index:2; background:#ea580c; color:#ffffff; font-size:11px; font-weight:800; padding:3px 14px; border-radius:14px; border:2px solid #ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.18);">Date : ${displayDate}</div>
                 </div>
             </div>
         `;
@@ -2254,28 +2303,33 @@ ${data.message}`);
     buildExecutiveFooterHtml: function(opts = {}) {
         const co = this.meta?.company || {};
         const compName = opts.compName || co.name || 'SOFTIFYX ERP';
+        const compDeals = opts.compDeals !== undefined ? opts.compDeals : (co.deals_in || '');
         const compAddr = opts.compAddr !== undefined ? opts.compAddr : (co.address || '');
         const compPhone = opts.compPhone !== undefined ? opts.compPhone : (co.phone || '');
         const cleanPhone = String(compPhone || '').replace(/^Tel:\s*/i, '').trim();
 
         return `
-            <div style="margin-top:8px; background:linear-gradient(90deg, #1e293b 0%, #334155 72%, #ea580c 72.1%, #f97316 100%); color:#ffffff; border-top:3px solid #ea580c; border-radius:4px; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:10px;">
-                <div style="display:flex; align-items:center; gap:16px; flex:1; min-width:0;">
+            <div style="position:relative; margin-top:10px; min-height:46px; border-radius:4px; overflow:hidden; background:#1e293b; color:#ffffff; display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-top:3px solid #ea580c; font-family:Arial, Helvetica, sans-serif;">
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" style="position:absolute; right:0; top:0; width:34%; height:100%; z-index:1; pointer-events:none;">
+                    <path d="M120,0 L1000,0 L1000,100 L0,100 Q45,35 120,0 Z" fill="#ea580c"/>
+                </svg>
+                <div style="position:relative; z-index:2; display:flex; align-items:center; gap:14px; flex:1; min-width:0; padding-right:16px;">
                     ${compAddr ? `
-                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-                            <span style="width:20px; height:20px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; flex-shrink:0;">&#9906;</span>
-                            <span style="font-weight:700; color:#f8fafc; line-height:1.25;">${compAddr}</span>
+                        <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                            <span style="width:22px; height:22px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; flex-shrink:0;">&#9906;</span>
+                            <span style="font-size:10px; font-weight:700; color:#f8fafc; line-height:1.25;">${compAddr}</span>
                         </div>
                     ` : ''}
                     ${cleanPhone ? `
-                        <div style="display:flex; align-items:center; gap:6px; white-space:nowrap; flex-shrink:0; border-left:1px solid rgba(255,255,255,0.25); padding-left:12px;">
-                            <span style="width:20px; height:20px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; flex-shrink:0;">&#9742;</span>
-                            <span style="font-weight:800; color:#ffffff; font-size:11px;">${cleanPhone}</span>
+                        <div style="display:flex; align-items:center; gap:7px; white-space:nowrap; flex-shrink:0; border-left:2px solid #ea580c; padding-left:12px;">
+                            <span style="width:22px; height:22px; border-radius:50%; background:#ea580c; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; flex-shrink:0;">&#9742;</span>
+                            <span style="font-size:12px; font-weight:900; color:#ffffff; letter-spacing:0.3px;">${cleanPhone}</span>
                         </div>
                     ` : ''}
                 </div>
-                <div style="text-align:right; flex-shrink:0; max-width:25%; padding-left:8px;">
-                    <div style="font-size:11.5px; font-weight:900; font-style:italic; color:#ffffff; text-transform:uppercase; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${compName}</div>
+                <div style="position:relative; z-index:2; text-align:right; flex-shrink:0; max-width:27%; padding-left:10px;">
+                    <div style="font-size:12.5px; font-weight:900; font-style:italic; color:#ffffff; text-transform:uppercase; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${compName}</div>
+                    ${compDeals ? `<div style="font-size:8.5px; font-weight:700; color:#fff7ed; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${compDeals}</div>` : ''}
                 </div>
             </div>
         `;

@@ -928,7 +928,7 @@
                 </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <span style="width:110px; font-weight:700; color:#1e293b;">Filter Brand:</span>
-                    <select id="plm_print_brand_select" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;">
+                    <select id="plm_print_brand_select" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="window.PriceListManagementModule.onPrintBrandChange(this)">
                         <option value="">All Brands</option>
                     </select>
                 </div>
@@ -945,17 +945,17 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <span style="width:110px; font-weight:700; color:#1e293b;">Price List Title:</span>
                     <div style="flex:1; display:flex; align-items:center; border:1px solid #cbd5e1; border-radius:4px; overflow:hidden; background:#ffffff;">
-                        <span style="background:#f1f5f9; color:#1e293b; font-weight:800; font-size:11px; padding:5px 8px; border-right:1px solid #cbd5e1; white-space:nowrap;">Price List</span>
-                        <input type="text" id="plm_print_title_suffix" placeholder="Optional text after Price List (e.g. - Fitting, - Pipes)" style="flex:1; height:26px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:none !important; outline:none;">
+                        <input type="text" id="plm_print_title_suffix" placeholder="e.g. Fitting, Pipes, or Brand Name (Optional)" oninput="this.dataset.userEdited='1'" style="flex:1; height:26px; padding:2px 8px; font-size:11px; font-weight:700; background:#ffffff !important; color:#0f172a !important; border:none !important; outline:none;">
+                        <span style="background:#f1f5f9; color:#1e293b; font-weight:800; font-size:11px; padding:5px 10px; border-left:1px solid #cbd5e1; white-space:nowrap;">Price List</span>
                     </div>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <span style="width:110px; font-weight:700; color:#1e293b;">Header Banner:</span>
-                    <select id="plm_print_banner_style" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="this.dataset.userPicked='1'">
-                        <option value="pipes_fittings">Pipes &amp; Fittings (Combined)</option>
-                        <option value="fittings">Fittings Only</option>
-                        <option value="pipes">Pipes Only</option>
-                        <option value="none">Clean Header (No Product Image)</option>
+                    <select id="plm_print_banner_style" style="flex:1; height:28px; padding:2px 8px; font-size:11px; font-weight:600; background:#ffffff !important; color:#0f172a !important; border:1px solid #cbd5e1 !important; border-radius:4px; outline:none;" onchange="window.PriceListManagementModule.onPrintBannerChange(this)">
+                        <option value="pipes_fittings">Pipes &amp; Fittings</option>
+                        <option value="fittings">Fittings</option>
+                        <option value="pipes">Pipes</option>
+                        <option value="none">None</option>
                     </select>
                 </div>
 
