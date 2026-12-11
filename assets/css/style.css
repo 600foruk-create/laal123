@@ -4402,3 +4402,15 @@
         #window-manager .modal-body > div[data-module].pc-container > div:nth-child(2) {
             min-height: 210px !important;
         }
+
+        /* ==========================================================================
+           STEP 5: MAINTAIN / MASTER SETUP FORMS POLISH & SAFE SCROLL (34 FORMS)
+           ========================================================================== */
+        #window-manager .modal-body > div[data-module]:has(table):not(:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn)) button {
+            border-radius: 6px;
+        }
+
+        #window-manager .modal-body > div[data-module]:has(table):not(:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn)) input:not([type="checkbox"]):not([type="radio"]),
+        #window-manager .modal-body > div[data-module]:has(table):not(:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn)) select {
+            border-radius: 5px;
+        }

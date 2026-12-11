@@ -1,57 +1,57 @@
-<div id="customerPendingInvoicesContainer" style="padding: 15px; font-family: 'Segoe UI', Arial, sans-serif;">
-    <div style="display: flex; gap: 10px; margin-bottom: 15px; align-items: flex-end;">
+<div id="customerPendingInvoicesContainer" class="erp-modern-root" data-module="Customer Pending Invoices">
+    <div class="erp-modern-card" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
         <div>
-            <label style="display: block; font-size: 11px; margin-bottom: 4px;">Date</label>
-            <input type="date" id="cpiDate" style="width: 120px; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+            <label class="erp-form-label" style="display: block; margin-bottom: 4px;">Date</label>
+            <input type="date" id="cpiDate" class="erp-form-control" style="width: 130px;">
         </div>
         <div>
-            <label style="display: block; font-size: 11px; margin-bottom: 4px;">Invoice No</label>
-            <input type="text" id="cpiInvoiceNo" placeholder="INV-..." style="width: 120px; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+            <label class="erp-form-label" style="display: block; margin-bottom: 4px;">Invoice No</label>
+            <input type="text" id="cpiInvoiceNo" class="erp-form-control" placeholder="INV-..." style="width: 125px;">
         </div>
-        <div>
-            <label style="display: block; font-size: 11px; margin-bottom: 4px;">Customer</label>
-            <select id="cpiCustomer" style="width: 180px; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+        <div style="flex: 1; min-width: 170px;">
+            <label class="erp-form-label" style="display: block; margin-bottom: 4px;">Customer</label>
+            <select id="cpiCustomer" class="erp-form-control" style="width: 100%;">
                 <option value="">Select Customer</option>
             </select>
         </div>
         <div>
-            <label style="display: block; font-size: 11px; margin-bottom: 4px;">Amount</label>
-            <input type="number" id="cpiAmount" placeholder="0.00" style="width: 100px; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+            <label class="erp-form-label" style="display: block; margin-bottom: 4px;">Amount</label>
+            <input type="number" id="cpiAmount" class="erp-form-control" placeholder="0.00" style="width: 110px;">
         </div>
-        <div>
-            <label style="display: block; font-size: 11px; margin-bottom: 4px;">Remarks</label>
-            <input type="text" id="cpiRemarks" placeholder="Remarks..." style="width: 150px; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+        <div style="flex: 1; min-width: 140px;">
+            <label class="erp-form-label" style="display: block; margin-bottom: 4px;">Remarks</label>
+            <input type="text" id="cpiRemarks" class="erp-form-control" placeholder="Remarks..." style="width: 100%;">
         </div>
-        <button onclick="window.addCustomerPendingInvoice()" style="padding: 5px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; height: 26px;">Add</button>
+        <button onclick="window.addCustomerPendingInvoice()" class="erp-btn-modern erp-btn-success" style="height: 28px;"><i class="fas fa-plus"></i> Add</button>
     </div>
 
-    <div style="border: 1px solid #cbd5e0; border-radius: 4px; height: 350px; overflow-y: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-            <thead style="background: #f8fafc; position: sticky; top: 0;">
+    <div class="erp-grid-modern" style="height: 340px;">
+        <table>
+            <thead>
                 <tr>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left;">Date</th>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left;">Invoice No</th>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left;">Customer</th>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left;">Remarks</th>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">Amount</th>
-                    <th style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: center;">Action</th>
+                    <th style="text-align: left;">Date</th>
+                    <th style="text-align: left;">Invoice No</th>
+                    <th style="text-align: left;">Customer</th>
+                    <th style="text-align: left;">Remarks</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th style="text-align: center;">Action</th>
                 </tr>
             </thead>
             <tbody id="cpiGridBody">
                 <!-- Rows will be added here dynamically -->
             </tbody>
             <tfoot>
-                <tr style="background: #f8fafc; font-weight: bold;">
-                    <td colspan="4" style="padding: 8px; border-top: 1px solid #e2e8f0; text-align: right;">Total Pending Amount:</td>
-                    <td id="cpiTotalAmount" style="padding: 8px; border-top: 1px solid #e2e8f0; text-align: right;">0.00</td>
-                    <td style="padding: 8px; border-top: 1px solid #e2e8f0;"></td>
+                <tr>
+                    <td colspan="4" style="text-align: right;">Total Pending Amount:</td>
+                    <td id="cpiTotalAmount" style="text-align: right;">0.00</td>
+                    <td></td>
                 </tr>
             </tfoot>
         </table>
     </div>
     
-    <div style="margin-top: 15px; text-align: right; display: flex; gap: 10px; justify-content: flex-end;">
-        <button onclick="window.saveCustomerPendingInvoices()" style="padding: 6px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Save Invoices</button>
-        <button onclick="closeSecondaryModularPopup()" style="padding: 6px 20px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Close</button>
+    <div class="erp-modern-card" style="display: flex; gap: 10px; justify-content: flex-end; padding: 8px 12px;">
+        <button onclick="window.saveCustomerPendingInvoices()" class="erp-btn-modern erp-btn-primary"><i class="fas fa-save"></i> Save Invoices</button>
+        <button onclick="closeSecondaryModularPopup()" class="erp-btn-modern">Close</button>
     </div>
 </div>
