@@ -117,6 +117,9 @@ try {
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
     try { $pdo->exec("ALTER TABLE price_revision_items ADD COLUMN tier_key VARCHAR(30) DEFAULT NULL AFTER customer_id"); } catch (Exception $eCol2) {}
     try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN price_updated_at DATETIME DEFAULT NULL"); } catch (Exception $ePCol) {}
+    try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN discount_pct DECIMAL(6,2) NOT NULL DEFAULT 0"); } catch (Exception $eDisc1) {}
+    try { $pdo->exec("ALTER TABLE tier_item_prices ADD COLUMN discount_pct DECIMAL(6,2) NOT NULL DEFAULT 0"); } catch (Exception $eDisc2) {}
+    try { $pdo->exec("ALTER TABLE customer_item_prices ADD COLUMN discount_pct DECIMAL(6,2) NOT NULL DEFAULT 0"); } catch (Exception $eDisc3) {}
     try { $pdo->exec("UPDATE IGNORE tier_item_prices SET tier_key = 'Dealer / Wholesaler' WHERE tier_key IN ('Dealer', 'Wholesaler')"); } catch (Exception $eT) {}
     try { $pdo->exec("UPDATE price_revisions SET price_tier = 'Dealer / Wholesaler' WHERE price_tier IN ('Dealer', 'Wholesaler')"); } catch (Exception $eR) {}
 
@@ -317,14 +320,17 @@ try {
                        i.selling_price as general_price,
                        COALESCE(tip_r.price, i.selling_price) as retailer_price,
                        COALESCE(tip_dw.price, i.selling_price) as dealer_wholesaler_price,
+                       COALESCE(i.discount_pct, 0) as general_discount_pct,
+                       COALESCE(tip_r.discount_pct, i.discount_pct, 0) as retailer_discount_pct,
+                       COALESCE(tip_dw.discount_pct, i.discount_pct, 0) as dealer_wholesaler_discount_pct,
                        CASE WHEN tip_r.id IS NOT NULL THEN 1 ELSE 0 END as has_retailer_override,
                        CASE WHEN tip_dw.id IS NOT NULL THEN 1 ELSE 0 END as has_dealer_wholesaler_override,
                        " . (
                            $tier === 'Retailer'
-                           ? "COALESCE(tip_r.price, i.selling_price) as selling_price, CASE WHEN tip_r.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                           ? "COALESCE(tip_r.price, i.selling_price) as selling_price, COALESCE(tip_r.discount_pct, i.discount_pct, 0) as discount_pct, CASE WHEN tip_r.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
                            : ($tier === 'Dealer / Wholesaler'
-                               ? "COALESCE(tip_dw.price, i.selling_price) as selling_price, CASE WHEN tip_dw.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
-                               : "i.selling_price as selling_price, 1 as has_tier_override,")
+                               ? "COALESCE(tip_dw.price, i.selling_price) as selling_price, COALESCE(tip_dw.discount_pct, i.discount_pct, 0) as discount_pct, CASE WHEN tip_dw.id IS NOT NULL THEN 1 ELSE 0 END as has_tier_override,"
+                               : "i.selling_price as selling_price, COALESCE(i.discount_pct, 0) as discount_pct, 1 as has_tier_override,")
                        ) . "
                        i.size, i.carton, i.qty_per_piece,
                        i.brand_id, i.class, i.unit_weight, i.length, i.pipe_length, i.length_unit, i.billing_mode,
@@ -440,6 +446,8 @@ try {
                        sc.id as sub_id, sc.name as sub_name, sc.image_path as sub_image,
                        b.name as brand_name, c.id as category_id, c.name as category_name, c.category_type,
                        i.selling_price as general_price, cip.custom_price,
+                       COALESCE(i.discount_pct, 0) as general_discount_pct,
+                       COALESCE(cip.discount_pct, 0) as custom_discount_pct,
                        (cip.custom_price - i.selling_price) as diff_amount,
                        cip.updated_at, cip.notes
                 FROM customer_item_prices cip
@@ -489,24 +497,49 @@ try {
                 $customerPriceTier = normalizePriceTier($tStmt->fetchColumn() ?: 'General');
 
                 $effMap = [];
+                // 1. Seed General items that have a default discount_pct > 0
+                $genDiscStmt = $pdo->prepare("SELECT id, selling_price, COALESCE(discount_pct, 0) as discount_pct FROM inv_items WHERE company_id = ? AND (is_inactive = 0 OR is_inactive IS NULL) AND COALESCE(discount_pct, 0) > 0");
+                $genDiscStmt->execute([$company_id]);
+                foreach ($genDiscStmt->fetchAll(PDO::FETCH_ASSOC) as $gd) {
+                    $iid = intval($gd['id']);
+                    $effMap[$iid] = [
+                        'item_id' => $iid,
+                        'effective_price' => floatval($gd['selling_price']),
+                        'effective_discount_pct' => floatval($gd['discount_pct']),
+                        'source' => 'general',
+                        'price_tier' => $customerPriceTier
+                    ];
+                }
+
+                // 2. Overlay Tier prices & discounts
                 if ($customerPriceTier !== 'General') {
-                    $tpStmt = $pdo->prepare("SELECT item_id, price FROM tier_item_prices WHERE company_id = ? AND tier_key = ?");
+                    $tpStmt = $pdo->prepare("SELECT item_id, price, COALESCE(discount_pct, 0) as discount_pct FROM tier_item_prices WHERE company_id = ? AND tier_key = ?");
                     $tpStmt->execute([$company_id, $customerPriceTier]);
                     foreach ($tpStmt->fetchAll(PDO::FETCH_ASSOC) as $tp) {
                         $iid = intval($tp['item_id']);
+                        $baseDisc = isset($effMap[$iid]) ? floatval($effMap[$iid]['effective_discount_pct']) : 0;
+                        $tierDisc = floatval($tp['discount_pct'] ?? 0);
                         $effMap[$iid] = [
                             'item_id' => $iid,
                             'effective_price' => floatval($tp['price']),
+                            'effective_discount_pct' => ($tierDisc > 0 ? $tierDisc : $baseDisc),
                             'source' => 'tier',
                             'price_tier' => $customerPriceTier
                         ];
                     }
                 }
+
+                // 3. Overlay Customer Custom prices & discounts
                 foreach ($custom_prices as $cp) {
                     $iid = intval($cp['item_id']);
+                    $custPrice = floatval($cp['custom_price']);
+                    $custDisc = floatval($cp['custom_discount_pct'] ?? 0);
+                    $prevPrice = isset($effMap[$iid]) ? floatval($effMap[$iid]['effective_price']) : floatval($cp['general_price'] ?? 0);
+                    $prevDisc = isset($effMap[$iid]) ? floatval($effMap[$iid]['effective_discount_pct']) : floatval($cp['general_discount_pct'] ?? 0);
                     $effMap[$iid] = [
                         'item_id' => $iid,
-                        'effective_price' => floatval($cp['custom_price']),
+                        'effective_price' => ($custPrice > 0 ? $custPrice : $prevPrice),
+                        'effective_discount_pct' => ($custDisc > 0 ? $custDisc : $prevDisc),
                         'source' => 'custom',
                         'price_tier' => $customerPriceTier
                     ];
@@ -542,7 +575,8 @@ try {
                 $items = [[
                     'item_id' => intval($input['item_id']),
                     'purchase_price' => floatval($input['purchase_price'] ?? 0),
-                    'selling_price' => floatval($input['selling_price'] ?? 0)
+                    'selling_price' => floatval($input['selling_price'] ?? 0),
+                    'discount_pct' => floatval($input['discount_pct'] ?? 0)
                 ]];
             }
 
@@ -551,24 +585,25 @@ try {
                 break;
             }
 
-            $stmtGen = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
+            $stmtGen = $pdo->prepare("UPDATE inv_items SET purchase_price = ?, selling_price = ?, discount_pct = ?, price_updated_at = NOW() WHERE id = ? AND company_id = ?");
             $stmtPur = $pdo->prepare("UPDATE inv_items SET purchase_price = ? WHERE id = ? AND company_id = ?");
             $stmtTier = $pdo->prepare("
-                INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
-                VALUES (?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE price = VALUES(price), updated_by = VALUES(updated_by)
+                INSERT INTO tier_item_prices (company_id, tier_key, item_id, price, discount_pct, updated_by)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE price = VALUES(price), discount_pct = VALUES(discount_pct), updated_by = VALUES(updated_by)
             ");
             $updatedCount = 0;
             foreach ($items as $it) {
                 $itemId = intval($it['item_id'] ?? 0);
                 $purPrice = floatval($it['purchase_price'] ?? 0);
                 $selPrice = floatval($it['selling_price'] ?? 0);
+                $discPct = max(0, min(100, floatval($it['discount_pct'] ?? 0)));
                 if ($itemId > 0) {
                     if ($tier === 'General') {
-                        $stmtGen->execute([$purPrice, $selPrice, $itemId, $company_id]);
+                        $stmtGen->execute([$purPrice, $selPrice, $discPct, $itemId, $company_id]);
                     } else {
                         $stmtPur->execute([$purPrice, $itemId, $company_id]);
-                        $stmtTier->execute([$company_id, $tier, $itemId, $selPrice, $current_user]);
+                        $stmtTier->execute([$company_id, $tier, $itemId, $selPrice, $discPct, $current_user]);
                     }
                     $updatedCount++;
                 }
@@ -600,6 +635,7 @@ try {
             $cust_id = intval($data['customer_id'] ?? 0);
             $mode = trim($data['mode'] ?? 'item');
             $custom_price = floatval($data['custom_price'] ?? 0);
+            $custom_discount_pct = max(0, min(100, floatval($data['discount_pct'] ?? 0)));
             $notes = trim($data['notes'] ?? '');
 
             if (!$cust_id) {
@@ -615,6 +651,7 @@ try {
                     $brandsList[] = [
                         'brand_id' => intval($data['brand_id']),
                         'custom_price' => floatval($data['custom_price'] ?? 0),
+                        'discount_pct' => $custom_discount_pct,
                         'notes' => trim($data['notes'] ?? '')
                     ];
                 }
@@ -629,14 +666,15 @@ try {
                     $totalItemsUpdated = 0;
                     $brandsCount = 0;
                     $insertStmt = $pdo->prepare("
-                        INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), notes = VALUES(notes), updated_by = VALUES(updated_by)
+                        INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, discount_pct, notes, updated_by)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), discount_pct = VALUES(discount_pct), notes = VALUES(notes), updated_by = VALUES(updated_by)
                     ");
 
                     foreach ($brandsList as $bEntry) {
                         $bId = intval($bEntry['brand_id'] ?? 0);
                         $bPrice = floatval($bEntry['custom_price'] ?? 0);
+                        $bDisc = max(0, min(100, floatval($bEntry['discount_pct'] ?? $custom_discount_pct)));
                         $bNotes = trim($bEntry['notes'] ?? $notes);
                         if (!$bId) continue;
 
@@ -648,7 +686,7 @@ try {
                         $brandItems = $itemsStmt->fetchAll(PDO::FETCH_COLUMN);
 
                         foreach ($brandItems as $bItemId) {
-                            $insertStmt->execute([$company_id, $cust_id, $bItemId, $bPrice, $bNotes, $current_user]);
+                            $insertStmt->execute([$company_id, $cust_id, $bItemId, $bPrice, $bDisc, $bNotes, $current_user]);
                             $totalItemsUpdated++;
                         }
                         $brandsCount++;
@@ -680,11 +718,11 @@ try {
                 }
 
                 $stmt = $pdo->prepare("
-                    INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), notes = VALUES(notes), updated_by = VALUES(updated_by)
+                    INSERT INTO customer_item_prices (company_id, customer_id, item_id, custom_price, discount_pct, notes, updated_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE custom_price = VALUES(custom_price), discount_pct = VALUES(discount_pct), notes = VALUES(notes), updated_by = VALUES(updated_by)
                 ");
-                $stmt->execute([$company_id, $cust_id, $item_id, $custom_price, $notes, $current_user]);
+                $stmt->execute([$company_id, $cust_id, $item_id, $custom_price, $custom_discount_pct, $notes, $current_user]);
 
                 if (function_exists('logActivity')) {
                     logActivity('Price Management', 'Set Customer Custom Price', "Customer $cust_id, Item $item_id", "Custom price set to $custom_price");
