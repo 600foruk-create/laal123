@@ -1385,6 +1385,9 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             if (window.FormSizeManager) {
                 window.FormSizeManager.applyToWindow(container, dataModuleTag);
                 window.FormSizeManager.initResizeGrip(container, dataModuleTag);
+                if (!window.FormSizeManager._hasSynced || !localStorage.getItem('softifyx_form_window_sizes')) {
+                    window.FormSizeManager.syncFromServer(true);
+                }
             }
             
             // Re-execute scripts embedded in modular content so that dynamic views work
@@ -18557,37 +18560,51 @@ window.smartSearchFilterAndSort = function(items, query) {
             }
         },
 
-        syncFromServer: async function() {
-            try {
-                const [rSizes, rMod] = await Promise.all([
-                    fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null),
-                    fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null)
-                ]);
-                if (rSizes && rSizes.ok) {
-                    const d = await rSizes.json().catch(() => null);
-                    if (d && d.value) {
-                        try {
-                            const parsed = JSON.parse(d.value);
-                            if (parsed && typeof parsed === 'object') {
-                                this.setAllConfigsLocal(parsed);
-                                if (window._draftFormWindowSizes && Object.keys(window._draftFormWindowSizes).length === 0) {
-                                    window._draftFormWindowSizes = { ...parsed };
+        _hasSynced: false,
+        _syncPromise: null,
+
+        syncFromServer: async function(force = false) {
+            if (!force && this._syncPromise) return this._syncPromise;
+            const self = this;
+            this._syncPromise = (async function() {
+                try {
+                    const [rSizes, rMod] = await Promise.all([
+                        fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null),
+                        fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null)
+                    ]);
+                    if (rSizes && rSizes.ok) {
+                        const d = await rSizes.json().catch(() => null);
+                        if (d && d.value) {
+                            try {
+                                const parsed = JSON.parse(d.value);
+                                if (parsed && typeof parsed === 'object') {
+                                    self.setAllConfigsLocal(parsed);
+                                    self._hasSynced = true;
+                                    if (window._draftFormWindowSizes && Object.keys(window._draftFormWindowSizes).length === 0) {
+                                        window._draftFormWindowSizes = { ...parsed };
+                                    }
                                 }
-                            }
-                        } catch (e) {}
+                            } catch (e) {}
+                        } else if (d && d.value === null) {
+                            self._hasSynced = true;
+                        }
                     }
-                }
-                if (rMod && rMod.ok) {
-                    const dm = await rMod.json().catch(() => null);
-                    if (dm && dm.value !== null && dm.value !== undefined) {
-                        this.setModernFrameAllLocal(String(dm.value) !== '0');
+                    if (rMod && rMod.ok) {
+                        const dm = await rMod.json().catch(() => null);
+                        if (dm && dm.value !== null && dm.value !== undefined) {
+                            self.setModernFrameAllLocal(String(dm.value) !== '0');
+                        }
                     }
+                    self.applyToAllOpenModals();
+                    if (typeof window.refreshFormSizeSettingsTable === 'function') {
+                        window.refreshFormSizeSettingsTable();
+                    }
+                } catch (e) {
+                } finally {
+                    self._syncPromise = null;
                 }
-                this.applyToAllOpenModals();
-                if (typeof window.refreshFormSizeSettingsTable === 'function') {
-                    window.refreshFormSizeSettingsTable();
-                }
-            } catch (e) {}
+            })();
+            return this._syncPromise;
         },
 
         discoverAllModules: function() {
