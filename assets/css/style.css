@@ -4244,30 +4244,32 @@
             border: 1px solid #e2e8f0 !important;
             border-radius: 8px !important;
             margin: 8px 10px 0 10px !important;
-            padding: 6px 8px !important;
-            gap: 5px !important;
-            flex-wrap: wrap !important;
+            padding: 5px 6px !important;
+            gap: 3px !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            scrollbar-width: thin;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
             flex-shrink: 0 !important;
         }
 
         #window-manager .modal-body :is(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) {
-            height: 29px !important;
-            min-height: 29px !important;
-            padding: 0 10px !important;
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 6px !important;
             border-radius: 6px !important;
-            font-size: 11px !important;
+            font-size: 10.5px !important;
             font-weight: 600 !important;
             white-space: nowrap !important;
-            flex: 0 1 auto !important;
+            flex: 1 0 auto !important;
             line-height: 1 !important;
             box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04) !important;
         }
 
         #window-manager .modal-body .si-btn-fbr {
-            height: 29px !important;
-            min-height: 29px !important;
-            padding: 0 10px !important;
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 6px !important;
             border-radius: 6px !important;
         }
 
