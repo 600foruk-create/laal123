@@ -582,6 +582,10 @@
                         <select id="plm_gen_brand_filter" class="plm-select" style="width: 150px;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
                             <option value="">All Brands</option>
                         </select>
+                        <div style="display:flex; align-items:center; gap:4px; background:#f0f9ff; border:1px solid #bae6fd; padding:2px 6px; border-radius:4px;">
+                            <input type="number" id="plm_gen_bulk_disc" step="0.01" min="0" max="100" class="plm-input" style="width:65px; height:24px; text-align:right; font-weight:700; color:#0369a1;" placeholder="Disc %">
+                            <button type="button" class="plm-btn" style="height:24px; padding:0 8px; font-size:10.5px; background:#0369a1; color:#fff; border:none;" onclick="window.PriceListManagementModule.applyBulkDiscountToVisible()" title="Apply Disc % to all visible rows">Apply Disc %</button>
+                        </div>
                         <button class="plm-btn plm-btn-success" style="height: 28px; padding: 0 12px;" onclick="window.PriceListManagementModule.saveAllItemRates()">
                             <i class="fas fa-save mr-1"></i> Save All Rates
                         </button>
@@ -613,6 +617,7 @@
                             <th style="width: 65px; text-align: center;">Unit</th>
                             <th class="num-cell" style="width: 130px; background:#1e293b;">Purchase Rate (Rs)</th>
                             <th id="plm_gen_rate_col_hdr" class="num-cell" style="width: 145px; background:#15803d;">Selling Rate (General Rs)</th>
+                            <th class="num-cell" style="width: 95px; background:#0369a1;">Disc %</th>
                             <th style="width: 90px; text-align: center;">Action</th>
                         </tr>
                     </thead>
@@ -813,6 +818,10 @@
                     <span class="plm-form-label">Custom Rate</span>
                     <input type="number" step="0.01" id="plm_modal_custom_rate" class="plm-input" style="font-weight:700; color:#15803d;" value="0.00">
                 </div>
+                <div class="plm-form-row">
+                    <span class="plm-form-label">Custom Disc %</span>
+                    <input type="number" step="0.01" min="0" max="100" id="plm_modal_custom_disc" class="plm-input" style="font-weight:700; color:#0369a1;" value="0.00" placeholder="e.g. 60 for Fittings">
+                </div>
                 <div class="plm-form-row" style="align-items:flex-start;">
                     <span class="plm-form-label">Special Terms</span>
                     <input type="text" id="plm_modal_notes" class="plm-input" placeholder="e.g. Special negotiated rate for Bulk Contract">
@@ -832,6 +841,7 @@
                                 <th>Brand</th>
                                 <th class="num-cell" style="width:80px;">Gen Rate</th>
                                 <th class="num-cell" style="width:90px; color:#15803d;">Custom Rate</th>
+                                <th class="num-cell" style="width:70px; color:#0369a1;">Disc %</th>
                                 <th>Notes</th>
                                 <th style="width:40px; text-align:center;">Action</th>
                             </tr>

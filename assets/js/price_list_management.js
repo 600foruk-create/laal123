@@ -705,6 +705,7 @@ window.PriceListManagementModule = {
                     const pur = parseFloat(item.purchase_price || 0);
                     const sel = parseFloat(item.selling_price || 0);
                     const isFallback = (tier !== 'General' && !parseInt(item.has_tier_override || 0, 10));
+                    const discPct = parseFloat(item.discount_pct || 0);
                     const selTitle = tier === 'General'
                         ? 'Type Selling Rate (General) and press Enter or click Save'
                         : (isFallback ? `${tier} rate not set yet (showing General Rs. ${parseFloat(item.general_price || 0).toFixed(2)}). Edit & Save to set ${tier} rate.` : `Custom ${tier} rate (General: Rs. ${parseFloat(item.general_price || 0).toFixed(2)})`);
@@ -732,6 +733,14 @@ window.PriceListManagementModule = {
                                     title="${selTitle}"
                                     onkeydown="if(event.key==='Enter') window.PriceListManagementModule.saveSingleItemRate(${item.id}, this)">
                             </td>
+                            <td class="num-cell" style="background:#f0f9ff;">
+                                <input type="number" step="0.01" min="0" max="100" class="plm-input num-cell plm-gen-disc" 
+                                    style="width:80px; padding:3px 6px; font-weight:700; color:#0369a1; border-color:#7dd3fc; background:#f0f9ff;" 
+                                    value="${discPct.toFixed(2)}" 
+                                    data-orig="${discPct.toFixed(2)}"
+                                    title="Default Discount % for ${tier} Price List (auto-fills in Sale Invoice)"
+                                    onkeydown="if(event.key==='Enter') window.PriceListManagementModule.saveSingleItemRate(${item.id}, this)">
+                            </td>
                             <td style="text-align:center; white-space:nowrap;">
                                 <button class="plm-btn plm-btn-success" style="padding:2px 8px; font-size:10.5px; height:24px;" 
                                     onclick="window.PriceListManagementModule.saveSingleItemRate(${item.id}, this)">
@@ -743,13 +752,27 @@ window.PriceListManagementModule = {
                 });
 
                 if (html === '') {
-                    html = `<tr><td colspan="9" style="text-align:center; padding:25px; color:#94a3b8;">No items found matching filter criteria</td></tr>`;
+                    html = `<tr><td colspan="10" style="text-align:center; padding:25px; color:#94a3b8;">No items found matching filter criteria</td></tr>`;
                 }
                 tbody.innerHTML = html;
             }
         } catch (e) {
             console.error("PriceListManagementModule: Error loading general prices:", e);
         }
+    },
+
+    applyBulkDiscountToVisible: function() {
+        const val = parseFloat(document.getElementById('plm_gen_bulk_disc')?.value || 0);
+        if (isNaN(val) || val < 0 || val > 100) {
+            alert('Valid Disc % (0 - 100) darj karein.');
+            return;
+        }
+        const inputs = document.querySelectorAll('#plm_gen_tbody .plm-gen-disc');
+        if (!inputs.length) {
+            alert('Table mein koi items mojood nahi.');
+            return;
+        }
+        inputs.forEach(inp => { inp.value = val.toFixed(2); });
     },
 
     // Save Single Item Purchase & Selling Rates
@@ -759,12 +782,14 @@ window.PriceListManagementModule = {
 
         const purInp = row.querySelector('.plm-gen-pur');
         const selInp = row.querySelector('.plm-gen-sel');
+        const discInp = row.querySelector('.plm-gen-disc');
         const purVal = parseFloat(purInp?.value || 0);
         const selVal = parseFloat(selInp?.value || 0);
+        const discVal = Math.max(0, Math.min(100, parseFloat(discInp?.value || 0)));
 
         const tier = document.getElementById('plm_gen_tier_filter')?.value || 'General';
         const adminPassword = typeof window.requestERPAdminPassword === 'function'
-            ? await window.requestERPAdminPassword(`Updating ${tier} rate (Purchase: Rs. ${purVal.toFixed(2)}, Selling: Rs. ${selVal.toFixed(2)})`)
+            ? await window.requestERPAdminPassword(`Updating ${tier} rate (Purchase: Rs. ${purVal.toFixed(2)}, Selling: Rs. ${selVal.toFixed(2)}, Disc: ${discVal.toFixed(2)}%)`)
             : prompt(`Enter Admin Password to save ${tier} rate:`);
         if (!adminPassword) return;
 
@@ -781,13 +806,15 @@ window.PriceListManagementModule = {
                     admin_password: adminPassword,
                     item_id: itemId,
                     purchase_price: purVal,
-                    selling_price: selVal
+                    selling_price: selVal,
+                    discount_pct: discVal
                 })
             });
             const data = await res.json();
 
             if (data.status === 'success') {
                 if (purInp) purInp.dataset.orig = purVal.toFixed(2);
+                if (discInp) discInp.dataset.orig = discVal.toFixed(2);
                 if (selInp) {
                     selInp.dataset.orig = selVal.toFixed(2);
                     selInp.style.background = '#f0fdf4';
@@ -833,17 +860,21 @@ window.PriceListManagementModule = {
             const itemId = r.dataset.itemId;
             const purInp = r.querySelector('.plm-gen-pur');
             const selInp = r.querySelector('.plm-gen-sel');
+            const discInp = r.querySelector('.plm-gen-disc');
             const purVal = parseFloat(purInp?.value || 0);
             const selVal = parseFloat(selInp?.value || 0);
+            const discVal = Math.max(0, Math.min(100, parseFloat(discInp?.value || 0)));
             const origPur = parseFloat(purInp?.dataset.orig || 0);
             const origSel = parseFloat(selInp?.dataset.orig || 0);
+            const origDisc = parseFloat(discInp?.dataset.orig || 0);
 
             // If changed or updating all
-            if (purVal !== origPur || selVal !== origSel) {
+            if (purVal !== origPur || selVal !== origSel || discVal !== origDisc) {
                 itemsToUpdate.push({
                     item_id: itemId,
                     purchase_price: purVal,
-                    selling_price: selVal
+                    selling_price: selVal,
+                    discount_pct: discVal
                 });
             }
         });
@@ -1508,20 +1539,22 @@ ${data.message}`);
         const brandName = brandSel && brandSel.selectedIndex >= 0 ? brandSel.options[brandSel.selectedIndex].text.replace(/^🏷️\s*/, '').replace(/^-- Select Brand --\s*/, '') : '';
         const genRate = parseFloat(document.getElementById('plm_modal_gen_rate')?.value || 0);
         const customRate = parseFloat(document.getElementById('plm_modal_custom_rate')?.value || 0);
+        const customDisc = Math.max(0, Math.min(100, parseFloat(document.getElementById('plm_modal_custom_disc')?.value || 0)));
         const notes = document.getElementById('plm_modal_notes')?.value.trim() || '';
 
         if (!brandId) {
             alert("Barahe karam pehly Brand select karein.");
             return;
         }
-        if (customRate <= 0) {
-            alert("Barahe karam Custom Rate darj karein.");
+        if (customRate <= 0 && customDisc <= 0) {
+            alert("Barahe karam Custom Rate ya Custom Disc % darj karein.");
             return;
         }
 
         const existingIdx = this.modalBrandList.findIndex(b => String(b.brand_id) === String(brandId));
         if (existingIdx >= 0) {
             this.modalBrandList[existingIdx].custom_price = customRate;
+            this.modalBrandList[existingIdx].discount_pct = customDisc;
             this.modalBrandList[existingIdx].notes = notes;
         } else {
             this.modalBrandList.push({
@@ -1529,6 +1562,7 @@ ${data.message}`);
                 brand_name: brandName,
                 general_price: genRate,
                 custom_price: customRate,
+                discount_pct: customDisc,
                 notes: notes
             });
         }
@@ -1539,6 +1573,8 @@ ${data.message}`);
         brandSel.value = '';
         document.getElementById('plm_modal_gen_rate').value = '0.00';
         document.getElementById('plm_modal_custom_rate').value = '0.00';
+        const discEl = document.getElementById('plm_modal_custom_disc');
+        if (discEl) discEl.value = '0.00';
         document.getElementById('plm_modal_notes').value = '';
         const infoEl = document.getElementById('plm_modal_brand_info');
         if (infoEl) infoEl.innerHTML = '<i class="fas fa-check-circle mr-1 text-success"></i> Brand added to list! Select another brand or click Save.';
@@ -1569,6 +1605,7 @@ ${data.message}`);
                     <td style="font-weight:700; color:#1e293b;">${b.brand_name}</td>
                     <td class="num-cell">${parseFloat(b.general_price).toFixed(2)}</td>
                     <td class="num-cell" style="font-weight:700; color:#15803d;">${parseFloat(b.custom_price).toFixed(2)}</td>
+                    <td class="num-cell" style="font-weight:700; color:#0369a1;">${parseFloat(b.discount_pct || 0).toFixed(2)}%</td>
                     <td style="font-size:10px; color:#475569;">${b.notes || '-'}</td>
                     <td style="text-align:center;">
                         <button type="button" class="plm-btn" style="padding:1px 6px; color:#dc2626; border-color:#fca5a5;" onclick="window.PriceListManagementModule.removeBrandFromModalList(${i})" title="Remove Brand">
@@ -1610,6 +1647,8 @@ ${data.message}`);
             if (brandSel) brandSel.value = '';
             document.getElementById('plm_modal_gen_rate').value = '0.00';
             document.getElementById('plm_modal_custom_rate').value = '0.00';
+            const modalDiscReset = document.getElementById('plm_modal_custom_disc');
+            if (modalDiscReset) modalDiscReset.value = '0.00';
             document.getElementById('plm_modal_notes').value = '';
         }
     },
@@ -1665,9 +1704,10 @@ ${data.message}`);
             // Auto-include currently typed brand if user hasn't pressed '+ Add Brand' yet
             const curBrandId = document.getElementById('plm_modal_brand_select')?.value;
             const curRate = parseFloat(document.getElementById('plm_modal_custom_rate')?.value || 0);
+            const curDisc = Math.max(0, Math.min(100, parseFloat(document.getElementById('plm_modal_custom_disc')?.value || 0)));
             const curNotes = document.getElementById('plm_modal_notes')?.value.trim() || '';
 
-            if (curBrandId && curRate > 0) {
+            if (curBrandId && (curRate > 0 || curDisc > 0)) {
                 const existingIdx = this.modalBrandList.findIndex(b => String(b.brand_id) === String(curBrandId));
                 if (existingIdx < 0) {
                     const brandSel = document.getElementById('plm_modal_brand_select');
@@ -1676,6 +1716,7 @@ ${data.message}`);
                         brand_id: curBrandId,
                         brand_name: bName,
                         custom_price: curRate,
+                        discount_pct: curDisc,
                         notes: curNotes
                     });
                 }
@@ -1690,18 +1731,20 @@ ${data.message}`);
         } else {
             const itemId = document.getElementById('plm_modal_item_select')?.value;
             const price = parseFloat(document.getElementById('plm_modal_custom_rate')?.value || 0);
+            const disc = Math.max(0, Math.min(100, parseFloat(document.getElementById('plm_modal_custom_disc')?.value || 0)));
             const notes = document.getElementById('plm_modal_notes')?.value.trim() || '';
 
             if (!itemId) {
                 alert("Barahe karam Item select karein.");
                 return;
             }
-            if (price <= 0) {
-                alert("Barahe karam Custom Rate darj karein.");
+            if (price <= 0 && disc <= 0) {
+                alert("Barahe karam Custom Rate ya Custom Disc % darj karein.");
                 return;
             }
             payload.item_id = itemId;
             payload.custom_price = price;
+            payload.discount_pct = disc;
             payload.notes = notes;
         }
 
