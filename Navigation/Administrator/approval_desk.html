@@ -840,16 +840,38 @@ window.ApprovalDeskModule = {
                     true
                 );
             }
-        } else if (mod === 'Sale Invoice' || mod === 'POS Sale') {
-            if (typeof window.openModularPopup === 'function') {
-                window.openModularPopup('Navigation/Sale/sale_invoice.html', 'fa-shopping-cart', 'Sale Invoice', null, 'Sale Invoice', true);
-            }
-        } else if (mod === 'Purchase Invoice') {
-            if (typeof window.openModularPopup === 'function') {
-                window.openModularPopup('Navigation/Purchase/purchase_invoice.html', 'fa-shopping-bag', 'Purchase Invoice', null, 'Purchase Invoice', true);
-            }
+        } else if (mod === 'Sale Invoice' && typeof window.openDefaultSaleInvoice === 'function') {
+            window.openDefaultSaleInvoice();
         } else {
-            alert(`Please open the ${mod} module from the main navigation menu.`);
+            const routeMap = {
+                'Sale Invoice':           { url: 'Navigation/Sales/sale_invoice.html',            icon: 'fa-shopping-cart',       title: 'Sale Invoice',               right: 'Sale Invoice',      init: () => window.SaleInvoiceModule && window.SaleInvoiceModule.init() },
+                'POS Sale':               { url: 'Navigation/POS/pos_sale.html',                  icon: 'fa-cash-register',       title: 'POS Sale',                   right: 'POS Sale',          init: () => window.POSModule && window.POSModule.init() },
+                'Sale Return':            { url: 'Navigation/Sales/sale_return.html',             icon: 'fa-undo',                title: 'Sale Return / Credit Notes', right: 'Sale Return',       init: () => window.SRModule && window.SRModule.init() },
+                'Sales Return':           { url: 'Navigation/Sales/sale_return.html',             icon: 'fa-undo',                title: 'Sale Return / Credit Notes', right: 'Sale Return',       init: () => window.SRModule && window.SRModule.init() },
+                'Delivery Challan':       { url: 'Navigation/Sales/delivery_challans.html',       icon: 'fa-truck-loading',       title: 'Delivery Challans',          right: 'Delivery Challans', init: () => window.DeliveryChallanModule && window.DeliveryChallanModule.init() },
+                'Delivery Challans':      { url: 'Navigation/Sales/delivery_challans.html',       icon: 'fa-truck-loading',       title: 'Delivery Challans',          right: 'Delivery Challans', init: () => window.DeliveryChallanModule && window.DeliveryChallanModule.init() },
+                'Sale Order':             { url: 'Navigation/Sales/sale_order.html',              icon: 'fa-file-signature',      title: 'Sale Orders',                right: 'Sale Orders',       init: () => window.SaleOrderModule && window.SaleOrderModule.init() },
+                'Quotation':              { url: 'Navigation/Sales/quotation.html',               icon: 'fa-file-invoice',        title: 'Quotations',                 right: 'Quotations',        init: () => window.QuotationModule && window.QuotationModule.init() },
+                'Cash Receipt':           { url: 'Navigation/Sales/cash_receipts.html',           icon: 'fa-hand-holding-usd',    title: 'Cash Receipts',              right: 'Cash Receipts',     init: () => window.initCashReceiptModule && window.initCashReceiptModule() },
+                'Cash Receipts':          { url: 'Navigation/Sales/cash_receipts.html',           icon: 'fa-hand-holding-usd',    title: 'Cash Receipts',              right: 'Cash Receipts',     init: () => window.initCashReceiptModule && window.initCashReceiptModule() },
+                'Bank Receipt':           { url: 'Navigation/Sales/bank_receipts.html',           icon: 'fa-university',          title: 'Bank Receipts',              right: 'Bank Receipts',     init: () => window.initBankReceiptModule && window.initBankReceiptModule() },
+                'Bank Receipts':          { url: 'Navigation/Sales/bank_receipts.html',           icon: 'fa-university',          title: 'Bank Receipts',              right: 'Bank Receipts',     init: () => window.initBankReceiptModule && window.initBankReceiptModule() },
+                'Purchase Invoice':       { url: 'Navigation/Purchases/purchase_invoice.html',    icon: 'fa-file-invoice-dollar', title: 'Purchase Invoice',           right: 'Purchase Invoice',  init: () => window.PIModule && window.PIModule.init() },
+                'Purchase Return':        { url: 'Navigation/Purchases/purchase_return.html',     icon: 'fa-undo',                title: 'Purchase Return / Debit Note', right: 'Purchase Return', init: () => window.PRModule && window.PRModule.init() },
+                'Purchase Order':         { url: 'Navigation/Purchases/purchase_order.html',      icon: 'fa-shopping-cart',       title: 'Purchase Order',             right: 'Purchase Order',    init: () => window.POModule && window.POModule.init() },
+                'Cash Payment':           { url: 'Navigation/Purchases/cash_payments.html',       icon: 'fa-money-bill-wave',     title: 'Cash Payments',              right: 'Cash Payments',     init: () => window.initCashPaymentModule && window.initCashPaymentModule() },
+                'Cash Payments':          { url: 'Navigation/Purchases/cash_payments.html',       icon: 'fa-money-bill-wave',     title: 'Cash Payments',              right: 'Cash Payments',     init: () => window.initCashPaymentModule && window.initCashPaymentModule() },
+                'Bank Payment':           { url: 'Navigation/Purchases/bank_payments.html',       icon: 'fa-university',          title: 'Bank Payments',              right: 'Bank Payments',     init: () => window.initBankPaymentModule && window.initBankPaymentModule() },
+                'Bank Payments':          { url: 'Navigation/Purchases/bank_payments.html',       icon: 'fa-university',          title: 'Bank Payments',              right: 'Bank Payments',     init: () => window.initBankPaymentModule && window.initBankPaymentModule() },
+                'General Journal':        { url: 'Navigation/Adjustment/general_journal_voucher.html', icon: 'fa-book',           title: 'General Journal Voucher',    right: 'General Journal',   init: () => window.GJModule && window.GJModule.init() },
+                'General Journal Voucher':{ url: 'Navigation/Adjustment/general_journal_voucher.html', icon: 'fa-book',           title: 'General Journal Voucher',    right: 'General Journal',   init: () => window.GJModule && window.GJModule.init() }
+            };
+            const target = routeMap[mod];
+            if (target && typeof window.openModularPopup === 'function') {
+                window.openModularPopup(target.url, target.icon, target.title, target.init, target.right, true, true);
+            } else {
+                alert(`Please open the ${mod} module from the main navigation menu.`);
+            }
         }
     },
 

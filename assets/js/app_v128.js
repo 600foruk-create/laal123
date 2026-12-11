@@ -5236,7 +5236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // Load Navbar
-        const navRes = await fetch('components/navbar.html?v=20261211-fmt');
+        const navRes = await fetch('components/navbar.html?v=20261211-appr');
         if(navRes.ok) {
             document.getElementById('navbar-container').innerHTML = await navRes.text();
             if (typeof updateNames === 'function') updateNames();
