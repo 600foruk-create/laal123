@@ -3435,7 +3435,8 @@ ${data.message}`);
     <style>${commonStyles}</style>
 </head>
 <body>
-    <div class="catalog-container">
+    <div class="catalog-container" style="min-height:274mm; display:flex; flex-direction:column;">
+        <div style="flex:1;">
         ${headerHtml}
 
         <!-- Catalog Items Table -->
@@ -3457,9 +3458,12 @@ ${data.message}`);
                 </tr>
             </tbody>
         </table>
+        </div>
 
-        <!-- Executive Curved Footer -->
-        ${footerHtml}
+        <!-- Executive Curved Footer (Pinned to Page Bottom) -->
+        <div style="margin-top:auto; padding-top:8px; page-break-inside:avoid;">
+            ${footerHtml}
+        </div>
     </div>
 </body>
 </html>
