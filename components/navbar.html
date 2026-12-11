@@ -179,6 +179,8 @@
             Reports <i class="fas fa-chevron-down"></i>
             <div class="dropdown wide">
                 <div class="dropdown-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/price_list_management.html?v=38-print-format-clean', 'fa-tags', 'Price List Management & Price Revision', () => { if(window.PriceListManagementModule) window.PriceListManagementModule.init(); }, 'Price List Management', true, true)" data-module="Price List Management">Price List & Revision</div>
+                <div class="dropdown-item" data-target="Navigation/Reports/journal_report.html" data-module="Journal Report">Journal Report</div>
+                <div class="dropdown-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/raw_material_purchase_report.html?v=4', 'fa-cubes', 'Raw Material Purchase & Rate Trend', () => { if(window.RawMaterialPurchaseReport) window.RawMaterialPurchaseReport.init(); }, 'Raw Material Purchase & Rate Trend', true, true)" data-module="Raw Material Purchase & Rate Trend">Raw Material Purchase &amp; Rate Trend</div>
 
                 <!-- 1. Financial & Accounts Reports -->
                 <div class="dropdown-item has-nested">Financial & Accounts Reports
@@ -188,7 +190,6 @@
                         <div class="nested-item" data-target="Navigation/Reports/cash_bank_balances.html" data-module="Cash & Bank Balances">Cash & Bank Balances</div>
                         <div class="nested-item" data-target="Navigation/Reports/customer_balances.html" data-module="Customer Balances">Customer Balances</div>
                         <div class="nested-item" data-target="Navigation/Reports/vendor_balances.html" data-module="Vendor Balances">Vendor Balances</div>
-                        <div class="nested-item" data-target="Navigation/Reports/journal_report.html" data-module="Journal Report">Journal Report</div>
                         <div class="nested-item" data-target="Navigation/Reports/print_voucher.html" data-module="Print Voucher">Print Voucher</div>
                         <div class="nested-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/wht_sale_report.html', 'fa-receipt', 'Tax Transaction Report', () => { if(window.WHTSaleReportModule) window.WHTSaleReportModule.init(); }, 'Tax Transaction Report', true, true)" data-module="Tax Transaction Report">Tax Transaction Report</div>
                         <div class="nested-item" data-target="Navigation/Reports/trial_balance.html" data-module="Trial Balance">Trial Balance</div>
@@ -231,7 +232,6 @@
                         <div class="nested-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/purchase_activity_party_wise.html?v=2', 'fa-file-invoice-dollar', 'Purchase Activity Report - Party Wise', () => { if(window.PurchaseActivityPartyWiseModule) window.PurchaseActivityPartyWiseModule.init(); }, 'Purchase Activity Report - Party Wise', true, true)">Purchase Activity Report - Party Wise</div>
                         <div class="nested-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/item_purchase_summary.html', 'fa-file-invoice-dollar', 'Item Purchase Summary', () => { if(window.ItemPurchaseSummaryModule) window.ItemPurchaseSummaryModule.init(); }, 'Item Purchase Summary', true, true)">Item Purchase Summary</div>
                         <div class="nested-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/item_purchase_analysis.html?v=13', 'fa-chart-line', 'Item Purchase Analysis', () => { if(window.ItemPurchaseAnalysisModule) window.ItemPurchaseAnalysisModule.init(); }, 'Item Purchase Analysis', true, true)">Item Purchase Analysis</div>
-                        <div class="nested-item" onclick="if(window.hideAllDropdowns) window.hideAllDropdowns(); openModularPopup('Navigation/Reports/raw_material_purchase_report.html?v=4', 'fa-cubes', 'Raw Material Purchase & Rate Trend', () => { if(window.RawMaterialPurchaseReport) window.RawMaterialPurchaseReport.init(); }, 'Raw Material Purchase & Rate Trend', true, true)">Raw Material Purchase &amp; Rate Trend</div>
                     </div>
                 </div>
 
