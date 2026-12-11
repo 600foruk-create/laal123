@@ -4414,3 +4414,11 @@
         #window-manager .modal-body > div[data-module]:has(table):not(:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn)) select {
             border-radius: 5px;
         }
+
+        /* ==========================================================================
+           STEP 6: ADMIN, DIGITAL INVOICING, POS, SMS, NOTES & ABOUT SAFE SCROLL
+           ========================================================================== */
+        #window-manager .modal-body > div[data-module]:not(#posSaleContainer):not(#systemSettingsContainer):not(#userRightsContainer) {
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+        }
