@@ -392,6 +392,13 @@
             <span>Quick Actions for <span id="urActiveMenuLabel" style="color: var(--theme-primary, #1F4E79); text-decoration: underline;">Visible Modules</span>:</span>
         </div>
         <div class="ur-bulk-actions">
+            <button type="button" class="ur-bulk-btn" onclick="window.UserRightsManager.toggleAllGroups(true)" title="Expand all menu groups">
+                <i class="fas fa-expand-alt"></i> Expand All
+            </button>
+            <button type="button" class="ur-bulk-btn" onclick="window.UserRightsManager.toggleAllGroups(false)" title="Collapse all menu groups">
+                <i class="fas fa-compress-alt"></i> Collapse All
+            </button>
+            <span style="color: #cbd5e1;">|</span>
             <button type="button" class="ur-bulk-btn btn-all-allow" onclick="window.UserRightsManager.bulkSet('allowed', true)">
                 <i class="fas fa-check-double"></i> Allow All
             </button>

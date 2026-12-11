@@ -204,6 +204,7 @@
         usersList: [],
         currentUserId: null,
         isCurrentAdmin: false,
+        collapsedGroups: new Set(ORDERED_CATEGORIES),
 
         init: async function() {
             const selectEl = document.getElementById('urUserSelect');
@@ -487,18 +488,20 @@
                 const assignedInCat = this.modules.filter(m => m.category === cat && isModAllowed(m)).length;
                 const catSafeId = cat.replace(/[^a-zA-Z0-9]/g, '_');
                 const grpBadgeStyle = (assignedInCat > 0) ? 'background: #dcfce7; color: #15803d; border: 1px solid #86efac;' : '';
+                const isCollapsed = (!this.searchTerm && this.activeCategory === 'All') && this.collapsedGroups.has(cat);
 
-                // Render Group Header Row with Group-wise 1-Click Action Buttons
+                // Render Group Header Row with Collapse Toggle & 1-Click Action Buttons
                 rows += `
-                    <tr class="ur-group-header-row" data-group="${cat}">
+                    <tr class="ur-group-header-row" data-group="${cat}" style="cursor: pointer;" onclick="window.UserRightsManager.toggleGroupCollapse('${cat}')" title="Click to expand / collapse ${cat} Menu">
                         <td colspan="8">
                             <div class="ur-group-header-inner">
                                 <div class="ur-group-info">
+                                    <i id="urGrpIcon-${catSafeId}" class="fas ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'}" style="color: #1F4E79; font-size: 11px; width: 12px; transition: transform 0.15s;"></i>
                                     <i class="fas ${icon}" style="color: #1F4E79; font-size: 14px;"></i>
                                     <span style="font-weight: 700; color: #0f172a; font-size: 13px;">${cat} Menu</span>
                                     <span class="ur-group-count" id="grpCount-${catSafeId}" style="${grpBadgeStyle}">${assignedInCat} / ${totalInCat} Assigned</span>
                                 </div>
-                                <div class="ur-group-tools">
+                                <div class="ur-group-tools" onclick="event.stopPropagation();">
                                     <span style="font-size: 11px; font-weight: 700; color: #475569;">Group Actions:</span>
                                     <button type="button" class="ur-grp-btn btn-grp-allow" onclick="window.UserRightsManager.toggleEntireGroup('${cat}', true)" title="Check/Allow all modules in ${cat}">
                                         <i class="fas fa-check-circle"></i> Allow Group
@@ -538,7 +541,7 @@
                     const disabledAttr = lockRow ? `disabled title="${lockTitle}"` : '';
 
                     rows += `
-                        <tr class="ur-row ${isAllowed ? 'row-allowed' : 'row-denied'}" data-module="${m.name}" data-category="${m.category}" data-super-admin-only="${isSuperOnly ? '1' : '0'}" style="border-bottom: 1px solid #e2e8f0;">
+                        <tr class="ur-row ${isAllowed ? 'row-allowed' : 'row-denied'}" data-module="${m.name}" data-category="${m.category}" data-super-admin-only="${isSuperOnly ? '1' : '0'}" style="border-bottom: 1px solid #e2e8f0; ${isCollapsed ? 'display: none;' : ''}">
                             <td style="padding: 7px 10px; color: #64748b; font-size: 11px; text-align: center; width: 40px;">${globalIndex++}</td>
                             <td style="padding: 7px 12px;">
                                 <div style="font-weight: 700; color: #1e293b; font-size: 12.5px;">${m.name}</div>
@@ -582,6 +585,38 @@
                              document.getElementById('userRightsContainer');
                 if (root) window.applyERPThemeToElement(root, window.getCurrentERPTheme());
             }
+        },
+
+        toggleGroupCollapse: function(cat) {
+            if (this.collapsedGroups.has(cat)) {
+                this.collapsedGroups.delete(cat);
+            } else {
+                this.collapsedGroups.add(cat);
+            }
+            const collapsed = this.collapsedGroups.has(cat);
+            const catSafeId = cat.replace(/[^a-zA-Z0-9]/g, '_');
+            const iconEl = document.getElementById(`urGrpIcon-${catSafeId}`);
+            if (iconEl) iconEl.className = `fas ${collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}`;
+            document.querySelectorAll(`#urTableBody tr.ur-row[data-category="${cat}"]`).forEach(row => {
+                row.style.display = collapsed ? 'none' : '';
+            });
+        },
+
+        toggleAllGroups: function(expand) {
+            if (expand) {
+                this.collapsedGroups.clear();
+            } else {
+                ORDERED_CATEGORIES.forEach(c => this.collapsedGroups.add(c));
+            }
+            document.querySelectorAll('#urTableBody tr.ur-group-header-row').forEach(hdr => {
+                const cat = hdr.getAttribute('data-group');
+                const catSafeId = cat ? cat.replace(/[^a-zA-Z0-9]/g, '_') : '';
+                const iconEl = catSafeId ? document.getElementById(`urGrpIcon-${catSafeId}`) : null;
+                if (iconEl) iconEl.className = `fas ${expand ? 'fa-chevron-down' : 'fa-chevron-right'}`;
+            });
+            document.querySelectorAll('#urTableBody tr.ur-row').forEach(row => {
+                row.style.display = expand ? '' : 'none';
+            });
         },
 
         onAllowedToggle: function(chk, moduleName) {
@@ -717,6 +752,38 @@
                              document.getElementById('userRightsContainer');
                 if (root) window.applyERPThemeToElement(root, window.getCurrentERPTheme());
             }
+        },
+
+        toggleGroupCollapse: function(cat) {
+            if (this.collapsedGroups.has(cat)) {
+                this.collapsedGroups.delete(cat);
+            } else {
+                this.collapsedGroups.add(cat);
+            }
+            const collapsed = this.collapsedGroups.has(cat);
+            const catSafeId = cat.replace(/[^a-zA-Z0-9]/g, '_');
+            const iconEl = document.getElementById(`urGrpIcon-${catSafeId}`);
+            if (iconEl) iconEl.className = `fas ${collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}`;
+            document.querySelectorAll(`#urTableBody tr.ur-row[data-category="${cat}"]`).forEach(row => {
+                row.style.display = collapsed ? 'none' : '';
+            });
+        },
+
+        toggleAllGroups: function(expand) {
+            if (expand) {
+                this.collapsedGroups.clear();
+            } else {
+                ORDERED_CATEGORIES.forEach(c => this.collapsedGroups.add(c));
+            }
+            document.querySelectorAll('#urTableBody tr.ur-group-header-row').forEach(hdr => {
+                const cat = hdr.getAttribute('data-group');
+                const catSafeId = cat ? cat.replace(/[^a-zA-Z0-9]/g, '_') : '';
+                const iconEl = catSafeId ? document.getElementById(`urGrpIcon-${catSafeId}`) : null;
+                if (iconEl) iconEl.className = `fas ${expand ? 'fa-chevron-down' : 'fa-chevron-right'}`;
+            });
+            document.querySelectorAll('#urTableBody tr.ur-row').forEach(row => {
+                row.style.display = expand ? '' : 'none';
+            });
         },
 
         // 1-Click Toggle for an Entire Menu Group (e.g., 'Sales', 'Purchases', 'Maintain')

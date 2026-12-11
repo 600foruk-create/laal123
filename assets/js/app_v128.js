@@ -3167,7 +3167,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
             bindOnce('userRightsBtn', function() {
                 if (!checkUserRights("User Rights")) return showAccessDenied("User Rights");
-                openModularPopup('Navigation/Administrator/user_rights.html', 'fa-shield-alt', 'User Rights Settings', initUserRightsView, "User Rights");
+                openModularPopup('Navigation/Administrator/user_rights.html?v=2-grp-collapse', 'fa-shield-alt', 'User Rights Settings', initUserRightsView, "User Rights");
             });
         }
 
@@ -4012,8 +4012,8 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             const rName = rightName.trim();
             const right = window.currentUserRights[rName];
             
-            // Returns true if module is 'Allowed' AND has at least one permission checked
-            return right && right.allowed && (right.can_edit || right.can_view);
+            // Returns true if module is 'Allowed' AND has at least one operational permission checked
+            return !!(right && right.allowed && (right.can_edit || right.can_view || right.can_create || right.can_print));
         }
  
         function applyViewerRestrictions(container) {
@@ -4096,7 +4096,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
             // - Editor (can_edit=1) HAS FULL ACCESS
             // - Viewer (can_view=1) IS READ-ONLY
-            const isEditor = right.allowed && right.can_edit;
+            const isEditor = right.allowed && (right.can_edit || right.can_create);
             const isViewer = right.allowed && right.can_view;
             const isFYMismatched = window.isReadOnly;
 
