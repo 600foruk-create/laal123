@@ -208,7 +208,7 @@ try {
             $brands = $brandsStmt->fetchAll();
 
             // Categories
-            $catsStmt = $pdo->prepare("SELECT id, name FROM inv_main_categories WHERE company_id = ? ORDER BY name ASC");
+            $catsStmt = $pdo->prepare("SELECT id, name, COALESCE(category_type, '') as category_type FROM inv_main_categories WHERE company_id = ? ORDER BY name ASC");
             $catsStmt->execute([$company_id]);
             $categories = $catsStmt->fetchAll();
 
@@ -244,7 +244,9 @@ try {
             // Items (Quick lookup)
             $itemsStmt = $pdo->prepare("
                 SELECT i.id, i.code, i.name, i.brand_id, b.name as brand_name, i.selling_price,
-                       sc.main_id as category_id, c.name as category_name
+                       sc.main_id as category_id, c.name as category_name,
+                       COALESCE(i.category_type, c.category_type, '') as category_type,
+                       COALESCE(i.fitting_type, '') as fitting_type
                 FROM inv_items i 
                 LEFT JOIN inv_brands b ON i.brand_id = b.id 
                 LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id

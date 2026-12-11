@@ -2054,10 +2054,105 @@ ${data.message}`);
         this.refreshPrintAssetStatus();
     },
 
-    populatePrintMatrixBrands: function() {
+    classifyPrintItemKind: function(obj = {}) {
+        const catType = String(obj.category_type || '').toUpperCase();
+        const catName = String(obj.category_name || obj.cat_name || '').toUpperCase();
+        const brandName = String(obj.brand_name || '').toUpperCase();
+        const itemName = String(obj.name || obj.item_name || '').toUpperCase();
+        const fittingType = String(obj.fitting_type || '').toUpperCase();
+
+        if (catType.includes('RAW') || catName.includes('RAW') || brandName.includes('RAW')) {
+            return 'raw';
+        }
+        if (
+            fittingType !== '' ||
+            catType.includes('FITTING') ||
+            catName.includes('FITTING') ||
+            brandName.includes('FITTING') ||
+            /\b(ELBOW|TEE|SOCKET|WYE|TRAP|CAP|BEND|UNION|COUPLER|NIPPLE|VALVE|BUSH|REDUCER|MANHOLE|MAINHOLE|MAIN\s*HOLE|PLUG|FLANGE|CLIP)\b/.test(itemName)
+        ) {
+            return 'fitting';
+        }
+        if (
+            catType.includes('PIPE') ||
+            catName.includes('PIPE') ||
+            itemName.includes('PIPE') ||
+            itemName.includes('CONDUIT') ||
+            /\bCLASS\s*[A-E]\b/i.test(itemName)
+        ) {
+            return 'pipe';
+        }
+        return 'other';
+    },
+
+    filterPrintModalDropdowns: function(format) {
+        const targetKind = format === 'catalog' ? 'fitting' : ((format === 'pipe_size_list' || format === 'class_matrix') ? 'pipe' : 'all');
+        const allItems = this.meta?.items || [];
+        const allBrands = this.meta?.brands || [];
+        const allCats = this.meta?.categories || [];
+
+        const brandKinds = {};
+        const catKinds = {};
+        allItems.forEach(it => {
+            const k = this.classifyPrintItemKind(it);
+            if (it.brand_id) {
+                const bid = String(it.brand_id);
+                if (!brandKinds[bid]) brandKinds[bid] = new Set();
+                brandKinds[bid].add(k);
+            }
+            if (it.category_id) {
+                const cid = String(it.category_id);
+                if (!catKinds[cid]) catKinds[cid] = new Set();
+                catKinds[cid].add(k);
+            }
+        });
+
+        const filteredBrands = allBrands.filter(b => {
+            const bUp = String(b.name || '').toUpperCase();
+            if (bUp.includes('RAW')) return false;
+            if (targetKind === 'all') return true;
+            const kSet = brandKinds[String(b.id)];
+            if (kSet && kSet.size > 0) return kSet.has(targetKind);
+            if (targetKind === 'fitting') return bUp.includes('FITTING');
+            if (targetKind === 'pipe') return !bUp.includes('FITTING');
+            return true;
+        });
+
+        const filteredCats = allCats.filter(c => {
+            const cUp = String(c.name || '').toUpperCase();
+            const ctUp = String(c.category_type || '').toUpperCase();
+            if (cUp.includes('RAW') || ctUp.includes('RAW')) return false;
+            if (targetKind === 'all') return true;
+            const kSet = catKinds[String(c.id)];
+            if (kSet && kSet.size > 0) return kSet.has(targetKind);
+            if (targetKind === 'fitting') return cUp.includes('FITTING') || ctUp.includes('FITTING');
+            if (targetKind === 'pipe') return cUp.includes('PIPE') || ctUp.includes('PIPE');
+            return true;
+        });
+
+        const bSel = document.getElementById('plm_print_brand_select');
+        if (bSel) {
+            const prevB = bSel.value;
+            const listB = filteredBrands.length > 0 ? filteredBrands : allBrands;
+            bSel.innerHTML = `<option value="">All Brands</option>` + listB.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+            bSel.value = listB.some(b => String(b.id) === String(prevB)) ? prevB : '';
+        }
+
+        const cSel = document.getElementById('plm_print_cat_select');
+        if (cSel) {
+            const prevC = cSel.value;
+            const listC = filteredCats.length > 0 ? filteredCats : allCats;
+            cSel.innerHTML = `<option value="">All Categories</option>` + listC.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            cSel.value = listC.some(c => String(c.id) === String(prevC)) ? prevC : '';
+        }
+
+        return filteredBrands;
+    },
+
+    populatePrintMatrixBrands: function(brandsOverride = null) {
         const box = document.getElementById('plm_matrix_brands_box');
         if (!box) return;
-        const brands = this.meta?.brands || [];
+        const brands = brandsOverride || this.meta?.brands || [];
         if (brands.length === 0) {
             box.innerHTML = `<span style="color:#94a3b8; font-size:10.5px;">No brands found</span>`;
             return;
@@ -2100,11 +2195,21 @@ ${data.message}`);
         if (colsBox) colsBox.style.display = (format === 'class_matrix' || format === 'pipe_size_list') ? 'none' : 'block';
         const matrixBox = document.getElementById('plm_print_matrix_options');
         if (matrixBox) matrixBox.style.display = format === 'class_matrix' ? 'flex' : 'none';
+
+        const filteredBrands = this.filterPrintModalDropdowns(format);
+        if (format === 'class_matrix') {
+            this.populatePrintMatrixBrands(filteredBrands);
+        }
+
         const bannerSel = document.getElementById('plm_print_banner_style');
         if (bannerSel && !bannerSel.dataset.userPicked) {
             bannerSel.value = (format === 'class_matrix' || format === 'pipe_size_list') ? 'pipes' : (format === 'catalog' ? 'fittings' : 'pipes_fittings');
+        }
+        const titleInput = document.getElementById('plm_print_title_suffix');
+        if (titleInput && !titleInput.dataset.userEdited) {
             this.syncDefaultPrintTitle();
         }
+        this.refreshPrintAssetStatus();
     },
 
     onPrintBrandChange: function(sel) {
