@@ -2690,6 +2690,7 @@ ${data.message}`);
         const fmtRateKg = (v) => {
             const n = parseFloat(v || 0);
             if (!(n > 0)) return '-';
+            if (opts.roundRates) return Math.round(n).toLocaleString('en-US');
             return (Math.abs(n % 1) < 0.005) ? Math.round(n).toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
 
@@ -2930,7 +2931,9 @@ ${data.message}`);
                     if (uniqueRates.length === 1) {
                         const [rateVal, uLbl] = uniqueRates[0].split('|');
                         const rNum = parseFloat(rateVal);
-                        const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        const dispR = opts.roundRates
+                            ? Math.round(rNum).toLocaleString('en-US')
+                            : (Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                         combinedSummaryLines.push({ label: `${bName} ${slabTitle}`, rateText: dispR, unitText: uLbl });
                     } else {
                         const byRate = new Map();
@@ -2942,7 +2945,9 @@ ${data.message}`);
                         byRate.forEach((sizesArr, key) => {
                             const [rateVal, uLbl] = key.split('|');
                             const rNum = parseFloat(rateVal);
-                            const dispR = Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const dispR = opts.roundRates
+                                ? Math.round(rNum).toLocaleString('en-US')
+                                : (Number.isInteger(rNum) ? rNum.toLocaleString('en-US') : rNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                             const uniqSizes = [...new Set(sizesArr)].join(', ');
                             combinedSummaryLines.push({ label: `${bName} ${slabTitle} (${uniqSizes})`, rateText: dispR, unitText: uLbl });
                         });
@@ -3038,6 +3043,7 @@ ${data.message}`);
         const brandId = document.getElementById('plm_print_brand_select')?.value || '';
         const catId = document.getElementById('plm_print_cat_select')?.value || '';
         const printDate = document.getElementById('plm_print_date')?.value || new Date().toISOString().split('T')[0];
+        const roundRates = !!document.getElementById('plm_print_round_rates')?.checked;
 
         // Column selection flags
         const colSno = document.getElementById('plm_col_sno')?.checked ?? true;
@@ -3393,8 +3399,10 @@ ${data.message}`);
                         const ctn = parseFloat(item.pcs_per_carton || item.qty_per_piece || item.carton || 0);
                         const rateCtn = ctn > 0 ? (rate * ctn) : 0;
 
-                        const rateFormatted = rate.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-                        const rateCtnFormatted = rateCtn > 0 ? rateCtn.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '-';
+                        const dispRate = roundRates ? Math.round(rate) : rate;
+                        const dispRateCtn = roundRates ? (dispRate * ctn) : rateCtn;
+                        const rateFormatted = dispRate.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: roundRates ? 0 : 2 });
+                        const rateCtnFormatted = dispRateCtn > 0 ? Math.round(dispRateCtn).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '-';
                         const ctnFormatted = ctn > 0 ? (Number.isInteger(ctn) ? ctn : ctn.toFixed(0)) : '-';
 
                         tableRowsHtml += '<tr>';
@@ -3488,7 +3496,7 @@ ${data.message}`);
                 const innerSheetHtml = this.buildClassMatrixSheetHtml(items, {
                     matrixHeading, matrixTerms, checkedBrandIds, tierBadge,
                     brandId, catId, compName, compDeals, compAddr, compPhone, compLogo, displayDate, qrBoxHtml,
-                    titleSuffix, bannerStyle, showStandards, useSysHeader, useCustomHeader
+                    titleSuffix, bannerStyle, showStandards, useSysHeader, useCustomHeader, roundRates
                 });
 
                 const matrixHtml = `
@@ -3517,7 +3525,7 @@ ${data.message}`);
                 const pipeSheetHtml = this.buildPipeSizeGroupedHtml(items, {
                     compName, compDeals, compAddr, compPhone, compLogo, displayDate,
                     titleSuffix, bannerStyle, showStandards, useSysHeader, useCustomHeader,
-                    qrBoxHtml, customerName
+                    qrBoxHtml, customerName, roundRates
                 });
                 const pipeHtml = `
 <!DOCTYPE html>
@@ -3562,8 +3570,11 @@ ${data.message}`);
                     const ctn = parseFloat(it.pcs_per_carton || it.qty_per_piece || it.carton || 0);
                     const rateCtn = ctn > 0 ? (price * ctn) : 0;
 
-                    const priceFormatted = price.toFixed(2);
-                    const rateCtnFormatted = rateCtn > 0 ? rateCtn.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '-';
+                    const dispPrice = roundRates ? Math.round(price) : price;
+                    const dispRateCtn = roundRates ? (dispPrice * ctn) : rateCtn;
+
+                    const priceFormatted = roundRates ? dispPrice.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : dispPrice.toFixed(2);
+                    const rateCtnFormatted = dispRateCtn > 0 ? Math.round(dispRateCtn).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '-';
                     const ctnFormatted = ctn > 0 ? (Number.isInteger(ctn) ? ctn : ctn.toFixed(0)) : '-';
 
                     stdRows += '<tr>';
