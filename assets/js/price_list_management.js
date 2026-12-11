@@ -2097,12 +2097,12 @@ ${data.message}`);
         const imgRow = document.getElementById('plm_print_image_toggle_row');
         if (imgRow) imgRow.style.display = format === 'catalog' ? 'flex' : 'none';
         const colsBox = document.getElementById('plm_print_columns_box');
-        if (colsBox) colsBox.style.display = format === 'class_matrix' ? 'none' : 'block';
+        if (colsBox) colsBox.style.display = (format === 'class_matrix' || format === 'pipe_size_list') ? 'none' : 'block';
         const matrixBox = document.getElementById('plm_print_matrix_options');
         if (matrixBox) matrixBox.style.display = format === 'class_matrix' ? 'flex' : 'none';
         const bannerSel = document.getElementById('plm_print_banner_style');
         if (bannerSel && !bannerSel.dataset.userPicked) {
-            bannerSel.value = format === 'class_matrix' ? 'pipes' : (format === 'catalog' ? 'fittings' : 'pipes_fittings');
+            bannerSel.value = (format === 'class_matrix' || format === 'pipe_size_list') ? 'pipes' : (format === 'catalog' ? 'fittings' : 'pipes_fittings');
             this.syncDefaultPrintTitle();
         }
     },
@@ -2358,23 +2358,30 @@ ${data.message}`);
 
         const billing = String(item.billing_mode || 'By Weight').toLowerCase();
         let perFeet = 0;
+        let perLength = 0;
         if (billing.includes('piece')) {
-            if (!(lengthVal > 0)) return null;
-            perFeet = rate / lengthVal;
+            perLength = rate;
+            if (lengthVal > 0) perFeet = rate / lengthVal;
         } else if (billing.includes('length')) {
             const lUnit = String(item.length_unit || 'Feet').toLowerCase();
             perFeet = lUnit.includes('meter') ? (rate / 3.28084) : rate;
+            perLength = lengthVal > 0 ? (perFeet * lengthVal) : rate;
         } else {
             // Default: By Weight (Selling rate is Per KG)
-            if (!(weightKg > 0) || !(lengthVal > 0)) return null;
-            perFeet = (weightKg * rate) / lengthVal;
+            if (weightKg > 0) {
+                perLength = weightKg * rate;
+                if (lengthVal > 0) perFeet = perLength / lengthVal;
+            }
         }
 
-        if (!(perFeet > 0)) return null;
+        if (!(perFeet > 0) && !(perLength > 0)) return null;
         return {
             perFeet: perFeet,
             perMeter: perFeet * 3.28084,
-            perKg: rate
+            perKg: rate,
+            weightKg: weightKg,
+            lengthFt: lengthVal,
+            perLength: perLength
         };
     },
 
@@ -2506,6 +2513,146 @@ ${data.message}`);
                 </div>
             </div>
         `;
+    },
+
+    buildPipeSizeGroupedHtml: function(items, opts = {}) {
+        const compName = opts.compName || 'SOFTIFYX ERP';
+        const compDeals = opts.compDeals || '';
+        const compAddr = opts.compAddr || '';
+        const compPhone = opts.compPhone || '';
+        const compLogo = opts.compLogo || '';
+        const displayDate = opts.displayDate || '';
+        const titleSuffix = opts.titleSuffix || '';
+        const bannerStyle = opts.bannerStyle || 'pipes';
+        const showStandards = opts.showStandards !== undefined ? !!opts.showStandards : true;
+        const useSysHeader = opts.useSysHeader !== undefined ? !!opts.useSysHeader : true;
+        const useCustomHeader = !!opts.useCustomHeader;
+        const qrBoxHtml = opts.qrBoxHtml || '';
+        const customerName = opts.customerName || '';
+
+        // Group items by Brand first so multi-brand prints get separate titled tables, or single brand gets 1 clean table
+        const brandMap = {};
+        (items || []).forEach(it => {
+            const bName = (it.brand_name || 'U-PVC PIPE').trim();
+            if (!brandMap[bName]) brandMap[bName] = [];
+            brandMap[bName].push(it);
+        });
+
+        const fmtInt = (v) => (v > 0 ? Math.round(v).toLocaleString('en-US') : '-');
+        const fmtRateKg = (v) => {
+            const n = parseFloat(v || 0);
+            if (!(n > 0)) return '-';
+            return (Math.abs(n % 1) < 0.005) ? Math.round(n).toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+
+        let tablesHtml = '';
+        Object.keys(brandMap).sort().forEach(brandName => {
+            const bItems = brandMap[brandName];
+            const sizeGroups = {};
+            bItems.forEach(it => {
+                const nameStr = String(it.item_name || it.name || '');
+                const szInfo = this.parsePipeSizeInches(it.size, nameStr);
+                const key = szInfo.label || '-';
+                if (!sizeGroups[key]) sizeGroups[key] = { val: szInfo.val, label: key, rows: [] };
+
+                const calc = this.computePipeFeetMeterRates(it);
+                const rawRate = parseFloat(it.custom_price !== undefined ? it.custom_price : (it.selling_price || 0));
+                let wt = calc?.weightKg || parseFloat(it.unit_weight || it.qty_per_piece || 0);
+                if (!(wt > 0)) {
+                    const wm = nameStr.match(/(\d+(?:\.\d+)?)\s*KG\b/i);
+                    if (wm) wt = parseFloat(wm[1]);
+                }
+
+                // Clean Description: strip leading size/length (e.g. 2"X13') and trailing weight (e.g. 2.5 KG)
+                let desc = nameStr
+                    .replace(/^\s*\d+(?:\.\d+)?(?:\s*[-\s]\s*\d+\/\d+)?\s*(?:"|in|inch)?\s*(?:[xX×]\s*\d+(?:\.\d+)?\s*(?:'|ft|feet|m|mm)?)?\s*/i, '')
+                    .replace(/\s*\d+(?:\.\d+)?\s*KG\b\s*$/i, '')
+                    .replace(/[-–]\s*$/, '')
+                    .trim();
+                if (!desc) desc = nameStr;
+
+                sizeGroups[key].rows.push({
+                    desc,
+                    weightKg: wt,
+                    rateKg: calc ? calc.perKg : rawRate,
+                    rateFeet: calc ? calc.perFeet : 0,
+                    rateLength: calc ? calc.perLength : (wt > 0 && rawRate > 0 ? wt * rawRate : rawRate)
+                });
+            });
+
+            const sortedGroups = Object.values(sizeGroups).sort((a, b) => (a.val - b.val) || a.label.localeCompare(b.label));
+            let sno = 1;
+            let tbodyHtml = '';
+
+            sortedGroups.forEach(grp => {
+                grp.rows.sort((a, b) => (a.weightKg - b.weightKg) || a.desc.localeCompare(b.desc));
+                const rowSpan = grp.rows.length;
+                grp.rows.forEach((r, idx) => {
+                    const wtHtml = r.weightKg > 0
+                        ? `<span style="white-space:nowrap; font-weight:800; color:#0f172a;">${r.weightKg.toFixed(1)} &nbsp; Kg</span>`
+                        : '';
+                    tbodyHtml += `
+                        <tr style="border-bottom:1px solid #0f172a;">
+                            <td style="text-align:center; font-weight:700; padding:4px 6px; border:1px solid #0f172a;">${sno++}</td>
+                            ${idx === 0 ? `<td rowspan="${rowSpan}" style="text-align:center; vertical-align:middle; font-size:15px; font-weight:900; color:#0f172a; border:1px solid #0f172a; background:#ffffff;">${grp.label}</td>` : ''}
+                            <td style="padding:4px 8px; border:1px solid #0f172a; font-weight:700; color:#0f172a;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                                    <span>${r.desc}</span>
+                                    ${wtHtml}
+                                </div>
+                            </td>
+                            <td style="text-align:right; font-weight:800; padding:4px 8px; border:1px solid #0f172a; color:#0f172a;">${fmtRateKg(r.rateKg)}</td>
+                            <td style="text-align:right; font-weight:800; padding:4px 8px; border:1px solid #0f172a; color:#0f172a;">${fmtInt(r.rateFeet)}</td>
+                            <td style="text-align:right; font-weight:800; padding:4px 8px; border:1px solid #0f172a; color:#0f172a;">${fmtInt(r.rateLength)}</td>
+                        </tr>`;
+                });
+            });
+
+            tablesHtml += `
+                <table style="width:100%; border-collapse:collapse; border:1.5px solid #0f172a; margin-bottom:10px; font-size:11px;">
+                    <thead>
+                        <tr>
+                            <th colspan="6" style="background:#f4b183; color:#0f172a; font-size:14.5px; font-weight:900; font-style:italic; text-align:center; padding:5px 8px; border:1.5px solid #0f172a; letter-spacing:0.4px;">
+                                ${brandName.toUpperCase()} U-PVC PIPE AS PER (BS 3505)
+                            </th>
+                        </tr>
+                        <tr style="background:#ffffff; color:#0f172a; font-weight:900; font-size:11px;">
+                            <th style="width:42px; text-align:center; padding:5px 4px; border:1px solid #0f172a;">S.No</th>
+                            <th style="width:74px; text-align:center; padding:5px 4px; border:1px solid #0f172a;">Size Inch</th>
+                            <th style="text-align:center; padding:5px 8px; border:1px solid #0f172a;">Description</th>
+                            <th style="width:92px; text-align:right; padding:5px 8px; border:1px solid #0f172a;">Rate Per Kg</th>
+                            <th style="width:96px; text-align:right; padding:5px 8px; border:1px solid #0f172a;">Rate Per Feet</th>
+                            <th style="width:108px; text-align:right; padding:5px 8px; border:1px solid #0f172a;">Rate Per Length</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tbodyHtml}
+                    </tbody>
+                </table>`;
+        });
+
+        const headerHtml = this.buildExecutiveHeaderHtml({
+            compName, compDeals, compLogo, displayDate, titleSuffix, bannerStyle,
+            showStandards, useSysHeader, useCustomHeader
+        });
+        const footerHtml = this.buildExecutiveFooterHtml({ compName, compDeals, compAddr, compPhone });
+        const custSubheader = customerName ? `<div style="font-size:11.5px; font-weight:700; color:#1e293b; margin-bottom:6px; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px;">Customer: <span style="color:#ea580c;">${customerName}</span></div>` : '';
+
+        return `
+            <div style="min-height:272mm; display:flex; flex-direction:column;">
+                <div style="flex:1;">
+                    ${headerHtml}
+                    ${custSubheader}
+                    ${tablesHtml}
+                </div>
+                <div style="margin-top:auto; padding-top:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #cbd5e1; padding-top:6px;">
+                        <div style="font-size:10px; font-style:italic; font-weight:700; color:#0f172a;">1. All Prices are subject to change without prior Notice</div>
+                        ${qrBoxHtml}
+                    </div>
+                    ${footerHtml}
+                </div>
+            </div>`;
     },
 
     buildClassMatrixSheetHtml: function(items, opts) {
@@ -3207,6 +3354,33 @@ ${data.message}`);
 </html>
                 `;
                 printWindow.document.write(matrixHtml);
+                printWindow.document.close();
+                printWindow.focus();
+                setTimeout(() => {
+                    printWindow.print();
+                }, 600);
+            } else if (format === 'pipe_size_list') {
+                const pipeSheetHtml = this.buildPipeSizeGroupedHtml(items, {
+                    compName, compDeals, compAddr, compPhone, compLogo, displayDate,
+                    titleSuffix, bannerStyle, showStandards, useSysHeader, useCustomHeader,
+                    qrBoxHtml, customerName
+                });
+                const pipeHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>${titleSuffix ? titleSuffix + ' ' : ''}Pipe Price List - ${compName}</title>
+    <style>${commonStyles}</style>
+</head>
+<body>
+    <div class="catalog-container">
+        ${pipeSheetHtml}
+    </div>
+</body>
+</html>
+                `;
+                printWindow.document.write(pipeHtml);
                 printWindow.document.close();
                 printWindow.focus();
                 setTimeout(() => {
