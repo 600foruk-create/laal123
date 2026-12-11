@@ -963,6 +963,7 @@ window.SIModule = {
 
             // Load customer-specific customized & price-tier pricing (Priority: Custom > Tier > General)
             this.customerPricesMap = {};
+            this.customerDiscountsMap = {};
             try {
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const compId = session.company_id || 1;
@@ -972,10 +973,16 @@ window.SIModule = {
                     if (Array.isArray(pData.effective_prices)) {
                         pData.effective_prices.forEach(ep => {
                             this.customerPricesMap[ep.item_id] = parseFloat(ep.effective_price);
+                            if (ep.effective_discount_pct !== undefined) {
+                                this.customerDiscountsMap[ep.item_id] = parseFloat(ep.effective_discount_pct || 0);
+                            }
                         });
                     } else if (Array.isArray(pData.customer_prices)) {
                         pData.customer_prices.forEach(cp => {
                             this.customerPricesMap[cp.item_id] = parseFloat(cp.custom_price);
+                            if (cp.custom_discount_pct !== undefined) {
+                                this.customerDiscountsMap[cp.item_id] = parseFloat(cp.custom_discount_pct || 0);
+                            }
                         });
                     }
                 }
@@ -1012,6 +1019,11 @@ window.SIModule = {
                     const nextRate = (customR !== null && !isNaN(customR)) ? customR : (baseR > 0 ? baseR : null);
                     if (rateEl && nextRate !== null) {
                         rateEl.value = nextRate.toFixed(4);
+                    }
+                    const discEl = r.querySelector('.disc-perc');
+                    if (discEl && this.customerDiscountsMap && this.customerDiscountsMap[coaId] !== undefined) {
+                        const dp = parseFloat(this.customerDiscountsMap[coaId] || 0);
+                        discEl.value = dp > 0 ? dp.toFixed(2) : '';
                     }
                 }
                 if (itemCode) {
@@ -1938,6 +1950,10 @@ window.SIModule = {
         if (this.customerPricesMap && effectiveItemId && this.customerPricesMap[effectiveItemId] !== undefined) {
             rate = this.customerPricesMap[effectiveItemId];
         }
+        let discPct = parseFloat(item.discount_pct || 0);
+        if (this.customerDiscountsMap && effectiveItemId && this.customerDiscountsMap[effectiveItemId] !== undefined) {
+            discPct = parseFloat(this.customerDiscountsMap[effectiveItemId] || 0);
+        }
 
         let stRate = 0, ftRate = 0;
         const isTaxActive = document.getElementById('si_is_tax')?.checked;
@@ -1994,6 +2010,9 @@ window.SIModule = {
             const rateInp = tr.querySelector('.rate');
             if (rateInp) rateInp.value = rate > 0 ? rate.toFixed(4) : '';
 
+            const discInp = tr.querySelector('.disc-perc');
+            if (discInp) discInp.value = discPct > 0 ? discPct.toFixed(2) : '';
+
             const stRateInp = tr.querySelector('.stax-rate');
             if (stRateInp) stRateInp.value = stRate > 0 ? stRate.toFixed(2) : '';
 
@@ -2034,6 +2053,8 @@ window.SIModule = {
             tr.querySelector('.hs-code').value = hsCode;
             tr.querySelector('.si-description').value = itemDesc;
             if (rate > 0) tr.querySelector('.rate').value = rate.toFixed(4);
+            const discEl2 = tr.querySelector('.disc-perc');
+            if (discEl2) discEl2.value = discPct > 0 ? discPct.toFixed(2) : '';
             this.applyRowColumnVisibility(tr, cfg);
 
             if (oldCatKey !== catKey) {
