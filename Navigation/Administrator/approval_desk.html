@@ -804,12 +804,76 @@ window.ApprovalDeskModule = {
         this.currentViewItem = null;
     },
 
+    loadTargetRecordAfterOpen: async function(mod, recId, serialNo, isTax, companyId) {
+        const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
+        try {
+            if (mod === 'Sale Invoice' && window.SIModule && serialNo > 0) {
+                const res = await fetch(`api/sale_invoice.php?action=get_invoice&serial_no=${serialNo}&company_id=${companyId}&is_tax=${isTax}&_t=${Date.now()}`);
+                const inv = await res.json();
+                if (inv && inv.id && typeof window.SIModule.loadInvoiceData === 'function') {
+                    window.SIModule.loadInvoiceData(inv);
+                }
+            } else if (mod === 'Purchase Invoice' && window.PIModule && serialNo > 0) {
+                const res = await fetch(`api/purchases.php?action=get_invoice&serial_no=${serialNo}&company_id=${companyId}&is_tax=${isTax}&_t=${Date.now()}`);
+                const inv = await res.json();
+                if (inv && inv.id && typeof window.PIModule.loadInvoiceData === 'function') {
+                    window.PIModule.loadInvoiceData(inv);
+                }
+            } else if ((mod === 'Sale Return' || mod === 'Sales Return') && window.SRModule && serialNo > 0) {
+                const res = await fetch(`api/sale_return.php?action=get_return&serial_no=${serialNo}&company_id=${companyId}&is_tax=${isTax}&_t=${Date.now()}`);
+                const inv = await res.json();
+                if (inv && inv.id && typeof window.SRModule.loadInvoiceData === 'function') {
+                    window.SRModule.loadInvoiceData(inv);
+                }
+            } else if (mod === 'Purchase Return' && window.PRModule && serialNo > 0) {
+                const res = await fetch(`api/purchases.php?action=get_return&serial_no=${serialNo}&company_id=${companyId}&_t=${Date.now()}`);
+                const ret = await res.json();
+                if (ret && ret.id && typeof window.PRModule.loadReturnData === 'function') {
+                    window.PRModule.loadReturnData(ret);
+                }
+            } else if ((mod === 'Cash Receipt' || mod === 'Cash Receipts') && recId > 0) {
+                await waitMs(150);
+                if (window.CRModule && typeof window.CRModule.edit === 'function') {
+                    await window.CRModule.edit(recId);
+                }
+            } else if ((mod === 'Bank Receipt' || mod === 'Bank Receipts') && recId > 0) {
+                await waitMs(150);
+                if (window.BRModule && typeof window.BRModule.edit === 'function') {
+                    await window.BRModule.edit(recId);
+                }
+            } else if ((mod === 'Cash Payment' || mod === 'Cash Payments') && recId > 0) {
+                await waitMs(150);
+                if (window.CPModule && typeof window.CPModule.edit === 'function') {
+                    await window.CPModule.edit(recId);
+                }
+            } else if ((mod === 'Bank Payment' || mod === 'Bank Payments') && recId > 0) {
+                await waitMs(150);
+                if (window.BPModule && typeof window.BPModule.edit === 'function') {
+                    await window.BPModule.edit(recId);
+                }
+            } else if ((mod === 'General Journal' || mod === 'General Journal Voucher') && recId > 0) {
+                await waitMs(150);
+                if (window.GJModule && typeof window.GJModule.edit === 'function') {
+                    await window.GJModule.edit(recId);
+                }
+            }
+        } catch (err) {
+            console.error('ApprovalDesk loadTargetRecordAfterOpen error:', err);
+        }
+    },
+
     openFullModuleForm: function() {
         if (!this.currentViewItem) return;
         const mod = this.currentViewItem.module_name;
-        const recId = (this.currentViewItem.header && this.currentViewItem.header.id)
-            ? parseInt(this.currentViewItem.header.id)
-            : (this.currentViewItem.approval_record ? parseInt(this.currentViewItem.approval_record.record_id) : 0);
+        const hdr = this.currentViewItem.header || {};
+        const appr = this.currentViewItem.approval_record || {};
+        const recId = parseInt(hdr.id || appr.record_id || 0, 10);
+        const voucherStr = String(appr.voucher_no || '');
+        const serialMatch = voucherStr.match(/(\d+)\s*$/);
+        const serialNo = parseInt(hdr.serial_no || (serialMatch ? serialMatch[1] : 0) || 0, 10);
+        const isTax = (parseInt(hdr.is_tax_invoice || 0, 10) === 1 || voucherStr.toLowerCase().includes('tax')) ? 1 : 0;
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
 
         this.closeViewModal();
 
@@ -840,11 +904,9 @@ window.ApprovalDeskModule = {
                     true
                 );
             }
-        } else if (mod === 'Sale Invoice' && typeof window.openDefaultSaleInvoice === 'function') {
-            window.openDefaultSaleInvoice();
         } else {
             const routeMap = {
-                'Sale Invoice':           { url: 'Navigation/Sales/sale_invoice.html',            icon: 'fa-shopping-cart',       title: 'Sale Invoice',               right: 'Sale Invoice',      init: () => window.SaleInvoiceModule && window.SaleInvoiceModule.init() },
+                'Sale Invoice':           { url: 'Navigation/Sales/sale_invoice.html',            icon: 'fa-shopping-cart',       title: 'Sale Invoice',               right: 'Sale Invoice',      init: () => window.SIModule && window.SIModule['init'](true) },
                 'POS Sale':               { url: 'Navigation/POS/pos_sale.html',                  icon: 'fa-cash-register',       title: 'POS Sale',                   right: 'POS Sale',          init: () => window.POSModule && window.POSModule.init() },
                 'Sale Return':            { url: 'Navigation/Sales/sale_return.html',             icon: 'fa-undo',                title: 'Sale Return / Credit Notes', right: 'Sale Return',       init: () => window.SRModule && window.SRModule.init() },
                 'Sales Return':           { url: 'Navigation/Sales/sale_return.html',             icon: 'fa-undo',                title: 'Sale Return / Credit Notes', right: 'Sale Return',       init: () => window.SRModule && window.SRModule.init() },
@@ -868,7 +930,14 @@ window.ApprovalDeskModule = {
             };
             const target = routeMap[mod];
             if (target && typeof window.openModularPopup === 'function') {
-                window.openModularPopup(target.url, target.icon, target.title, target.init, target.right, true, true);
+                const self = this;
+                const wrappedInit = async () => {
+                    if (typeof target.init === 'function') {
+                        await target.init();
+                    }
+                    await self.loadTargetRecordAfterOpen(mod, recId, serialNo, isTax, companyId);
+                };
+                window.openModularPopup(target.url, target.icon, target.title, wrappedInit, target.right, true, true);
             } else {
                 alert(`Please open the ${mod} module from the main navigation menu.`);
             }
