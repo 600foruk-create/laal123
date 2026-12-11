@@ -100,6 +100,20 @@ try {
         INDEX (company_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
+    // 6. Shared Price List Snapshots (for Live Link & WhatsApp Sharing)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS price_list_shares (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        company_id INT NOT NULL,
+        share_token VARCHAR(40) NOT NULL,
+        title VARCHAR(255) NOT NULL DEFAULT 'Price List',
+        catalog_date VARCHAR(60) DEFAULT '',
+        html_snapshot LONGTEXT NOT NULL,
+        created_by VARCHAR(100) DEFAULT 'Admin',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY `unique_share_token` (share_token),
+        INDEX (company_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
     try { $pdo->exec("ALTER TABLE price_revisions ADD COLUMN price_tier VARCHAR(30) NOT NULL DEFAULT 'General' AFTER apply_to"); } catch (Exception $eCol) {}
     try { $pdo->exec("ALTER TABLE price_revision_items ADD COLUMN tier_key VARCHAR(30) DEFAULT NULL AFTER customer_id"); } catch (Exception $eCol2) {}
     try { $pdo->exec("ALTER TABLE inv_items ADD COLUMN price_updated_at DATETIME DEFAULT NULL"); } catch (Exception $ePCol) {}
@@ -1635,6 +1649,30 @@ try {
             $delStmt = $pdo->prepare("DELETE FROM price_list_print_assets WHERE company_id = ? AND asset_key = ?");
             $delStmt->execute([$company_id, $assetKey]);
             echo json_encode(['status' => 'success', 'asset_key' => $assetKey, 'message' => 'Default image restored.']);
+            break;
+        }
+
+        case 'save_share_snapshot': {
+            $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+            $title = trim($data['title'] ?? 'Price List');
+            if ($title === '') $title = 'Price List';
+            $catalogDate = trim($data['catalog_date'] ?? '');
+            $htmlSnapshot = $data['html_snapshot'] ?? '';
+            if (trim($htmlSnapshot) === '') {
+                echo json_encode(['status' => 'error', 'message' => 'Empty price list snapshot']);
+                break;
+            }
+            $token = bin2hex(random_bytes(8));
+            $ins = $pdo->prepare("
+                INSERT INTO price_list_shares (company_id, share_token, title, catalog_date, html_snapshot, created_by)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ");
+            $ins->execute([$company_id, $token, mb_substr($title, 0, 250), mb_substr($catalogDate, 0, 60), $htmlSnapshot, $current_user]);
+            echo json_encode([
+                'status' => 'success',
+                'token' => $token,
+                'share_url' => "view.php?type=price_list&token={$token}&co={$company_id}"
+            ]);
             break;
         }
 
