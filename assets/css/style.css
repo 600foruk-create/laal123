@@ -4227,3 +4227,153 @@
             color: #0f172a;
             margin-top: 2px;
         }
+
+        /* ==========================================================================
+           STEP 2: COMPACT MODERN CARD STYLE FOR CORE VOUCHER FORMS (14 FORMS)
+           (Sales, Purchases & General Journal — Preserves all IDs, JS & Tab order)
+           ========================================================================== */
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) {
+            background: #f1f5f9 !important;
+            border: none !important;
+            border-radius: 0 !important;
+        }
+
+        /* Top Toolbar Card */
+        #window-manager .modal-body > div[data-module] > div:has(> .si-tool-btn, > .po-tool-btn, > .dc-tool-btn, > .so-tool-btn, > .cr-tool-btn, > .br-tool-btn, > .cfu-tool-btn, > .gj-tool-btn) {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 8px !important;
+            margin: 8px 10px 0 10px !important;
+            padding: 6px 8px !important;
+            gap: 5px !important;
+            flex-wrap: wrap !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+            flex-shrink: 0 !important;
+        }
+
+        #window-manager .modal-body :is(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) {
+            height: 29px !important;
+            min-height: 29px !important;
+            padding: 0 10px !important;
+            border-radius: 6px !important;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            white-space: nowrap !important;
+            flex: 0 1 auto !important;
+            line-height: 1 !important;
+            box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04) !important;
+        }
+
+        #window-manager .modal-body .si-btn-fbr {
+            height: 29px !important;
+            min-height: 29px !important;
+            padding: 0 10px !important;
+            border-radius: 6px !important;
+        }
+
+        /* Main Workspace Area */
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) > div:last-child {
+            background: transparent !important;
+            padding: 8px 10px 10px 10px !important;
+            gap: 8px !important;
+        }
+
+        /* Header Info Cards */
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) fieldset {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        }
+
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) > div:last-child > div:first-child:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label) {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            padding: 8px 10px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        }
+
+        /* Compact Modern Labels, Inputs & Nav Buttons */
+        #window-manager .modal-body :is(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .cfu-label, .gj-label) {
+            font-style: normal !important;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+        }
+
+        #window-manager .modal-body :is(.si-input, .po-input, .dc-input, .so-input, .cr-input, .br-input, .cfu-input, .gj-input) {
+            height: 24px !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 5px !important;
+            padding: 0 7px !important;
+            font-size: 12px !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+        }
+
+        #window-manager .modal-body :is(.si-input, .po-input, .dc-input, .so-input, .cr-input, .br-input, .cfu-input, .gj-input):focus {
+            border-color: var(--theme-primary, #1F4E79) !important;
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12) !important;
+        }
+
+        #window-manager .modal-body :is(.si-input, .po-input, .dc-input, .so-input, .cr-input, .br-input, .cfu-input, .gj-input):disabled {
+            background: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #334155 !important;
+        }
+
+        #window-manager .modal-body :is(.si-nav-btn, .po-nav-btn, .dc-nav-btn, .so-nav-btn, .cr-nav-btn, .br-nav-btn, .gj-nav-btn) {
+            height: 24px !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 5px !important;
+            background: #f8fafc !important;
+            color: #1e293b !important;
+            font-size: 11px !important;
+        }
+
+        #window-manager .modal-body :is(.si-nav-btn, .po-nav-btn, .dc-nav-btn, .so-nav-btn, .cr-nav-btn, .br-nav-btn, .gj-nav-btn):hover {
+            background: #e2e8f0 !important;
+        }
+
+        /* Grid Card & Uniform Totals Footer */
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) div:has(> table) {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        }
+
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) table thead th {
+            background: #0f172a !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+            font-size: 10px !important;
+            padding: 5px 6px !important;
+        }
+
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) table tfoot,
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) table tfoot td,
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) table tfoot th {
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+            font-weight: 700 !important;
+        }
+
+        #window-manager .modal-body :is(.po-total-input, .si-total-input, .dc-total-input, .so-total-input) {
+            background: transparent !important;
+            border: none !important;
+            color: #0f172a !important;
+            font-weight: 700 !important;
+        }
+
+        /* Bottom Summary & Location Card */
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn) > div:last-child > div:last-child:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label) {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            padding: 8px 10px !important;
+            margin-top: 0 !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        }
