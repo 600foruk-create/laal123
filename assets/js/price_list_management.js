@@ -3736,6 +3736,29 @@ ${data.message}`);
                 .plm-preview-bar .plm-btn-pdf:hover { background: #0369a1; }
                 .plm-preview-bar .plm-btn-wa { background: #25D366; }
                 .plm-preview-bar .plm-btn-wa:hover { background: #16a34a; }
+                .plm-preview-bar .plm-fit-group {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    background: #1e293b;
+                    border: 1px solid #334155;
+                    padding: 3px 7px;
+                    border-radius: 5px;
+                    font-size: 11px;
+                    color: #e2e8f0;
+                }
+                .plm-preview-bar .plm-fit-btn {
+                    background: #334155;
+                    color: #f8fafc;
+                    padding: 3px 7px;
+                    font-size: 11px;
+                    border-radius: 4px;
+                    min-width: 22px;
+                    justify-content: center;
+                }
+                .plm-preview-bar .plm-fit-btn:hover { background: #475569; }
+                .plm-preview-bar .plm-fit-auto { background: #0d9488; color: #fff; padding: 4px 9px; font-size: 11px; }
+                .plm-preview-bar .plm-fit-auto:hover { background: #0f766e; }
                 .plm-preview-bar button:disabled { opacity: 0.65; cursor: wait; }
                 @media screen {
                     body { padding-top: 52px !important; }
@@ -3755,6 +3778,22 @@ ${data.message}`);
                     ${displayDate ? `<span class="plm-bar-date">(${displayDate.replace(/</g, '&lt;')})</span>` : ''}
                 </div>
                 <div class="plm-bar-actions">
+                    <div class="plm-fit-group" title="Adjust table row spacing to fill page cleanly">
+                        <span>Row Space:</span>
+                        <button type="button" class="plm-fit-btn" onclick="plmAdjustRowPad(-1)">-</button>
+                        <strong id="plmPadLbl" style="min-width:26px; text-align:center; color:#38bdf8;">Auto</strong>
+                        <button type="button" class="plm-fit-btn" onclick="plmAdjustRowPad(1)">+</button>
+                    </div>
+                    <div class="plm-fit-group" title="Adjust table font size">
+                        <span>Font:</span>
+                        <button type="button" class="plm-fit-btn" onclick="plmAdjustFontSize(-0.5)">-</button>
+                        <strong id="plmFontLbl" style="min-width:28px; text-align:center; color:#38bdf8;">Auto</strong>
+                        <button type="button" class="plm-fit-btn" onclick="plmAdjustFontSize(0.5)">+</button>
+                    </div>
+                    <button type="button" class="plm-fit-auto" onclick="plmAutoFillPage()" title="Auto-stretch rows to fill A4 page cleanly">
+                        <i class="fas fa-arrows-alt-v"></i> Fill Page
+                    </button>
+                    <button type="button" class="plm-fit-btn" onclick="plmResetSpacing()" title="Reset default spacing">Reset</button>
                     <button type="button" class="plm-btn-print" onclick="window.print()">
                         <i class="fas fa-print"></i> Print
                     </button>
@@ -3783,6 +3822,74 @@ ${data.message}`);
                     snapshotHtml: cleanSnapshotHtml
                 })};
                 var __plmCachedShareUrl = null;
+                var __plmRowPad = null;
+                var __plmFontSize = null;
+
+                function plmGetDynStyleText() {
+                    var rules = '';
+                    if (__plmRowPad !== null) {
+                        rules += '.catalog-container table tbody td, .catalog-container table thead th { padding-top: ' + __plmRowPad + 'px !important; padding-bottom: ' + __plmRowPad + 'px !important; }\\n';
+                    }
+                    if (__plmFontSize !== null) {
+                        rules += '.catalog-container table tbody td { font-size: ' + __plmFontSize + 'px !important; }\\n';
+                    }
+                    return rules;
+                }
+
+                function plmApplySpacing() {
+                    __plmCachedShareUrl = null;
+                    var st = document.getElementById('plm-dyn-spacing-style');
+                    if (!st) {
+                        st = document.createElement('style');
+                        st.id = 'plm-dyn-spacing-style';
+                        document.head.appendChild(st);
+                    }
+                    st.textContent = plmGetDynStyleText();
+                    var pLbl = document.getElementById('plmPadLbl');
+                    var fLbl = document.getElementById('plmFontLbl');
+                    if (pLbl) pLbl.textContent = (__plmRowPad !== null) ? (__plmRowPad + 'px') : 'Auto';
+                    if (fLbl) fLbl.textContent = (__plmFontSize !== null) ? (__plmFontSize + 'px') : 'Auto';
+                }
+
+                function plmAdjustRowPad(delta) {
+                    if (__plmRowPad === null) __plmRowPad = 4;
+                    __plmRowPad = Math.max(1, Math.min(24, __plmRowPad + delta));
+                    plmApplySpacing();
+                }
+
+                function plmAdjustFontSize(delta) {
+                    if (__plmFontSize === null) __plmFontSize = 10.5;
+                    __plmFontSize = Math.max(8, Math.min(16, Math.round((__plmFontSize + delta) * 2) / 2));
+                    plmApplySpacing();
+                }
+
+                function plmResetSpacing() {
+                    __plmRowPad = null;
+                    __plmFontSize = null;
+                    plmApplySpacing();
+                }
+
+                function plmAutoFillPage() {
+                    var container = document.querySelector('.catalog-container');
+                    var tbl = container ? container.querySelector('table') : null;
+                    if (!container || !tbl) return;
+                    // Target ~1035px (274mm A4 printable height)
+                    var targetH = 1020;
+                    __plmRowPad = 2;
+                    plmApplySpacing();
+                    if (container.scrollHeight > targetH + 20) {
+                        return; // Already multi-page, keep compact
+                    }
+                    for (var pad = 3; pad <= 20; pad++) {
+                        __plmRowPad = pad;
+                        plmApplySpacing();
+                        if (container.scrollHeight > targetH) {
+                            __plmRowPad = Math.max(2, pad - 1);
+                            plmApplySpacing();
+                            break;
+                        }
+                    }
+                }
 
                 function plmDownloadPdf() {
                     var el = document.querySelector('.catalog-container') || document.body;
@@ -3809,6 +3916,10 @@ ${data.message}`);
                         }
                         var fullUrl = __plmCachedShareUrl;
                         if (!fullUrl) {
+                            var dynCss = plmGetDynStyleText();
+                            var finalSnapshot = dynCss
+                                ? (__PLM_SHARE_DATA.snapshotHtml + '\\n<style>' + dynCss + '</style>')
+                                : __PLM_SHARE_DATA.snapshotHtml;
                             var res = await fetch(__PLM_SHARE_DATA.apiUrl, {
                                 method: 'POST',
                                 credentials: 'same-origin',
@@ -3816,7 +3927,7 @@ ${data.message}`);
                                 body: JSON.stringify({
                                     title: __PLM_SHARE_DATA.title,
                                     catalog_date: __PLM_SHARE_DATA.displayDate,
-                                    html_snapshot: __PLM_SHARE_DATA.snapshotHtml
+                                    html_snapshot: finalSnapshot
                                 })
                             });
                             var data = await res.json();
