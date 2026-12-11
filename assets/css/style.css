@@ -4443,8 +4443,8 @@
             .ttr-suggest-row,
             .ob-result-item,
             .result-item
-        ):is(:hover, .selected, .active),
-        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active) {
+        ):is(:hover, .selected, .active, .highlighted, .highlight, .focused),
+        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active, .highlighted, .highlight, .focused) {
             background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
@@ -4464,8 +4464,8 @@
             .ttr-suggest-row,
             .ob-result-item,
             .result-item
-        ):is(:hover, .selected, .active) *,
-        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active) * {
+        ):is(:hover, .selected, .active, .highlighted, .highlight, .focused) *,
+        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active, .highlighted, .highlight, .focused) * {
             color: #ffffff !important;
         }
 
