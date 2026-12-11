@@ -3422,12 +3422,13 @@ ${data.message}`);
 </html>
                 `;
 
-                printWindow.document.write(catalogHtml);
-                printWindow.document.close();
-                printWindow.focus();
-                setTimeout(() => {
-                    printWindow.print();
-                }, 600);
+                this.openPrintPreviewWithShare(printWindow, catalogHtml, {
+                    title: `${titleSuffix ? titleSuffix + ' ' : ''}Price List`,
+                    displayDate,
+                    compName,
+                    customerName,
+                    customerId
+                });
             } else if (format === 'class_matrix') {
                 const matrixHeading = (document.getElementById('plm_matrix_heading')?.value || '').trim() || 'BSS-3505';
                 const matrixTerms = (document.getElementById('plm_matrix_terms')?.value || '').trim() || 'Rates are Ex-Factory | Subject to change whenever market rates change.';
@@ -3458,12 +3459,13 @@ ${data.message}`);
 </body>
 </html>
                 `;
-                printWindow.document.write(matrixHtml);
-                printWindow.document.close();
-                printWindow.focus();
-                setTimeout(() => {
-                    printWindow.print();
-                }, 600);
+                this.openPrintPreviewWithShare(printWindow, matrixHtml, {
+                    title: `${matrixHeading} Price List`,
+                    displayDate,
+                    compName,
+                    customerName,
+                    customerId
+                });
             } else if (format === 'pipe_size_list') {
                 const pipeSheetHtml = this.buildPipeSizeGroupedHtml(items, {
                     compName, compDeals, compAddr, compPhone, compLogo, displayDate,
@@ -3485,12 +3487,13 @@ ${data.message}`);
 </body>
 </html>
                 `;
-                printWindow.document.write(pipeHtml);
-                printWindow.document.close();
-                printWindow.focus();
-                setTimeout(() => {
-                    printWindow.print();
-                }, 600);
+                this.openPrintPreviewWithShare(printWindow, pipeHtml, {
+                    title: `${titleSuffix ? titleSuffix + ' ' : ''}Pipe Price List`,
+                    displayDate,
+                    compName,
+                    customerName,
+                    customerId
+                });
             } else {
                 // Standard Tabular Report (WITH SAME EXECUTIVE HEADER & CUSTOMIZABLE COLUMNS)
                 let stdThs = [];
@@ -3572,17 +3575,261 @@ ${data.message}`);
 </body>
 </html>
                 `;
-                printWindow.document.write(stdHtml);
-                printWindow.document.close();
-                printWindow.focus();
-                setTimeout(() => {
-                    printWindow.print();
-                }, 500);
+                this.openPrintPreviewWithShare(printWindow, stdHtml, {
+                    title: `${titleSuffix ? titleSuffix + ' ' : ''}Price List`,
+                    displayDate,
+                    compName,
+                    customerName,
+                    customerId
+                });
             }
         } catch(e) {
             console.error("Execute print error:", e);
             alert("Error generating price list printout.");
         }
+    },
+
+    openPrintPreviewWithShare: function(printWindow, rawHtml, meta) {
+        const coId = this.getCompanyId();
+        const title = (meta && meta.title) ? meta.title : 'Price List';
+        const displayDate = (meta && meta.displayDate) ? meta.displayDate : '';
+        const compName = (meta && meta.compName) ? meta.compName : 'SEASTONE';
+        const customerName = (meta && meta.customerName) ? meta.customerName : '';
+        const customerId = (meta && meta.customerId) ? String(meta.customerId) : '';
+
+        let customerPhone = '';
+        if (customerId && Array.isArray(this.customers)) {
+            const cust = this.customers.find(c => String(c.id) === customerId);
+            if (cust && (cust.phone || cust.mobile || cust.telephone)) {
+                customerPhone = String(cust.phone || cust.mobile || cust.telephone || '').trim();
+            }
+        }
+
+        const styleMatch = rawHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+        const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+        const innerStyles = styleMatch ? styleMatch[1] : '';
+        const innerBody = bodyMatch ? bodyMatch[1] : rawHtml;
+
+        const baseHref = new URL('./', window.location.href).href;
+        const apiUrl = new URL(`api/price_management.php?action=save_share_snapshot&company_id=${coId}`, window.location.href).href;
+        const html2pdfUrl = new URL('assets/js/html2pdf.bundle.min.js', window.location.href).href;
+        const faUrl = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css';
+
+        const cleanSnapshotHtml = `<style>${innerStyles}</style>\n${innerBody}`;
+        const safeFilename = title.replace(/[^a-zA-Z0-9_-]/g, '_') + (displayDate ? '_' + displayDate.replace(/[^a-zA-Z0-9_-]/g, '_') : '');
+
+        const previewBarCss = `
+            <style>
+                .plm-preview-bar {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    background: #0f172a;
+                    color: #ffffff;
+                    padding: 8px 18px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    z-index: 999999;
+                    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+                    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+                }
+                .plm-preview-bar .plm-bar-left {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    min-width: 0;
+                }
+                .plm-preview-bar .plm-bar-pill {
+                    background: #1e293b;
+                    border: 1px solid #334155;
+                    padding: 3px 9px;
+                    border-radius: 4px;
+                    font-weight: 800;
+                    font-size: 11.5px;
+                    color: #38bdf8;
+                    white-space: nowrap;
+                }
+                .plm-preview-bar .plm-bar-title {
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    color: #f8fafc;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .plm-preview-bar .plm-bar-date {
+                    font-size: 11px;
+                    color: #94a3b8;
+                    white-space: nowrap;
+                }
+                .plm-preview-bar .plm-bar-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .plm-preview-bar button {
+                    border: none;
+                    padding: 6px 14px;
+                    border-radius: 5px;
+                    font-weight: 700;
+                    font-size: 12px;
+                    cursor: pointer;
+                    color: #ffffff;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    white-space: nowrap;
+                }
+                .plm-preview-bar .plm-btn-print { background: #2563eb; }
+                .plm-preview-bar .plm-btn-print:hover { background: #1d4ed8; }
+                .plm-preview-bar .plm-btn-pdf { background: #0284c7; }
+                .plm-preview-bar .plm-btn-pdf:hover { background: #0369a1; }
+                .plm-preview-bar .plm-btn-wa { background: #25D366; }
+                .plm-preview-bar .plm-btn-wa:hover { background: #16a34a; }
+                .plm-preview-bar button:disabled { opacity: 0.65; cursor: wait; }
+                @media screen {
+                    body { padding-top: 52px !important; }
+                }
+                @media print {
+                    .no-print, .plm-preview-bar { display: none !important; }
+                    body { padding-top: 0 !important; }
+                }
+            </style>
+        `;
+
+        const previewBarHtml = `
+            <div class="plm-preview-bar no-print">
+                <div class="plm-bar-left">
+                    <span class="plm-bar-pill"><i class="fas fa-tags"></i> PRICE LIST</span>
+                    <span class="plm-bar-title">${title.replace(/</g, '&lt;')}</span>
+                    ${displayDate ? `<span class="plm-bar-date">(${displayDate.replace(/</g, '&lt;')})</span>` : ''}
+                </div>
+                <div class="plm-bar-actions">
+                    <button type="button" class="plm-btn-print" onclick="window.print()">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                    <button type="button" class="plm-btn-pdf" onclick="plmDownloadPdf()">
+                        <i class="fas fa-file-pdf"></i> Download PDF
+                    </button>
+                    <button type="button" id="plmWaShareBtn" class="plm-btn-wa" onclick="plmShareWhatsApp()">
+                        <i class="fab fa-whatsapp" style="font-size: 14px;"></i> WhatsApp
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const previewScript = `
+            <script src="${html2pdfUrl}"><\/script>
+            <script>
+                var __PLM_SHARE_DATA = ${JSON.stringify({
+                    apiUrl,
+                    baseHref,
+                    title,
+                    displayDate,
+                    compName,
+                    customerName,
+                    customerPhone,
+                    safeFilename,
+                    snapshotHtml: cleanSnapshotHtml
+                })};
+                var __plmCachedShareUrl = null;
+
+                function plmDownloadPdf() {
+                    var el = document.querySelector('.catalog-container') || document.body;
+                    if (window.html2pdf) {
+                        html2pdf().set({
+                            margin: [4, 4, 4, 4],
+                            filename: __PLM_SHARE_DATA.safeFilename + '.pdf',
+                            image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 2, useCORS: true, logging: false },
+                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                        }).from(el).save();
+                    } else {
+                        window.print();
+                    }
+                }
+
+                async function plmShareWhatsApp() {
+                    var btn = document.getElementById('plmWaShareBtn');
+                    var origHtml = btn ? btn.innerHTML : '';
+                    try {
+                        if (btn) {
+                            btn.disabled = true;
+                            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing Link...';
+                        }
+                        var fullUrl = __plmCachedShareUrl;
+                        if (!fullUrl) {
+                            var res = await fetch(__PLM_SHARE_DATA.apiUrl, {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    title: __PLM_SHARE_DATA.title,
+                                    catalog_date: __PLM_SHARE_DATA.displayDate,
+                                    html_snapshot: __PLM_SHARE_DATA.snapshotHtml
+                                })
+                            });
+                            var data = await res.json();
+                            if (!data || data.status !== 'success' || !data.share_url) {
+                                alert((data && data.message) ? data.message : 'Unable to create Price List share link.');
+                                return;
+                            }
+                            fullUrl = new URL(data.share_url, __PLM_SHARE_DATA.baseHref).href;
+                            __plmCachedShareUrl = fullUrl;
+                        }
+
+                        var rawPhone = (__PLM_SHARE_DATA.customerPhone || '').replace(/[^0-9]/g, '');
+                        if (rawPhone.startsWith('03') && rawPhone.length === 11) {
+                            rawPhone = '92' + rawPhone.substring(1);
+                        }
+                        var msg = '*' + __PLM_SHARE_DATA.compName.toUpperCase() + '*\\n' +
+                                  '*' + __PLM_SHARE_DATA.title + '*\\n' +
+                                  (__PLM_SHARE_DATA.displayDate ? ('Date: ' + __PLM_SHARE_DATA.displayDate + '\\n') : '') +
+                                  (__PLM_SHARE_DATA.customerName ? ('Customer: ' + __PLM_SHARE_DATA.customerName + '\\n') : '') +
+                                  '--------------------------------\\n' +
+                                  'Price List dekhne aur PDF download karne ke liye link kholein:\\n' +
+                                  fullUrl;
+
+                        var waUrl = (rawPhone.length >= 10)
+                            ? ('https://api.whatsapp.com/send?phone=' + rawPhone + '&text=' + encodeURIComponent(msg))
+                            : ('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg));
+                        window.open(waUrl, '_blank');
+                    } catch (err) {
+                        console.error('WhatsApp share error:', err);
+                        alert('WhatsApp share link banate waqt error aaya.');
+                    } finally {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = origHtml;
+                        }
+                    }
+                }
+            <\/script>
+        `;
+
+        const enhancedHtml = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <base href="${baseHref}">
+    <title>${title.replace(/</g, '&lt;')} - ${compName.replace(/</g, '&lt;')}</title>
+    <link rel="stylesheet" href="${faUrl}">
+    <style>${innerStyles}</style>
+    ${previewBarCss}
+</head>
+<body>
+    ${previewBarHtml}
+    ${innerBody}
+    ${previewScript}
+</body>
+</html>`;
+
+        printWindow.document.open();
+        printWindow.document.write(enhancedHtml);
+        printWindow.document.close();
+        printWindow.focus();
     },
 
     exportExcel: function() {
