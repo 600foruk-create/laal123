@@ -4474,3 +4474,14 @@
             background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
+
+        /* Theme-aware action buttons in Chart of Inventory & Ledger forms */
+        #window-manager .modal-body :is(.inv-chart, .inv-find, .inv-add, .inv-save, .inv-cancel, .al-btn) {
+            background: var(--theme-primary, #1F4E79) !important;
+            border-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff !important;
+        }
+
+        #window-manager .modal-body :is(.inv-chart, .inv-find, .inv-add, .inv-save, .inv-cancel, .al-btn):hover {
+            filter: brightness(1.1);
+        }
