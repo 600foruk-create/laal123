@@ -9008,7 +9008,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (window.obSearchSelectedIndex >= 0 && window.obSearchSelectedIndex < items.length) {
                 const activeItem = items[window.obSearchSelectedIndex];
                 activeItem.className = 'ob-result-item selected';
-                activeItem.style.backgroundColor = '#1F4E79';
+                activeItem.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                 activeItem.style.color = '#ffffff';
                 const span = activeItem.querySelector('span');
                 if (span) span.style.color = '#ffffff';
@@ -9088,7 +9088,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (currentIndex >= 0 && currentIndex <= maxIndex) {
                         const activeItem = items[currentIndex];
                         activeItem.className = (isInv ? 'result-item' : 'ob-result-item') + ' selected';
-                        activeItem.style.backgroundColor = '#1F4E79';
+                        activeItem.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                         activeItem.style.color = '#ffffff';
                         const span = activeItem.querySelector('span');
                         if (span) span.style.color = '#ffffff';
@@ -15612,7 +15612,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                                 <i class="fas fa-chevron-right" style="opacity:0.8;"></i>
                                             </button>
 
-                                            <button type="button" id="btnOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background='#1F4E79'">
+                                            <button type="button" id="btnOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background = 'var(--theme-primary, #1F4E79)'">
                                                 <div>
                                                     <div style="font-size:14px;font-weight:700;"><i class="fas fa-plus-circle" style="margin-right:6px;"></i> 2. Merge / Update Only (Purana bhi rakhein)</div>
                                                     <div style="font-size:11px;opacity:0.9;margin-top:2px;font-weight:normal;">Purana data barkarar rahega, matching items update aur naye add honge.</div>
@@ -16700,7 +16700,7 @@ window.importCustomerExcel = async function(event) {
                                         <i class="fas fa-chevron-right" style="opacity:0.8;"></i>
                                     </button>
 
-                                    <button type="button" id="btnCustOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background='#1F4E79'">
+                                    <button type="button" id="btnCustOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background = 'var(--theme-primary, #1F4E79)'">
                                         <div>
                                             <div style="font-size:14px;font-weight:700;"><i class="fas fa-plus-circle" style="margin-right:6px;"></i> 2. Merge / Update Only (Purana bhi rakhein)</div>
                                             <div style="font-size:11px;opacity:0.95;margin-top:2px;font-weight:normal;">Purane sab customers barkarar rahenge, matching update honge aur naye add honge.</div>
@@ -17210,7 +17210,7 @@ window.importVendorExcel = async function(event) {
                                         <i class="fas fa-chevron-right" style="opacity:0.8;"></i>
                                     </button>
 
-                                    <button type="button" id="btnVendOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background='#1F4E79'">
+                                    <button type="button" id="btnVendOptMerge" style="width:100%;padding:13px 16px;background:#1F4E79;color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:0.2s;text-align:left;" onmouseover="this.style.background='#163857'" onmouseout="this.style.background = 'var(--theme-primary, #1F4E79)'">
                                         <div>
                                             <div style="font-size:14px;font-weight:700;"><i class="fas fa-plus-circle" style="margin-right:6px;"></i> 2. Merge / Update Only (Purana bhi rakhein)</div>
                                             <div style="font-size:11px;opacity:0.95;margin-top:2px;font-weight:normal;">Purane sab vendors barkarar rahenge, matching update honge aur naye add honge.</div>

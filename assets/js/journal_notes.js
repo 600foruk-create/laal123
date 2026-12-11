@@ -237,7 +237,7 @@
             const btn = document.getElementById('btnSaveNote');
             if (btn) {
                 btn.innerHTML = '<i class="fas fa-save"></i> Save Note';
-                btn.style.background = '#1F4E79';
+                btn.style.background = 'var(--theme-primary, #1F4E79)';
             }
             const cancelBtn = document.getElementById('btnCancelEditNote');
             if (cancelBtn) cancelBtn.remove();

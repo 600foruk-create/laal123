@@ -179,7 +179,7 @@ window.ItemSaleAnalysisModule = {
                     const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
                     return `
                     <div style="padding: 6px 10px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background='#1F4E79'; this.style.color='#fff';" 
+                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
                          onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
                          onclick="window.ItemSaleAnalysisModule.selectItem(${item.id}, '${safeCode}', '${safeName}')">
                          <b>${code}</b> &nbsp; ${name}
@@ -205,7 +205,7 @@ window.ItemSaleAnalysisModule = {
             items.forEach((item, idx) => {
                 if (idx === suggestIndex) {
                     item.classList.add('active');
-                    item.style.background = '#1F4E79';
+                    item.style.background = 'var(--theme-primary, #1F4E79)';
                     item.style.color = '#fff';
                     item.scrollIntoView({ block: 'nearest' });
                 } else {
@@ -275,7 +275,7 @@ window.ItemSaleAnalysisModule = {
                     const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
                     return `
                     <div style="padding: 6px 10px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background='#1F4E79'; this.style.color='#fff';" 
+                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
                          onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
                          onclick="window.ItemSaleAnalysisModule.selectCustomer(${item.id}, '${safeCode}', '${safeName}')">
                          <b>${code}</b> &nbsp; ${name}
@@ -301,7 +301,7 @@ window.ItemSaleAnalysisModule = {
             items.forEach((item, idx) => {
                 if (idx === suggestIndex) {
                     item.classList.add('active');
-                    item.style.background = '#1F4E79';
+                    item.style.background = 'var(--theme-primary, #1F4E79)';
                     item.style.color = '#fff';
                     item.scrollIntoView({ block: 'nearest' });
                 } else {
@@ -476,7 +476,7 @@ window.ItemSaleAnalysisModule = {
         const newTr = document.querySelector(`#isa_tbody tr:nth-child(${self.selectedIndex + 1})`);
         if (newTr) {
             newTr.classList.add('selected');
-            newTr.style.background = '#1F4E79';
+            newTr.style.background = 'var(--theme-primary, #1F4E79)';
             newTr.style.color = '#fff';
             newTr.scrollIntoView({ block: 'nearest' });
             newTr.focus(); // Set focus so keyboard events target the row

@@ -145,7 +145,7 @@ window.ItemPurchaseAnalysisModule = {
             Array.from(sugg.children).forEach((c, i) => {
                 if (i === index) {
                     c.classList.add('active');
-                    c.style.background = '#1F4E79';
+                    c.style.background = 'var(--theme-primary, #1F4E79)';
                     c.style.color = '#fff';
                 } else {
                     c.classList.remove('active');

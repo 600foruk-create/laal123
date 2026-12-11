@@ -136,7 +136,7 @@
 
             const activeBtn = document.getElementById(`quick-filter-${filterType}`);
             if (activeBtn) {
-                activeBtn.style.background = '#1F4E79';
+                activeBtn.style.background = 'var(--theme-primary, #1F4E79)';
                 activeBtn.style.color = 'white';
                 activeBtn.style.fontWeight = 'bold';
                 activeBtn.classList.add('active');

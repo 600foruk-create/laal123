@@ -477,7 +477,7 @@ window.AccountLedgerModule = {
                 }
                 
                 if (!tr._origBg) tr._origBg = rowBg;
-                tr.style.backgroundColor = '#1f4668';
+                tr.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                 tr.style.color = '#fff';
                 tr.style.fontWeight = 'bold';
                 tr.classList.add('selected-row', 'selected');

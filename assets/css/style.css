@@ -4424,3 +4424,53 @@
             overflow-y: auto !important;
             overflow-x: hidden !important;
         }
+
+        /* ==========================================================================
+           GLOBAL THEME-AWARE DROPDOWN / SUGGEST HOVER & SELECTED COLORS
+           ========================================================================== */
+        #window-manager .modal-body :is(
+            .ledger-dropdown-item,
+            .custom-dropdown-item,
+            .custom-select-option,
+            .suggest-item,
+            .so-suggest-item,
+            .aia-suggest-item,
+            .ria-suggest-item,
+            .dc-driver-suggest-item,
+            .dsr-dropdown-item,
+            .fbr-suggest-item,
+            .ib-suggest-item,
+            .ttr-suggest-row,
+            .ob-result-item,
+            .result-item
+        ):is(:hover, .selected, .active),
+        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active) {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff !important;
+        }
+
+        #window-manager .modal-body :is(
+            .ledger-dropdown-item,
+            .custom-dropdown-item,
+            .custom-select-option,
+            .suggest-item,
+            .so-suggest-item,
+            .aia-suggest-item,
+            .ria-suggest-item,
+            .dc-driver-suggest-item,
+            .dsr-dropdown-item,
+            .fbr-suggest-item,
+            .ib-suggest-item,
+            .ttr-suggest-row,
+            .ob-result-item,
+            .result-item
+        ):is(:hover, .selected, .active) *,
+        #window-manager .modal-body .dropdown-item:is(:hover, .selected, .active) * {
+            color: #ffffff !important;
+        }
+
+        #window-manager .modal-body select option:checked,
+        #window-manager .modal-body select option:hover {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff !important;
+        }

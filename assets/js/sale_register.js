@@ -150,7 +150,7 @@ window.SaleRegisterModule = {
                     const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
                     return `
                     <div style="padding: 6px 10px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background='#1F4E79'; this.style.color='#fff';" 
+                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
                          onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
                          onclick="window.SaleRegisterModule.selectCustomer(${item.id}, '${safeCode}', '${safeName}')">
                          <b>${code}</b> &nbsp; ${name}
@@ -176,7 +176,7 @@ window.SaleRegisterModule = {
             items.forEach((item, idx) => {
                 if (idx === suggestIndex) {
                     item.classList.add('active');
-                    item.style.background = '#1F4E79';
+                    item.style.background = 'var(--theme-primary, #1F4E79)';
                     item.style.color = '#fff';
                     item.scrollIntoView({ block: 'nearest' });
                 } else {

@@ -118,7 +118,7 @@
                     sendBtn.style.background = '#16a34a';
                 } else {
                     sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Bulk SMS';
-                    sendBtn.style.background = '#1F4E79';
+                    sendBtn.style.background = 'var(--theme-primary, #1F4E79)';
                 }
             }
 

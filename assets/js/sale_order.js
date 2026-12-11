@@ -205,7 +205,7 @@ window.SaleOrderModule = {
                 items.forEach((item, i) => {
                     if (i === index) {
                         item.classList.add('active');
-                        item.style.backgroundColor = '#1F4E79';
+                        item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                         item.style.color = 'white';
                         item.scrollIntoView({ block: 'nearest' });
                     } else {
@@ -2158,7 +2158,7 @@ window.SaleOrderModule = {
         items.forEach((item, idx) => {
             if (idx === this.suggestIndex) {
                 item.classList.add('active');
-                item.style.backgroundColor = '#1F4E79';
+                item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                 item.style.color = 'white';
                 item.scrollIntoView({ block: 'nearest' });
             } else {

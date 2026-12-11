@@ -46,7 +46,7 @@ window.ItemsBelowReorder = {
         rows.forEach((row, idx) => {
             const firstTd = row.querySelector('td:first-child');
             if (idx === index) {
-                row.style.backgroundColor = '#1f4668'; // Dark blue highlight
+                row.style.backgroundColor = 'var(--theme-primary, #1F4E79)'; // Dark blue highlight
                 row.style.color = '#ffffff'; // White text
                 row.style.cursor = 'default';
                 if (firstTd) firstTd.innerHTML = '<i class="fas fa-caret-right" style="color: #fff;"></i>';
