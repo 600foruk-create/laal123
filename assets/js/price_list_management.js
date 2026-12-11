@@ -3427,7 +3427,7 @@ ${data.message}`);
                     displayDate,
                     compName,
                     customerName,
-                    customerId
+                    customerId: custId
                 });
             } else if (format === 'class_matrix') {
                 const matrixHeading = (document.getElementById('plm_matrix_heading')?.value || '').trim() || 'BSS-3505';
@@ -3464,7 +3464,7 @@ ${data.message}`);
                     displayDate,
                     compName,
                     customerName,
-                    customerId
+                    customerId: custId
                 });
             } else if (format === 'pipe_size_list') {
                 const pipeSheetHtml = this.buildPipeSizeGroupedHtml(items, {
@@ -3492,7 +3492,7 @@ ${data.message}`);
                     displayDate,
                     compName,
                     customerName,
-                    customerId
+                    customerId: custId
                 });
             } else {
                 // Standard Tabular Report (WITH SAME EXECUTIVE HEADER & CUSTOMIZABLE COLUMNS)
@@ -3580,7 +3580,7 @@ ${data.message}`);
                     displayDate,
                     compName,
                     customerName,
-                    customerId
+                    customerId: custId
                 });
             }
         } catch(e) {
@@ -3598,8 +3598,9 @@ ${data.message}`);
         const customerId = (meta && meta.customerId) ? String(meta.customerId) : '';
 
         let customerPhone = '';
-        if (customerId && Array.isArray(this.customers)) {
-            const cust = this.customers.find(c => String(c.id) === customerId);
+        const custList = (this.meta && Array.isArray(this.meta.customers)) ? this.meta.customers : (Array.isArray(this.customers) ? this.customers : []);
+        if (customerId && custList.length) {
+            const cust = custList.find(c => String(c.id) === customerId);
             if (cust && (cust.phone || cust.mobile || cust.telephone)) {
                 customerPhone = String(cust.phone || cust.mobile || cust.telephone || '').trim();
             }
