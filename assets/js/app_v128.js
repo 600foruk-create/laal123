@@ -18539,11 +18539,13 @@ window.smartSearchFilterAndSort = function(items, query) {
                 await Promise.all([
                     fetch('api/settings.php?action=save_global_setting', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ key: 'form_window_sizes', value: payloadSizes })
                     }),
                     fetch('api/settings.php?action=save_global_setting', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ key: 'form_modern_frame_all', value: payloadModern })
                     })
@@ -18558,8 +18560,8 @@ window.smartSearchFilterAndSort = function(items, query) {
         syncFromServer: async function() {
             try {
                 const [rSizes, rMod] = await Promise.all([
-                    fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`).catch(() => null),
-                    fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`).catch(() => null)
+                    fetch(`api/settings.php?action=get_global_setting&key=form_window_sizes&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null),
+                    fetch(`api/settings.php?action=get_global_setting&key=form_modern_frame_all&_t=${Date.now()}`, { credentials: 'same-origin' }).catch(() => null)
                 ]);
                 if (rSizes && rSizes.ok) {
                     const d = await rSizes.json().catch(() => null);
@@ -18568,6 +18570,9 @@ window.smartSearchFilterAndSort = function(items, query) {
                             const parsed = JSON.parse(d.value);
                             if (parsed && typeof parsed === 'object') {
                                 this.setAllConfigsLocal(parsed);
+                                if (window._draftFormWindowSizes && Object.keys(window._draftFormWindowSizes).length === 0) {
+                                    window._draftFormWindowSizes = { ...parsed };
+                                }
                             }
                         } catch (e) {}
                     }
@@ -18579,6 +18584,9 @@ window.smartSearchFilterAndSort = function(items, query) {
                     }
                 }
                 this.applyToAllOpenModals();
+                if (typeof window.refreshFormSizeSettingsTable === 'function') {
+                    window.refreshFormSizeSettingsTable();
+                }
             } catch (e) {}
         },
 

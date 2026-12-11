@@ -3666,7 +3666,7 @@
             { name: 'Product Serials Tracking', category: 'Reports' }, { name: 'Item-Wise Profit/Loss', category: 'Reports' },
             { name: 'Production Report', category: 'Reports' }, { name: 'Material Consumption Report', category: 'Reports' },
             { name: 'Raw Material Flow Statement', category: 'Reports' }, { name: 'Production Costing Statement', category: 'Reports' },
-            { name: 'Job Ledgers', category: 'Reports' }
+            { name: 'View Account Ledger', category: 'Reports' }, { name: 'Print Accounts Ledgers', category: 'Reports' }, { name: 'Job Ledgers', category: 'Reports' }
         ];
         return {
             PRESETS: PRESETS_FB,
@@ -3955,7 +3955,8 @@
     window.saveFormSizeSettings = async function() {
         const bridge = getFormSizeBridge();
         const modernFlag = document.getElementById('setting_form_modern_frame_all')?.checked !== false;
-        const sizesToSave = window._draftFormWindowSizes || {};
+        const draft = window._draftFormWindowSizes;
+        const sizesToSave = (draft && Object.keys(draft).length > 0) ? draft : (bridge.getAllConfigs ? bridge.getAllConfigs() : {});
         await bridge.saveAllToServer(sizesToSave, modernFlag);
         bridge.applyToAllOpenModals();
 
