@@ -559,15 +559,102 @@ try {
                 logActivity('Inventory Items', 'UPDATE', $id, $data['name'] ?? '', $before_data, $after_data);
                 echo json_encode(['status' => 'success', 'id' => $id]);
             } else {
+                $brandIdVal = !empty($data['brand_id']) ? intval($data['brand_id']) : 0;
+                $subIdVal   = !empty($data['sub_id']) ? intval($data['sub_id']) : 0;
+                $submittedSell = floatval($data['selling_price'] ?? 0);
+
+                // Auto-inherit General Selling Price from same Brand (prefer same sub-category first) when left 0
+                if ($submittedSell <= 0 && $brandIdVal > 0) {
+                    try {
+                        $inhPrice = null;
+                        if ($subIdVal > 0) {
+                            $pSub = $pdo->prepare("
+                                SELECT selling_price FROM inv_items
+                                WHERE company_id = ? AND brand_id = ? AND sub_id = ? AND selling_price > 0
+                                  AND (is_inactive = 0 OR is_inactive IS NULL)
+                                GROUP BY selling_price ORDER BY COUNT(*) DESC, MAX(id) DESC LIMIT 1
+                            ");
+                            $pSub->execute([$company_id, $brandIdVal, $subIdVal]);
+                            $val = $pSub->fetchColumn();
+                            if ($val !== false && floatval($val) > 0) $inhPrice = floatval($val);
+                        }
+                        if ($inhPrice === null) {
+                            $pBr = $pdo->prepare("
+                                SELECT selling_price FROM inv_items
+                                WHERE company_id = ? AND brand_id = ? AND selling_price > 0
+                                  AND (is_inactive = 0 OR is_inactive IS NULL)
+                                GROUP BY selling_price ORDER BY COUNT(*) DESC, MAX(id) DESC LIMIT 1
+                            ");
+                            $pBr->execute([$company_id, $brandIdVal]);
+                            $val = $pBr->fetchColumn();
+                            if ($val !== false && floatval($val) > 0) $inhPrice = floatval($val);
+                        }
+                        if ($inhPrice !== null) {
+                            $data['selling_price'] = $inhPrice;
+                        }
+                    } catch (Exception $eInh) {}
+                }
+
                 $cols = implode(', ', $fields) . ', price_updated_at';
                 $params = implode(', ', array_map(fn($f) => ":$f", $fields)) . ', NOW()';
                 $stmt = $pdo->prepare("INSERT INTO inv_items ($cols) VALUES ($params)");
                 $data['company_id'] = $company_id;
                 $stmt->execute(array_intersect_key($data, array_flip($fields)));
                 $newId = $pdo->lastInsertId();
+
+                // Auto-inherit Tier rates (Retailer / Dealer) & uniform Customer Brand custom rates for new item
+                if ($newId && $brandIdVal > 0) {
+                    try {
+                        // 1. Multi-tier rates (Retailer / Dealer / Wholesaler)
+                        if ($pdo->query("SHOW TABLES LIKE 'tier_item_prices'")->fetch()) {
+                            $tQ = $pdo->prepare("
+                                SELECT tp.tier_key,
+                                       SUBSTRING_INDEX(GROUP_CONCAT(tp.price ORDER BY tp.id DESC), ',', 1) as latest_price
+                                FROM tier_item_prices tp
+                                INNER JOIN inv_items i ON tp.item_id = i.id
+                                WHERE tp.company_id = ? AND i.brand_id = ? AND tp.price > 0
+                                GROUP BY tp.tier_key
+                            ");
+                            $tQ->execute([$company_id, $brandIdVal]);
+                            $insTier = $pdo->prepare("
+                                INSERT IGNORE INTO tier_item_prices (company_id, tier_key, item_id, price, updated_by)
+                                VALUES (?, ?, ?, ?, 'Auto-Inherit')
+                            ");
+                            foreach ($tQ->fetchAll(PDO::FETCH_ASSOC) as $tRow) {
+                                $tPrice = floatval($tRow['latest_price'] ?? 0);
+                                if ($tPrice > 0) {
+                                    $insTier->execute([$company_id, $tRow['tier_key'], $newId, $tPrice]);
+                                }
+                            }
+                        }
+                    } catch (Exception $eT) {}
+
+                    try {
+                        // 2. Customer uniform brand-wise custom rates (only when all customer items in this brand share same rate)
+                        if ($pdo->query("SHOW TABLES LIKE 'customer_item_prices'")->fetch()) {
+                            $cQ = $pdo->prepare("
+                                SELECT cip.customer_id, MIN(cip.custom_price) as min_p, MAX(cip.custom_price) as max_p
+                                FROM customer_item_prices cip
+                                INNER JOIN inv_items i ON cip.item_id = i.id
+                                WHERE cip.company_id = ? AND i.brand_id = ? AND cip.custom_price > 0
+                                GROUP BY cip.customer_id
+                                HAVING ABS(MAX(cip.custom_price) - MIN(cip.custom_price)) < 0.01
+                            ");
+                            $cQ->execute([$company_id, $brandIdVal]);
+                            $insCust = $pdo->prepare("
+                                INSERT IGNORE INTO customer_item_prices (company_id, customer_id, item_id, custom_price, notes, updated_by)
+                                VALUES (?, ?, ?, ?, 'Auto-inherited from Brand', 'Auto-Inherit')
+                            ");
+                            foreach ($cQ->fetchAll(PDO::FETCH_ASSOC) as $cRow) {
+                                $insCust->execute([$company_id, intval($cRow['customer_id']), $newId, floatval($cRow['min_p'])]);
+                            }
+                        }
+                    } catch (Exception $eC) {}
+                }
+
                 $after_data = fetchRecordData('inv_items', null, null, $newId);
                 logActivity('Inventory Items', 'INSERT', $newId, $data['name'] ?? '', null, $after_data);
-                echo json_encode(['status' => 'success', 'id' => $newId]);
+                echo json_encode(['status' => 'success', 'id' => $newId, 'selling_price' => floatval($data['selling_price'] ?? 0)]);
             }
             break;
 
