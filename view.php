@@ -408,6 +408,28 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
     } catch (Exception $e) {
         $errorMsg = $e->getMessage();
     }
+} elseif ($type === 'price_list') {
+    $docTitle = 'Price List';
+    $token = trim($_GET['token'] ?? '');
+    if ($token === '') {
+        $errorMsg = 'Invalid or missing Price List share token.';
+    } else {
+        try {
+            $stmtPl = $pdo->prepare("SELECT * FROM price_list_shares WHERE share_token = ? LIMIT 1");
+            $stmtPl->execute([$token]);
+            $shareRow = $stmtPl->fetch(PDO::FETCH_ASSOC);
+            if ($shareRow) {
+                $docTitle = $shareRow['title'] ?: 'Price List';
+                $plDate = trim($shareRow['catalog_date'] ?? '');
+                $customer = ['name' => $plDate !== '' ? ('Date: ' . $plDate) : $coName];
+                $priceListHtml = $shareRow['html_snapshot'] ?? '';
+            } else {
+                $errorMsg = 'Shared Price List link not found or expired.';
+            }
+        } catch (Exception $e) {
+            $errorMsg = $e->getMessage();
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -839,7 +861,7 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
     <div class="top-nav no-print">
         <div class="brand-badge">
             <span class="pill">
-                <i class="fas fa-file-invoice"></i> <?= htmlspecialchars($docTitle) ?> <?= $type !== 'ledger' ? '# ' . htmlspecialchars($docData['serial_no'] ?? $id) : '' ?>
+                <i class="fas fa-file-invoice"></i> <?= htmlspecialchars($docTitle) ?> <?= ($type !== 'ledger' && $type !== 'price_list') ? '# ' . htmlspecialchars($docData['serial_no'] ?? $id) : '' ?>
             </span>
             <span style="font-weight: 600; font-size: 13px;"><?= htmlspecialchars($customer['name'] ?? 'Customer') ?></span>
         </div>
@@ -864,6 +886,11 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
         </div>
     <?php else: ?>
 
+    <?php if ($type === 'price_list'): ?>
+    <div class="page-container" id="printable-content" style="padding: 12px 16px;">
+        <?= $priceListHtml ?? '' ?>
+    </div>
+    <?php else: ?>
     <div class="page-container" id="printable-content">
         <!-- Header -->
         <div class="header-area">
@@ -1372,6 +1399,7 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
             <span>Document Generated: <?= date('d-M-Y H:i') ?></span>
         </div>
     </div>
+    <?php endif; ?>
 
     <?php endif; ?>
 
@@ -1399,6 +1427,9 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
             var text = "*<?= addslashes(strtoupper($coName)) ?>*\n" +
                        "*<?= addslashes($docTitle) ?>*\n" +
                        "--------------------------------\n" +
+                       <?php if ($type === 'price_list'): ?>
+                       "📅 *Catalog:* <?= addslashes($customer['name'] ?? '') ?>\n" +
+                       <?php else: ?>
                        "👤 *Account / Customer:* <?= addslashes($customer['name'] ?? 'Customer') ?>\n" +
                        <?php if ($type === 'ledger'): ?>
                        "💰 *Total Debits:* Rs. <?= fmt($totD ?? 0) ?>\n" +
@@ -1409,6 +1440,7 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
                        "💰 *Amount Credited:* Rs. <?= fmt($totCredited ?? 0) ?>\n" +
                        <?php else: ?>
                        "💰 *Total Amount:* Rs. <?= fmt($docData['net_amount'] ?? ($docData['tot_incl'] ?? $totNet ?? 0)) ?>\n" +
+                       <?php endif; ?>
                        <?php endif; ?>
                        "--------------------------------\n" +
                        "👉 *Poora Document dekhne aur PDF download karne ke liye link kholein:*\n" +
