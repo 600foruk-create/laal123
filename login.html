@@ -377,6 +377,10 @@
             background: #1e293b;
             transform: translateY(-1px);
         }
+        .login-masked-secret {
+            -webkit-text-security: disc !important;
+            text-security: disc !important;
+        }
     </style>
 </head>
 
@@ -696,7 +700,7 @@
         <div class="field-row" id="row_password">
             <label>Password</label>
             <div style="display:flex; gap:5px; flex:1;">
-                <input type="password" id="password" autocomplete="new-password" style="flex: 1; max-width: 140px;">
+                <input type="text" id="password" class="login-masked-secret" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore="true" style="flex: 1; max-width: 140px;">
                 <button type="submit" class="btn btn-primary" style="flex: 1;">Log in</button>
             </div>
         </div>
@@ -718,7 +722,7 @@
             </div>
             <div style="margin-bottom: 10px;">
                 <label style="display: block; font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 6px;">4-Digit Security PIN</label>
-                <input type="password" id="twoFactorPinInput" inputmode="numeric" maxlength="4" autocomplete="one-time-code"
+                <input type="text" id="twoFactorPinInput" class="login-masked-secret" inputmode="numeric" maxlength="4" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore="true"
                     placeholder="••••"
                     oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4);"
                     style="width: 100%; text-align: center; font-size: 22px; letter-spacing: 14px; padding: 8px 12px; border: 2px solid #3b82f6; border-radius: 8px; font-weight: 800; color: #0f172a;">
