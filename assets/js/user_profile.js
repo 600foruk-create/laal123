@@ -51,8 +51,30 @@
         document.addEventListener(evt, window.resetUserAutoLogoutTimer, { passive: true });
     });
 
-    // Run initial timer check
-    setTimeout(window.resetUserAutoLogoutTimer, 1000);
+    // Sync user auto-logout preference from database so cache-clear / other browsers preserve it
+    window.syncUserLogoutTimeoutFromServer = async function() {
+        try {
+            const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const uId = sess.user_id || 0;
+            if (!uId) return null;
+            const res = await fetch(`api/settings.php?action=get_global_setting&key=user_logout_timeout_${uId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+            if (res && res.ok) {
+                const data = await res.json();
+                if (data && data.value !== null && data.value !== undefined && data.value !== '') {
+                    localStorage.setItem('softifyx_user_logout_timeout_' + uId, String(data.value));
+                    window.resetUserAutoLogoutTimer();
+                    return String(data.value);
+                }
+            }
+        } catch (e) {}
+        return null;
+    };
+
+    // Run initial timer check & server sync
+    setTimeout(() => {
+        window.resetUserAutoLogoutTimer();
+        window.syncUserLogoutTimeoutFromServer();
+    }, 1000);
 
     // --- USER PROFILE MODAL ---
     window.openUserProfileModal = function(initialTab = 'tab_password') {
@@ -626,10 +648,13 @@
         }
     };
 
-    window.loadUprofTimeoutSetting = function() {
+    window.loadUprofTimeoutSetting = async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const uId = session.user_id || 0;
-        const savedMins = localStorage.getItem('softifyx_user_logout_timeout_' + uId);
+        let savedMins = localStorage.getItem('softifyx_user_logout_timeout_' + uId);
+        if (savedMins === null && typeof window.syncUserLogoutTimeoutFromServer === 'function') {
+            savedMins = await window.syncUserLogoutTimeoutFromServer();
+        }
         const chk = document.getElementById('uprof_never_logout_chk');
         const input = document.getElementById('uprof_timeout_minutes');
 
@@ -644,7 +669,7 @@
         }
     };
 
-    window.saveUserTimeoutPreference = function() {
+    window.saveUserTimeoutPreference = async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const uId = session.user_id || 0;
         const chk = document.getElementById('uprof_never_logout_chk');
@@ -664,6 +689,14 @@
 
         if (uId) {
             localStorage.setItem('softifyx_user_logout_timeout_' + uId, finalMins);
+            try {
+                await fetch('api/settings.php?action=save_global_setting', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'user_logout_timeout_' + uId, value: finalMins })
+                });
+            } catch (e) {}
         }
 
         window.resetUserAutoLogoutTimer();
