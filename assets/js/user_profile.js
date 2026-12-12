@@ -140,7 +140,7 @@
                             <div>
                                 <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px;">Current Password: <span style="color:#dc2626;">*</span></label>
                                 <div style="position: relative;">
-                                    <input type="password" id="uprof_curr_pass" required placeholder="Enter current password" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
+                                    <input type="text" id="uprof_curr_pass" class="erp-masked-secret" required placeholder="Enter current password" autocomplete="one-time-code" data-lpignore="true" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
                                     <i class="fas fa-eye" onclick="window.togglePassVisibility('uprof_curr_pass', this)" style="position: absolute; right: 12px; top: 12px; color: #94a3b8; cursor: pointer;"></i>
                                 </div>
                             </div>
@@ -148,7 +148,7 @@
                             <div>
                                 <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px;">New Password: <span style="color:#dc2626;">*</span></label>
                                 <div style="position: relative;">
-                                    <input type="password" id="uprof_new_pass" required placeholder="At least 3 characters" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
+                                    <input type="text" id="uprof_new_pass" class="erp-masked-secret" required placeholder="At least 3 characters" autocomplete="one-time-code" data-lpignore="true" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
                                     <i class="fas fa-eye" onclick="window.togglePassVisibility('uprof_new_pass', this)" style="position: absolute; right: 12px; top: 12px; color: #94a3b8; cursor: pointer;"></i>
                                 </div>
                             </div>
@@ -156,7 +156,7 @@
                             <div>
                                 <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px;">Confirm New Password: <span style="color:#dc2626;">*</span></label>
                                 <div style="position: relative;">
-                                    <input type="password" id="uprof_confirm_pass" required placeholder="Re-enter new password" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
+                                    <input type="text" id="uprof_confirm_pass" class="erp-masked-secret" required placeholder="Re-enter new password" autocomplete="one-time-code" data-lpignore="true" style="width: 100%; height: 38px; padding: 0 40px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none;">
                                     <i class="fas fa-eye" onclick="window.togglePassVisibility('uprof_confirm_pass', this)" style="position: absolute; right: 12px; top: 12px; color: #94a3b8; cursor: pointer;"></i>
                                 </div>
                             </div>
@@ -344,6 +344,13 @@
     window.togglePassVisibility = function(inputId, iconEl) {
         const input = document.getElementById(inputId);
         if (!input) return;
+        if (input.classList.contains('erp-masked-secret')) {
+            const show = !input.classList.contains('erp-secret-visible');
+            input.classList.toggle('erp-secret-visible', show);
+            iconEl.classList.toggle('fa-eye', !show);
+            iconEl.classList.toggle('fa-eye-slash', show);
+            return;
+        }
         if (input.type === 'password') {
             input.type = 'text';
             iconEl.classList.remove('fa-eye');

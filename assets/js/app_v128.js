@@ -24,6 +24,27 @@ window.alert = function(msg) { const d = document.createElement('div'); d.style.
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('input, textarea, form').forEach(suppressAutofill);
+            const maskPwdInputs = (root) => {
+                if (!root || !root.querySelectorAll) return;
+                root.querySelectorAll('input[type="password"]').forEach(el => {
+                    if (el.dataset.allowBrowserSave === '1') return;
+                    el.type = 'text';
+                    el.classList.add('erp-masked-secret');
+                    el.setAttribute('autocomplete', 'one-time-code');
+                    el.setAttribute('data-lpignore', 'true');
+                    el.setAttribute('data-1p-ignore', 'true');
+                });
+            };
+            maskPwdInputs(document);
+            const pwdObs = new MutationObserver((muts) => {
+                muts.forEach(m => m.addedNodes.forEach(n => {
+                    if (n.nodeType === 1) {
+                        if (n.matches && n.matches('input[type="password"]')) maskPwdInputs(n.parentElement || document);
+                        else maskPwdInputs(n);
+                    }
+                }));
+            });
+            if (document.body) pwdObs.observe(document.body, { childList: true, subtree: true });
         });
     } else {
         document.querySelectorAll('input, textarea, form').forEach(suppressAutofill);
@@ -1607,7 +1628,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         <div style="padding:20px; text-align:center;">
                             <div style="font-size:13px; color:#334155; margin-bottom:14px; font-weight:600;">${subtitle}</div>
                             <div style="position:relative; width:100%; max-width:240px; margin:0 auto;">
-                                <input type="password" id="masterPinGateInput" name="master_pin_gate_code" inputmode="numeric" maxlength="4" autocomplete="new-password" data-lpignore="true" value="" placeholder=""
+                                <input type="text" id="masterPinGateInput" name="master_pin_gate_code" class="erp-masked-secret" inputmode="numeric" maxlength="4" autocomplete="one-time-code" data-lpignore="true" value="" placeholder=""
                                     style="width:100%; text-align:center; font-size:26px; letter-spacing:14px; font-weight:800; padding:10px 42px 10px 18px; border:2px solid #3b82f6; border-radius:8px; color:#0f172a; outline:none; box-sizing:border-box; background:#ffffff;">
                                 <button type="button" id="masterPinToggleEyeBtn" title="Show / Hide PIN"
                                     style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:#64748b; font-size:16px; cursor:pointer; padding:6px; display:flex; align-items:center; justify-content:center;">
@@ -2330,6 +2351,20 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
         window.togglePasswordVisibility = function(inputId, icon) {
             const input = document.getElementById(inputId);
+            if (!input) return;
+            if (input.classList.contains('erp-masked-secret')) {
+                const isHidden = !input.classList.contains('erp-secret-visible');
+                if (isHidden) {
+                    input.classList.add('erp-secret-visible');
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                } else {
+                    input.classList.remove('erp-secret-visible');
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                }
+                return;
+            }
             if (input.type === 'password') {
                 input.type = 'text';
                 icon.classList.remove('fa-eye-slash');
@@ -18694,9 +18729,12 @@ window.requestERPAdminPassword = function(actionSummary = '') {
         inpWrap.style.cssText = 'position:relative; display:flex; align-items:center;';
 
         const inp = document.createElement('input');
-        inp.type = 'password';
+        inp.type = 'text';
         inp.id = 'erpAdminAuthPwdInput';
-        inp.autocomplete = 'new-password';
+        inp.className = 'erp-masked-secret';
+        inp.autocomplete = 'one-time-code';
+        inp.setAttribute('data-lpignore', 'true');
+        inp.setAttribute('data-1p-ignore', 'true');
         inp.placeholder = 'Admin password...';
         inp.style.cssText = 'width:100%; height:32px; padding:4px 34px 4px 10px; font-size:12px; font-weight:700; background:#ffffff; color:#0f172a; border:1.5px solid #94a3b8; border-radius:5px; outline:none; box-sizing:border-box;';
         inpWrap.appendChild(inp);
@@ -18707,9 +18745,9 @@ window.requestERPAdminPassword = function(actionSummary = '') {
         eyeBtn.title = 'Show / Hide Password';
         eyeBtn.style.cssText = 'position:absolute; right:6px; background:transparent; border:none; color:#64748b; cursor:pointer; padding:4px; font-size:12px;';
         eyeBtn.onclick = () => {
-            const isPwd = inp.type === 'password';
-            inp.type = isPwd ? 'text' : 'password';
-            eyeBtn.innerHTML = isPwd ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+            const isHidden = !inp.classList.contains('erp-secret-visible');
+            inp.classList.toggle('erp-secret-visible', isHidden);
+            eyeBtn.innerHTML = isHidden ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
             inp.focus();
         };
         inpWrap.appendChild(eyeBtn);

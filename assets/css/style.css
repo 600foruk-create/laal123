@@ -4488,3 +4488,13 @@
         #window-manager .modal-body :is(.inv-chart, .inv-find, .inv-add, .inv-save, .inv-cancel, .al-btn):hover {
             filter: brightness(1.1);
         }
+
+        /* Mask in-app PIN/Password inputs without triggering Chrome Password Manager popup */
+        .erp-masked-secret {
+            -webkit-text-security: disc !important;
+            text-security: disc !important;
+        }
+        .erp-masked-secret.erp-secret-visible {
+            -webkit-text-security: none !important;
+            text-security: none !important;
+        }
