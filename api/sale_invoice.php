@@ -133,18 +133,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         exit;
     }
 
+    function buildInvoiceTypeCondition($invoiceType) {
+        if ($invoiceType === 'Service Invoice') {
+            return "invoice_type = 'Service Invoice'";
+        }
+        return "(invoice_type IS NULL OR (invoice_type != 'POS' AND invoice_type != 'Service Invoice')) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')";
+    }
+
     if ($action === 'get_next_serial') {
         $is_tax = ($_GET['is_tax'] ?? 0) == 1 ? 1 : 0;
-        if ($is_tax) {
+        $invoice_type = trim($_GET['invoice_type'] ?? '');
+        $typeSql = buildInvoiceTypeCondition($invoice_type);
+        if ($invoice_type === 'Service Invoice') {
+            $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND $typeSql");
+            $stmt->execute([$company_id, $is_tax]);
+            $row = $stmt->fetch();
+            $next_sn = ($row && $row['max_sn']) ? ((int)$row['max_sn'] + 1) : 1;
+        } else if ($is_tax) {
             $stmt = $pdo->prepare("SELECT GREATEST(
-                (SELECT COALESCE(MAX(serial_no), 0) FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = 1 AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')),
+                (SELECT COALESCE(MAX(serial_no), 0) FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = 1 AND $typeSql),
                 (SELECT COALESCE(MAX(serial_no), 0) FROM fbr_digital_invoices WHERE company_id = ?)
             ) as max_sn");
             $stmt->execute([$company_id, $company_id]);
             $row = $stmt->fetch();
             $next_sn = ($row && $row['max_sn']) ? ((int)$row['max_sn'] + 1) : 1;
         } else {
-            $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = 0 AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')");
+            $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = 0 AND $typeSql");
             $stmt->execute([$company_id]);
             $row = $stmt->fetch();
             $next_sn = ($row && $row['max_sn']) ? ((int)$row['max_sn'] + 1) : 1;
@@ -239,35 +253,39 @@ function getNextPosInvoiceNumber($pdo, $company_id, $branch_id = 0) {
 
     if ($action === 'get_last_serial') {
         $is_tax = ($_GET['is_tax'] ?? 0) == 1 ? 1 : 0;
-        $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')");
+        $invoice_type = trim($_GET['invoice_type'] ?? '');
+        $typeSql = buildInvoiceTypeCondition($invoice_type);
+        $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND $typeSql");
         $stmt->execute([$company_id, $is_tax]);
         $row = $stmt->fetch();
         $last_sn = $row['max_sn'] ?? null;
-        if ($last_sn === null) {
-            $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')");
+        if ($last_sn === null && $invoice_type !== 'Service Invoice') {
+            $stmt = $pdo->prepare("SELECT MAX(serial_no) as max_sn FROM sale_invoices WHERE company_id = ? AND $typeSql");
             $stmt->execute([$company_id]);
             $row = $stmt->fetch();
             $last_sn = $row['max_sn'] ?? 1;
         }
-        sendResponse(['last_sn' => $last_sn]);
+        sendResponse(['last_sn' => $last_sn ?? 1]);
     }
 
     if ($action === 'get_last_saved') {
         $is_tax = isset($_GET['is_tax']) ? (($_GET['is_tax'] == 1) ? 1 : 0) : null;
+        $invoice_type = trim($_GET['invoice_type'] ?? '');
+        $typeSql = buildInvoiceTypeCondition($invoice_type);
         try {
             $inv = null;
             if ($is_tax !== null) {
-                $stmt = $pdo->prepare("SELECT id, serial_no, is_tax_invoice FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1");
+                $stmt = $pdo->prepare("SELECT id, serial_no, is_tax_invoice, invoice_type FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND $typeSql ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1");
                 $stmt->execute([$company_id, $is_tax]);
                 $inv = $stmt->fetch(PDO::FETCH_ASSOC);
             }
             if (!$inv) {
-                $stmt = $pdo->prepare("SELECT id, serial_no, is_tax_invoice FROM sale_invoices WHERE company_id = ? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1");
+                $stmt = $pdo->prepare("SELECT id, serial_no, is_tax_invoice, invoice_type FROM sale_invoices WHERE company_id = ? AND $typeSql ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1");
                 $stmt->execute([$company_id]);
                 $inv = $stmt->fetch(PDO::FETCH_ASSOC);
             }
             if ($inv) {
-                sendResponse(['status' => 'success', 'id' => $inv['id'], 'serial_no' => $inv['serial_no'], 'is_tax_invoice' => $inv['is_tax_invoice']]);
+                sendResponse(['status' => 'success', 'id' => $inv['id'], 'serial_no' => $inv['serial_no'], 'is_tax_invoice' => $inv['is_tax_invoice'], 'invoice_type' => $inv['invoice_type']]);
             } else {
                 sendResponse(['status' => 'error', 'message' => 'No saved invoices found']);
             }
@@ -280,6 +298,8 @@ function getNextPosInvoiceNumber($pdo, $company_id, $branch_id = 0) {
         $id = $_GET['id'] ?? null;
         $sn = (int)($_GET['serial_no'] ?? 0);
         $is_tax = ($_GET['is_tax'] ?? 0) == 1 ? 1 : 0;
+        $invoice_type = trim($_GET['invoice_type'] ?? '');
+        $typeSql = buildInvoiceTypeCondition($invoice_type);
         $allow_pos = isset($_GET['allow_pos']) && ($_GET['allow_pos'] == '1' || $_GET['allow_pos'] === 'true');
         $current_id = !empty($_GET['current_id']) ? intval($_GET['current_id']) : null;
         try {
@@ -290,63 +310,63 @@ function getNextPosInvoiceNumber($pdo, $company_id, $branch_id = 0) {
             } else {
                 $dir = $_GET['dir'] ?? '';
                 if ($dir === 'next') {
-                    // 1. Try next invoice matching same tax mode
-                    $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY serial_no ASC LIMIT 1");
+                    // 1. Try next invoice matching same tax mode & invoice type
+                    $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND $typeSql ORDER BY serial_no ASC LIMIT 1");
                     $stmt->execute([$sn, $is_tax, $company_id]);
                     $inv = $stmt->fetch();
-                    // 2. Fallback to next invoice across all tax modes
+                    // 2. Fallback to next invoice across tax modes within same invoice type
                     if (!$inv) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY serial_no ASC LIMIT 1");
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND company_id=? AND $typeSql ORDER BY serial_no ASC LIMIT 1");
                         $stmt->execute([$sn, $company_id]);
                         $inv = $stmt->fetch();
                     }
-                    // 3. Fallback to any next invoice
-                    if (!$inv) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND company_id=? ORDER BY serial_no ASC LIMIT 1");
+                    // 3. Fallback to any next invoice (non-service only)
+                    if (!$inv && $invoice_type !== 'Service Invoice') {
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no > ? AND company_id=? AND COALESCE(invoice_type, '') != 'Service Invoice' ORDER BY serial_no ASC LIMIT 1");
                         $stmt->execute([$sn, $company_id]);
                         $inv = $stmt->fetch();
                     }
                 } else if ($dir === 'prev') {
-                    // 1. Try prev invoice matching same tax mode
+                    // 1. Try prev invoice matching same tax mode & invoice type
                     if ($sn > 1) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY serial_no DESC LIMIT 1");
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND $typeSql ORDER BY serial_no DESC LIMIT 1");
                         $stmt->execute([$sn, $is_tax, $company_id]);
                         $inv = $stmt->fetch();
-                        // 2. Fallback to prev invoice across all tax modes
+                        // 2. Fallback to prev invoice across tax modes within same invoice type
                         if (!$inv) {
-                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY serial_no DESC LIMIT 1");
+                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND company_id=? AND $typeSql ORDER BY serial_no DESC LIMIT 1");
                             $stmt->execute([$sn, $company_id]);
                             $inv = $stmt->fetch();
                         }
-                        // 3. Fallback to any prev invoice
-                        if (!$inv) {
-                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND company_id=? ORDER BY serial_no DESC LIMIT 1");
+                        // 3. Fallback to any prev invoice (non-service only)
+                        if (!$inv && $invoice_type !== 'Service Invoice') {
+                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no < ? AND company_id=? AND COALESCE(invoice_type, '') != 'Service Invoice' ORDER BY serial_no DESC LIMIT 1");
                             $stmt->execute([$sn, $company_id]);
                             $inv = $stmt->fetch();
                         }
                     }
-                    // 4. If no invoice found and we're not locked to a specific existing record (e.g. on new blank invoice), load latest saved invoice
+                    // 4. If no invoice found and we're not locked to a specific existing record (e.g. on new blank invoice), load latest saved invoice of same type
                     if (!$inv && empty($current_id)) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '') ORDER BY serial_no DESC LIMIT 1");
-                        $stmt->execute([$company_id]);
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE company_id=? AND COALESCE(is_tax_invoice, 0)=? AND $typeSql ORDER BY serial_no DESC LIMIT 1");
+                        $stmt->execute([$company_id, $is_tax]);
                         $inv = $stmt->fetch();
                         if (!$inv) {
-                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE company_id=? ORDER BY serial_no DESC, id DESC LIMIT 1");
+                            $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE company_id=? AND $typeSql ORDER BY serial_no DESC LIMIT 1");
                             $stmt->execute([$company_id]);
                             $inv = $stmt->fetch();
                         }
                     }
                 } else {
-                    $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')");
+                    $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND COALESCE(is_tax_invoice, 0)=? AND company_id=? AND $typeSql");
                     $stmt->execute([$sn, $is_tax, $company_id]);
                     $inv = $stmt->fetch();
                     if (!$inv) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND company_id=? AND (invoice_type != 'POS' OR invoice_type IS NULL) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')");
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND company_id=? AND $typeSql");
                         $stmt->execute([$sn, $company_id]);
                         $inv = $stmt->fetch();
                     }
-                    if (!$inv) {
-                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND company_id=?");
+                    if (!$inv && $invoice_type !== 'Service Invoice') {
+                        $stmt = $pdo->prepare("SELECT * FROM sale_invoices WHERE serial_no=? AND company_id=? AND COALESCE(invoice_type, '') != 'Service Invoice'");
                         $stmt->execute([$sn, $company_id]);
                         $inv = $stmt->fetch();
                     }
@@ -374,11 +394,19 @@ function getNextPosInvoiceNumber($pdo, $company_id, $branch_id = 0) {
                 $stmt->execute([$inv['id']]);
                 $items = $stmt->fetchAll();
 
+                $isServiceInv = (isset($inv['invoice_type']) && $inv['invoice_type'] === 'Service Invoice');
                 foreach ($items as &$item) {
-                    // Restoring full info from master tables
-                    $masterName = $item['inv_name'] ?: ($item['serv_name'] ?: ($item['coa_name'] ?: ''));
+                    // Restoring full info from master tables (prioritize serv_items for Service Invoice)
+                    if ($isServiceInv) {
+                        $masterName = $item['serv_name'] ?: ($item['inv_name'] ?: ($item['coa_name'] ?: ''));
+                        $item['item_code'] = $item['serv_code'] ?: ($item['inv_code'] ?: '');
+                        $item['category_name'] = 'Services';
+                        $item['item_type'] = 'service';
+                    } else {
+                        $masterName = $item['inv_name'] ?: ($item['serv_name'] ?: ($item['coa_name'] ?: ''));
+                        $item['item_code'] = $item['inv_code'] ?: ($item['serv_code'] ?: '');
+                    }
                     $item['item_name'] = $masterName;
-                    $item['item_code'] = $item['inv_code'] ?: ($item['serv_code'] ?: '');
                     $item['qty_per_piece'] = $item['qty_factor'] ?: 0;
                     
                     // REPAIR LOGIC: If the stored description is just a number (like '2') or empty,
