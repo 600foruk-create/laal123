@@ -30,7 +30,7 @@ function completeAuthenticatedLogin($pdo, $user, $companyId, $companyName, $clie
 
     $loginSessionId = 0;
     try {
-        $pdo->prepare("DELETE FROM user_login_attempts WHERE (LOWER(TRIM(username)) = LOWER(?) OR ip_address = ?)")->execute([$user['username'], $clientIp]);
+        $pdo->prepare("DELETE FROM user_login_attempts WHERE LOWER(TRIM(username)) = LOWER(?)")->execute([$user['username']]);
         $pdo->prepare("INSERT INTO user_login_attempts (ip_address, username, attempt_time, is_successful) VALUES (?, ?, NOW(), 1)")->execute([$clientIp, $user['username']]);
     } catch (Exception $e) {}
 
@@ -199,16 +199,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $failedCount = 0;
         $lastAttemptTime = null;
 
-        // Check recent failed attempts for this username OR IP address within 15 minutes (with auto-healing)
+        // Check recent failed attempts strictly for this username within 15 minutes (with auto-healing)
         try {
             $checkStmt = $pdo->prepare("
                 SELECT COUNT(*) as failed_count, MAX(attempt_time) as last_attempt_time 
                 FROM user_login_attempts 
-                WHERE (LOWER(TRIM(username)) = LOWER(?) OR ip_address = ?) 
+                WHERE LOWER(TRIM(username)) = LOWER(?) 
                   AND is_successful = 0 
                   AND attempt_time >= (NOW() - INTERVAL $lockoutMinutes MINUTE)
             ");
-            $checkStmt->execute([$username, $clientIp]);
+            $checkStmt->execute([$username]);
             $attemptStats = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
             $failedCount = intval($attemptStats['failed_count'] ?? 0);
@@ -248,7 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Lockout window expired, clear past failed attempts for clean retry
                 try {
-                    $pdo->prepare("DELETE FROM user_login_attempts WHERE (LOWER(TRIM(username)) = LOWER(?) OR ip_address = ?) AND is_successful = 0")->execute([$username, $clientIp]);
+                    $pdo->prepare("DELETE FROM user_login_attempts WHERE LOWER(TRIM(username)) = LOWER(?) AND is_successful = 0")->execute([$username]);
                 } catch(Exception $e) {}
                 $failedCount = 0;
             }
@@ -511,14 +511,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lockoutMinutes = 15;
         $lockoutSeconds = $lockoutMinutes * 60;
 
+        if ($username === '') {
+            sendResponse(['is_locked' => false]);
+        }
+
         $checkStmt = $pdo->prepare("
             SELECT COUNT(*) as failed_count, MAX(attempt_time) as last_attempt_time 
             FROM user_login_attempts 
-            WHERE (LOWER(TRIM(username)) = LOWER(?) OR ip_address = ?) 
+            WHERE LOWER(TRIM(username)) = LOWER(?) 
               AND is_successful = 0 
               AND attempt_time >= (NOW() - INTERVAL $lockoutMinutes MINUTE)
         ");
-        $checkStmt->execute([$username, $clientIp]);
+        $checkStmt->execute([$username]);
         $stats = $checkStmt->fetch(PDO::FETCH_ASSOC);
         $failedCount = intval($stats['failed_count'] ?? 0);
         $lastAttemptTime = $stats['last_attempt_time'] ?? null;
