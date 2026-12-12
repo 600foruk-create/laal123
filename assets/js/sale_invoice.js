@@ -3197,8 +3197,8 @@ window.SIModule = {
         //     return false;
         // }
 
-        // Negative Stock Policy Check
-        if (typeof window.checkNegativeStockPolicy === 'function') {
+        // Negative Stock Policy Check (skip for Service Invoice since services have no physical stock)
+        if (!this.isServiceMode() && typeof window.checkNegativeStockPolicy === 'function') {
             const stockOk = await window.checkNegativeStockPolicy({
                 items: payload.items,
                 excludeParam: 'exclude_si_id',

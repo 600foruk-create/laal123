@@ -105,6 +105,13 @@ try {
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $company_id = $_GET['company_id'] ?? $_POST['company_id'] ?? 1;
 
+function buildInvoiceTypeCondition($invoiceType) {
+    if ($invoiceType === 'Service Invoice') {
+        return "invoice_type = 'Service Invoice'";
+    }
+    return "(invoice_type IS NULL OR (invoice_type != 'POS' AND invoice_type != 'Service Invoice')) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')";
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($action === 'search_invoices') {
         try {
@@ -131,13 +138,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
         }
         exit;
-    }
-
-    function buildInvoiceTypeCondition($invoiceType) {
-        if ($invoiceType === 'Service Invoice') {
-            return "invoice_type = 'Service Invoice'";
-        }
-        return "(invoice_type IS NULL OR (invoice_type != 'POS' AND invoice_type != 'Service Invoice')) AND (pos_invoice_no IS NULL OR pos_invoice_no = '')";
     }
 
     if ($action === 'get_next_serial') {
