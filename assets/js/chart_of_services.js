@@ -191,6 +191,37 @@ window.ChartOfServices = {
         this.renderServices();
     },
 
+    generateNextServiceCode: function() {
+        const cat = this.categories.find(c => c.id == this.selectedCatId);
+        const catCode = ((cat && cat.code) || (document.getElementById('servCatCode')?.value || '')).trim();
+        if (!catCode) return '';
+
+        const existingCodes = new Set(
+            (this.services || []).map(s => String(s.code || '').trim().toUpperCase())
+        );
+        const prefixUpper = catCode.toUpperCase();
+        let maxNum = 0;
+
+        (this.services || []).forEach(s => {
+            const code = String(s.code || '').trim().toUpperCase();
+            if (code.startsWith(prefixUpper)) {
+                const suffix = code.slice(prefixUpper.length).replace(/^-+/, '');
+                if (/^\d+$/.test(suffix)) {
+                    const num = parseInt(suffix, 10);
+                    if (num > maxNum) maxNum = num;
+                }
+            }
+        });
+
+        let nextNum = maxNum + 1;
+        let candidate = `${catCode}${String(nextNum).padStart(2, '0')}`;
+        while (existingCodes.has(candidate.toUpperCase())) {
+            nextNum++;
+            candidate = `${catCode}${String(nextNum).padStart(2, '0')}`;
+        }
+        return candidate;
+    },
+
     addService: function() {
         if (!this.selectedCatId) {
             alert("Please select a Category first.");
@@ -198,7 +229,8 @@ window.ChartOfServices = {
         }
         this.prevItemId = this.selectedItemId;
         this.selectedItemId = null;
-        document.getElementById('servItemCode').value = '';
+        const nextCode = this.generateNextServiceCode();
+        document.getElementById('servItemCode').value = nextCode;
         document.getElementById('servItemName').value = '';
         document.getElementById('servItemDesc').value = '';
         document.getElementById('servItemPrice').value = '0';
@@ -207,7 +239,11 @@ window.ChartOfServices = {
         document.getElementById('servItemInactive').checked = false;
         document.querySelector('input[name="servTaxType"][value="Percent"]').checked = true;
         this.renderServices();
-        document.getElementById('servItemCode').focus();
+        if (nextCode) {
+            document.getElementById('servItemName').focus();
+        } else {
+            document.getElementById('servItemCode').focus();
+        }
     },
 
     saveService: async function() {
