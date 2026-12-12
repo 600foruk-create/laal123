@@ -3131,11 +3131,11 @@ ${data.message}`);
 
             const qrImgSrc = colQrCode ? this.generateQrDataUrl(qrUrl) : '';
             const qrBoxHtml = (colQrCode && qrImgSrc) ? `
-                <div style="text-align:center; padding-left:14px; flex-shrink:0;">
+                <div style="text-align:center; padding:2px 0 4px 14px; flex-shrink:0; line-height:1.25;">
                     <div style="background:#ffffff; padding:4px; border:1px solid #94a3b8; border-radius:4px; display:inline-block; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-                        <img src="${qrImgSrc}" alt="Live QR" style="width:80px; height:80px; display:block; margin:auto;">
+                        <img src="${qrImgSrc}" alt="Live QR" style="width:76px; height:76px; display:block; margin:auto;">
                     </div>
-                    <div style="font-size:8px; font-weight:800; color:#0f172a; margin-top:3px; text-transform:uppercase; letter-spacing:0.4px;">Scan for Live Rates</div>
+                    <div style="font-size:8px; font-weight:800; color:#0f172a; margin-top:4px; padding-bottom:2px; line-height:1.2; text-transform:uppercase; letter-spacing:0.4px;">Scan for Live Rates</div>
                 </div>
             ` : '';
 
@@ -3456,7 +3456,7 @@ ${data.message}`);
                 ${tableRowsHtml}
                 <tr>
                     <td colspan="${totalColSpan}" style="padding:0; border:1.5px solid #000; background:#f8fafc;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px 10px 12px;">
                             <div style="flex:1;">
                                 <div style="font-size:10.5px; font-style:italic; font-weight:800; color:#0f172a;">1. All Prices are subject to change without prior Notice</div>
                             </div>
@@ -3615,7 +3615,7 @@ ${data.message}`);
                 ${stdRows}
                 <tr>
                     <td colspan="${stdTotalColSpan}" style="padding:0; border:1.5px solid #000; background:#f8fafc;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px 10px 12px;">
                             <div style="flex:1;">
                                 <div style="font-size:10.5px; font-style:italic; font-weight:800; color:#0f172a;">1. All Prices are subject to change without prior Notice</div>
                                 <div style="font-size:11px; font-style:italic; font-weight:800; color:#334155; margin-top:3px;">${compAddr} ${compPhone ? ' | ' + compPhone : ''}</div>
