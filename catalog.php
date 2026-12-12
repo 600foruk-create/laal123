@@ -12,12 +12,19 @@ $brand_id = isset($_GET['brand']) ? intval($_GET['brand']) : 0;
 $cat_id = isset($_GET['cat']) ? intval($_GET['cat']) : 0;
 
 // 1. Fetch Company Master
-$compStmt = $pdo->prepare("SELECT name, address, telephone, email, logo_data FROM companies WHERE id = ?");
-$compStmt->execute([$company_id]);
-$company = $compStmt->fetch();
+$company = [];
+try {
+    $compStmt = $pdo->prepare("SELECT name, address, phone, email, logo_data FROM companies WHERE id = ?");
+    $compStmt->execute([$company_id]);
+    $company = $compStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    if (empty($company)) {
+        $compStmt2 = $pdo->query("SELECT name, address, phone, email, logo_data FROM companies ORDER BY id ASC LIMIT 1");
+        $company = $compStmt2 ? ($compStmt2->fetch(PDO::FETCH_ASSOC) ?: []) : [];
+    }
+} catch (Exception $eComp) {}
 $compName = htmlspecialchars($company['name'] ?? 'SoftifyX Pipe Industry');
 $compAddr = htmlspecialchars($company['address'] ?? '');
-$compPhone = htmlspecialchars($company['telephone'] ?? '');
+$compPhone = htmlspecialchars($company['phone'] ?? '');
 $compLogo = $company['logo_data'] ?? '';
 
 // Clean phone for WhatsApp / Tel link
@@ -75,16 +82,18 @@ if ($brand_id > 0) {
     $params[] = $brand_id;
 }
 if ($cat_id > 0) {
-    $sql .= " AND (sc.main_id = ? OR i.category_id = ?)";
-    $params[] = $cat_id;
+    $sql .= " AND sc.main_id = ?";
     $params[] = $cat_id;
 }
 
 $sql .= " ORDER BY sc.name ASC, i.name ASC, i.id ASC";
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$items = $stmt->fetchAll();
+$items = [];
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $items = $stmt->fetchAll();
+} catch (Exception $eItems) {}
 
 // Group items by Fitting / Sub Category
 $groups = [];
