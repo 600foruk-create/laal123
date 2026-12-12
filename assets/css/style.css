@@ -4274,10 +4274,13 @@
         }
 
         /* Main Workspace Area */
-        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-child {
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-of-type {
             background: transparent !important;
             padding: 8px 10px 10px 10px !important;
             gap: 8px !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            min-height: 0 !important;
         }
 
         /* Header Info Cards */
@@ -4288,7 +4291,7 @@
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
         }
 
-        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-child > div:first-child:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label, .aia-label, .ria-label) {
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-of-type > div:first-child:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label, .aia-label, .ria-label) {
             background: #ffffff !important;
             border: 1px solid #cbd5e1 !important;
             border-radius: 8px !important;
@@ -4382,7 +4385,7 @@
         }
 
         /* Bottom Summary & Location Card */
-        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-child > div:last-child:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label, .aia-label, .ria-label) {
+        #window-manager .modal-body > div[data-module]:has(.si-tool-btn, .po-tool-btn, .dc-tool-btn, .so-tool-btn, .cr-tool-btn, .br-tool-btn, .cfu-tool-btn, .gj-tool-btn, .aia-tool-btn, .ria-tool-btn) > div:last-of-type > div:last-of-type:has(.si-label, .po-label, .dc-label, .so-label, .cr-label, .br-label, .gj-label, .aia-label, .ria-label) {
             background: #ffffff !important;
             border: 1px solid #cbd5e1 !important;
             border-radius: 8px !important;
