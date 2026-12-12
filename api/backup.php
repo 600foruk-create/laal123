@@ -46,6 +46,19 @@ function generateJsonBackupFile($pdo, $jsonFilePath, $dbName, $tables = null) {
     return true;
 }
 
+function getBackupRetentionDays($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT setting_value FROM settings WHERE company_id = 0 AND setting_key = 'backup_retention_days' ORDER BY id DESC LIMIT 1");
+        $st->execute();
+        $val = intval($st->fetchColumn() ?: 30);
+        if ($val < 1) $val = 30;
+        if ($val > 3650) $val = 3650;
+        return $val;
+    } catch (Exception $e) {
+        return 30;
+    }
+}
+
 function pruneOldBackups($backupDir, $keepCount = 30) {
     $existingBackups = glob($backupDir . '/softifyx_backup_*.sql');
     if (count($existingBackups) > $keepCount) {
@@ -145,8 +158,9 @@ function runServerBackupEngine($pdo, $forceNew = false) {
     // 2. Generate matching JSON file
     generateJsonBackupFile($pdo, $dailyJsonFile, $db, $tables);
 
-    // Prune backups older than 30 days
-    pruneOldBackups($backupDir, 30);
+    // Prune backups older than configured retention days
+    $retentionDays = getBackupRetentionDays($pdo);
+    pruneOldBackups($backupDir, $retentionDays);
 
     return [
         'status' => 'success',
@@ -230,7 +244,42 @@ if ($action === 'list_backups') {
                 }
             }
         }
-        echo json_encode(['status' => 'success', 'backups' => $list]);
+        echo json_encode(['status' => 'success', 'backups' => $list, 'retention_days' => getBackupRetentionDays($pdo)]);
+        exit;
+    } catch (Exception $e) {
+        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+        exit;
+    }
+}
+
+// ======================================================
+// ACTION: SAVE BACKUP RETENTION DAYS
+// ======================================================
+if ($action === 'save_retention_days') {
+    header('Content-Type: application/json');
+    try {
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $days = intval($input['days'] ?? 30);
+        if ($days < 1 || $days > 3650) {
+            echo json_encode(['status' => 'error', 'message' => 'Retention days 1 se 3650 ke darmiyan honi chahiye.']);
+            exit;
+        }
+        $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            company_id INT NOT NULL,
+            setting_key VARCHAR(100) NOT NULL,
+            setting_value TEXT,
+            UNIQUE KEY `unique_setting_per_company` (company_id, setting_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+        $pdo->prepare("DELETE FROM settings WHERE company_id = 0 AND setting_key = 'backup_retention_days'")->execute();
+        $pdo->prepare("INSERT INTO settings (company_id, setting_key, setting_value) VALUES (0, 'backup_retention_days', ?)")->execute([strval($days)]);
+
+        $backupDir = __DIR__ . '/../storage/backups';
+        if (is_dir($backupDir)) {
+            pruneOldBackups($backupDir, $days);
+        }
+
+        echo json_encode(['status' => 'success', 'retention_days' => $days, 'message' => "Backup retention $days days par save ho gaya!"]);
         exit;
     } catch (Exception $e) {
         echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
