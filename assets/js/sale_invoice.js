@@ -195,6 +195,67 @@ window.SIModule = {
         this.reindexRows();
     },
 
+    isServiceMode: function() {
+        return (document.getElementById('si_type')?.value === 'Service Invoice');
+    },
+
+    getInvoiceTypeParam: function() {
+        return encodeURIComponent(document.getElementById('si_type')?.value || 'Sale Invoice');
+    },
+
+    applyServiceGridLayout: function() {
+        const isService = this.isServiceMode();
+        const qtyHeader = document.querySelector('#siGrid thead .si-qty-header');
+        if (qtyHeader) {
+            qtyHeader.colSpan = isService ? 1 : 3;
+            qtyHeader.style.width = isService ? '75px' : '195px';
+        }
+
+        // Toggle qty2 & qty3 in footer and empty rows
+        document.querySelectorAll('#siGridFoot .si-col-qty2, #siGridFoot .si-col-qty3, #siGridBody tr.si-empty-row .si-col-qty2, #siGridBody tr.si-empty-row .si-col-qty3').forEach(td => {
+            td.style.display = isService ? 'none' : '';
+        });
+
+        // Toggle qty columns in category sections & item rows
+        document.querySelectorAll('#siGridBody tr.si-cat-header-row, #siGridBody tr.si-cat-subtotal-row, #siGridBody tr.si-item-row:not(.si-empty-row)').forEach(tr => {
+            const catKey = tr.dataset.categoryKey || 'OTHER ITEMS';
+            const cfg = this.getCategoryConfig(catKey);
+            const c1 = tr.querySelector('.si-col-qty1');
+            const c2 = tr.querySelector('.si-col-qty2');
+            const c3 = tr.querySelector('.si-col-qty3');
+            if (isService) {
+                if (c1) c1.style.display = '';
+                if (c2) c2.style.display = 'none';
+                if (c3) c3.style.display = 'none';
+                if (tr.classList.contains('si-cat-header-row') && c1) c1.textContent = 'QTY';
+            } else {
+                if (c1) c1.style.display = (cfg.col1 && cfg.col1.show === false) ? 'none' : '';
+                if (c2) c2.style.display = (cfg.col2 && cfg.col2.show === false) ? 'none' : '';
+                if (c3) c3.style.display = (cfg.col3 && cfg.col3.show === false) ? 'none' : '';
+                if (tr.classList.contains('si-cat-header-row') && c1) {
+                    c1.textContent = typeof cfg.col1 === 'object' ? cfg.col1.label : cfg.col1;
+                }
+            }
+        });
+    },
+
+    onInvoiceTypeChange: async function() {
+        this.applyServiceGridLayout();
+        if (this.currentId === null) {
+            try {
+                const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const isTax = document.getElementById('si_is_tax')?.checked ? 1 : 0;
+                const invType = this.getInvoiceTypeParam();
+                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${session.company_id || 1}&is_tax=${isTax}&invoice_type=${invType}`);
+                const data = await res.json();
+                const snEl = document.getElementById('si_sn');
+                if (snEl) snEl.value = data.next_sn || 1;
+            } catch (err) {}
+        } else {
+            await this.resetForm(true);
+        }
+    },
+
     updateLeadColspans: function() {
         if (!this.customSettings) this.customSettings = this.mergeDefaultCustomSettings();
         const cols = this.customSettings.columns || {};
@@ -2540,7 +2601,8 @@ window.SIModule = {
                 try {
                     const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                     const is_tax_val = isTax ? 1 : 0;
-                    const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${session.company_id || 1}&is_tax=${is_tax_val}`);
+                    const invType = this.getInvoiceTypeParam();
+                    const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${session.company_id || 1}&is_tax=${is_tax_val}&invoice_type=${invType}`);
                     const data = await res.json();
                     const snEl = document.getElementById('si_sn');
                     if (snEl) snEl.value = data.next_sn || 1;
@@ -2549,6 +2611,7 @@ window.SIModule = {
                 this.navigate('last');
             }
         }
+        this.applyServiceGridLayout();
     },
 
     resetForm: async function(fetchNext = false) {
@@ -2623,7 +2686,8 @@ window.SIModule = {
             try {
                 const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const isTax = document.getElementById('si_is_tax')?.checked ? 1 : 0;
-                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${session.company_id || 1}&is_tax=${isTax}`);
+                const invType = this.getInvoiceTypeParam();
+                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${session.company_id || 1}&is_tax=${isTax}&invoice_type=${invType}`);
                 const data = await res.json();
                 if (this.currentId !== null) return;
                 const snEl = document.getElementById('si_sn');
@@ -2633,6 +2697,7 @@ window.SIModule = {
             }
         }
         await this.toggleTaxMode(false);
+        this.applyServiceGridLayout();
     },
 
     convertDC: async function() {
@@ -3221,8 +3286,9 @@ window.SIModule = {
         }
 
         // 3. Query backend get_last_saved API (checks database updated_at / created_at DESC)
+        const invType = this.getInvoiceTypeParam();
         try {
-            const res = await fetch(`api/sale_invoice.php?action=get_last_saved&company_id=${companyId}&is_tax=${isTax}`);
+            const res = await fetch(`api/sale_invoice.php?action=get_last_saved&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
             const data = await res.json();
             if (data && data.status === 'success' && data.id) {
                 if (!targetId) {
@@ -3251,11 +3317,11 @@ window.SIModule = {
 
         // 5. Fallback: If no saved invoice record found, load highest sequential invoice
         try {
-            const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}`);
+            const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
             const data = await res.json();
             const sn = (data.next_sn || 2) - 1;
             if (sn >= 1) {
-                const res2 = await fetch(`api/sale_invoice.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}&is_tax=${isTax}`);
+                const res2 = await fetch(`api/sale_invoice.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
                 const inv2 = await res2.json();
                 if (inv2 && inv2.id) {
                     this.loadInvoiceData(inv2);
@@ -3272,10 +3338,11 @@ window.SIModule = {
         const companyId = session.company_id || 1;
         let sn = parseInt(document.getElementById('si_sn').value) || 0;
         const isTax = document.getElementById('si_is_tax')?.checked ? 1 : 0;
+        const invType = this.getInvoiceTypeParam();
 
         if (dir === 'last') {
             try {
-                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}`);
+                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
                 const data = await res.json();
                 sn = (data.next_sn || 2) - 1;
                 dir = undefined;
@@ -3283,7 +3350,7 @@ window.SIModule = {
         } else if (sn === 0) {
             if (dir === 'next') {
                 try {
-                    const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}`);
+                    const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
                     const data = await res.json();
                     sn = (data.next_sn || 2) - 1;
                     dir = undefined;
@@ -3302,7 +3369,7 @@ window.SIModule = {
         // ensure sn is set to fetch the latest existing record
         if (dir === 'prev' && this.currentId === null && sn <= 1) {
             try {
-                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}`);
+                const res = await fetch(`api/sale_invoice.php?action=get_next_serial&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`);
                 const data = await res.json();
                 if (data && data.next_sn && data.next_sn > 1) {
                     sn = data.next_sn;
@@ -3310,10 +3377,10 @@ window.SIModule = {
             } catch(e) {}
         }
 
-        if (sn < 1 && dir !== 'next' && dir !== 'prev') return; // Silent â€” already at first
+        if (sn < 1 && dir !== 'next' && dir !== 'prev') return; // Silent — already at first
 
         try {
-            let url = `api/sale_invoice.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}&is_tax=${isTax}`;
+            let url = `api/sale_invoice.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}&is_tax=${isTax}&invoice_type=${invType}`;
             if (dir === 'next' || dir === 'prev') {
                 url += `&dir=${dir}`;
             }
@@ -3377,6 +3444,7 @@ window.SIModule = {
         document.getElementById('si_is_tax').checked = inv.is_tax_invoice == 1;
         document.getElementById('si_date').value = inv.invoice_date || '';
         document.getElementById('si_type').value = inv.invoice_type || 'Sale Invoice';
+        this.applyServiceGridLayout();
         document.getElementById('si_dc_no').value = inv.delivery_challan_no || '';
         document.getElementById('si_dc_date').value = inv.delivery_challan_date || '';
         document.getElementById('si_po_no').value = inv.customer_order_no || '';

@@ -79,7 +79,7 @@
 
                     <label class="si-label">Invoice Type</label>
                     <div></div>
-                    <select id="si_type" class="si-input" style="width: 120px; font-size: 11px;">
+                    <select id="si_type" class="si-input" style="width: 120px; font-size: 11px;" onchange="window.SIModule.onInvoiceTypeChange()">
                         <option value="Sale Invoice">Sale Invoice</option>
                         <option value="Service Invoice">Service Invoice</option>
                     </select>
