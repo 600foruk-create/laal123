@@ -700,16 +700,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $serial_no = 0;
             $data['serial_no'] = 0;
         } else {
+            $saveInvoiceType = trim($data['invoice_type'] ?? '');
+            $saveTypeSql = buildInvoiceTypeCondition($saveInvoiceType);
             if ($id) {
-                $stmt = $pdo->prepare("SELECT id FROM sale_invoices WHERE company_id = ? AND is_tax_invoice = ? AND serial_no = ? AND id != ? AND (invoice_type != 'POS' OR invoice_type IS NULL)");
+                $stmt = $pdo->prepare("SELECT id FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND serial_no = ? AND id != ? AND $saveTypeSql");
                 $stmt->execute([$company_id, $is_tax, $serial_no, $id]);
             } else {
-                $stmt = $pdo->prepare("SELECT id FROM sale_invoices WHERE company_id = ? AND is_tax_invoice = ? AND serial_no = ? AND (invoice_type != 'POS' OR invoice_type IS NULL)");
+                $stmt = $pdo->prepare("SELECT id FROM sale_invoices WHERE company_id = ? AND COALESCE(is_tax_invoice, 0) = ? AND serial_no = ? AND $saveTypeSql");
                 $stmt->execute([$company_id, $is_tax, $serial_no]);
             }
             $existingSi = $stmt->fetch();
             if ($existingSi) {
-                if (!$id && $is_tax) {
+                if (!$id && $is_tax && $saveInvoiceType !== 'Service Invoice') {
                     $id = intval($existingSi['id']);
                     $data['id'] = $id;
                 } else {
