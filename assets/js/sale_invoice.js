@@ -199,6 +199,11 @@ window.SIModule = {
         return (document.getElementById('si_type')?.value === 'Service Invoice');
     },
 
+    getFilteredInventory: function() {
+        const isService = this.isServiceMode();
+        return (this.inventory || []).filter(i => isService ? i.item_type === 'service' : i.item_type !== 'service');
+    },
+
     getInvoiceTypeParam: function() {
         return encodeURIComponent(document.getElementById('si_type')?.value || 'Sale Invoice');
     },
@@ -1284,6 +1289,7 @@ window.SIModule = {
         }
         this.renumberEmptyRows();
         this.toggleTaxMode(false);
+        this.applyServiceGridLayout();
     },
 
     getItemCategoryKey: function(data) {
@@ -1350,8 +1356,21 @@ window.SIModule = {
                 units: ['Pcs', 'Mtr', 'Feet', 'Kgs'],
                 rateBasis: 'col1',
                 type: 'pipe'
+            },
+            'SERVICES': {
+                col1: { show: true, label: 'QTY' },
+                col2: { show: false, label: '' },
+                col3: { show: false, label: '' },
+                defaultUnit: 'Pcs',
+                units: ['Pcs', 'Job', 'Hr', 'Day', 'Month', 'Lot'],
+                rateBasis: 'col1',
+                type: 'service'
             }
         };
+
+        if (catKey === 'SERVICES' || this.isServiceMode()) {
+            return configs['SERVICES'];
+        }
 
         // Match exact category key first, or fallback GENERAL/OTHER ITEMS config for generic items
         let custom = customCats[catKey] || null;
@@ -1781,6 +1800,7 @@ window.SIModule = {
         this.setupGridEvents(tr);
         this.calculateRow(tr);
         this.toggleTaxMode(false);
+        this.applyServiceGridLayout();
         return tr;
     },
 
@@ -1850,13 +1870,14 @@ window.SIModule = {
                     await this.loadInventory();
                 }
                 
+                const activeItems = this.getFilteredInventory();
                 const searchWords = val.split(/\s+/).filter(Boolean);
                 let matches = [];
                 if (typeof window.smartSearchFilterAndSort === 'function') {
-                    try { matches = window.smartSearchFilterAndSort(this.inventory || [], val); } catch(ex) {}
+                    try { matches = window.smartSearchFilterAndSort(activeItems, val); } catch(ex) {}
                 }
                 if (!matches || matches.length === 0) {
-                    matches = (this.inventory || []).filter(i => {
+                    matches = activeItems.filter(i => {
                         const code = String(i.item_code || i.code || '').toLowerCase();
                         const name = String(i.item_name || i.name || i.description || '').toLowerCase();
                         const searchStr = `${code} ${name}`;
@@ -1899,8 +1920,9 @@ window.SIModule = {
 
             codeInput.addEventListener('change', () => {
                 const val = codeInput.value.trim().toLowerCase();
-                if (!val || !this.inventory || this.inventory.length === 0) return;
-                const match = this.inventory.find(i => String(i.item_code || i.code || '').toLowerCase() === val);
+                const activeItems = this.getFilteredInventory();
+                if (!val || activeItems.length === 0) return;
+                const match = activeItems.find(i => String(i.item_code || i.code || '').toLowerCase() === val);
                 if (match) {
                     this.currentMatches = [match];
                     this.selectGridItem(tr.dataset.index, 0, tr);
@@ -3520,8 +3542,12 @@ window.SIModule = {
         const tbody = document.getElementById('siGridBody');
         tbody.innerHTML = '';
         if (inv.items && inv.items.length > 0) {
+            const isSvcInv = (inv.invoice_type === 'Service Invoice');
             inv.items.forEach(item => {
-                const invMatch = (this.inventory || []).find(i => String(i.id) === String(item.item_coa_id) || String(i.code) === String(item.inv_code || item.item_code));
+                const invMatch = (this.inventory || []).find(i => {
+                    const typeMatches = isSvcInv ? (i.item_type === 'service') : (i.item_type !== 'service');
+                    return typeMatches && (String(i.id) === String(item.item_coa_id) || String(i.code) === String(item.inv_code || item.item_code));
+                });
                 const merged = Object.assign({}, invMatch || {}, item);
                 this.addItemRow(merged);
             });
@@ -3531,6 +3557,7 @@ window.SIModule = {
         this.updateLeadColspans();
         this.toggleTaxMode(false);
         this.applyCustomSettings();
+        this.applyServiceGridLayout();
 
         const isCancelled = parseInt(inv.is_cancelled) === 1;
         const cancelCb = document.getElementById('si_is_cancelled');
