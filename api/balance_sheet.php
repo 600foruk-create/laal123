@@ -1442,6 +1442,357 @@ try {
         ]);
     }
 
+    function fetchBulkCoaBalancesAsOf($pdo, $company_id, $as_on_date) {
+        $balances = [];
+        $addBal = function($coaId, $deb, $cred) use (&$balances) {
+            $id = intval($coaId);
+            if ($id <= 0) return;
+            if (!isset($balances[$id])) {
+                $balances[$id] = ['debit' => 0.0, 'credit' => 0.0];
+            }
+            $balances[$id]['debit'] += floatval($deb);
+            $balances[$id]['credit'] += floatval($cred);
+        };
+
+        // Preload special COA account IDs by code for fast lookup
+        $codeToId = [];
+        try {
+            $cStmt = $pdo->prepare("SELECT id, code FROM coa_list WHERE company_id = ?");
+            $cStmt->execute([$company_id]);
+            foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) as $cr) {
+                $codeToId[trim((string)$cr['code'])] = intval($cr['id']);
+            }
+        } catch (\Throwable $e) {}
+
+        $cashId    = $codeToId['10001001'] ?? 0;
+        $whtRecvId = $codeToId['14001001'] ?? 0;
+        $staxId    = $codeToId['22001002'] ?? 0;
+        $ftaxId    = $codeToId['22001003'] ?? 0;
+        $whtPayId  = $codeToId['22001004'] ?? 0;
+        $saleFrId  = $codeToId['60001001'] ?? 0;
+        $purFrId   = $codeToId['50001004'] ?? 0;
+
+        $runGrouped = function($sql, $params) use ($pdo, $addBal) {
+            try {
+                $st = $pdo->prepare($sql);
+                $st->execute($params);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $addBal($r['coa_id'] ?? 0, $r['d'] ?? 0, $r['c'] ?? 0);
+                }
+            } catch (\Throwable $e) {
+                error_log("BS bulk query skipped: " . $e->getMessage());
+            }
+        };
+
+        // 1. Opening Balances
+        $runGrouped(
+            "SELECT coa_id, COALESCE(SUM(debit),0) as d, COALESCE(SUM(credit),0) as c FROM coa_opening_balances WHERE company_id = ? GROUP BY coa_id",
+            [$company_id]
+        );
+
+        // 2. General Journal Vouchers
+        $runGrouped(
+            "SELECT i.coa_id, COALESCE(SUM(i.debit),0) as d, COALESCE(SUM(i.credit),0) as c
+             FROM general_journal_voucher_items i
+             INNER JOIN general_journal_vouchers v ON i.voucher_id = v.id
+             WHERE v.company_id = ? AND v.is_cancelled = 0 AND v.is_posted = 1 AND (v.voucher_date IS NULL OR v.voucher_date <= ?)
+             GROUP BY i.coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        // 3. Sale Invoices (Customer Debit, Customer Cash Received Credit, Income, WHT, Freight, Cash, Taxes)
+        $runGrouped(
+            "SELECT customer_coa_id as coa_id,
+                    COALESCE(SUM(net_total), 0) as d,
+                    COALESCE(SUM(CASE WHEN (amount_received > 0 OR invoice_type = 'POS') THEN COALESCE(NULLIF(amount_received, 0), net_total) ELSE 0 END), 0) as c
+             FROM sale_invoices
+             WHERE company_id = ? AND is_cancelled = 0 AND (is_posted = 1 OR invoice_type = 'POS') AND (invoice_date IS NULL OR invoice_date <= ?)
+             GROUP BY customer_coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        $runGrouped(
+            "SELECT cl.id as coa_id,
+                    0 as d,
+                    COALESCE(SUM(i.net_total - i.carriage_freight - COALESCE(sii.st, 0) - COALESCE(sii.ft, 0) - i.customer_tax_amount), 0) as c
+             FROM sale_invoices i
+             INNER JOIN coa_list cl ON cl.code = COALESCE(NULLIF(i.income_account, ''), '40001001') AND cl.company_id = i.company_id
+             LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM sale_invoice_items GROUP BY invoice_id) sii ON sii.invoice_id = i.id
+             WHERE i.company_id = ? AND i.is_cancelled = 0 AND (i.is_posted = 1 OR i.invoice_type = 'POS') AND (i.invoice_date IS NULL OR i.invoice_date <= ?)
+             GROUP BY cl.id",
+            [$company_id, $as_on_date]
+        );
+
+        try {
+            $stSiAgg = $pdo->prepare(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN i.customer_tax_amount > 0 THEN i.customer_tax_amount ELSE 0 END), 0) as wht_pay,
+                    COALESCE(SUM(CASE WHEN i.carriage_freight > 0 THEN i.carriage_freight ELSE 0 END), 0) as freight,
+                    COALESCE(SUM(CASE WHEN (i.amount_received > 0 OR i.invoice_type = 'POS') THEN COALESCE(NULLIF(i.amount_received, 0), i.net_total) ELSE 0 END), 0) as cash_rec,
+                    COALESCE(SUM(COALESCE(sii.st, 0)), 0) as stax,
+                    COALESCE(SUM(COALESCE(sii.ft, 0)), 0) as ftax
+                 FROM sale_invoices i
+                 LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM sale_invoice_items GROUP BY invoice_id) sii ON sii.invoice_id = i.id
+                 WHERE i.company_id = ? AND i.is_cancelled = 0 AND (i.is_posted = 1 OR i.invoice_type = 'POS') AND (i.invoice_date IS NULL OR i.invoice_date <= ?)"
+            );
+            $stSiAgg->execute([$company_id, $as_on_date]);
+            if ($row = $stSiAgg->fetch(PDO::FETCH_ASSOC)) {
+                if ($whtPayId) $addBal($whtPayId, 0, $row['wht_pay']);
+                if ($saleFrId) $addBal($saleFrId, 0, $row['freight']);
+                if ($cashId)   $addBal($cashId, $row['cash_rec'], 0);
+                if ($staxId)   $addBal($staxId, 0, $row['stax']);
+                if ($ftaxId)   $addBal($ftaxId, 0, $row['ftax']);
+            }
+        } catch (\Throwable $e) {}
+
+        // 4. Sale Returns
+        $runGrouped(
+            "SELECT customer_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN amount_paid > 0 THEN amount_paid ELSE 0 END), 0) as d,
+                    COALESCE(SUM(net_total), 0) as c
+             FROM sale_returns
+             WHERE company_id = ? AND is_cancelled = 0 AND is_posted = 1 AND (return_date IS NULL OR return_date <= ?)
+             GROUP BY customer_coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        $runGrouped(
+            "SELECT cl.id as coa_id,
+                    COALESCE(SUM(r.net_total - r.carriage_freight - COALESCE(sri.st, 0) - COALESCE(sri.ft, 0)), 0) as d,
+                    0 as c
+             FROM sale_returns r
+             INNER JOIN coa_list cl ON cl.code = r.income_account AND cl.company_id = r.company_id
+             LEFT JOIN (SELECT return_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM sale_return_items GROUP BY return_id) sri ON sri.return_id = r.id
+             WHERE r.company_id = ? AND r.is_cancelled = 0 AND r.is_posted = 1 AND (r.return_date IS NULL OR r.return_date <= ?)
+             GROUP BY cl.id",
+            [$company_id, $as_on_date]
+        );
+
+        try {
+            $stSrAgg = $pdo->prepare(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN r.carriage_freight > 0 THEN r.carriage_freight ELSE 0 END), 0) as freight,
+                    COALESCE(SUM(CASE WHEN r.amount_paid > 0 THEN r.amount_paid ELSE 0 END), 0) as amt_paid,
+                    COALESCE(SUM(COALESCE(sri.st, 0)), 0) as stax,
+                    COALESCE(SUM(COALESCE(sri.ft, 0)), 0) as ftax
+                 FROM sale_returns r
+                 LEFT JOIN (SELECT return_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM sale_return_items GROUP BY return_id) sri ON sri.return_id = r.id
+                 WHERE r.company_id = ? AND r.is_cancelled = 0 AND r.is_posted = 1 AND (r.return_date IS NULL OR r.return_date <= ?)"
+            );
+            $stSrAgg->execute([$company_id, $as_on_date]);
+            if ($row = $stSrAgg->fetch(PDO::FETCH_ASSOC)) {
+                if ($saleFrId) $addBal($saleFrId, $row['freight'], 0);
+                if ($cashId)   $addBal($cashId, 0, $row['amt_paid']);
+                if ($staxId)   $addBal($staxId, $row['stax'], 0);
+                if ($ftaxId)   $addBal($ftaxId, $row['ftax'], 0);
+            }
+        } catch (\Throwable $e) {}
+
+        // 5. Purchase Invoices
+        $runGrouped(
+            "SELECT vendor_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN amount_paid > 0 THEN amount_paid ELSE 0 END), 0) as d,
+                    COALESCE(SUM(net_total), 0) as c
+             FROM purchase_invoices
+             WHERE company_id = ? AND is_cancelled = 0 AND is_posted = 1 AND (invoice_date IS NULL OR invoice_date <= ?)
+             GROUP BY vendor_coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        $runGrouped(
+            "SELECT cl.id as coa_id,
+                    COALESCE(SUM(i.net_total - i.carriage_freight - COALESCE(pii.st, 0) - COALESCE(pii.ft, 0)), 0) as d,
+                    0 as c
+             FROM purchase_invoices i
+             INNER JOIN coa_list cl ON cl.code = i.expense_account AND cl.company_id = i.company_id
+             LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM purchase_invoice_items GROUP BY invoice_id) pii ON pii.invoice_id = i.id
+             WHERE i.company_id = ? AND i.is_cancelled = 0 AND i.is_posted = 1 AND (i.invoice_date IS NULL OR i.invoice_date <= ?)
+             GROUP BY cl.id",
+            [$company_id, $as_on_date]
+        );
+
+        try {
+            $stPiAgg = $pdo->prepare(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN i.carriage_freight > 0 THEN i.carriage_freight ELSE 0 END), 0) as freight,
+                    COALESCE(SUM(CASE WHEN i.amount_paid > 0 THEN i.amount_paid ELSE 0 END), 0) as amt_paid,
+                    COALESCE(SUM(COALESCE(pii.st, 0)), 0) as stax,
+                    COALESCE(SUM(COALESCE(pii.ft, 0)), 0) as ftax
+                 FROM purchase_invoices i
+                 LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM purchase_invoice_items GROUP BY invoice_id) pii ON pii.invoice_id = i.id
+                 WHERE i.company_id = ? AND i.is_cancelled = 0 AND i.is_posted = 1 AND (i.invoice_date IS NULL OR i.invoice_date <= ?)"
+            );
+            $stPiAgg->execute([$company_id, $as_on_date]);
+            if ($row = $stPiAgg->fetch(PDO::FETCH_ASSOC)) {
+                if ($purFrId) $addBal($purFrId, $row['freight'], 0);
+                if ($cashId)  $addBal($cashId, 0, $row['amt_paid']);
+                if ($staxId)  $addBal($staxId, $row['stax'], 0);
+                if ($ftaxId)  $addBal($ftaxId, $row['ftax'], 0);
+            }
+        } catch (\Throwable $e) {}
+
+        // 6. Purchase Returns
+        $runGrouped(
+            "SELECT vendor_coa_id as coa_id, COALESCE(SUM(net_total), 0) as d, 0 as c
+             FROM purchase_returns
+             WHERE company_id = ? AND is_cancelled = 0 AND is_posted = 1 AND (return_date IS NULL OR return_date <= ?)
+             GROUP BY vendor_coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        $runGrouped(
+            "SELECT cl.id as coa_id,
+                    0 as d,
+                    COALESCE(SUM(r.net_total - r.carriage_freight - COALESCE(pri.st, 0) - COALESCE(pri.ft, 0)), 0) as c
+             FROM purchase_returns r
+             INNER JOIN coa_list cl ON cl.code = r.expense_account AND cl.company_id = r.company_id
+             LEFT JOIN (SELECT return_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM purchase_return_items GROUP BY return_id) pri ON pri.return_id = r.id
+             WHERE r.company_id = ? AND r.is_cancelled = 0 AND r.is_posted = 1 AND (r.return_date IS NULL OR r.return_date <= ?)
+             GROUP BY cl.id",
+            [$company_id, $as_on_date]
+        );
+
+        try {
+            $stPrAgg = $pdo->prepare(
+                "SELECT
+                    COALESCE(SUM(COALESCE(pri.st, 0)), 0) as stax,
+                    COALESCE(SUM(COALESCE(pri.ft, 0)), 0) as ftax
+                 FROM purchase_returns r
+                 LEFT JOIN (SELECT return_id, SUM(sales_tax_amount) as st, SUM(further_tax_amount) as ft FROM purchase_return_items GROUP BY return_id) pri ON pri.return_id = r.id
+                 WHERE r.company_id = ? AND r.is_cancelled = 0 AND r.is_posted = 1 AND (r.return_date IS NULL OR r.return_date <= ?)"
+            );
+            $stPrAgg->execute([$company_id, $as_on_date]);
+            if ($row = $stPrAgg->fetch(PDO::FETCH_ASSOC)) {
+                if ($staxId) $addBal($staxId, 0, $row['stax']);
+                if ($ftaxId) $addBal($ftaxId, 0, $row['ftax']);
+            }
+        } catch (\Throwable $e) {}
+
+        // 7. Material Issue Notes
+        $runGrouped(
+            "SELECT debit_account_id as coa_id, COALESCE(SUM(total_amount), 0) as d, 0 as c
+             FROM material_issue_notes
+             WHERE company_id = ? AND is_cancelled = 0 AND is_posted = 1 AND (date IS NULL OR date <= ?)
+             GROUP BY debit_account_id",
+            [$company_id, $as_on_date]
+        );
+        $runGrouped(
+            "SELECT credit_account_id as coa_id, 0 as d, COALESCE(SUM(total_amount), 0) as c
+             FROM material_issue_notes
+             WHERE company_id = ? AND is_cancelled = 0 AND is_posted = 1 AND (date IS NULL OR date <= ?)
+             GROUP BY credit_account_id",
+            [$company_id, $as_on_date]
+        );
+
+        // 8. Cash Payments
+        $runGrouped(
+            "SELECT cp.cash_account_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN cpi.total_debited < 0 THEN ABS(cpi.total_debited) ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN cpi.total_debited >= 0 THEN cpi.total_debited ELSE 0 END), 0) as c
+             FROM cash_payments cp
+             JOIN cash_payment_items cpi ON cp.id = cpi.payment_id
+             WHERE cp.company_id = ? AND cp.is_cancelled = 0 AND cp.is_posted = 1 AND (cp.payment_date IS NULL OR cp.payment_date <= ?)
+             GROUP BY cp.cash_account_coa_id",
+            [$company_id, $as_on_date]
+        );
+        $runGrouped(
+            "SELECT (CASE WHEN cp.payment_type = 'Vendor' THEN cp.paid_to_coa_id ELSE cpi.coa_id END) as coa_id,
+                    COALESCE(SUM(CASE WHEN cpi.total_debited >= 0 THEN cpi.total_debited ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN cpi.total_debited < 0 THEN ABS(cpi.total_debited) ELSE 0 END), 0) as c
+             FROM cash_payments cp
+             JOIN cash_payment_items cpi ON cp.id = cpi.payment_id
+             WHERE cp.company_id = ? AND cp.is_cancelled = 0 AND cp.is_posted = 1 AND (cp.payment_date IS NULL OR cp.payment_date <= ?)
+             GROUP BY coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        // 9. Bank Payments
+        $runGrouped(
+            "SELECT t.cash_account_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN t.v_amt < 0 THEN ABS(t.v_amt) ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN t.v_amt >= 0 THEN t.v_amt ELSE 0 END), 0) as c
+             FROM (
+                 SELECT bp.id, bp.cash_account_coa_id, COALESCE(SUM(bpi.total_debited), bp.total_amount, 0) as v_amt
+                 FROM bank_payments bp
+                 JOIN bank_payment_items bpi ON bp.id = bpi.payment_id
+                 WHERE bp.company_id = ? AND bp.is_cancelled = 0 AND bp.is_posted = 1 AND (bp.payment_date IS NULL OR bp.payment_date <= ?)
+                 GROUP BY bp.id, bp.cash_account_coa_id, bp.total_amount
+                 HAVING ABS(COALESCE(SUM(bpi.total_debited), bp.total_amount, 0)) > 0.0001
+             ) t
+             GROUP BY t.cash_account_coa_id",
+            [$company_id, $as_on_date]
+        );
+        $runGrouped(
+            "SELECT (CASE WHEN bp.payment_type = 'Vendor' THEN bp.paid_to_coa_id ELSE bpi.coa_id END) as coa_id,
+                    COALESCE(SUM(CASE WHEN bpi.total_debited >= 0 THEN bpi.total_debited ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN bpi.total_debited < 0 THEN ABS(bpi.total_debited) ELSE 0 END), 0) as c
+             FROM bank_payments bp
+             JOIN bank_payment_items bpi ON bp.id = bpi.payment_id
+             WHERE bp.company_id = ? AND bp.is_cancelled = 0 AND bp.is_posted = 1 AND (bp.payment_date IS NULL OR bp.payment_date <= ?)
+             GROUP BY coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        // 10. Cash Receipts
+        $runGrouped(
+            "SELECT cr.cash_account_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN cri.total_credited >= 0 THEN cri.total_credited ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN cri.total_credited < 0 THEN ABS(cri.total_credited) ELSE 0 END), 0) as c
+             FROM cash_receipts cr
+             JOIN cash_receipt_items cri ON cr.id = cri.receipt_id
+             WHERE cr.company_id = ? AND cr.is_cancelled = 0 AND cr.is_posted = 1 AND (cr.receipt_date IS NULL OR cr.receipt_date <= ?)
+             GROUP BY cr.cash_account_coa_id",
+            [$company_id, $as_on_date]
+        );
+        $runGrouped(
+            "SELECT (CASE WHEN cr.receipt_type = 'Customer' THEN cr.received_from_coa_id ELSE cri.coa_id END) as coa_id,
+                    COALESCE(SUM(CASE WHEN cri.total_credited < 0 THEN ABS(cri.total_credited) ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN cri.total_credited >= 0 THEN cri.total_credited ELSE 0 END), 0) as c
+             FROM cash_receipts cr
+             JOIN cash_receipt_items cri ON cr.id = cri.receipt_id
+             WHERE cr.company_id = ? AND cr.is_cancelled = 0 AND cr.is_posted = 1 AND (cr.receipt_date IS NULL OR cr.receipt_date <= ?)
+             GROUP BY coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        // 11. Bank Receipts
+        $runGrouped(
+            "SELECT br.bank_account_coa_id as coa_id,
+                    COALESCE(SUM(CASE WHEN bri.received_amount >= 0 THEN bri.received_amount ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN bri.received_amount < 0 THEN ABS(bri.received_amount) ELSE 0 END), 0) as c
+             FROM bank_receipts br
+             JOIN bank_receipt_items bri ON br.id = bri.receipt_id
+             WHERE br.company_id = ? AND br.is_cancelled = 0 AND br.is_posted = 1 AND (br.receipt_date IS NULL OR br.receipt_date <= ?)
+             GROUP BY br.bank_account_coa_id",
+            [$company_id, $as_on_date]
+        );
+        if ($whtRecvId) {
+            try {
+                $stWht = $pdo->prepare(
+                    "SELECT COALESCE(SUM(bri.wht_amount), 0) as wht_tot
+                     FROM bank_receipts br
+                     JOIN bank_receipt_items bri ON br.id = bri.receipt_id
+                     WHERE br.company_id = ? AND bri.wht_amount > 0 AND br.is_cancelled = 0 AND br.is_posted = 1 AND (br.receipt_date IS NULL OR br.receipt_date <= ?)"
+                );
+                $stWht->execute([$company_id, $as_on_date]);
+                $whtTot = floatval($stWht->fetchColumn() ?: 0);
+                if ($whtTot > 0) $addBal($whtRecvId, $whtTot, 0);
+            } catch (\Throwable $e) {}
+        }
+        $runGrouped(
+            "SELECT (CASE WHEN br.receipt_type = 'Customer' THEN br.received_from_coa_id ELSE bri.coa_id END) as coa_id,
+                    COALESCE(SUM(CASE WHEN bri.total_credited < 0 THEN ABS(bri.total_credited) ELSE 0 END), 0) as d,
+                    COALESCE(SUM(CASE WHEN bri.total_credited >= 0 THEN bri.total_credited ELSE 0 END), 0) as c
+             FROM bank_receipts br
+             JOIN bank_receipt_items bri ON br.id = bri.receipt_id
+             WHERE br.company_id = ? AND br.is_cancelled = 0 AND br.is_posted = 1 AND (br.receipt_date IS NULL OR br.receipt_date <= ?)
+             GROUP BY coa_id",
+            [$company_id, $as_on_date]
+        );
+
+        return $balances;
+    }
+
     // =========================================================================
     // ACTION: GET BALANCE SHEET
     // =========================================================================
@@ -1512,6 +1863,10 @@ try {
         // Capital detection
         $ownerCapitalTotal = 0;
 
+        // Bulk pre-compute Debit/Credit balances for all COA accounts as of $as_on_date (and $comparative_date if set)
+        $bulkBalances = fetchBulkCoaBalancesAsOf($pdo, $company_id, $as_on_date);
+        $compBulkBalances = $comparative_date ? fetchBulkCoaBalancesAsOf($pdo, $company_id, $comparative_date) : [];
+
         foreach ($accounts as $acc) {
             $accId = intval($acc['id']);
             $code = $acc['code'];
@@ -1520,16 +1875,8 @@ try {
             $mainComponent = strtolower(trim($acc['main_component']));
             $subName = $acc['sub_name'];
 
-            // Calculate balance as of $as_on_date
-            $txs = fetchLedgerTransactions($pdo, $company_id, $accId, '1970-01-01', $as_on_date);
-            $debit = 0;
-            $credit = 0;
-            if (!empty($txs)) {
-                foreach ($txs as $tx) {
-                    $debit += floatval($tx['debit'] ?? 0);
-                    $credit += floatval($tx['credit'] ?? 0);
-                }
-            }
+            $debit = floatval($bulkBalances[$accId]['debit'] ?? 0);
+            $credit = floatval($bulkBalances[$accId]['credit'] ?? 0);
 
             $tbTotalDebit += $debit;
             $tbTotalCredit += $credit;
@@ -1538,16 +1885,11 @@ try {
 
             // Calculate comparative balance if requested
             $compNetBalance = 0;
+            $compDebit = 0;
+            $compCredit = 0;
             if ($comparative_date) {
-                $compTxs = fetchLedgerTransactions($pdo, $company_id, $accId, '1970-01-01', $comparative_date);
-                $compDebit = 0;
-                $compCredit = 0;
-                if (!empty($compTxs)) {
-                    foreach ($compTxs as $ctx) {
-                        $compDebit += floatval($ctx['debit'] ?? 0);
-                        $compCredit += floatval($ctx['credit'] ?? 0);
-                    }
-                }
+                $compDebit = floatval($compBulkBalances[$accId]['debit'] ?? 0);
+                $compCredit = floatval($compBulkBalances[$accId]['credit'] ?? 0);
                 $compNetBalance = $compDebit - $compCredit;
             }
 
