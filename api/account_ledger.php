@@ -694,7 +694,8 @@ function fetchBulkAccountTotals($pdo, $company_id, $from_date = null, $to_date =
             $toClause = " AND ($dateCol IS NULL OR $dateCol <= ?)";
             $params[] = $to_date;
         }
-        $sql = "SELECT $select $fromJoinWhere $toClause GROUP BY $coaExpr";
+        $groupClause = ctype_digit(trim((string)$coaExpr)) ? '' : " GROUP BY $coaExpr";
+        $sql = "SELECT $select $fromJoinWhere $toClause$groupClause";
         try {
             $st = $pdo->prepare($sql);
             $st->execute($params);
