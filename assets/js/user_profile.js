@@ -93,7 +93,7 @@
             <div style="background: #ffffff; width: 680px; max-width: 95vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #cbd5e1;">
                 
                 <!-- Modal Header -->
-                <div style="background: linear-gradient(135deg, var(--theme-primary, #1F4E79), var(--theme-hover, #2563eb)); color: #ffffff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="background: linear-gradient(135deg, var(--theme-primary, #1F4E79), var(--theme-hover, #2563eb)); color: #ffffff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <div id="uprof_avatar_preview" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 22px; border: 2px solid #ffffff; overflow: hidden;">
                             <i class="fas fa-user"></i>
@@ -112,7 +112,7 @@
                 </div>
 
                 <!-- Tabs Navigation -->
-                <div style="display: flex; background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 0 12px; overflow-x: auto;">
+                <div style="display: flex; background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 0 12px; overflow-x: auto; flex-shrink: 0;">
                     <button type="button" class="uprof-tab-btn active" data-tab="tab_password" onclick="window.switchUserProfileTab('tab_password')" style="padding: 12px 16px; border: none; background: transparent; font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 3px solid var(--theme-primary, #1F4E79); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                         <i class="fas fa-key"></i> Change Password
                     </button>
@@ -128,7 +128,7 @@
                 </div>
 
                 <!-- Modal Content Area -->
-                <div style="padding: 20px; overflow-y: auto; flex: 1;">
+                <div style="padding: 20px; overflow-y: auto; flex: 1; min-height: 0;">
                     
                     <!-- TAB 1: CHANGE PASSWORD -->
                     <div id="uprof_tab_password" class="uprof-tab-content" style="display: block;">
@@ -305,7 +305,7 @@
                 </div>
 
                 <!-- Modal Footer -->
-                <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 10px 20px; display: flex; justify-content: flex-end;">
+                <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 10px 20px; display: flex; justify-content: flex-end; flex-shrink: 0;">
                     <button type="button" onclick="window.closeUserProfileModal()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 20px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
                         Close
                     </button>
@@ -534,7 +534,7 @@
                 return `
                     <label style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; cursor: pointer;">
                         <input type="checkbox" class="uprof_rec_chk" value="${item.id}" ${checked}>
-                        <i class="${item.icon}" style="color: #0284c7; width: 14px;"></i>
+                        <i class="${item.icon}" style="color: var(--theme-primary, #1F4E79); width: 14px;"></i>
                         <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.label}</span>
                     </label>
                 `;
