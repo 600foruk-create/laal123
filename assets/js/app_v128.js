@@ -3597,45 +3597,65 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
         // === MODULAR POPUP SYSTEM ARCHITECTURE ===
 
-        function initPasswordsView() {
-            let uOpts = '';
-            users.forEach(u => {
-                uOpts += `<option value="${u.id}">${u.username}</option>`;
-            });
-            const pwdUserSelect = document.getElementById('pwdUserSelect');
-            if(pwdUserSelect) pwdUserSelect.innerHTML = uOpts;
+        async function initPasswordsView() {
+            const renderOpts = (list) => {
+                const pwdUserSelect = document.getElementById('pwdUserSelect');
+                if (!pwdUserSelect) return;
+                const prevVal = pwdUserSelect.value;
+                pwdUserSelect.innerHTML = (list || []).map(u => `<option value="${u.id}">${u.username}</option>`).join('');
+                if (prevVal && pwdUserSelect.querySelector(`option[value="${prevVal}"]`)) {
+                    pwdUserSelect.value = prevVal;
+                }
+            };
+            renderOpts(users);
+            try {
+                const res = await fetch(`api/admin.php?action=get_users&company_id=${companyId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                if (res.ok) {
+                    const freshUsers = await res.json();
+                    if (Array.isArray(freshUsers) && freshUsers.length > 0) {
+                        users = freshUsers;
+                        window.users = users;
+                        renderOpts(users);
+                    }
+                }
+            } catch (err) { console.error('Failed to load users for Passwords view:', err); }
         }
 
         async function savePasswordSettings() {
-            const userId = parseInt(document.getElementById('pwdUserSelect').value);
-            const newPwd = document.getElementById('pwdNew').value.trim();
-            const confPwd = document.getElementById('pwdConfirm').value.trim();
+            const userId = parseInt(document.getElementById('pwdUserSelect')?.value);
+            const newPwd = (document.getElementById('pwdNew')?.value || '').trim();
+            const confPwd = (document.getElementById('pwdConfirm')?.value || '').trim();
             const errorMsg = document.getElementById('pwdErrorMsg');
             
-            errorMsg.textContent = '';
-            
+            if (errorMsg) errorMsg.textContent = '';
+
+            if (!userId || isNaN(userId)) {
+                if (errorMsg) errorMsg.textContent = 'Please select a user first!';
+                return;
+            }
             if(!newPwd || !confPwd) {
-                errorMsg.textContent = 'Both New Password and Re-Type fields are required!';
+                if (errorMsg) errorMsg.textContent = 'Both New Password and Re-Type fields are required!';
                 return;
             }
             if(newPwd !== confPwd) {
-                errorMsg.textContent = 'New Password and Re-Type Password do not match!';
+                if (errorMsg) errorMsg.textContent = 'New Password and Re-Type Password do not match!';
                 return;
             }
             
             try {
-                // In a live DB environment, we send the update to the server.
-                // The server should ideally verify the old password, but for parity with 
-                // your current logic, we'll allow Admin reset or simple match.
-                const response = await fetch('api/admin.php?action=save_user', {
+                const response = await fetch('api/admin.php?action=update_password', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: userId, password: newPwd, username: users.find(u=>u.id==userId).username, role: users.find(u=>u.id==userId).role, status: 'Active' })
+                    body: JSON.stringify({ id: userId, password: newPwd })
                 });
+                const resData = await response.json().catch(() => ({}));
 
-                if (response.ok) {
+                if (response.ok && !resData.error) {
                     alert('Success: Password has been updated and synced successfully!');
                     closeModal();
+                } else {
+                    if (errorMsg) errorMsg.textContent = resData.error || 'Failed to update password.';
                 }
             } catch (err) { alert('Sync Failed.'); }
         }
