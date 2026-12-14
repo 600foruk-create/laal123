@@ -159,7 +159,7 @@
 
 <style>
     #pr_tbody tr:hover td { background-color: #f1f5f9; }
-    #pr_tbody tr.selected td { background-color: #1f4668 !important; color: white !important; }
+    #pr_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
     
     .pr-row-pointer { display: none; }
     #pr_tbody tr.selected .pr-row-pointer {
@@ -173,4 +173,4 @@
 </style>
 
 <!-- Force Initialization Hack for Cached app.js -->
-<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.PurchaseRegisterReport && window.PurchaseRegisterReport.selectedIndex === -1) { window.PurchaseRegisterReport.init(); }" style="display:none;">
+<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.PurchaseRegisterReport) { window.PurchaseRegisterReport.init(); }" style="display:none;">
