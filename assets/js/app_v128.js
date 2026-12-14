@@ -3609,7 +3609,9 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             };
             renderOpts(users);
             try {
-                const res = await fetch(`api/admin.php?action=get_users&company_id=${companyId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const cId = sessionData.company_id || 1;
+                const res = await fetch(`api/admin.php?action=get_users&company_id=${cId}&_t=${Date.now()}`, { credentials: 'same-origin' });
                 if (res.ok) {
                     const freshUsers = await res.json();
                     if (Array.isArray(freshUsers) && freshUsers.length > 0) {
