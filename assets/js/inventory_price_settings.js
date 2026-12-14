@@ -303,22 +303,32 @@ window.PriceSettingsModule = {
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     if (this.selectedRowIndex < this.data.length - 1) {
-                        this.selectRow(this.selectedRowIndex + 1);
+                        this.selectRow(this.selectedRowIndex + 1, true);
                     }
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     if (this.selectedRowIndex > 0) {
-                        this.selectRow(this.selectedRowIndex - 1);
+                        this.selectRow(this.selectedRowIndex - 1, true);
                     }
                 }
             });
         }
     },
 
-    selectRow: function(idx) {
-        this.selectedRowIndex = idx;
+    selectRow: function(idx, moveFocus = false) {
         const tbody = document.getElementById('priceSettingsTableBody');
         if (!tbody) return;
+        const activeEl = document.activeElement;
+        let activeColIdx = -1;
+        if (activeEl && activeEl.classList && activeEl.classList.contains('price-input-cell')) {
+            const oldTr = activeEl.closest('tr');
+            if (oldTr) {
+                const oldInputs = Array.from(oldTr.querySelectorAll('.price-input-cell'));
+                activeColIdx = oldInputs.indexOf(activeEl);
+            }
+        }
+
+        this.selectedRowIndex = idx;
         const rows = tbody.querySelectorAll('tr');
         rows.forEach((r, i) => {
             if (i === idx) r.classList.add('row-selected');
@@ -327,6 +337,14 @@ window.PriceSettingsModule = {
         // Scroll into view
         if (rows[idx]) {
             rows[idx].scrollIntoView({ block: 'nearest' });
+            if (moveFocus) {
+                const inputs = rows[idx].querySelectorAll('.price-input-cell');
+                const targetInp = inputs[activeColIdx >= 0 ? activeColIdx : 0];
+                if (targetInp) {
+                    targetInp.focus();
+                    targetInp.select();
+                }
+            }
         }
     },
 
