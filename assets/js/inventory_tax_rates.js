@@ -269,7 +269,7 @@ window.TaxRatesModule = {
             `;
 
             tr.addEventListener('click', () => {
-                this.selectRow(idx);
+                this.selectRow(idx, true);
             });
             tr.addEventListener('focusin', () => {
                 this.selectRow(idx);
