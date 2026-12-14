@@ -1993,6 +1993,38 @@
             printWin.document.open();
             printWin.document.write(html);
             printWin.document.close();
+        },
+
+        openReportShortcut: function(type) {
+            if (type === 'trial_balance') {
+                const navEl = document.querySelector('[data-target="Navigation/Reports/trial_balance.html"]');
+                if (navEl) { navEl.click(); return; }
+                if (typeof window.openModularPopup === 'function') {
+                    window.openModularPopup('Navigation/Reports/trial_balance.html', 'fa-balance-scale', 'Trial Balance', () => {
+                        if (window.TrialBalanceModule) window.TrialBalanceModule.init();
+                    }, 'Trial Balance', true, true);
+                }
+            } else if (type === 'income_statement') {
+                const navEl = document.querySelector('[data-target="Navigation/Reports/income_statement.html"]');
+                if (navEl) { navEl.click(); return; }
+                if (typeof window.openModularPopup === 'function') {
+                    window.openModularPopup('Navigation/Reports/income_statement.html', 'fa-file-invoice-dollar', 'Income Statement', () => {
+                        if (window.IncomeStatement) window.IncomeStatement.init();
+                    }, 'Income Statement', false, false);
+                }
+            } else if (type === 'notes') {
+                if (typeof this.openNotesModal === 'function') {
+                    this.openNotesModal();
+                } else {
+                    alert('Notes to Accounts Step 2 mein add hoga.');
+                }
+            } else if (type === 'cash_flow') {
+                if (typeof this.openCashFlowModal === 'function') {
+                    this.openCashFlowModal();
+                } else {
+                    alert('Cash Flow Statement Step 3 mein add hoga.');
+                }
+            }
         }
     };
 

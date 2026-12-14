@@ -57,6 +57,22 @@
                 </label>
                 <input type="date" id="bsComparativeDate" class="bs-input" style="width: 105px; font-size: 10px; display: none; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px; margin-left: 3px;" onchange="window.BalanceSheetModule.loadReport()">
             </div>
+
+            <!-- Financial Statements Quick Suite -->
+            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: 4px;">
+                <button type="button" onclick="window.BalanceSheetModule.openReportShortcut('trial_balance')" style="border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; font-weight: 700; padding: 2.5px 8px; border-radius: 3px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap;" title="Open Trial Balance">
+                    <i class="fas fa-balance-scale-right"></i> Trial Balance
+                </button>
+                <button type="button" onclick="window.BalanceSheetModule.openReportShortcut('income_statement')" style="border: 1px solid #bbf7d0; background: #f0fdf4; color: #15803d; font-weight: 700; padding: 2.5px 8px; border-radius: 3px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap;" title="Open Profit & Loss (Income Statement)">
+                    <i class="fas fa-chart-line"></i> Profit & Loss
+                </button>
+                <button type="button" onclick="window.BalanceSheetModule.openReportShortcut('cash_flow')" style="border: 1px solid #a5f3fc; background: #ecfeff; color: #0e7490; font-weight: 700; padding: 2.5px 8px; border-radius: 3px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap;" title="Open Cash Flow Statement">
+                    <i class="fas fa-water"></i> Cash Flow
+                </button>
+                <button type="button" onclick="window.BalanceSheetModule.openReportShortcut('notes')" style="border: 1px solid #ddd6fe; background: #f5f3ff; color: #6d28d9; font-weight: 700; padding: 2.5px 8px; border-radius: 3px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap;" title="View Notes to Accounts">
+                    <i class="fas fa-list-ol"></i> Notes to Accounts
+                </button>
+            </div>
         </div>
 
         <!-- Right Side of Bar 1: Grouping Mode, Layout Mode, Scale Toggle, Groups -->
