@@ -2059,8 +2059,27 @@
             if (lbl) lbl.textContent = asOn ? `As on ${asOn}` : '';
             const searchEl = document.getElementById('bsNotesSearchInput');
             if (searchEl) searchEl.value = '';
+            this.notesAllExpanded = false;
+            const toggleBtn = document.getElementById('bsNotesToggleAllBtn');
+            if (toggleBtn) toggleBtn.textContent = 'Expand All';
             this.renderNotesContent();
             modal.style.display = 'flex';
+        },
+
+        toggleAllNotes: function() {
+            this.notesAllExpanded = !this.notesAllExpanded;
+            const toggleBtn = document.getElementById('bsNotesToggleAllBtn');
+            if (toggleBtn) toggleBtn.textContent = this.notesAllExpanded ? 'Collapse All' : 'Expand All';
+            this.renderNotesContent();
+        },
+
+        toggleNoteGroup: function(noteNo) {
+            const body = document.getElementById(`bsNoteBody_${noteNo}`);
+            const icon = document.getElementById(`bsNoteIcon_${noteNo}`);
+            if (!body) return;
+            const isHidden = body.style.display === 'none';
+            body.style.display = isHidden ? 'block' : 'none';
+            if (icon) icon.textContent = isHidden ? '[-]' : '[+]';
         },
 
         closeNotesModal: function() {
@@ -2087,34 +2106,39 @@
                 return;
             }
 
+            const expandByDefault = Boolean(q) || Boolean(this.notesAllExpanded);
+
             box.innerHTML = filtered.map(n => `
                 <div style="flex-shrink: 0; border: 1px solid #e2e8f0; border-radius: 5px; overflow: hidden;">
-                    <div style="background: #f8fafc; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                    <div onclick="window.BalanceSheetModule.toggleNoteGroup(${n.noteNo})" style="background: #f8fafc; padding: 7px 12px; border-bottom: ${expandByDefault ? '1px solid #e2e8f0' : 'none'}; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
                         <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="bsNoteIcon_${n.noteNo}" style="width: 18px; text-align: center; font-size: 11px; font-weight: 800; color: ${n.sectionColor};">${expandByDefault ? '[-]' : '[+]'}</span>
                             <span style="background: ${n.sectionColor}; color: white; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">Note ${n.noteNo}</span>
                             <span style="font-weight: 800; font-size: 12px; color: #0f172a;">${n.subHead}</span>
-                            <span style="font-size: 10px; color: #64748b;">(${n.sectionTitle})</span>
+                            <span style="font-size: 10px; color: #64748b;">(${n.sectionTitle} &bull; ${n.items.length})</span>
                         </div>
                         <span style="font-weight: 800; font-size: 12px; color: ${n.sectionColor};">Rs. ${this.formatCurrency(n.total)}</span>
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-                        <thead>
-                            <tr style="background: #f1f5f9; color: #475569; text-align: left;">
-                                <th style="padding: 5px 10px; width: 110px; border-bottom: 1px solid #e2e8f0;">Code</th>
-                                <th style="padding: 5px 10px; border-bottom: 1px solid #e2e8f0;">Account Description</th>
-                                <th style="padding: 5px 10px; width: 150px; text-align: right; border-bottom: 1px solid #e2e8f0;">Amount (Rs.)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${n.items.map(it => `
-                                <tr style="border-bottom: 1px solid #f1f5f9;">
-                                    <td style="padding: 4px 10px; color: #475569; font-family: monospace;">${it.code || '-'}</td>
-                                    <td style="padding: 4px 10px; color: #1e293b;">${it.name || ''}</td>
-                                    <td style="padding: 4px 10px; text-align: right; font-weight: 600; color: #0f172a;">${this.formatCurrency(it.amount)}</td>
+                    <div id="bsNoteBody_${n.noteNo}" style="display: ${expandByDefault ? 'block' : 'none'};">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                            <thead>
+                                <tr style="background: #f1f5f9; color: #475569; text-align: left;">
+                                    <th style="padding: 5px 10px; width: 110px; border-bottom: 1px solid #e2e8f0;">Code</th>
+                                    <th style="padding: 5px 10px; border-bottom: 1px solid #e2e8f0;">Account Description</th>
+                                    <th style="padding: 5px 10px; width: 150px; text-align: right; border-bottom: 1px solid #e2e8f0;">Amount (Rs.)</th>
                                 </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                ${n.items.map(it => `
+                                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 4px 10px; color: #475569; font-family: monospace;">${it.code || '-'}</td>
+                                        <td style="padding: 4px 10px; color: #1e293b;">${it.name || ''}</td>
+                                        <td style="padding: 4px 10px; text-align: right; font-weight: 600; color: #0f172a;">${this.formatCurrency(it.amount)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             `).join('');
         },
