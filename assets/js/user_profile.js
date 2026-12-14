@@ -93,7 +93,7 @@
             <div style="background: #ffffff; width: 680px; max-width: 95vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #cbd5e1;">
                 
                 <!-- Modal Header -->
-                <div style="background: linear-gradient(135deg, #1e3a8a, #0284c7); color: #ffffff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="background: linear-gradient(135deg, var(--theme-primary, #1F4E79), var(--theme-hover, #2563eb)); color: #ffffff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <div id="uprof_avatar_preview" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 22px; border: 2px solid #ffffff; overflow: hidden;">
                             <i class="fas fa-user"></i>
@@ -113,7 +113,7 @@
 
                 <!-- Tabs Navigation -->
                 <div style="display: flex; background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 0 12px; overflow-x: auto;">
-                    <button type="button" class="uprof-tab-btn active" data-tab="tab_password" onclick="window.switchUserProfileTab('tab_password')" style="padding: 12px 16px; border: none; background: transparent; font-size: 12px; font-weight: 700; color: #0284c7; border-bottom: 3px solid #0284c7; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="uprof-tab-btn active" data-tab="tab_password" onclick="window.switchUserProfileTab('tab_password')" style="padding: 12px 16px; border: none; background: transparent; font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 3px solid var(--theme-primary, #1F4E79); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                         <i class="fas fa-key"></i> Change Password
                     </button>
                     <button type="button" class="uprof-tab-btn" data-tab="tab_dashboard" onclick="window.switchUserProfileTab('tab_dashboard')" style="padding: 12px 16px; border: none; background: transparent; font-size: 12px; font-weight: 600; color: #64748b; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 6px;">
@@ -186,13 +186,13 @@
 
                         <!-- Editable Content (Shown when user has dashboard access) -->
                         <div id="uprof_dash_allowed_content">
-                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 12px; color: #0369a1;">
-                                <i class="fas fa-info-circle"></i> <strong>Personalized Dashboard:</strong> Select your preferred shortcuts, center overview cards, and right-sidebar widgets. These settings apply only to your user account.
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--theme-primary, #1F4E79); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 12px; color: #334155;">
+                                <i class="fas fa-info-circle" style="color: var(--theme-primary, #1F4E79);"></i> <strong>Personalized Dashboard:</strong> Select your preferred shortcuts, center overview cards, and right-sidebar widgets. These settings apply only to your user account.
                             </div>
 
                             <!-- 1. RECORD NEW -->
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                <span style="font-size: 12px; font-weight: 700; color: #1e293b;"><i class="fas fa-plus-circle" style="color: #0284c7;"></i> 1. Record New Shortcuts (Data Entry):</span>
+                                <span style="font-size: 12px; font-weight: 700; color: #1e293b;"><i class="fas fa-plus-circle" style="color: var(--theme-primary, #1F4E79);"></i> 1. Record New Shortcuts (Data Entry):</span>
                                 <div style="display: flex; gap: 8px;">
                                     <button type="button" onclick="window.toggleAllUprofChecks('uprof_rec_chk', true)" style="background: #e2e8f0; border: none; font-size: 11px; padding: 2px 8px; border-radius: 4px; cursor: pointer;">All</button>
                                     <button type="button" onclick="window.toggleAllUprofChecks('uprof_rec_chk', false)" style="background: #e2e8f0; border: none; font-size: 11px; padding: 2px 8px; border-radius: 4px; cursor: pointer;">None</button>
@@ -234,7 +234,7 @@
                                 <button type="button" onclick="window.resetMyDashboardToDefault()" style="background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
                                     <i class="fas fa-undo"></i> Reset to System Default
                                 </button>
-                                <button type="button" onclick="window.saveMyPersonalDashboard()" style="background: #0284c7; color: #ffffff; border: none; padding: 8px 24px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                                <button type="button" onclick="window.saveMyPersonalDashboard()" style="background: var(--theme-primary, #1F4E79); color: #ffffff; border: none; padding: 8px 24px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                     <i class="fas fa-save"></i> Save My Dashboard
                                 </button>
                             </div>
@@ -286,17 +286,19 @@
 
                     <!-- TAB 4: PROFILE PHOTO -->
                     <div id="uprof_tab_photo" class="uprof-tab-content" style="display: none; text-align: center; padding: 20px 0;">
+                        <input type="file" id="uprof_photo_file_input" accept="image/*" style="display: none;" onchange="window.handleUprofPhotoUpload(event)">
                         <div id="uprof_photo_container" style="margin-bottom: 20px;">
                             <i class="fas fa-user-circle" style="font-size: 90px; color: #cbd5e1;"></i>
                         </div>
                         <div style="display: flex; gap: 10px; justify-content: center;">
-                            <button type="button" onclick="document.getElementById('profilePhotoInput')?.click()" style="background: #0284c7; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <button type="button" id="uprof_upload_photo_btn" onclick="document.getElementById('uprof_photo_file_input')?.click()" style="background: var(--theme-primary, #1F4E79); color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-camera"></i> Upload / Change Photo
                             </button>
                             <button type="button" id="uprof_remove_photo_btn" onclick="window.removeProfilePhotoFromModal()" style="display: none; background: #ef4444; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; align-items: center; gap: 6px;">
                                 <i class="fas fa-trash"></i> Remove
                             </button>
                         </div>
+                        <div id="uprof_photo_msg" style="display: none; max-width: 380px; margin: 12px auto 0 auto; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;"></div>
                         <p style="font-size: 11px; color: #94a3b8; margin-top: 14px;">Square size (e.g. 200x200 px) photo sab se behtareen dikhti hai.</p>
                     </div>
 
@@ -328,9 +330,9 @@
     window.switchUserProfileTab = function(tabId) {
         document.querySelectorAll('.uprof-tab-btn').forEach(b => {
             const isActive = b.getAttribute('data-tab') === tabId;
-            b.style.color = isActive ? '#0284c7' : '#64748b';
+            b.style.color = isActive ? 'var(--theme-primary, #1F4E79)' : '#64748b';
             b.style.fontWeight = isActive ? '700' : '600';
-            b.style.borderBottomColor = isActive ? '#0284c7' : 'transparent';
+            b.style.borderBottomColor = isActive ? 'var(--theme-primary, #1F4E79)' : 'transparent';
         });
 
         document.querySelectorAll('.uprof-tab-content').forEach(c => {
@@ -722,13 +724,65 @@
 
         if (photo) {
             if (prev) prev.innerHTML = `<img src="${photo}" style="width: 100%; height: 100%; object-fit: cover;">`;
-            if (cont) cont.innerHTML = `<img src="${photo}" style="width: 120px; height: 120px; border-radius: 50%; border: 3px solid #0284c7; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">`;
+            if (cont) cont.innerHTML = `<img src="${photo}" style="width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--theme-primary, #1F4E79); object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">`;
             if (remBtn) remBtn.style.display = 'inline-flex';
         } else {
             if (prev) prev.innerHTML = `<i class="fas fa-user"></i>`;
             if (cont) cont.innerHTML = `<i class="fas fa-user-circle" style="font-size: 90px; color: #cbd5e1;"></i>`;
             if (remBtn) remBtn.style.display = 'none';
         }
+    };
+
+    window.handleUprofPhotoUpload = function(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file) return;
+        const msgEl = document.getElementById('uprof_photo_msg');
+        const btn = document.getElementById('uprof_upload_photo_btn');
+        const setMsg = (bg, border, color, html) => {
+            if (!msgEl) return;
+            msgEl.style.display = 'block';
+            msgEl.style.background = bg;
+            msgEl.style.border = border;
+            msgEl.style.color = color;
+            msgEl.innerHTML = html;
+        };
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+        }
+        setMsg('#f8fafc', '1px solid #cbd5e1', '#334155', '<i class="fas fa-spinner fa-spin"></i> Uploading photo...');
+
+        const reader = new FileReader();
+        reader.onload = async function() {
+            const base64 = reader.result;
+            try {
+                const res = await fetch('api/admin.php?action=save_profile_photo', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ photo: base64 })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.status === 'success') {
+                    window.userProfilePhoto = base64;
+                    if (window.updateNames) window.updateNames();
+                    window.loadUprofPhotoPreview();
+                    setMsg('#f0fdf4', '1px solid #bbf7d0', '#166534', '<i class="fas fa-check-circle"></i> Profile photo uploaded successfully!');
+                } else {
+                    setMsg('#fef2f2', '1px solid #fecaca', '#dc2626', '<i class="fas fa-times-circle"></i> ' + (data.error || data.message || 'Failed to upload photo.'));
+                }
+            } catch (err) {
+                setMsg('#fef2f2', '1px solid #fecaca', '#dc2626', '<i class="fas fa-times-circle"></i> Error: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-camera"></i> Upload / Change Photo';
+                }
+                if (e.target) e.target.value = '';
+            }
+        };
+        reader.readAsDataURL(file);
     };
 
     window.removeProfilePhotoFromModal = async function() {
