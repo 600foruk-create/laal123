@@ -2013,11 +2013,7 @@
                     }, 'Income Statement', false, false);
                 }
             } else if (type === 'notes') {
-                if (typeof this.openNotesModal === 'function') {
-                    this.openNotesModal();
-                } else {
-                    alert('Notes to Accounts Step 2 mein add hoga.');
-                }
+                this.openNotesModal();
             } else if (type === 'cash_flow') {
                 if (typeof this.openCashFlowModal === 'function') {
                     this.openCashFlowModal();
@@ -2025,6 +2021,135 @@
                     alert('Cash Flow Statement Step 3 mein add hoga.');
                 }
             }
+        },
+
+        buildNotesList: function() {
+            const reportData = this.data?.lastReportData;
+            if (!reportData || !reportData.sections) return [];
+            const secOrder = [
+                { key: 'non_current_assets', title: 'Non-Current Assets', color: '#0369a1' },
+                { key: 'current_assets', title: 'Current Assets', color: '#0284c7' },
+                { key: 'non_current_liabilities', title: 'Non-Current Liabilities', color: '#c2410c' },
+                { key: 'current_liabilities', title: 'Current Liabilities', color: '#ea580c' },
+                { key: 'equity', title: "Owner's Equity & Reserves", color: '#6d28d9' }
+            ];
+            const notes = [];
+            let noteNo = 1;
+            secOrder.forEach(s => {
+                const sec = reportData.sections[s.key];
+                if (!sec || !Array.isArray(sec.groups)) return;
+                sec.groups.forEach(grp => {
+                    notes.push({
+                        noteNo: noteNo++,
+                        sectionTitle: s.title,
+                        sectionColor: s.color,
+                        subHead: grp.sub_head || 'Schedule',
+                        total: parseFloat(grp.total || 0),
+                        items: Array.isArray(grp.items) ? grp.items : []
+                    });
+                });
+            });
+            return notes;
+        },
+
+        openNotesModal: function() {
+            if (!this.data?.lastReportData) {
+                return alert('Please generate the Balance Sheet first.');
+            }
+            const modal = document.getElementById('bsNotesModal');
+            if (!modal) return;
+            const asOn = document.getElementById('bsAsOnDate')?.value || '';
+            const lbl = document.getElementById('bsNotesAsOnLabel');
+            if (lbl) lbl.textContent = asOn ? `As on ${asOn}` : '';
+            const searchEl = document.getElementById('bsNotesSearchInput');
+            if (searchEl) searchEl.value = '';
+            this.renderNotesContent();
+            modal.style.display = 'flex';
+        },
+
+        closeNotesModal: function() {
+            const modal = document.getElementById('bsNotesModal');
+            if (modal) modal.style.display = 'none';
+        },
+
+        renderNotesContent: function() {
+            const box = document.getElementById('bsNotesContent');
+            const badge = document.getElementById('bsNotesCountBadge');
+            if (!box) return;
+            const q = (document.getElementById('bsNotesSearchInput')?.value || '').trim().toLowerCase();
+            const allNotes = this.buildNotesList();
+            const filtered = allNotes.filter(n => {
+                if (!q) return true;
+                if (n.subHead.toLowerCase().includes(q) || n.sectionTitle.toLowerCase().includes(q) || `note ${n.noteNo}`.includes(q)) return true;
+                return n.items.some(it => String(it.code || '').toLowerCase().includes(q) || String(it.name || '').toLowerCase().includes(q));
+            });
+
+            if (badge) badge.textContent = `${filtered.length} Note${filtered.length === 1 ? '' : 's'}`;
+
+            if (filtered.length === 0) {
+                box.innerHTML = `<div style="text-align: center; padding: 30px; color: #94a3b8; font-style: italic;">No matching notes found.</div>`;
+                return;
+            }
+
+            box.innerHTML = filtered.map(n => `
+                <div style="border: 1px solid #e2e8f0; border-radius: 5px; overflow: hidden;">
+                    <div style="background: #f8fafc; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="background: ${n.sectionColor}; color: white; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">Note ${n.noteNo}</span>
+                            <span style="font-weight: 800; font-size: 12px; color: #0f172a;">${n.subHead}</span>
+                            <span style="font-size: 10px; color: #64748b;">(${n.sectionTitle})</span>
+                        </div>
+                        <span style="font-weight: 800; font-size: 12px; color: ${n.sectionColor};">Rs. ${this.formatCurrency(n.total)}</span>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                        <thead>
+                            <tr style="background: #f1f5f9; color: #475569; text-align: left;">
+                                <th style="padding: 5px 10px; width: 110px; border-bottom: 1px solid #e2e8f0;">Code</th>
+                                <th style="padding: 5px 10px; border-bottom: 1px solid #e2e8f0;">Account Description</th>
+                                <th style="padding: 5px 10px; width: 150px; text-align: right; border-bottom: 1px solid #e2e8f0;">Amount (Rs.)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${n.items.map(it => `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 4px 10px; color: #475569; font-family: monospace;">${it.code || '-'}</td>
+                                    <td style="padding: 4px 10px; color: #1e293b;">${it.name || ''}</td>
+                                    <td style="padding: 4px 10px; text-align: right; font-weight: 600; color: #0f172a;">${this.formatCurrency(it.amount)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `).join('');
+        },
+
+        printNotesModal: function() {
+            const notes = this.buildNotesList();
+            if (notes.length === 0) return alert('No notes available to print.');
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const compName = session.company_name || 'M/S SEASTONE PVC PIPE INDUSTRIES';
+            const asOn = document.getElementById('bsAsOnDate')?.value || '';
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) return alert('Popup blocked. Please allow popups to print.');
+            const body = notes.map(n => `
+                <div style="margin-bottom: 16px; page-break-inside: avoid;">
+                    <div style="display:flex; justify-content:space-between; background:#f1f5f9; padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; font-size:12px;">
+                        <span>Note ${n.noteNo}: ${n.subHead} (${n.sectionTitle})</span>
+                        <span>Rs. ${this.formatCurrency(n.total)}</span>
+                    </div>
+                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
+                        ${n.items.map(it => `
+                            <tr>
+                                <td style="padding:3px 8px; border:1px solid #e2e8f0; width:100px;">${it.code || '-'}</td>
+                                <td style="padding:3px 8px; border:1px solid #e2e8f0;">${it.name || ''}</td>
+                                <td style="padding:3px 8px; border:1px solid #e2e8f0; width:140px; text-align:right;">${this.formatCurrency(it.amount)}</td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                </div>
+            `).join('');
+            win.document.write(`<html><head><title>Notes to Accounts</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a;} @media print{@page{margin:1cm;}}</style></head><body><h2 style="margin:0;text-align:center;">${compName}</h2><h4 style="margin:4px 0 16px;text-align:center;color:#475569;">Notes to the Accounts (As on ${asOn})</h4>${body}<script>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+            win.document.close();
         }
     };
 
