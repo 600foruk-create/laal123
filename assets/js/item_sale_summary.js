@@ -27,6 +27,9 @@ window.ItemSaleSummaryModule = {
                 if(sugg) sugg.style.display = 'none';
             }
         });
+        document.querySelectorAll('input[name="iss_inv_type"]').forEach(r => {
+            r.addEventListener('change', () => this.fetchReport());
+        });
     },
 
     setupCheckboxToggles: function() {

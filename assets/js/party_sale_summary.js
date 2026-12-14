@@ -52,6 +52,9 @@ window.PartySaleSummaryModule = {
         document.getElementById('pss_btn_display').onclick = self.fetchReport;
         document.getElementById('pss_btn_print').onclick = self.printReport;
         document.getElementById('pss_btn_excel').onclick = self.exportExcel;
+        document.querySelectorAll('input[name="pss_inv_type"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchReport());
+        });
         
         // Suggest box events handled by setupCustomerSearch
         document.addEventListener('click', (e) => {

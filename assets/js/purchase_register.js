@@ -36,8 +36,11 @@ window.PurchaseRegisterReport = {
             document.getElementById('pr_date_to').disabled = !this.checked;
         });
 
-        // Bind Buttons
+        // Bind Buttons & Tax Filter Radios
         document.getElementById('pr_btn_display').addEventListener('click', self.fetchSummary);
+        document.querySelectorAll('input[name="pr_tax_filter"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchSummary());
+        });
         
         document.getElementById('pr_btn_excel').addEventListener('click', () => {
             const tbody = document.getElementById('pr_tbody');

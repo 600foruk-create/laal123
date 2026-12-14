@@ -36,8 +36,11 @@ window.PartyPurchaseSummaryReport = {
             document.getElementById('pps_date_to').disabled = !this.checked;
         });
 
-        // Bind Buttons
+        // Bind Buttons & Tax Filter Radios
         document.getElementById('pps_btn_display').addEventListener('click', self.fetchSummary);
+        document.querySelectorAll('input[name="pps_tax_filter"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchSummary());
+        });
         
         document.getElementById('pps_btn_excel').addEventListener('click', () => {
             const tbody = document.getElementById('pps_tbody');

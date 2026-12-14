@@ -53,6 +53,9 @@ window.ItemPurchaseSummaryModule = {
         document.getElementById('ips_btn_display').addEventListener('click', () => self.fetchData());
         document.getElementById('ips_btn_print').addEventListener('click', () => self.printReport());
         document.getElementById('ips_btn_excel').addEventListener('click', () => self.exportExcel());
+        document.querySelectorAll('input[name="ips_tax_filter"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchData());
+        });
 
         document.removeEventListener('keydown', self.handleKeyDown);
         document.addEventListener('keydown', self.handleKeyDown);
