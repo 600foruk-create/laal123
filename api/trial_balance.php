@@ -16,9 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     $range_from = $_GET['range_from'] ?? null;
     $range_to = $_GET['range_to'] ?? null;
 
-    $sql = "SELECT cl.id, cl.code, cl.name FROM coa_list cl ";
+    $sql = "SELECT cl.id, cl.code, cl.name, COALESCE(cm.name, 'Other Accounts') as main_name, COALESCE(cs.name, '') as sub_name FROM coa_list cl ";
     if ($filter_type === 'main') {
-        $sql .= "INNER JOIN coa_sub cs ON cl.sub_id = cs.id ";
+        $sql .= "INNER JOIN coa_sub cs ON cl.sub_id = cs.id LEFT JOIN coa_main cm ON cs.main_id = cm.id ";
+    } else {
+        $sql .= "LEFT JOIN coa_sub cs ON cl.sub_id = cs.id LEFT JOIN coa_main cm ON cs.main_id = cm.id ";
     }
     $sql .= "WHERE (cl.company_id = ? OR cl.company_id = 0 OR cl.company_id IS NULL)";
     
@@ -67,6 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
                     'account_id' => $acc['id'],
                     'account_code' => $acc['code'],
                     'account_name' => $acc['name'],
+                    'main_name' => $acc['main_name'],
+                    'sub_name' => $acc['sub_name'],
                     'opening_balance' => abs($opening_balance),
                     'ob_status' => $ob_status,
                     'debit' => $debit,

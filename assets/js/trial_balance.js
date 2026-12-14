@@ -97,6 +97,30 @@ window.TrialBalanceModule = (function() {
             if (showZeroCheckbox) {
                 showZeroCheckbox.addEventListener('change', self.fetchBalances);
             }
+
+            const groupCheckbox = self.getEl('tb_group_by_main');
+            if (groupCheckbox) {
+                groupCheckbox.addEventListener('change', () => {
+                    const toggleBtn = self.getEl('tb_btn_toggle_all');
+                    if (toggleBtn) toggleBtn.style.display = groupCheckbox.checked ? 'inline-block' : 'none';
+                    if (self.currentData && self.currentData.length > 0) {
+                        const mode = document.querySelector('input[name="tb_mode"]:checked')?.value || '2';
+                        self.renderData(self.currentData, mode);
+                    }
+                });
+            }
+
+            const toggleAllBtn = self.getEl('tb_btn_toggle_all');
+            if (toggleAllBtn) {
+                toggleAllBtn.addEventListener('click', () => {
+                    self.allGroupsExpanded = !self.allGroupsExpanded;
+                    toggleAllBtn.textContent = self.allGroupsExpanded ? 'Collapse All' : 'Expand All';
+                    if (self.currentData && self.currentData.length > 0) {
+                        const mode = document.querySelector('input[name="tb_mode"]:checked')?.value || '2';
+                        self.renderData(self.currentData, mode);
+                    }
+                });
+            }
         },
 
         handleFilterChange: function() {
@@ -370,27 +394,15 @@ window.TrialBalanceModule = (function() {
             let totOb = 0, totDr = 0, totCr = 0, totCb = 0;
             let totObDr = 0, totObCr = 0, totCbDr = 0, totCbCr = 0;
             
-            data.forEach(row => {
-                let rOb = row.ob_status === 'Credit' ? -row.opening_balance : row.opening_balance;
-                let rCb = row.cb_status === 'Credit' ? -row.closing_balance : row.closing_balance;
-                
-                totOb += rOb;
-                totDr += row.debit;
-                totCr += row.credit;
-                totCb += rCb;
-                
-                let rObDr = row.ob_status === 'Debit' ? row.opening_balance : 0;
-                let rObCr = row.ob_status === 'Credit' ? row.opening_balance : 0;
-                let rCbDr = row.cb_status === 'Debit' ? row.closing_balance : 0;
-                let rCbCr = row.cb_status === 'Credit' ? row.closing_balance : 0;
-
-                totObDr += rObDr;
-                totObCr += rObCr;
-                totCbDr += rCbDr;
-                totCbCr += rCbCr;
-
+            const isGrouped = !!self.getEl('tb_group_by_main')?.checked;
+            const buildAccountRow = (row, rObDr, rObCr, rCbDr, rCbCr, groupIdx = null) => {
                 const tr = document.createElement('tr');
                 tr.tabIndex = 0;
+                if (groupIdx !== null) {
+                    tr.className = 'tb-child-row';
+                    tr.dataset.tbGroup = String(groupIdx);
+                    if (!self.allGroupsExpanded) tr.style.display = 'none';
+                }
                 let html = `<td class="tb-text-center">${row.account_code}</td>
                             <td>${row.account_name}</td>`;
                             
@@ -445,9 +457,92 @@ window.TrialBalanceModule = (function() {
                         }, 'View Account Ledger', true, true);
                     }
                 });
+                return tr;
+            };
+
+            const groupsMap = new Map();
+            data.forEach(row => {
+                let rOb = row.ob_status === 'Credit' ? -row.opening_balance : row.opening_balance;
+                let rCb = row.cb_status === 'Credit' ? -row.closing_balance : row.closing_balance;
                 
-                tbody.appendChild(tr);
+                totOb += rOb;
+                totDr += row.debit;
+                totCr += row.credit;
+                totCb += rCb;
+                
+                let rObDr = row.ob_status === 'Debit' ? row.opening_balance : 0;
+                let rObCr = row.ob_status === 'Credit' ? row.opening_balance : 0;
+                let rCbDr = row.cb_status === 'Debit' ? row.closing_balance : 0;
+                let rCbCr = row.cb_status === 'Credit' ? row.closing_balance : 0;
+
+                totObDr += rObDr;
+                totObCr += rObCr;
+                totCbDr += rCbDr;
+                totCbCr += rCbCr;
+
+                if (isGrouped) {
+                    const gKey = row.main_name || 'Other Accounts';
+                    if (!groupsMap.has(gKey)) {
+                        groupsMap.set(gKey, { name: gKey, rows: [], obDr: 0, obCr: 0, dr: 0, cr: 0, cbDr: 0, cbCr: 0, netOb: 0, netCb: 0 });
+                    }
+                    const g = groupsMap.get(gKey);
+                    g.rows.push({ row, rObDr, rObCr, rCbDr, rCbCr });
+                    g.obDr += rObDr; g.obCr += rObCr;
+                    g.dr += row.debit; g.cr += row.credit;
+                    g.cbDr += rCbDr; g.cbCr += rCbCr;
+                    g.netOb += rOb; g.netCb += rCb;
+                } else {
+                    tbody.appendChild(buildAccountRow(row, rObDr, rObCr, rCbDr, rCbCr, null));
+                }
             });
+
+            if (isGrouped) {
+                let gIdx = 0;
+                groupsMap.forEach(g => {
+                    const curIdx = gIdx++;
+                    const grpTr = document.createElement('tr');
+                    grpTr.className = 'tb-group-row';
+                    grpTr.style.cssText = 'background: #f1f5f9; font-weight: 700; cursor: pointer; user-select: none;';
+                    const iconTxt = self.allGroupsExpanded ? '[-]' : '[+]';
+                    let gHtml = `<td class="tb-text-center" style="color: var(--theme-primary, #1F4E79); font-weight: 800;" id="tbGrpIcon_${curIdx}">${iconTxt}</td>
+                                 <td style="color: var(--theme-primary, #1F4E79);">${g.name} <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${g.rows.length})</span></td>`;
+                    if (mode === '2') {
+                        gHtml += `<td class="tb-text-right">${g.cbDr > 0 ? self.formatAmt(g.cbDr) : ''}</td>
+                                  <td class="tb-text-right">${g.cbCr > 0 ? self.formatAmt(g.cbCr) : ''}</td>`;
+                    } else if (mode === '4') {
+                        const obSt = g.netOb < 0 ? 'Credit' : 'Debit';
+                        const cbSt = g.netCb < 0 ? 'Credit' : 'Debit';
+                        gHtml += `<td class="tb-text-right">${self.formatAmt(Math.abs(g.netOb))}</td>
+                                  <td class="tb-text-center">${self.formatStatus(Math.abs(g.netOb), obSt)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.dr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.cr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(Math.abs(g.netCb))}</td>
+                                  <td class="tb-text-center">${self.formatStatus(Math.abs(g.netCb), cbSt)}</td>`;
+                    } else if (mode === '6') {
+                        gHtml += `<td class="tb-text-right">${self.formatAmt(g.obDr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.obCr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.dr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.cr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.cbDr)}</td>
+                                  <td class="tb-text-right">${self.formatAmt(g.cbCr)}</td>`;
+                    }
+                    grpTr.innerHTML = gHtml;
+                    grpTr.addEventListener('click', () => {
+                        const children = tbody.querySelectorAll(`tr.tb-child-row[data-tb-group="${curIdx}"]`);
+                        const iconEl = document.getElementById(`tbGrpIcon_${curIdx}`);
+                        let show = false;
+                        children.forEach((c, i) => {
+                            if (i === 0) show = (c.style.display === 'none');
+                            c.style.display = show ? '' : 'none';
+                        });
+                        if (iconEl) iconEl.textContent = show ? '[-]' : '[+]';
+                    });
+                    tbody.appendChild(grpTr);
+                    g.rows.forEach(item => {
+                        tbody.appendChild(buildAccountRow(item.row, item.rObDr, item.rObCr, item.rCbDr, item.rCbCr, curIdx));
+                    });
+                });
+            }
             
             if(mode === '2') {
                 let sumDr = 0, sumCr = 0;
