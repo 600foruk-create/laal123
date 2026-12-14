@@ -3952,53 +3952,53 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
         // --- CURRENCY LOGIC --- //
         const countryDataList = [
-            { c: 'Afghanistan', n: 'Afghan Afghani', s: 'ÃƒËœÃ¢â‚¬Â¹' }, { c: 'Albania', n: 'Albanian Lek', s: 'L' },
-            { c: 'Algeria', n: 'Algerian Dinar', s: 'ÃƒËœÃ‚Â¯.ÃƒËœÃ‚Â¬' }, { c: 'Andorra', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
+            { c: 'Afghanistan', n: 'Afghan Afghani', s: 'AFN' }, { c: 'Albania', n: 'Albanian Lek', s: 'L' },
+            { c: 'Algeria', n: 'Algerian Dinar', s: 'DZD' }, { c: 'Andorra', n: 'Euro', s: '\u20ac' },
             { c: 'Angola', n: 'Angolan Kwanza', s: 'Kz' }, { c: 'Argentina', n: 'Argentine Peso', s: '$' },
-            { c: 'Armenia', n: 'Armenian Dram', s: 'Ãƒâ€“Ã‚Â' }, { c: 'Australia', n: 'Australian Dollar', s: 'A$' },
-            { c: 'Austria', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'Azerbaijan', n: 'Azerbaijani Manat', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¼' },
-            { c: 'Bahamas', n: 'Bahamian Dollar', s: 'B$' }, { c: 'Bahrain', n: 'Bahraini Dinar', s: '.ÃƒËœÃ‚Â¯.ÃƒËœÃ‚Â¨' },
-            { c: 'Bangladesh', n: 'Bangladeshi Taka', s: 'ÃƒÂ Ã‚Â§Ã‚Â³' }, { c: 'Barbados', n: 'Barbadian Dollar', s: 'Bds$' },
-            { c: 'Belarus', n: 'Belarusian Ruble', s: 'Br' }, { c: 'Belgium', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
+            { c: 'Armenia', n: 'Armenian Dram', s: 'AMD' }, { c: 'Australia', n: 'Australian Dollar', s: 'A$' },
+            { c: 'Austria', n: 'Euro', s: '\u20ac' }, { c: 'Azerbaijan', n: 'Azerbaijani Manat', s: '\u20bc' },
+            { c: 'Bahamas', n: 'Bahamian Dollar', s: 'B$' }, { c: 'Bahrain', n: 'Bahraini Dinar', s: 'BHD' },
+            { c: 'Bangladesh', n: 'Bangladeshi Taka', s: '\u09f3' }, { c: 'Barbados', n: 'Barbadian Dollar', s: 'Bds$' },
+            { c: 'Belarus', n: 'Belarusian Ruble', s: 'Br' }, { c: 'Belgium', n: 'Euro', s: '\u20ac' },
             { c: 'Belize', n: 'Belize Dollar', s: 'BZ$' }, { c: 'Bhutan', n: 'Bhutanese Ngultrum', s: 'Nu.' },
             { c: 'Bolivia', n: 'Bolivian Boliviano', s: 'Bs.' }, { c: 'Bosnia', n: 'Convertible Mark', s: 'KM' },
             { c: 'Brazil', n: 'Brazilian Real', s: 'R$' }, { c: 'Brunei', n: 'Brunei Dollar', s: 'B$' },
-            { c: 'Bulgaria', n: 'Bulgarian Lev', s: 'ÃƒÂÃ‚Â»ÃƒÂÃ‚Â²' }, { c: 'Cambodia', n: 'Cambodian Riel', s: 'ÃƒÂ¡Ã…Â¸Ã¢â‚¬Âº' },
+            { c: 'Bulgaria', n: 'Bulgarian Lev', s: 'BGN' }, { c: 'Cambodia', n: 'Cambodian Riel', s: '\u17db' },
             { c: 'Canada', n: 'Canadian Dollar', s: 'C$' }, { c: 'Chile', n: 'Chilean Peso', s: '$' },
-            { c: 'China', n: 'Chinese Yuan', s: 'Ãƒâ€šÃ‚Â¥' }, { c: 'Colombia', n: 'Colombian Peso', s: '$' },
-            { c: 'Costa Rica', n: 'Costa Rican ColÃƒÆ’Ã‚Â³n', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¡' }, { c: 'Croatia', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Cuba', n: 'Cuban Peso', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â±' }, { c: 'Cyprus', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Czech Republic', n: 'Czech Koruna', s: 'KÃƒâ€žÃ‚Â' }, { c: 'Denmark', n: 'Danish Krone', s: 'kr' },
+            { c: 'China', n: 'Chinese Yuan', s: '\u00a5' }, { c: 'Colombia', n: 'Colombian Peso', s: '$' },
+            { c: 'Costa Rica', n: 'Costa Rican Colon', s: '\u20a1' }, { c: 'Croatia', n: 'Euro', s: '\u20ac' },
+            { c: 'Cuba', n: 'Cuban Peso', s: '\u20b1' }, { c: 'Cyprus', n: 'Euro', s: '\u20ac' },
+            { c: 'Czech Republic', n: 'Czech Koruna', s: 'K\u010d' }, { c: 'Denmark', n: 'Danish Krone', s: 'kr' },
             { c: 'Dominican Republic', n: 'Dominican Peso', s: 'RD$' }, { c: 'Ecuador', n: 'US Dollar', s: '$' },
-            { c: 'Egypt', n: 'Egyptian Pound', s: 'Ãƒâ€šÃ‚Â£' }, { c: 'Estonia', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Finland', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'France', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Georgia', n: 'Georgian Lari', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¾' }, { c: 'Germany', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Greece', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'Guatemala', n: 'Guatemalan Quetzal', s: 'Q' },
+            { c: 'Egypt', n: 'Egyptian Pound', s: '\u00a3' }, { c: 'Estonia', n: 'Euro', s: '\u20ac' },
+            { c: 'Finland', n: 'Euro', s: '\u20ac' }, { c: 'France', n: 'Euro', s: '\u20ac' },
+            { c: 'Georgia', n: 'Georgian Lari', s: '\u20be' }, { c: 'Germany', n: 'Euro', s: '\u20ac' },
+            { c: 'Greece', n: 'Euro', s: '\u20ac' }, { c: 'Guatemala', n: 'Guatemalan Quetzal', s: 'Q' },
             { c: 'Honduras', n: 'Honduran Lempira', s: 'L' }, { c: 'Hungary', n: 'Hungarian Forint', s: 'Ft' },
-            { c: 'Iceland', n: 'Icelandic KrÃƒÆ’Ã‚Â³na', s: 'kr' }, { c: 'India', n: 'Indian Rupee', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹' },
-            { c: 'Indonesia', n: 'Indonesian Rupiah', s: 'Rp' }, { c: 'Iran', n: 'Iranian Rial', s: 'ÃƒÂ¯Ã‚Â·Ã‚Â¼' },
-            { c: 'Iraq', n: 'Iraqi Dinar', s: 'ÃƒËœÃ‚Â¹.ÃƒËœÃ‚Â¯' }, { c: 'Ireland', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Israel', n: 'Israeli New Shekel', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Âª' }, { c: 'Italy', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' },
-            { c: 'Jamaica', n: 'Jamaican Dollar', s: 'J$' }, { c: 'Japan', n: 'Japanese Yen', s: 'Ãƒâ€šÃ‚Â¥' },
-            { c: 'Jordan', n: 'Jordanian Dinar', s: 'ÃƒËœÃ‚Â¯.ÃƒËœÃ‚Â§' }, { c: 'Kazakhstan', n: 'Kazakhstani Tenge', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¸' },
-            { c: 'Kenya', n: 'Kenyan Shilling', s: 'KSh' }, { c: 'Kuwait', n: 'Kuwaiti Dinar', s: 'ÃƒËœÃ‚Â¯.Ãƒâ„¢Ã†â€™' },
-            { c: 'Lebanon', n: 'Lebanese Pound', s: 'Ãƒâ„¢Ã¢â‚¬Å¾.Ãƒâ„¢Ã¢â‚¬Å¾' }, { c: 'Libya', n: 'Libyan Dinar', s: 'Ãƒâ„¢Ã¢â‚¬Å¾.ÃƒËœÃ‚Â¯' },
+            { c: 'Iceland', n: 'Icelandic Krona', s: 'kr' }, { c: 'India', n: 'Indian Rupee', s: '\u20b9' },
+            { c: 'Indonesia', n: 'Indonesian Rupiah', s: 'Rp' }, { c: 'Iran', n: 'Iranian Rial', s: 'IRR' },
+            { c: 'Iraq', n: 'Iraqi Dinar', s: 'IQD' }, { c: 'Ireland', n: 'Euro', s: '\u20ac' },
+            { c: 'Israel', n: 'Israeli New Shekel', s: '\u20aa' }, { c: 'Italy', n: 'Euro', s: '\u20ac' },
+            { c: 'Jamaica', n: 'Jamaican Dollar', s: 'J$' }, { c: 'Japan', n: 'Japanese Yen', s: '\u00a5' },
+            { c: 'Jordan', n: 'Jordanian Dinar', s: 'JOD' }, { c: 'Kazakhstan', n: 'Kazakhstani Tenge', s: '\u20b8' },
+            { c: 'Kenya', n: 'Kenyan Shilling', s: 'KSh' }, { c: 'Kuwait', n: 'Kuwaiti Dinar', s: 'KWD' },
+            { c: 'Lebanon', n: 'Lebanese Pound', s: 'LBP' }, { c: 'Libya', n: 'Libyan Dinar', s: 'LYD' },
             { c: 'Malaysia', n: 'Malaysian Ringgit', s: 'RM' }, { c: 'Mexico', n: 'Mexican Peso', s: '$' },
-            { c: 'Morocco', n: 'Moroccan Dirham', s: 'ÃƒËœÃ‚Â¯.Ãƒâ„¢Ã¢â‚¬Â¦.' }, { c: 'Nepal', n: 'Nepalese Rupee', s: 'ÃƒÂ Ã‚Â¤Ã‚Â°ÃƒÂ Ã‚Â¥Ã¢â‚¬Å¡' },
-            { c: 'Netherlands', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'New Zealand', n: 'New Zealand Dollar', s: 'NZ$' },
-            { c: 'Nigeria', n: 'Nigerian Naira', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¦' }, { c: 'Norway', n: 'Norwegian Krone', s: 'kr' },
-            { c: 'Oman', n: 'Omani Rial', s: 'ÃƒËœÃ‚Â±.ÃƒËœÃ‚Â¹.' }, { c: 'Pakistan', n: 'Pakistani Rupee', s: 'Rs.' },
-            { c: 'Philippines', n: 'Philippine Peso', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â±' }, { c: 'Poland', n: 'Polish ZÃƒâ€¦Ã¢â‚¬Å¡oty', s: 'zÃƒâ€¦Ã¢â‚¬Å¡' },
-            { c: 'Portugal', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'Qatar', n: 'Qatari Riyal', s: 'ÃƒËœÃ‚Â±.Ãƒâ„¢Ã¢â‚¬Å¡' },
-            { c: 'Romania', n: 'Romanian Leu', s: 'lei' }, { c: 'Russia', n: 'Russian Ruble', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â½' },
+            { c: 'Morocco', n: 'Moroccan Dirham', s: 'MAD' }, { c: 'Nepal', n: 'Nepalese Rupee', s: 'NPR' },
+            { c: 'Netherlands', n: 'Euro', s: '\u20ac' }, { c: 'New Zealand', n: 'New Zealand Dollar', s: 'NZ$' },
+            { c: 'Nigeria', n: 'Nigerian Naira', s: '\u20a6' }, { c: 'Norway', n: 'Norwegian Krone', s: 'kr' },
+            { c: 'Oman', n: 'Omani Rial', s: 'OMR' }, { c: 'Pakistan', n: 'Pakistani Rupee', s: 'Rs.' },
+            { c: 'Philippines', n: 'Philippine Peso', s: '\u20b1' }, { c: 'Poland', n: 'Polish Zloty', s: 'z\u0142' },
+            { c: 'Portugal', n: 'Euro', s: '\u20ac' }, { c: 'Qatar', n: 'Qatari Riyal', s: 'QAR' },
+            { c: 'Romania', n: 'Romanian Leu', s: 'lei' }, { c: 'Russia', n: 'Russian Ruble', s: '\u20bd' },
             { c: 'Saudi Arabia', n: 'Saudi Riyal', s: 'SAR' }, { c: 'Singapore', n: 'Singapore Dollar', s: 'S$' },
-            { c: 'South Africa', n: 'South African Rand', s: 'R' }, { c: 'South Korea', n: 'South Korean Won', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â©' },
-            { c: 'Spain', n: 'Euro', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬' }, { c: 'Sri Lanka', n: 'Sri Lankan Rupee', s: 'Rs' },
+            { c: 'South Africa', n: 'South African Rand', s: 'R' }, { c: 'South Korea', n: 'South Korean Won', s: '\u20a9' },
+            { c: 'Spain', n: 'Euro', s: '\u20ac' }, { c: 'Sri Lanka', n: 'Sri Lankan Rupee', s: 'Rs' },
             { c: 'Sweden', n: 'Swedish Krona', s: 'kr' }, { c: 'Switzerland', n: 'Swiss Franc', s: 'CHF' },
-            { c: 'Taiwan', n: 'New Taiwan Dollar', s: 'NT$' }, { c: 'Thailand', n: 'Thai Baht', s: 'ÃƒÂ Ã‚Â¸Ã‚Â¿' },
-            { c: 'Turkey', n: 'Turkish Lira', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Âº' }, { c: 'United Arab Emirates', n: 'UAE Dirham', s: 'AED' },
-            { c: 'United Kingdom', n: 'British Pound', s: 'Ãƒâ€šÃ‚Â£' }, { c: 'United States', n: 'US Dollar', s: '$' },
-            { c: 'Vietnam', n: 'Vietnamese Ãƒâ€žÃ‚ÂÃƒÂ¡Ã‚Â»Ã¢â‚¬Å“ng', s: 'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â«' }
+            { c: 'Taiwan', n: 'New Taiwan Dollar', s: 'NT$' }, { c: 'Thailand', n: 'Thai Baht', s: '\u0e3f' },
+            { c: 'Turkey', n: 'Turkish Lira', s: '\u20ba' }, { c: 'United Arab Emirates', n: 'UAE Dirham', s: 'AED' },
+            { c: 'United Kingdom', n: 'British Pound', s: '\u00a3' }, { c: 'United States', n: 'US Dollar', s: '$' },
+            { c: 'Vietnam', n: 'Vietnamese Dong', s: '\u20ab' }
         ];
 
         function initCurrencyView() {
@@ -4041,11 +4041,16 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     if (cRes && cRes.ok) {
                         const cJson = await cRes.json().catch(() => null);
                         if (cJson && cJson.name) {
-                            const matchedCountry = srvCountry || (typeof COUNTRY_CURRENCIES !== 'undefined' ? (COUNTRY_CURRENCIES.find(x => x.n.toLowerCase() === String(cJson.name).toLowerCase())?.c || '') : '');
+                            const matchedItem = countryDataList.find(x => x.n.toLowerCase() === String(cJson.name).toLowerCase());
+                            const matchedCountry = srvCountry || (matchedItem ? matchedItem.c : '');
+                            let cleanSym = cJson.symbol || '';
+                            if ((/Ã|Â/.test(cleanSym)) && matchedItem) {
+                                cleanSym = matchedItem.s;
+                            }
                             if (matchedCountry) inputEl.value = matchedCountry;
                             document.getElementById('currName').value = cJson.name || '';
-                            document.getElementById('currSymbol').value = cJson.symbol || '';
-                            localStorage.setItem(getCoKey('softifyx_currency'), JSON.stringify({ country: matchedCountry || inputEl.value, name: cJson.name, symbol: cJson.symbol }));
+                            document.getElementById('currSymbol').value = cleanSym;
+                            localStorage.setItem(getCoKey('softifyx_currency'), JSON.stringify({ country: matchedCountry || inputEl.value, name: cJson.name, symbol: cleanSym }));
                         }
                     }
                 } catch(e) {}
