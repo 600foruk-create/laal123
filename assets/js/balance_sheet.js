@@ -2027,7 +2027,7 @@
                 { key: 'current_assets', title: 'Current Assets', color: '#0284c7' },
                 { key: 'non_current_liabilities', title: 'Non-Current Liabilities', color: '#c2410c' },
                 { key: 'current_liabilities', title: 'Current Liabilities', color: '#ea580c' },
-                { key: 'equity', title: "Owner's Equity & Reserves", color: '#6d28d9' }
+                { key: 'owner_equity', title: "Owner's Equity & Reserves", color: '#6d28d9' }
             ];
             const notes = [];
             let noteNo = 1;
@@ -2168,7 +2168,7 @@
             const cashItems = [];
 
             let netProfit = 0;
-            (sec.equity?.groups || []).forEach(g => {
+            (sec.owner_equity?.groups || []).forEach(g => {
                 const amt = parseFloat(g.total || 0);
                 if (isPnlGroup(g.sub_head)) {
                     netProfit += amt;
