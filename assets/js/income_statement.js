@@ -1,6 +1,8 @@
-const IncomeStatement = {
+window.IncomeStatement = {
     init: function() {
-        this.companyId = sessionStorage.getItem('company_id') || 1;
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        this.companyId = session.company_id || sessionStorage.getItem('company_id') || 1;
+        this.lastPrintHtml = '';
         this.cacheElements();
         this.bindEvents();
         this.setDefaultDates();
@@ -12,6 +14,7 @@ const IncomeStatement = {
         this.fromDate = document.getElementById('inc_from_date');
         this.toDate = document.getElementById('inc_to_date');
         this.btnView = document.getElementById('inc_btn_view');
+        this.btnPrint = document.getElementById('inc_btn_print');
         this.printArea = document.getElementById('inc_print_area');
     },
 
@@ -35,6 +38,11 @@ const IncomeStatement = {
         this.btnView.addEventListener('click', () => {
             self.fetchAndRender();
         });
+        if (this.btnPrint) {
+            this.btnPrint.addEventListener('click', () => {
+                self.openPrintWindow();
+            });
+        }
     },
 
     setDefaultDates: function() {
@@ -269,9 +277,26 @@ const IncomeStatement = {
             </html>
         `;
 
-        // Open print window
-        const printWin = window.open('', '_blank', 'width=800,height=600');
-        printWin.document.write(html);
+        this.lastPrintHtml = html;
+
+        // Render on-screen preview inside the module
+        if (this.printArea) {
+            const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/i);
+            const styleMatch = html.match(/<style>([\s\S]*)<\/style>/i);
+            const previewStyle = styleMatch ? `<style>${styleMatch[1].replace(/body\s*\{[^}]*\}/i, '')}</style>` : '';
+            this.printArea.innerHTML = previewStyle + (bodyMatch ? bodyMatch[1] : html);
+            this.printArea.style.display = 'block';
+        }
+        if (this.btnPrint) {
+            this.btnPrint.style.display = 'inline-block';
+        }
+    },
+
+    openPrintWindow: function() {
+        if (!this.lastPrintHtml) return alert('Please click View first.');
+        const printWin = window.open('', '_blank', 'width=850,height=650');
+        if (!printWin) return alert('Popup blocked by browser. Please allow popups to print.');
+        printWin.document.write(this.lastPrintHtml);
         printWin.document.close();
         printWin.focus();
         setTimeout(() => {

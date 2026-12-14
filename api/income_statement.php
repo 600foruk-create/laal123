@@ -105,10 +105,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_statement') {
                 $opening_balance = 0;
                 $debit = 0;
                 $credit = 0;
+                $includeOpening = ($date_filter !== 'period');
                 
                 foreach ($txs as $tx) {
                     if (isset($tx['is_ob']) && $tx['is_ob']) {
-                        $opening_balance = (float)$tx['debit'] - (float)$tx['credit'];
+                        if ($includeOpening) {
+                            $opening_balance = (float)$tx['debit'] - (float)$tx['credit'];
+                        }
                     } else {
                         $debit += (float)$tx['debit'];
                         $credit += (float)$tx['credit'];
