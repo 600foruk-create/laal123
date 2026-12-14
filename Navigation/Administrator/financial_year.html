@@ -11,8 +11,8 @@
         background: #f8f9fa;
     }
     .listbox-item.active {
-        background: #4a90e2;
-        color: #fff;
+        background: var(--theme-primary, #1F4E79) !important;
+        color: #fff !important;
     }
 </style>
 <div data-module="Financial Year" style="padding: 10px 20px; font-family: Segoe UI, Tahoma, sans-serif;">
@@ -26,17 +26,17 @@
         <!-- Right Side: Form Fields -->
         <div style="flex: 1.5;">
             <div class="form-group" style="display: flex; align-items: center; margin-bottom: 12px;">
-                <label style="width: 140px; font-weight: 600; color: #1f4668;">Starting Date</label>
+                <label style="width: 140px; font-weight: 600; color: var(--theme-primary, #1F4E79);">Starting Date</label>
                 <input type="date" class="form-control" id="fyStartDate" style="flex: 1; border: 1px solid #ccc;">
             </div>
 
             <div class="form-group" style="display: flex; align-items: center; margin-bottom: 12px;">
-                <label style="width: 140px; font-weight: 600; color: #1f4668;">Ending Date</label>
+                <label style="width: 140px; font-weight: 600; color: var(--theme-primary, #1F4E79);">Ending Date</label>
                 <input type="date" class="form-control" id="fyEndDate" style="flex: 1; border: 1px solid #ccc;">
             </div>
 
             <div class="form-group" style="display: flex; align-items: center; margin-bottom: 12px;">
-                <label style="width: 140px; font-weight: 600; color: #1f4668;">Abbreviation</label>
+                <label style="width: 140px; font-weight: 600; color: var(--theme-primary, #1F4E79);">Abbreviation</label>
                 <input type="text" class="form-control" id="fyAbbreviation" style="flex: 1; border: 1px solid #ccc; background-color: #f8f9fa;" readonly placeholder="Auto-generated">
             </div>
             
