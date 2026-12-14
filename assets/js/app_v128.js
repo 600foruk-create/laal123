@@ -3723,7 +3723,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             try {
                 const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                 const cId = sessionData.company_id || 1;
-                const res = await fetch(`api/admin.php?action=get_financial_years&company_id=${cId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                const res = await fetch(`api/admin.php?action=get_fy&company_id=${cId}&_t=${Date.now()}`, { credentials: 'same-origin' });
                 if (res.ok) {
                     const fyData = await res.json();
                     if (Array.isArray(fyData)) {
