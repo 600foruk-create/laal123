@@ -1,7 +1,16 @@
 window.TrialBalanceModule = (function() {
     let companyId = 1;
-    if (typeof window.appData !== 'undefined' && window.appData.company_id) {
-        companyId = window.appData.company_id;
+    try {
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        if (session && session.company_id) {
+            companyId = session.company_id;
+        } else if (typeof window.appData !== 'undefined' && window.appData.company_id) {
+            companyId = window.appData.company_id;
+        }
+    } catch (e) {
+        if (typeof window.appData !== 'undefined' && window.appData.company_id) {
+            companyId = window.appData.company_id;
+        }
     }
 
     const self = {
