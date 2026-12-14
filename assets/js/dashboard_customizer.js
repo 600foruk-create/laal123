@@ -168,6 +168,17 @@
                 };
                 localStorage.setItem(userKey, JSON.stringify(this.currentConfig));
                 this.applyAll();
+                if (uId) {
+                    fetch('api/settings.php?action=save_global_setting', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            key: `user_dashboard_customization_${uId}`,
+                            value: JSON.stringify(this.currentConfig)
+                        })
+                    }).catch(() => {});
+                }
                 return true;
             } catch(e) {
                 console.error('saveUserDashboardConfig error:', e);
@@ -196,6 +207,33 @@
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(dbCfg));
                         const uId = s.user_id || 0;
                         const userKey = uId ? `softifyx_dashboard_customization_user_${uId}` : null;
+                        if (uId) {
+                            try {
+                                const uRes = await fetch(`api/settings.php?action=get_global_setting&key=user_dashboard_customization_${uId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                                if (uRes && uRes.ok) {
+                                    const uData = await uRes.json();
+                                    if (uData && uData.value) {
+                                        const uParsed = JSON.parse(uData.value);
+                                        if (uParsed && (uParsed.record_new || uParsed.view || uParsed.kpi_cards)) {
+                                            const uCfg = {
+                                                record_new: uParsed.record_new || DEFAULT_CONFIG.record_new,
+                                                view: uParsed.view || DEFAULT_CONFIG.view,
+                                                kpi_cards: uParsed.kpi_cards || DEFAULT_CONFIG.kpi_cards,
+                                                middle_cards: uParsed.middle_cards || DEFAULT_CONFIG.middle_cards,
+                                                bottom_widgets: uParsed.bottom_widgets || DEFAULT_CONFIG.bottom_widgets,
+                                                right_summary: uParsed.right_summary || DEFAULT_CONFIG.right_summary
+                                            };
+                                            localStorage.setItem(userKey, JSON.stringify(uCfg));
+                                            this.currentConfig = uCfg;
+                                            this.applyAll();
+                                            return this.currentConfig;
+                                        }
+                                    } else if (uData && uData.value === '') {
+                                        localStorage.removeItem(userKey);
+                                    }
+                                }
+                            } catch (ue) {}
+                        }
                         const hasPersonalOverride = !!(userKey && localStorage.getItem(userKey));
                         if (!hasPersonalOverride) {
                             this.currentConfig = dbCfg;

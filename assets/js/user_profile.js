@@ -627,6 +627,12 @@
         const uId = session.user_id || 0;
         if (uId) {
             localStorage.removeItem(`softifyx_dashboard_customization_user_${uId}`);
+            fetch('api/settings.php?action=save_global_setting', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: `user_dashboard_customization_${uId}`, value: '' })
+            }).catch(() => {});
         }
         if (window.DashboardCustomizer) {
             window.DashboardCustomizer.currentConfig = null;
