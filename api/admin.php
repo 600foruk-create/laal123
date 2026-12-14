@@ -197,48 +197,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         ];
 
         try {
+            date_default_timezone_set('Asia/Karachi');
+            $report_date = $_GET['report_date'] ?? date('Y-m-d');
+            $bulkSummaryTotals = fetchBulkAccountTotals($pdo, $company_id, $report_date, $report_date);
+
             if (!function_exists('aggregateGroup')) {
-                function aggregateGroup($pdo, $company_id, $prefix, &$opening, &$debits, &$credits, $report_date = null) {
+                function aggregateGroup($pdo, $company_id, $prefix, &$opening, &$debits, &$credits, $report_date = null, $bulkTotals = null) {
                     $stmt = $pdo->prepare("SELECT id FROM coa_list WHERE company_id = ? AND code LIKE ?");
                     $stmt->execute([$company_id, $prefix]);
                     $accounts = $stmt->fetchAll(PDO::FETCH_COLUMN);
-                    foreach($accounts as $acc_id) {
-                        $txs = fetchLedgerTransactions($pdo, $company_id, $acc_id, null, $report_date);
-                        foreach($txs as $tx) {
-                            if ($report_date) {
-                                if ((isset($tx['is_ob']) && $tx['is_ob']) || (isset($tx['date']) && $tx['date'] < $report_date)) {
-                                    $opening += ((float)$tx['debit'] - (float)$tx['credit']);
-                                } else if (isset($tx['date']) && $tx['date'] == $report_date) {
-                                    $debits += (float)$tx['debit'];
-                                    $credits += (float)$tx['credit'];
-                                }
-                            } else {
-                                if (isset($tx['is_ob']) && $tx['is_ob']) {
-                                    $opening += ((float)$tx['debit'] - (float)$tx['credit']);
-                                } else {
-                                    $debits += (float)$tx['debit'];
-                                    $credits += (float)$tx['credit'];
-                                }
-                            }
+                    if ($bulkTotals === null) {
+                        $bulkTotals = fetchBulkAccountTotals($pdo, $company_id, $report_date, $report_date);
+                    }
+                    foreach ($accounts as $acc_id) {
+                        $t = $bulkTotals[intval($acc_id)] ?? null;
+                        if ($t) {
+                            $opening += floatval($t['ob']);
+                            $debits += floatval($t['debit']);
+                            $credits += floatval($t['credit']);
                         }
                     }
                 }
             }
-            $report_date = $_GET['report_date'] ?? null;
 
             // Cash (100...)
-            aggregateGroup($pdo, $company_id, '100%', $summary['cash_opening'], $summary['cash_receipts'], $summary['cash_payments'], $report_date);
+            aggregateGroup($pdo, $company_id, '100%', $summary['cash_opening'], $summary['cash_receipts'], $summary['cash_payments'], $report_date, $bulkSummaryTotals);
             
             // Bank (110...)
-            aggregateGroup($pdo, $company_id, '110%', $summary['bank_opening'], $summary['bank_receipts'], $summary['bank_payments'], $report_date);
+            aggregateGroup($pdo, $company_id, '110%', $summary['bank_opening'], $summary['bank_receipts'], $summary['bank_payments'], $report_date, $bulkSummaryTotals);
             $summary['bank_balance'] = $summary['bank_opening'] + $summary['bank_receipts'] - $summary['bank_payments'];
             
             // Customers (120...)
-            aggregateGroup($pdo, $company_id, '120%', $summary['rec_opening'], $summary['rec_sales'], $summary['rec_receipts'], $report_date);
+            aggregateGroup($pdo, $company_id, '120%', $summary['rec_opening'], $summary['rec_sales'], $summary['rec_receipts'], $report_date, $bulkSummaryTotals);
             
             // Vendors (210...)
             $p_op = 0;
-            aggregateGroup($pdo, $company_id, '210%', $p_op, $summary['pay_payments'], $summary['pay_purchases'], $report_date);
+            aggregateGroup($pdo, $company_id, '210%', $p_op, $summary['pay_payments'], $summary['pay_purchases'], $report_date, $bulkSummaryTotals);
             // Vendor OB is naturally credit, but our aggregator does debit - credit. Multiply by -1
             $summary['pay_opening'] = -$p_op;
 
