@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     $to_date = $_GET['to_date'] ?? null;
 
     $sql = "
-        SELECT cl.id, cl.code, cl.name 
+        SELECT cl.id, cl.code, cl.name, COALESCE(cs.name, cm.name, 'Cash & Bank') as group_name 
         FROM coa_list cl
         INNER JOIN coa_sub cs ON cl.sub_id = cs.id
         INNER JOIN coa_main cm ON cs.main_id = cm.id
@@ -48,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
                     'account_id' => $acc['id'],
                     'account_code' => $acc['code'],
                     'account_name' => $acc['name'],
+                    'group_name' => $acc['group_name'],
                     'opening_balance' => abs($opening_balance),
                     'ob_status' => $ob_status,
                     'debit' => $debit,

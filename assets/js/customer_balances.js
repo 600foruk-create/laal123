@@ -168,7 +168,25 @@ window.CustomerBalancesModule = {
         if (self.currentData.length === 0) {
             tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="padding:20px; color:#999; font-style:italic;">No customer balances found for selected filters.</td></tr>';
         } else {
-            self.currentData.forEach((row, index) => {
+            const grpChk = self.getEl('cub_chk_group');
+            const toggleBtn = self.getEl('cub_btn_toggle_all');
+            if (grpChk && !grpChk.dataset.bound) {
+                grpChk.dataset.bound = '1';
+                grpChk.addEventListener('change', () => {
+                    if (toggleBtn) toggleBtn.style.display = grpChk.checked ? 'inline-block' : 'none';
+                    self.renderTable();
+                });
+            }
+            if (toggleBtn && !toggleBtn.dataset.bound) {
+                toggleBtn.dataset.bound = '1';
+                toggleBtn.addEventListener('click', () => {
+                    self.allGroupsExpanded = !self.allGroupsExpanded;
+                    toggleBtn.textContent = self.allGroupsExpanded ? 'Collapse All' : 'Expand All';
+                    self.renderTable();
+                });
+            }
+
+            const buildRow = (row, index) => {
                 const ob = parseFloat(row.opening_balance || 0);
                 const dr = parseFloat(row.debit || 0);
                 const cr = parseFloat(row.credit || 0);
@@ -232,9 +250,22 @@ window.CustomerBalancesModule = {
                         }
                     }, 'View Account Ledger', true, true);
                 });
-                
-                tbody.appendChild(tr);
-            });
+                return tr;
+            };
+
+            if (typeof window.renderGroupedBalanceTable === 'function') {
+                window.renderGroupedBalanceTable({
+                    tbody,
+                    data: self.currentData,
+                    isGrouped: !!(grpChk && grpChk.checked),
+                    allExpanded: !!self.allGroupsExpanded,
+                    formatAmt: self.formatAmt,
+                    buildRowFn: buildRow,
+                    defaultGroup: 'Other Customers'
+                });
+            } else {
+                self.currentData.forEach((row, index) => tbody.appendChild(buildRow(row, index)));
+            }
         }
         
         self.getEl('cub_tot_ob').textContent = self.formatAmt(Math.abs(totOb));

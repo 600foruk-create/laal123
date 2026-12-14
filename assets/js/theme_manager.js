@@ -3270,4 +3270,72 @@
             }
         }
     };
+
+    /**
+     * Shared collapsible group renderer for Customer, Vendor, and Cash & Bank balance reports.
+     */
+    window.renderGroupedBalanceTable = function(opts) {
+        const { tbody, data, isGrouped, allExpanded, formatAmt, buildRowFn, defaultGroup = 'Other' } = opts || {};
+        if (!tbody) return;
+        if (!isGrouped) {
+            data.forEach((row, idx) => tbody.appendChild(buildRowFn(row, idx)));
+            return;
+        }
+        const groups = new Map();
+        data.forEach((row, idx) => {
+            const gKey = row.group_name || defaultGroup;
+            if (!groups.has(gKey)) {
+                groups.set(gKey, { name: gKey, rows: [], signedOb: 0, dr: 0, cr: 0, signedCb: 0 });
+            }
+            const g = groups.get(gKey);
+            const ob = parseFloat(row.opening_balance || 0);
+            const dr = parseFloat(row.debit || 0);
+            const cr = parseFloat(row.credit || 0);
+            const cb = parseFloat(row.closing_balance || 0);
+            g.signedOb += (row.ob_status === 'Credit' ? -ob : ob);
+            g.dr += dr;
+            g.cr += cr;
+            g.signedCb += (row.cb_status === 'Credit' ? -cb : cb);
+            g.rows.push({ row, idx });
+        });
+
+        let gIdx = 0;
+        groups.forEach(g => {
+            const curIdx = gIdx++;
+            const grpTr = document.createElement('tr');
+            grpTr.className = 'bal-group-row';
+            grpTr.style.cssText = 'background: #f1f5f9; font-weight: 700; cursor: pointer; user-select: none;';
+            const obSt = g.signedOb < 0 ? 'Credit' : 'Debit';
+            const cbSt = g.signedCb < 0 ? 'Credit' : 'Debit';
+            grpTr.innerHTML = `
+                <td style="text-align:center; color: var(--theme-primary, #1F4E79); font-weight: 800;" data-grp-icon="${curIdx}">${allExpanded ? '[-]' : '[+]'}</td>
+                <td colspan="2" style="color: var(--theme-primary, #1F4E79);">${g.name} <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${g.rows.length})</span></td>
+                <td class="text-right">${formatAmt(Math.abs(g.signedOb))}</td>
+                <td class="text-center">${obSt}</td>
+                <td class="text-right">${formatAmt(g.dr)}</td>
+                <td class="text-right">${formatAmt(g.cr)}</td>
+                <td class="text-right">${formatAmt(Math.abs(g.signedCb))}</td>
+                <td class="text-center">${cbSt}</td>
+                <td></td>
+            `;
+            grpTr.addEventListener('click', () => {
+                const children = tbody.querySelectorAll(`tr[data-bal-group="${curIdx}"]`);
+                const iconEl = grpTr.querySelector(`[data-grp-icon="${curIdx}"]`);
+                let show = false;
+                children.forEach((c, i) => {
+                    if (i === 0) show = (c.style.display === 'none');
+                    c.style.display = show ? '' : 'none';
+                });
+                if (iconEl) iconEl.textContent = show ? '[-]' : '[+]';
+            });
+            tbody.appendChild(grpTr);
+
+            g.rows.forEach(({ row, idx }) => {
+                const tr = buildRowFn(row, idx);
+                tr.dataset.balGroup = String(curIdx);
+                if (!allExpanded) tr.style.display = 'none';
+                tbody.appendChild(tr);
+            });
+        });
+    };
 })();

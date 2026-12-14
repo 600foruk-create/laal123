@@ -83,7 +83,25 @@ window.CashBankBalancesModule = {
 
         let totOb = 0, totDr = 0, totCr = 0;
 
-        self.currentData.forEach(row => {
+        const grpChk = self.getEl('cbb_chk_group');
+        const toggleBtn = self.getEl('cbb_btn_toggle_all');
+        if (grpChk && !grpChk.dataset.bound) {
+            grpChk.dataset.bound = '1';
+            grpChk.addEventListener('change', () => {
+                if (toggleBtn) toggleBtn.style.display = grpChk.checked ? 'inline-block' : 'none';
+                self.renderTable();
+            });
+        }
+        if (toggleBtn && !toggleBtn.dataset.bound) {
+            toggleBtn.dataset.bound = '1';
+            toggleBtn.addEventListener('click', () => {
+                self.allGroupsExpanded = !self.allGroupsExpanded;
+                toggleBtn.textContent = self.allGroupsExpanded ? 'Collapse All' : 'Expand All';
+                self.renderTable();
+            });
+        }
+
+        const buildRow = (row) => {
             const ob = parseFloat(row.opening_balance || 0);
             const dr = parseFloat(row.debit || 0);
             const cr = parseFloat(row.credit || 0);
@@ -135,9 +153,22 @@ window.CashBankBalancesModule = {
                     }
                 }, 'View Account Ledger', true, true);
             });
-            
-            tbody.appendChild(tr);
-        });
+            return tr;
+        };
+
+        if (typeof window.renderGroupedBalanceTable === 'function') {
+            window.renderGroupedBalanceTable({
+                tbody,
+                data: self.currentData,
+                isGrouped: !!(grpChk && grpChk.checked),
+                allExpanded: !!self.allGroupsExpanded,
+                formatAmt: self.formatAmt,
+                buildRowFn: buildRow,
+                defaultGroup: 'Cash & Bank'
+            });
+        } else {
+            self.currentData.forEach(row => tbody.appendChild(buildRow(row)));
+        }
 
         const container = self.getEl('cbb_table_container');
         if (container && !container.hasAttribute('data-key-bound')) {

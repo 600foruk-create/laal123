@@ -13,8 +13,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     $vendor_type_id = $_GET['vendor_type_id'] ?? null;
 
     $sql = "
-        SELECT cl.id, cl.code, cl.name 
+        SELECT cl.id, cl.code, cl.name, COALESCE(cs.name, 'Other Vendors') as group_name 
         FROM coa_list cl
+        LEFT JOIN coa_sub cs ON cl.sub_id = cs.id
         LEFT JOIN vendors v ON v.coa_list_id = cl.id
         WHERE cl.company_id = ? 
         AND cl.sub_id IN (
@@ -58,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
                     'account_id' => $acc['id'],
                     'account_code' => $acc['code'],
                     'account_name' => $acc['name'],
+                    'group_name' => $acc['group_name'],
                     'opening_balance' => abs($opening_balance),
                     'ob_status' => $ob_status,
                     'debit' => $debit,
