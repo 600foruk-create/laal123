@@ -332,6 +332,9 @@ window.POSReportsModule = {
                 this.renderSummaryCards(this.currentSummary);
                 this.renderTable(this.currentRecords);
                 this.renderPagination();
+                if (typeof window.enableTableRowNav === 'function') {
+                    window.enableTableRowNav('posRepTbody');
+                }
             } else {
                 if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; color: #e53e3e; padding: 25px;">Error loading report: ${data.message}</td></tr>`;
             }

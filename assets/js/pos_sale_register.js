@@ -372,6 +372,9 @@ window.POSRegisterModule = {
         });
 
         tbody.innerHTML = html;
+        if (typeof window.enableTableRowNav === 'function') {
+            window.enableTableRowNav('pos_register_tbody');
+        }
     },
 
     getPaymentBadge: function(status) {

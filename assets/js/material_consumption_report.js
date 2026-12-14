@@ -215,6 +215,12 @@ window.MaterialConsumptionReportModule = {
 
         document.getElementById('mcr_tot_qty').innerText = tQty.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         document.getElementById('mcr_tot_amt').innerText = tAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        if (typeof window.enableTableRowNav === 'function') {
+            window.enableTableRowNav('mcr_tbody', (idx) => {
+                self.selectedIndex = idx;
+                self.updateGridSelection();
+            });
+        }
     },
 
     updateGridSelection: function() {

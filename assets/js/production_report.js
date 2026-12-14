@@ -219,6 +219,12 @@ window.ProductionReportModule = {
         document.getElementById('pr_tot_pieces').innerText = tPcs.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         document.getElementById('pr_tot_qty').innerText = tQty.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         document.getElementById('pr_tot_amt').innerText = tAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        if (typeof window.enableTableRowNav === 'function') {
+            window.enableTableRowNav('pr_tbody', (idx) => {
+                self.selectedIndex = idx;
+                self.updateGridSelection();
+            });
+        }
     },
 
     updateGridSelection: function() {

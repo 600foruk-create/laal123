@@ -3403,4 +3403,51 @@
             });
         });
     };
+
+    /**
+     * Shared click-selection + ArrowUp/ArrowDown keyboard navigation for report tables.
+     */
+    window.enableTableRowNav = function(tbodyId, onSelectCb = null) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        rows.forEach((tr, idx) => {
+            if (!tr.hasAttribute('tabindex')) tr.tabIndex = 0;
+            if (!tr.dataset.navClickBound) {
+                tr.dataset.navClickBound = '1';
+                tr.addEventListener('click', () => {
+                    tbody.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
+                    tr.classList.add('selected');
+                    if (typeof onSelectCb === 'function') onSelectCb(idx, tr);
+                });
+            }
+        });
+
+        const host = tbody.closest('div') || tbody;
+        if (!host.hasAttribute('tabindex')) host.tabIndex = 0;
+        if (!host.dataset.rowNavBound) {
+            host.dataset.rowNavBound = '1';
+            host.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+                const allRows = Array.from(tbody.querySelectorAll('tr'));
+                if (allRows.length === 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                let curIdx = allRows.findIndex(r => r.classList.contains('selected'));
+                let nextIdx = e.key === 'ArrowDown'
+                    ? (curIdx < allRows.length - 1 ? curIdx + 1 : 0)
+                    : (curIdx > 0 ? curIdx - 1 : allRows.length - 1);
+                allRows.forEach(r => r.classList.remove('selected'));
+                const targetRow = allRows[nextIdx];
+                if (targetRow) {
+                    targetRow.classList.add('selected');
+                    targetRow.focus({ preventScroll: true });
+                    targetRow.scrollIntoView({ block: 'nearest' });
+                    if (typeof onSelectCb === 'function') onSelectCb(nextIdx, targetRow);
+                }
+            });
+        }
+    };
 })();
