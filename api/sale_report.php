@@ -14,9 +14,8 @@ function normalizeReportDate($d) {
     return $d;
 }
 
-if ($action === 'get_data') {
-    $company_id = intval($_GET['company_id'] ?? 1);
-    $invoice_type_filter = $_GET['invoice_type_filter'] ?? 'all'; // all, tax, non_tax, pos, service
+function applySaleReportFilters(&$sql, &$params) {
+    $invoice_type_filter = $_GET['invoice_type_filter'] ?? 'all';
     $customer_coa_id = $_GET['customer_coa_id'] ?? null;
     $customer_type_id = $_GET['customer_type_id'] ?? null;
     $main_region_id = $_GET['main_region_id'] ?? null;
@@ -26,29 +25,6 @@ if ($action === 'get_data') {
     $employee_id = $_GET['employee_id'] ?? null;
     $from_date = normalizeReportDate($_GET['from_date'] ?? null);
     $to_date = normalizeReportDate($_GET['to_date'] ?? null);
-
-    $sql = "
-        SELECT 
-            si.id as invoice_id,
-            COALESCE(NULLIF(si.pos_invoice_no, ''), CAST(si.serial_no AS CHAR)) as invoice_no, 
-            si.invoice_date as date, 
-            si.is_tax_invoice,
-            cl.name as customer_name,
-            SUM(sii.gross_amount) as amount,
-            (SUM(sii.discount_amount) + si.additional_discount) as discount,
-            SUM(sii.sales_tax_amount) as sales_tax,
-            SUM(sii.further_tax_amount) as further_tax,
-            si.carriage_freight as carriage_fr,
-            si.net_total as amount_incl_tax
-        FROM sale_invoices si
-        LEFT JOIN sale_invoice_items sii ON si.id = sii.invoice_id
-        LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
-        LEFT JOIN customers c ON c.coa_list_id = cl.id
-        LEFT JOIN employees emp ON emp.id = COALESCE(NULLIF(si.employee_ref, ''), c.acc_manager_id)
-        WHERE si.company_id = ? AND si.is_cancelled = 0
-    ";
-    
-    $params = [$company_id];
 
     if ($invoice_type_filter === 'tax') {
         $sql .= " AND COALESCE(si.is_tax_invoice, 0) = 1 AND (si.invoice_type IS NULL OR (si.invoice_type != 'POS' AND si.invoice_type != 'Service Invoice')) AND (si.pos_invoice_no IS NULL OR si.pos_invoice_no = '')";
@@ -89,12 +65,39 @@ if ($action === 'get_data') {
         $params[] = $employee_id;
         $params[] = $employee_id;
     }
-    
     if ($from_date && $to_date) {
         $sql .= " AND si.invoice_date BETWEEN ? AND ?";
         $params[] = $from_date;
         $params[] = $to_date;
     }
+}
+
+if ($action === 'get_data') {
+    $company_id = intval($_GET['company_id'] ?? 1);
+
+    $sql = "
+        SELECT 
+            si.id as invoice_id,
+            COALESCE(NULLIF(si.pos_invoice_no, ''), CAST(si.serial_no AS CHAR)) as invoice_no, 
+            si.invoice_date as date, 
+            si.is_tax_invoice,
+            cl.name as customer_name,
+            SUM(sii.gross_amount) as amount,
+            (SUM(sii.discount_amount) + si.additional_discount) as discount,
+            SUM(sii.sales_tax_amount) as sales_tax,
+            SUM(sii.further_tax_amount) as further_tax,
+            si.carriage_freight as carriage_fr,
+            si.net_total as amount_incl_tax
+        FROM sale_invoices si
+        LEFT JOIN sale_invoice_items sii ON si.id = sii.invoice_id
+        LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
+        LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON emp.id = COALESCE(NULLIF(si.employee_ref, ''), c.acc_manager_id)
+        WHERE si.company_id = ? AND si.is_cancelled = 0
+    ";
+    
+    $params = [$company_id];
+    applySaleReportFilters($sql, $params);
 
     $sql .= " GROUP BY si.id, si.serial_no, si.pos_invoice_no, si.invoice_date, si.is_tax_invoice, cl.name, si.additional_discount, si.carriage_freight, si.net_total ORDER BY si.invoice_date DESC, si.id DESC";
 
@@ -117,10 +120,6 @@ if ($action === 'get_data') {
 
 if ($action === 'get_register_data') {
     $company_id = intval($_GET['company_id'] ?? 1);
-    $invoice_type_filter = $_GET['invoice_type_filter'] ?? 'all'; 
-    $customer_coa_id = $_GET['customer_coa_id'] ?? null;
-    $from_date = normalizeReportDate($_GET['from_date'] ?? null);
-    $to_date = normalizeReportDate($_GET['to_date'] ?? null);
 
     $sql = "
         SELECT 
@@ -129,8 +128,8 @@ if ($action === 'get_register_data') {
             si.invoice_date as date, 
             si.is_tax_invoice,
             cl.name as customer_name,
-            COALESCE(itm.code, srv.code, '') as item_code,
-            COALESCE(itm.name, srv.name, sii.description, '') as item_name,
+            CASE WHEN si.invoice_type = 'Service Invoice' THEN COALESCE(srv.code, itm.code, '') ELSE COALESCE(itm.code, srv.code, '') END as item_code,
+            CASE WHEN si.invoice_type = 'Service Invoice' THEN COALESCE(srv.name, itm.name, sii.description, '') ELSE COALESCE(itm.name, srv.name, sii.description, '') END as item_name,
             sii.pieces,
             sii.quantity,
             sii.unit,
@@ -142,31 +141,15 @@ if ($action === 'get_register_data') {
         FROM sale_invoices si
         JOIN sale_invoice_items sii ON si.id = sii.invoice_id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
+        LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON emp.id = COALESCE(NULLIF(si.employee_ref, ''), c.acc_manager_id)
         LEFT JOIN inv_items itm ON sii.item_coa_id = itm.id
         LEFT JOIN serv_items srv ON sii.item_coa_id = srv.id
         WHERE si.company_id = ? AND si.is_cancelled = 0
     ";
     
     $params = [$company_id];
-
-    if ($invoice_type_filter === 'tax') {
-        $sql .= " AND COALESCE(si.is_tax_invoice, 0) = 1 AND (si.invoice_type != 'POS' OR si.invoice_type IS NULL) AND (si.pos_invoice_no IS NULL OR si.pos_invoice_no = '')";
-    } elseif ($invoice_type_filter === 'non_tax') {
-        $sql .= " AND COALESCE(si.is_tax_invoice, 0) = 0 AND (si.invoice_type != 'POS' OR si.invoice_type IS NULL) AND (si.pos_invoice_no IS NULL OR si.pos_invoice_no = '')";
-    } elseif ($invoice_type_filter === 'pos') {
-        $sql .= " AND (si.invoice_type = 'POS' OR (si.pos_invoice_no IS NOT NULL AND si.pos_invoice_no != ''))";
-    }
-
-    if ($customer_coa_id) {
-        $sql .= " AND si.customer_coa_id = ?";
-        $params[] = $customer_coa_id;
-    }
-    
-    if ($from_date && $to_date) {
-        $sql .= " AND si.invoice_date BETWEEN ? AND ?";
-        $params[] = $from_date;
-        $params[] = $to_date;
-    }
+    applySaleReportFilters($sql, $params);
 
     $sql .= " ORDER BY si.invoice_date DESC, si.id DESC";
 

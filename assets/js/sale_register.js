@@ -52,6 +52,10 @@ window.SaleRegisterModule = {
         document.getElementById('sreg_btn_display').onclick = self.fetchReport;
         document.getElementById('sreg_btn_print').onclick = self.printReport;
         document.getElementById('sreg_btn_excel').onclick = self.exportExcel;
+
+        document.querySelectorAll('input[name="sreg_inv_type"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchReport());
+        });
         
         document.addEventListener('click', (e) => {
             if (!e.target.closest('#sreg_use_customer') && e.target.id !== 'sreg_customer_code' && e.target.id !== 'sreg_customer_name' && !e.target.closest('#sreg_customer_suggest')) {
@@ -226,10 +230,34 @@ window.SaleRegisterModule = {
         const invType = document.querySelector('input[name="sreg_inv_type"]:checked').value;
         url += `&invoice_type_filter=${invType}`;
 
+        if (document.getElementById('sreg_use_cust_type')?.checked) {
+            const ct = document.getElementById('sreg_cust_type').value;
+            if (ct) url += `&customer_type_id=${encodeURIComponent(ct)}`;
+        }
         if (document.getElementById('sreg_use_customer').checked) {
             const custId = document.getElementById('sreg_customer_id').value;
             if (!custId) { alert("Please select a valid Customer."); return; }
             url += `&customer_coa_id=${custId}`;
+        }
+        if (document.getElementById('sreg_use_main_region')?.checked) {
+            const mr = document.getElementById('sreg_main_region').value;
+            if (mr) url += `&main_region_id=${encodeURIComponent(mr)}`;
+        }
+        if (document.getElementById('sreg_use_sub_region')?.checked) {
+            const sr = document.getElementById('sreg_sub_region').value;
+            if (sr) url += `&sub_region_id=${encodeURIComponent(sr)}`;
+        }
+        if (document.getElementById('sreg_use_sector')?.checked) {
+            const sec = document.getElementById('sreg_sector').value;
+            if (sec) url += `&business_sector_id=${encodeURIComponent(sec)}`;
+        }
+        if (document.getElementById('sreg_use_dept')?.checked) {
+            const dp = document.getElementById('sreg_dept').value;
+            if (dp) url += `&department_id=${encodeURIComponent(dp)}`;
+        }
+        if (document.getElementById('sreg_use_emp')?.checked) {
+            const em = document.getElementById('sreg_emp').value;
+            if (em) url += `&employee_id=${encodeURIComponent(em)}`;
         }
 
         if (document.getElementById('sreg_use_date').checked) {
