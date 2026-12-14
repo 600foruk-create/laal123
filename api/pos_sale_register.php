@@ -208,14 +208,14 @@ try {
         if ($from_date !== '') {
             $normFrom = normalizePosDate($from_date);
             if ($normFrom) {
-                $where[] = "si.invoice_date >= ?";
+                $where[] = "DATE(si.invoice_date) >= ?";
                 $params[] = $normFrom;
             }
         }
         if ($to_date !== '') {
             $normTo = normalizePosDate($to_date);
             if ($normTo) {
-                $where[] = "si.invoice_date <= ?";
+                $where[] = "DATE(si.invoice_date) <= ?";
                 $params[] = $normTo;
             }
         }
