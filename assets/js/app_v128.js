@@ -13244,18 +13244,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const isSelected = row && selectedInvObRowId === row.item_id;
 
                 html += `
-                    <div class="ob-row ${isSelected ? 'selected' : ''}" id="${row ? 'inv-ob-row-' + row.item_id : ''}" data-item-id="${row ? row.item_id : ''}">
+                    <div class="ob-row ${isSelected ? 'selected' : ''}" id="${row ? 'inv-ob-row-' + row.item_id : ''}" data-item-id="${row ? row.item_id : ''}" onclick="${row && row.item_id ? `selectInvObRow(${row.item_id})` : ''}">
                         
-                        <div onclick="${row ? `selectInvObRow(${row.item_id})` : ''}" style="cursor: pointer; padding: 2px; text-align: center; color: #1F4E79; font-size: 10px; font-weight: 900; justify-content: center; border-right: 1px solid #cbd5e0;">
+                        <div class="ob-col" onclick="${row ? `selectInvObRow(${row.item_id})` : ''}" style="cursor: pointer; padding: 2px; text-align: center; color: var(--theme-primary, #1F4E79); font-size: 10px; font-weight: 900; justify-content: center; border-right: 1px solid #cbd5e0;">
                             ${isSelected ? '▶' : ''}
                         </div>
 
                         <div class="ob-col" style="padding: 2px 4px;">
-                            <input type="text" class="ob-input text-left" style="font-weight: 600; color: #1F4E79;" 
+                            <input type="text" class="ob-input text-left" style="font-weight: 600; color: var(--theme-primary, #1F4E79);" 
                                    value="${row ? sanitizeHTML(row.code || '') : ''}" ${row && row.item_id ? `readonly onclick="this.removeAttribute('readonly'); this.select()"` : ''}
                                    onblur="${row && row.item_id ? `this.setAttribute('readonly', true)` : ''}"
                                    onkeydown="window.handleOBGridKeydown(event, this)"
-                                   onkeyup="handleInvObAddSearch(event, this, ${i})" onfocus="if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow(); activeSearchRowIndex = ${i}; this.select()">
+                                   onkeyup="handleInvObAddSearch(event, this, ${i})" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : `if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow();`} activeSearchRowIndex = ${i}; this.select()">
                         </div>
                         
                         <div class="ob-col" style="padding: 2px 4px;">
@@ -13263,7 +13263,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                    value="${row ? sanitizeHTML(row.hs_code || '') : ''}" ${row && row.item_id ? `readonly onclick="this.removeAttribute('readonly'); this.select()"` : ''}
                                    onblur="${row && row.item_id ? `this.setAttribute('readonly', true)` : ''}"
                                    onkeydown="window.handleOBGridKeydown(event, this)"
-                                   onkeyup="handleInvObAddSearch(event, this, ${i})" onfocus="if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow(); activeSearchRowIndex = ${i}; this.select()">
+                                   onkeyup="handleInvObAddSearch(event, this, ${i})" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : `if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow();`} activeSearchRowIndex = ${i}; this.select()">
                         </div>
 
                         <div class="ob-col" style="padding: 2px 4px;">
@@ -13271,22 +13271,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                                    value="${row ? sanitizeHTML(row.name || '') : ''}" ${row && row.item_id ? `readonly onclick="this.removeAttribute('readonly'); this.select()"` : ''}
                                    onblur="${row && row.item_id ? `this.setAttribute('readonly', true)` : ''}"
                                    onkeydown="window.handleOBGridKeydown(event, this)"
-                                   onkeyup="handleInvObAddSearch(this, ${i})" onfocus="if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow(); activeSearchRowIndex = ${i}; this.select()" title="${row ? sanitizeHTML(row.name || '') : ''}">
+                                   onkeyup="handleInvObAddSearch(this, ${i})" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : `if(typeof window.unselectInvObRow === 'function') window.unselectInvObRow();`} activeSearchRowIndex = ${i}; this.select()" title="${row ? sanitizeHTML(row.name || '') : ''}">
                         </div>
                         
                         <div class="ob-col">
-                            <input type="number" step="any" class="ob-input ${row && row.pieces != 0 ? 'has-value' : ''}" value="${row && row.pieces != 0 ? row.pieces : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'pieces', this.value)" onclick="event.stopPropagation()" ${!row ? 'readonly' : ''}>
+                            <input type="number" step="any" class="ob-input ${row && row.pieces != 0 ? 'has-value' : ''}" value="${row && row.pieces != 0 ? row.pieces : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'pieces', this.value)" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : ''}" ${!row ? 'readonly' : ''}>
                         </div>
                         <div class="ob-col">
-                            <input type="number" step="any" id="invObQty_${i}" class="ob-input ${row && row.quantity != 0 ? 'has-value' : ''}" value="${row && row.quantity != 0 ? row.quantity : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'quantity', this.value)" onclick="event.stopPropagation()" ${!row ? 'readonly' : ''}>
+                            <input type="number" step="any" id="invObQty_${i}" class="ob-input ${row && row.quantity != 0 ? 'has-value' : ''}" value="${row && row.quantity != 0 ? row.quantity : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'quantity', this.value)" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : ''}" ${!row ? 'readonly' : ''}>
                         </div>
                         <div class="ob-col" style="justify-content: flex-start; padding: 2px 8px; color: #64748b; background: transparent;">
                             ${row ? row.unit : ''}
                         </div>
                         <div class="ob-col">
-                            <input type="number" step="any" class="ob-input ${row && row.rate != 0 ? 'has-value' : ''}" value="${row && row.rate != 0 ? row.rate : ''}" placeholder="${row && (row.selling_price || row.purchase_price) ? parseFloat(row.selling_price || row.purchase_price).toFixed(2) : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'rate', this.value)" onclick="event.stopPropagation()" ${!row ? 'readonly' : ''}>
+                            <input type="number" step="any" class="ob-input ${row && row.rate != 0 ? 'has-value' : ''}" value="${row && row.rate != 0 ? row.rate : ''}" placeholder="${row && (row.selling_price || row.purchase_price) ? parseFloat(row.selling_price || row.purchase_price).toFixed(2) : ''}" onkeydown="window.handleOBGridKeydown(event, this)" oninput="updateInvObRowData(${i}, 'rate', this.value)" onfocus="${row && row.item_id ? `if(typeof window.selectInvObRow === 'function') window.selectInvObRow(${row.item_id});` : ''}" ${!row ? 'readonly' : ''}>
                         </div>
-                        <div class="ob-col" style="border-right: none; font-weight: 700; color: #1F4E79; justify-content: flex-end; padding-right: 10px;" id="invObAmount_${i}">
+                        <div class="ob-col" style="border-right: none; font-weight: 700; color: var(--theme-primary, #1F4E79); justify-content: flex-end; padding-right: 10px;" id="invObAmount_${i}">
                             ${row && (parseFloat(row.quantity || 0) * parseFloat(row.rate || 0)) != 0 ? (parseFloat(row.quantity || 0) * parseFloat(row.rate || 0)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : ''}
                         </div>
                     </div>
