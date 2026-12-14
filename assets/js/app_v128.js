@@ -543,11 +543,80 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             }
         }
 
+        function applyRightsArrayToMemory(rightsArr, userId) {
+            const exactMap = {};
+            const lowerMap = {};
+            if (Array.isArray(rightsArr)) {
+                rightsArr.forEach(r => {
+                    const mod = String(r.module_name || '').trim();
+                    if (!mod) return;
+                    const entry = {
+                        allowed: parseInt(r.is_allowed) === 1,
+                        can_edit: parseInt(r.can_edit) === 1,
+                        can_view: parseInt(r.can_view) === 1,
+                        can_create: parseInt(r.can_create !== undefined ? r.can_create : r.can_edit) === 1,
+                        can_delete: parseInt(r.can_delete !== undefined ? r.can_delete : r.can_edit) === 1,
+                        can_print: parseInt(r.can_print !== undefined ? r.can_print : (r.can_view || r.can_edit)) === 1
+                    };
+                    exactMap[mod] = entry;
+                    lowerMap[mod.toLowerCase()] = entry;
+                });
+            }
+            window.currentUserRights = exactMap;
+            window.currentUserRightsLower = lowerMap;
+            window._lastRightsSyncAt = Date.now();
+            try {
+                if (userId) {
+                    sessionStorage.setItem(`softifyx_rights_cache_${userId}`, JSON.stringify(exactMap));
+                }
+            } catch (e) {}
+        }
+
+        async function syncCurrentUserRights() {
+            const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const uId = parseInt(sessionData.user_id || sessionData.id || 0, 10);
+            if (!uId) return;
+            try {
+                const res = await fetch(`api/admin.php?action=get_rights&user_id=${uId}&_cb=${Date.now()}`);
+                if (res && res.ok) {
+                    const rightsArr = await res.json();
+                    applyRightsArrayToMemory(rightsArr, uId);
+                    if (typeof setupMenuButtons === 'function') setupMenuButtons();
+                }
+            } catch (e) {}
+        }
+
+        function startRightsAutoSync() {
+            if (window._rightsSyncStarted) return;
+            window._rightsSyncStarted = true;
+            setInterval(() => {
+                if (!document.hidden) syncCurrentUserRights();
+            }, 60000);
+            window.addEventListener('focus', () => {
+                if (!window._lastRightsSyncAt || (Date.now() - window._lastRightsSyncAt) > 15000) {
+                    syncCurrentUserRights();
+                }
+            });
+        }
+
         async function loadSavedData() {
             const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             currentUser = sessionData.username || "Administrator";
             if (!sessionData.company_id) return;
             const companyId = sessionData.company_id;
+            const currentUserId = parseInt(sessionData.user_id || sessionData.id || 0, 10);
+
+            // Warm-start cached rights immediately while fresh fetch runs in Phase 1
+            if (!window.currentUserRights && currentUserId) {
+                try {
+                    const cached = JSON.parse(sessionStorage.getItem(`softifyx_rights_cache_${currentUserId}`) || 'null');
+                    if (cached && typeof cached === 'object') {
+                        window.currentUserRights = cached;
+                        window.currentUserRightsLower = {};
+                        Object.keys(cached).forEach(k => { window.currentUserRightsLower[k.toLowerCase()] = cached[k]; });
+                    }
+                } catch (e) {}
+            }
 
             try {
                 const cb = `_cb=${Date.now()}`;
@@ -558,11 +627,21 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&${cb}` },
                     { key: 'profile', url: `api/admin.php?action=get_profile_photo&${cb}` },
                     { key: 'note', url: `api/journal_notes.php?action=get_notes&company_id=${companyId}&from_date=2000-01-01&to_date=${new Date().toISOString().split('T')[0]}&${cb}` },
-                    { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` }
+                    { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` },
+                    { key: 'rights', url: `api/admin.php?action=get_rights&user_id=${currentUserId}&${cb}` }
                 ];
 
                 const primaryResponses = await Promise.all(primaryRequests.map(req => fetch(req.url).catch(e => ({ ok: false, error: e }))));
-                const [companyRes, summaryRes, profileRes, noteRes, weeklySalesRes] = primaryResponses;
+                const [companyRes, summaryRes, profileRes, noteRes, weeklySalesRes, phase1RightsRes] = primaryResponses;
+
+                if (phase1RightsRes && phase1RightsRes.ok) {
+                    try {
+                        const rightsArr = await phase1RightsRes.json();
+                        applyRightsArrayToMemory(rightsArr, currentUserId);
+                        if (typeof setupMenuButtons === 'function') setupMenuButtons();
+                    } catch (e) {}
+                }
+                startRightsAutoSync();
 
                 // 1. Process Company
                 if (companyRes.ok) {
@@ -768,19 +847,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
                         if (rightsRes.ok) {
                             const rightsArr = await rightsRes.json();
-                            window.currentUserRights = {};
-                            if (Array.isArray(rightsArr)) {
-                                rightsArr.forEach(r => {
-                                    window.currentUserRights[r.module_name.trim()] = { 
-                                        allowed: parseInt(r.is_allowed) === 1, 
-                                        can_edit: parseInt(r.can_edit) === 1, 
-                                        can_view: parseInt(r.can_view) === 1,
-                                        can_create: parseInt(r.can_create !== undefined ? r.can_create : r.can_edit) === 1,
-                                        can_delete: parseInt(r.can_delete !== undefined ? r.can_delete : r.can_edit) === 1,
-                                        can_print: parseInt(r.can_print !== undefined ? r.can_print : (r.can_view || r.can_edit)) === 1
-                                    };
-                                });
-                            }
+                            applyRightsArrayToMemory(rightsArr, currentUserId);
                             setupMenuButtons();
                         }
 
@@ -4045,10 +4112,32 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             const alwaysAllowed = ['Notifications from Admin', 'Journal Notes', 'Software Information', 'License Details', 'Contact Info', 'Digital Invoice - Integration Settings', 'Drivers', 'Digital Invoice Reports', 'Digital Invoice Integration Log', 'FBR Digital Invoice', 'Digital Invoice Sales Register', 'Digital Sales Register', 'FBR Digital Credit Note', 'FBR Digital Debit Note', 'FBR Invoice Cancellation', 'POS Sale', 'POS Sales Register'];
             if (alwaysAllowed.includes(rightName.trim())) return true;
 
-            if (!window.currentUserRights) return false; 
+            if (!window.currentUserRights) {
+                try {
+                    const uId = parseInt(session.user_id || session.id || 0, 10);
+                    const cached = uId ? JSON.parse(sessionStorage.getItem(`softifyx_rights_cache_${uId}`) || 'null') : null;
+                    if (cached && typeof cached === 'object') {
+                        window.currentUserRights = cached;
+                        window.currentUserRightsLower = {};
+                        Object.keys(cached).forEach(k => { window.currentUserRightsLower[k.toLowerCase()] = cached[k]; });
+                    }
+                } catch (e) {}
+            }
+            if (!window.currentUserRights) return false;
             
             const rName = rightName.trim();
-            const right = window.currentUserRights[rName];
+            const rLower = rName.toLowerCase();
+            let right = window.currentUserRights[rName] || (window.currentUserRightsLower ? window.currentUserRightsLower[rLower] : null);
+            if (!right) {
+                const norm = (s) => s.replace(/['’]/g, '').replace(/\bs\b/g, '').replace(/\s+/g, ' ').trim();
+                const targetNorm = norm(rLower);
+                for (const key in window.currentUserRights) {
+                    if (norm(key.toLowerCase()) === targetNorm) {
+                        right = window.currentUserRights[key];
+                        break;
+                    }
+                }
+            }
             
             // Returns true if module is 'Allowed' AND has at least one operational permission checked
             return !!(right && right.allowed && (right.can_edit || right.can_view || right.can_create || right.can_print));
