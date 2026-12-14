@@ -4538,6 +4538,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         else if (url.includes('production_notes.html')) setTimeout(() => { if (window.PNModule && typeof window.PNModule.init === 'function') window.PNModule.init(); }, 10);
                         else if (url.includes('view_inventory_ledgers.html')) setTimeout(() => { if (window.ViewInventoryLedgersModule && !window.ViewInventoryLedgersModule.isInitialized) window.ViewInventoryLedgersModule.init(); }, 10);
                         else if (url.includes('inward_gate_passes.html')) setTimeout(() => window.IGPModule && window.IGPModule.init(), 10);
+                        else if (url.includes('purchase_summary.html')) setTimeout(() => { if (window.PurchaseSummaryReport) window.PurchaseSummaryReport.init(); }, 10);
                         else if (url.includes('pos_sale.html')) setTimeout(() => window.POSModule && window.POSModule.init(), 10);
                         else if (url.includes('pos_settings.html')) setTimeout(() => window.POSSettings && window.POSSettings.init(), 10);
                         else if (url.includes('pos_sale_register.html')) setTimeout(() => window.POSRegisterModule && window.POSRegisterModule.init(), 10);
