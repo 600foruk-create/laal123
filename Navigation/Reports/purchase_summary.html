@@ -125,10 +125,10 @@
                     <th style="text-align: left;">Vendor</th>
                     <th style="width: 80px; text-align: right;">Amount</th>
                     <th style="width: 70px; text-align: right;">Discount</th>
-                    <th style="width: 90px; text-align: right;">Amount Excl. Tax</th>
+                    <th style="width: 105px; text-align: right;">Amount Excl. Tax</th>
                     <th style="width: 70px; text-align: right;">Sales Tax</th>
                     <th style="width: 70px; text-align: right;">Further Tax</th>
-                    <th style="width: 80px; text-align: right;">Carriage / Fr.</th>
+                    <th style="width: 95px; text-align: right;">Carriage / Fr.</th>
                     <th style="width: 100px; text-align: right;">Amount Incl. Tax</th>
                 </tr>
             </thead>
@@ -139,18 +139,18 @@
     </div>
 
     <!-- Totals Footer -->
-    <div style="background: #e2e8f0; border: 1px solid #94a3b8; border-top: none; display: flex; font-size: 11px; font-weight: bold; align-items: stretch; height: 22px;">
-        <div style="width: 25px; border-right: 1px solid #94a3b8;"></div>
-        <div style="width: 60px; border-right: 1px solid #94a3b8;"></div>
-        <div style="width: 70px; border-right: 1px solid #94a3b8;"></div>
-        <div style="flex: 1; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; font-style: normal; color: #334155; text-transform: uppercase;">Totals</div>
-        <div id="ps_tot_amount" style="width: 80px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_discount" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_excl" style="width: 90px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_sales_tax" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_further" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_carriage" style="width: 80px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
-        <div id="ps_tot_incl" style="width: 100px; text-align: right; padding: 2px 4px; background: #fff;">0.00</div>
+    <div id="ps_totals_footer" style="background: #e2e8f0; border: 1px solid #94a3b8; border-top: none; display: flex; font-size: 11px; font-weight: bold; align-items: stretch; height: 22px; box-sizing: border-box;">
+        <div style="width: 25px; border-right: 1px solid #94a3b8; box-sizing: border-box;"></div>
+        <div style="width: 60px; border-right: 1px solid #94a3b8; box-sizing: border-box;"></div>
+        <div style="width: 70px; border-right: 1px solid #94a3b8; box-sizing: border-box;"></div>
+        <div style="flex: 1; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; font-style: normal; color: #334155; text-transform: uppercase; box-sizing: border-box;">Totals</div>
+        <div id="ps_tot_amount" style="width: 80px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_discount" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_excl" style="width: 105px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_sales_tax" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_further" style="width: 70px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_carriage" style="width: 95px; border-right: 1px solid #94a3b8; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
+        <div id="ps_tot_incl" style="width: 100px; text-align: right; padding: 2px 4px; background: #fff; box-sizing: border-box;">0.00</div>
     </div>
 </div>
 
@@ -177,6 +177,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        box-sizing: border-box;
     }
     #ps_tbody tr td {
         border-right: 1px solid #ddd;
@@ -185,7 +186,7 @@
         background-color: #f5f5f5;
     }
     #ps_tbody tr.selected td {
-        background-color: #1F4E79 !important;
+        background-color: var(--theme-primary, #1F4E79) !important;
         color: white;
     }
     /* Pointer indicator */
@@ -196,7 +197,7 @@
         display: inline-block;
         border-top: 4px solid transparent;
         border-bottom: 4px solid transparent;
-        border-left: 6px solid black;
+        border-left: 6px solid #ffffff;
     }
     /* Checkbox & Input alignment */
     .filters-section input[type="text"], .filters-section select, .filters-section input[type="date"] {
