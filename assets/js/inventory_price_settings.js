@@ -271,15 +271,15 @@ window.PriceSettingsModule = {
                 <td style="text-align: right;">
                     <input type="number" step="0.01" class="price-input-cell"
                            value="${parseFloat(item.purchase_price).toFixed(2)}"
-                           onclick="event.stopPropagation(); this.select();"
-                           onfocus="this.select()"
+                           onclick="event.stopPropagation(); window.PriceSettingsModule.selectRow(${idx}); this.select();"
+                           onfocus="window.PriceSettingsModule.selectRow(${idx}); this.select()"
                            onchange="window.PriceSettingsModule.updatePurchasePrice(${item.id}, this.value)">
                 </td>
                 <td>
                     <input type="number" step="0.01" class="price-input-cell"
                            value="${parseFloat(item.selling_price).toFixed(2)}"
-                           onclick="event.stopPropagation(); this.select();"
-                           onfocus="this.select()"
+                           onclick="event.stopPropagation(); window.PriceSettingsModule.selectRow(${idx}); this.select();"
+                           onfocus="window.PriceSettingsModule.selectRow(${idx}); this.select()"
                            onchange="window.PriceSettingsModule.updatePrice(${item.id}, this.value)">
                 </td>
             `;
