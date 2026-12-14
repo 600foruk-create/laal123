@@ -53,6 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_statement') {
             'Taxation' => []
         ];
 
+        $bulkTotals = fetchBulkAccountTotals($pdo, $company_id, $query_from_date, $query_to_date);
+        $includeOpening = ($date_filter !== 'period');
+
         foreach ($accounts as $acc) {
             $main_name = strtolower(trim($acc['main_name'] ?? ''));
             $main_comp = strtolower(trim($acc['main_component'] ?? ''));
@@ -99,26 +102,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_statement') {
 
             // Only process income statement accounts
             if ($category) {
-                // Fetch ledger transactions for the period
-                $txs = fetchLedgerTransactions($pdo, $company_id, $acc['id'], $query_from_date, $query_to_date);
-                
-                $opening_balance = 0;
-                $debit = 0;
-                $credit = 0;
-                $includeOpening = ($date_filter !== 'period');
-                
-                foreach ($txs as $tx) {
-                    if (isset($tx['is_ob']) && $tx['is_ob']) {
-                        if ($includeOpening) {
-                            $opening_balance = (float)$tx['debit'] - (float)$tx['credit'];
-                        }
-                    } else {
-                        $debit += (float)$tx['debit'];
-                        $credit += (float)$tx['credit'];
-                    }
-                }
-
-                $closing_balance = $opening_balance + $debit - $credit;
+                $accTotals = $bulkTotals[intval($acc['id'])] ?? ['ob' => 0.0, 'debit' => 0.0, 'credit' => 0.0];
+                $opening_balance = $includeOpening ? $accTotals['ob'] : 0.0;
+                $closing_balance = $opening_balance + $accTotals['debit'] - $accTotals['credit'];
                 
                 // Revenue & Income normally have Credit balances (Negative $closing_balance)
                 // Expenses normally have Debit balances (Positive $closing_balance)

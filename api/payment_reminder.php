@@ -193,8 +193,14 @@ if ($action === 'get_reminders') {
             'total_customers' => 0
         ];
 
+        $bulkTotals = fetchBulkAccountTotals($pdo, $company_id, null, null);
+
         foreach ($customerList as $cust) {
             $coaId = intval($cust['id']);
+            $accTotals = $bulkTotals[$coaId] ?? ['ob' => 0.0, 'debit' => 0.0, 'credit' => 0.0];
+            if (($accTotals['ob'] + $accTotals['debit'] - $accTotals['credit']) <= 0) {
+                continue;
+            }
 
             // Parse credit days (item master / customer master-configured)
             $creditDays = intval($cust['credit_days'] ?? 0);

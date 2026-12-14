@@ -28,29 +28,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
         $stmt->execute([$company_id]);
         $accounts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        $bulkTotals = fetchBulkAccountTotals($pdo, $company_id, $from_date, $to_date);
         $results = [];
 
         foreach ($accounts as $acc) {
-            $txs = fetchLedgerTransactions($pdo, $company_id, $acc['id'], $from_date, $to_date);
-            
-            $opening_balance = 0;
-            $debit = 0;
-            $credit = 0;
-            
-            foreach ($txs as $tx) {
-                if (isset($tx['is_ob']) && $tx['is_ob']) {
-                    $opening_balance = (float)$tx['debit'] - (float)$tx['credit'];
-                } else {
-                    $debit += (float)$tx['debit'];
-                    $credit += (float)$tx['credit'];
-                }
-            }
-
+            $accTotals = $bulkTotals[intval($acc['id'])] ?? ['ob' => 0.0, 'debit' => 0.0, 'credit' => 0.0];
+            $opening_balance = $accTotals['ob'];
+            $debit = $accTotals['debit'];
+            $credit = $accTotals['credit'];
             $closing_balance = $opening_balance + $debit - $credit;
             
             // Format status strings
-            $ob_status = $opening_balance < 0 ? 'Credit' : ($opening_balance > 0 ? 'Debit' : 'Debit');
-            $cb_status = $closing_balance < 0 ? 'Credit' : ($closing_balance > 0 ? 'Debit' : 'Debit');
+            $ob_status = $opening_balance < 0 ? 'Credit' : 'Debit';
+            $cb_status = $closing_balance < 0 ? 'Credit' : 'Debit';
 
             // Only add if there is any activity or balance
             if (abs($opening_balance) > 0 || $debit > 0 || $credit > 0) {
