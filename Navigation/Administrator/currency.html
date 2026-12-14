@@ -1,7 +1,7 @@
 <div data-module="Currency" style="padding: 10px 20px; font-family: Segoe UI, Tahoma, sans-serif;">
     <div style="margin-bottom: 25px;">
         <div class="form-group" style="display: flex; align-items: flex-start; margin-bottom: 15px;">
-            <label style="width: 170px; font-weight: 600; color: #1f4668; padding-top: 8px;">Country Name</label>
+            <label style="width: 170px; font-weight: 600; color: var(--theme-primary, #1F4E79); padding-top: 8px;">Country Name</label>
             <div style="flex: 1; max-width: 400px; position: relative;">
                 <input type="text" class="form-control" id="currCountry" onkeyup="filterCountryList()" onfocus="showCountryList()" placeholder="Search or select country..." style="width: 100%; border: 1px solid #ccc; padding-right: 30px;" autocomplete="off">
                 <i id="currChevron" class="fas fa-chevron-down" style="position: absolute; right: 10px; top: 11px; cursor: pointer; color: #888;" onclick="toggleCountryList(event)"></i>
@@ -13,14 +13,14 @@
         </div>
 
         <div class="form-group" style="display: flex; align-items: center; margin-bottom: 15px;">
-            <label style="width: 170px; font-weight: 600; color: #1f4668;">Currency Name</label>
+            <label style="width: 170px; font-weight: 600; color: var(--theme-primary, #1F4E79);">Currency Name</label>
             <div style="flex: 1; max-width: 400px;">
                 <input type="text" class="form-control" id="currName" style="width: 100%; border: 1px solid #ccc;">
             </div>
         </div>
 
         <div class="form-group" style="display: flex; align-items: center; margin-bottom: 15px;">
-            <label style="width: 170px; font-weight: 600; color: #1f4668;">Currency Symbol</label>
+            <label style="width: 170px; font-weight: 600; color: var(--theme-primary, #1F4E79);">Currency Symbol</label>
             <div style="flex: 1; max-width: 400px; display: flex; align-items: center;">
                 <input type="text" class="form-control" id="currSymbol" maxlength="5"
                     style="width: 100px; border: 1px solid #ccc; text-align: center;">

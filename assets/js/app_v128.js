@@ -4024,6 +4024,32 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 inputEl.value = 'Pakistan';
                 updateCurrencyDetails();
             }
+            // Sync fresh currency & country from server
+            (async () => {
+                try {
+                    const sData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                    const cId = sData.company_id || 1;
+                    const [cRes, coRes] = await Promise.all([
+                        fetch(`api/admin.php?action=get_currency&company_id=${cId}&_t=${Date.now()}`, { credentials: 'same-origin' }),
+                        fetch(`api/settings.php?action=get_global_setting&key=currency_country_${cId}&_t=${Date.now()}`, { credentials: 'same-origin' })
+                    ]);
+                    let srvCountry = '';
+                    if (coRes && coRes.ok) {
+                        const coJson = await coRes.json().catch(() => ({}));
+                        if (coJson && coJson.value) srvCountry = String(coJson.value).trim();
+                    }
+                    if (cRes && cRes.ok) {
+                        const cJson = await cRes.json().catch(() => null);
+                        if (cJson && cJson.name) {
+                            const matchedCountry = srvCountry || (typeof COUNTRY_CURRENCIES !== 'undefined' ? (COUNTRY_CURRENCIES.find(x => x.n.toLowerCase() === String(cJson.name).toLowerCase())?.c || '') : '');
+                            if (matchedCountry) inputEl.value = matchedCountry;
+                            document.getElementById('currName').value = cJson.name || '';
+                            document.getElementById('currSymbol').value = cJson.symbol || '';
+                            localStorage.setItem(getCoKey('softifyx_currency'), JSON.stringify({ country: matchedCountry || inputEl.value, name: cJson.name, symbol: cJson.symbol }));
+                        }
+                    }
+                } catch(e) {}
+            })();
         }
 
         function renderCustomCountryList(list) {
@@ -4112,6 +4138,12 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 });
 
                 if (response.ok) {
+                    fetch('api/settings.php?action=save_global_setting', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: `currency_country_${companyId}`, value: c })
+                    }).catch(() => {});
                     window.globalCurrencySymbol = s;
                     localStorage.setItem(getCoKey('softifyx_currency'), JSON.stringify({ country: c, name: n, symbol: s }));
                     alert('Currency settings saved and synchronized live!');
