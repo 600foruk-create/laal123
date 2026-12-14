@@ -279,12 +279,69 @@ window.IncomeStatement = {
 
         this.lastPrintHtml = html;
 
-        // Render on-screen preview inside the module
+        // Render Modern KPI Cards + Collapsible Section Cards inside #inc_print_area
         if (this.printArea) {
-            const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/i);
-            const styleMatch = html.match(/<style>([\s\S]*)<\/style>/i);
-            const previewStyle = styleMatch ? `<style>${styleMatch[1].replace(/body\s*\{[^}]*\}/i, '')}</style>` : '';
-            this.printArea.innerHTML = previewStyle + (bodyMatch ? bodyMatch[1] : html);
+            const sections = [
+                { id: 'rev', title: 'Income / Revenue', items: data['Revenue'] || [], total: revenue.total, color: '#0369a1' },
+                { id: 'cogs', title: 'Cost of Sales', items: data['Cost of Sales'] || [], total: cogs.total, color: '#b45309' },
+                { id: 'other_inc', title: 'Other Operating Income', items: data['Other Operating Income'] || [], total: otherInc.total, color: '#0e7490' },
+                { id: 'op_exp', title: 'Operating Expenses (Admin & Marketing)', items: [...(data['Administrative Expenses'] || []), ...(data['Marketing & Distribution Expenses'] || [])], total: opExp.total, color: '#c2410c' },
+                { id: 'fin_exp', title: 'Financial Expenses', items: data['Financial Expenses'] || [], total: finExp.total, color: '#9f1239' },
+                { id: 'oth_exp', title: 'Other Expenses', items: data['Other Expenses'] || [], total: othExp.total, color: '#6d28d9' },
+                { id: 'tax', title: 'Taxation', items: data['Taxation'] || [], total: tax.total, color: '#475569' }
+            ];
+
+            const kpiCard = (label, val, accentColor) => `
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: 3px solid ${accentColor}; border-radius: 7px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15,23,42,0.04);">
+                    <div style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase;">${label}</div>
+                    <div style="font-size: 16px; font-weight: 800; color: ${val < 0 ? '#dc2626' : accentColor}; margin-top: 4px;">Rs. ${this.formatNumber(val)}</div>
+                </div>
+            `;
+
+            const secCards = sections.map(s => `
+                <div style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; margin-bottom: 8px;">
+                    <div onclick="const b=document.getElementById('incSec_${s.id}'); const i=document.getElementById('incIcon_${s.id}'); const show=b.style.display==='none'; b.style.display=show?'block':'none'; i.textContent=show?'[-]':'[+]';" style="background: #f8fafc; padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="incIcon_${s.id}" style="font-weight: 800; color: ${s.color}; width: 18px;">[+]</span>
+                            <span style="font-weight: 800; font-size: 12px; color: #0f172a;">${s.title}</span>
+                            <span style="font-size: 10px; color: #64748b;">(${s.items.length})</span>
+                        </div>
+                        <span style="font-weight: 800; font-size: 12px; color: ${s.total < 0 ? '#dc2626' : s.color};">Rs. ${this.formatNumber(s.total)}</span>
+                    </div>
+                    <div id="incSec_${s.id}" style="display: none;">
+                        ${s.items.length === 0 ? `<div style="padding: 8px 14px; color: #94a3b8; font-style: italic; font-size: 11px;">No activity recorded.</div>` : `
+                            <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
+                                <tbody>
+                                    ${s.items.map(it => `
+                                        <tr style="border-top: 1px solid #f1f5f9;">
+                                            <td style="padding: 5px 14px; color: #64748b; width: 100px; font-family: monospace;">${it.account_code || ''}</td>
+                                            <td style="padding: 5px 10px; color: #1e293b;">${it.account_name}</td>
+                                            <td style="padding: 5px 14px; text-align: right; font-weight: 600; color: ${parseFloat(it.balance) < 0 ? '#dc2626' : '#0f172a'};">Rs. ${this.formatNumber(it.balance)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+
+            this.printArea.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--theme-primary, #1F4E79);">
+                    <div>
+                        <div style="font-size: 15px; font-weight: 800; color: var(--theme-primary, #1F4E79);">${compName}</div>
+                        <div style="font-size: 11.5px; color: #64748b; font-weight: 600;">Income Statement &bull; ${periodStr}</div>
+                    </div>
+                    <button type="button" onclick="const open=this.dataset.open!=='1'; this.dataset.open=open?'1':'0'; this.textContent=open?'Collapse All':'Expand All'; document.querySelectorAll('[id^=incSec_]').forEach(el=>el.style.display=open?'block':'none'); document.querySelectorAll('[id^=incIcon_]').forEach(el=>el.textContent=open?'[-]':'[+]');" style="background: #f8fafc; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer;">Expand All</button>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;">
+                    ${kpiCard('Total Revenue', revenue.total, 'var(--theme-primary, #1F4E79)')}
+                    ${kpiCard('Gross Profit / (Loss)', grossProfit, '#0284c7')}
+                    ${kpiCard('Total Expenses', totalExpenses, '#ea580c')}
+                    ${kpiCard('Net Profit / (Loss)', netProfit, netProfit >= 0 ? '#15803d' : '#dc2626')}
+                </div>
+                ${secCards}
+            `;
             this.printArea.style.display = 'block';
         }
         if (this.btnPrint) {
