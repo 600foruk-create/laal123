@@ -433,8 +433,14 @@
                     const cashEl = document.getElementById('posCashReceived');
                     if (cashEl) cashEl.textContent = currencySymbol + (parseFloat(data.cash_received || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     
+                    const pendingCount = parseInt(data.fbr_pending || 0, 10) || 0;
                     const pendingEl = document.getElementById('posFbrPending');
-                    if (pendingEl) pendingEl.textContent = data.fbr_pending || 0;
+                    if (pendingEl) pendingEl.textContent = pendingCount;
+                    const pendingBadge = document.getElementById('posFbrPendingBadge');
+                    if (pendingBadge) {
+                        pendingBadge.textContent = pendingCount > 0 ? 'Attention' : 'All Clear';
+                        pendingBadge.style.background = pendingCount > 0 ? '#e74c3c' : '#15803d';
+                    }
 
                     // 4. Render Recent Invoices Table
                     const tbody = document.getElementById('posRecentInvoicesTable');
