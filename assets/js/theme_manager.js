@@ -133,7 +133,9 @@
             .ps-btn:not(.ps-btn-excel),
             .sr-btn,
             .pr-btn,
+            .inc-btn,
             [id*="btn_display"],
+            [id*="btn_view"],
             [id*="btn_print"],
             [id*="btn_excel"],
             button[id*="_display"],
@@ -281,11 +283,36 @@
         if (document.documentElement && document.documentElement.style) {
             document.documentElement.style.setProperty('--theme-primary', primary);
             document.documentElement.style.setProperty('--primary-color', primary);
+            document.documentElement.style.setProperty('--theme-toolbar', toolbar);
+            document.documentElement.style.setProperty('--theme-accent', accent);
+            document.documentElement.style.setProperty('--theme-hover', btnHover);
         }
         if (document.body && document.body.style) {
             document.body.style.setProperty('--theme-primary', primary);
             document.body.style.setProperty('--primary-color', primary);
+            document.body.style.setProperty('--theme-toolbar', toolbar);
+            document.body.style.setProperty('--theme-accent', accent);
+            document.body.style.setProperty('--theme-hover', btnHover);
         }
+
+        // Modernize classic gray (#F0F0F0 / #EAEAEA / #c0c0c0) report panels & footers dynamically with active theme
+        root.querySelectorAll('div[style*="#F0F0F0" i], div[style*="rgb(240, 240, 240)"]').forEach(function(panel) {
+            panel.style.setProperty('background', '#ffffff', 'important');
+            panel.style.setProperty('border', '1px solid #e2e8f0', 'important');
+            panel.style.setProperty('border-left', `4px solid ${primary}`, 'important');
+            panel.style.setProperty('border-radius', '8px', 'important');
+            panel.style.setProperty('box-shadow', '0 2px 8px rgba(15, 23, 42, 0.05)', 'important');
+        });
+        root.querySelectorAll('div[style*="#c0c0c0" i], div[style*="rgb(192, 192, 192)"]').forEach(function(footer) {
+            footer.style.setProperty('background', '#f8fafc', 'important');
+            footer.style.setProperty('border-top', `2px solid ${primary}`, 'important');
+            footer.style.setProperty('border-radius', '0 0 6px 6px', 'important');
+        });
+        root.querySelectorAll('div[style*="#EAEAEA" i], div[style*="rgb(234, 234, 234)"]').forEach(function(hdr) {
+            hdr.style.setProperty('background', primary, 'important');
+            hdr.style.setProperty('color', '#ffffff', 'important');
+            hdr.style.setProperty('border-radius', '6px 6px 0 0', 'important');
+        });
 
         // Digital Invoice Tabs & Window Header
         const fbrActiveTabs = root.querySelectorAll('.fbr-tab-btn.active');
