@@ -134,6 +134,8 @@
             .sr-btn,
             .pr-btn,
             .inc-btn,
+            .cbb-btn,
+            .bs-btn-primary,
             [id*="btn_display"],
             [id*="btn_view"],
             [id*="btn_print"],
@@ -293,6 +295,42 @@
             document.body.style.setProperty('--theme-toolbar', toolbar);
             document.body.style.setProperty('--theme-accent', accent);
             document.body.style.setProperty('--theme-hover', btnHover);
+        }
+
+        // Inject global modern report CSS once (uses --theme-primary so theme changes apply live)
+        if (!document.getElementById('erp-global-modern-reports-css')) {
+            const st = document.createElement('style');
+            st.id = 'erp-global-modern-reports-css';
+            st.textContent = `
+                .modular-window div[style*="#F0F0F0" i] input[type="text"],
+                .modular-window div[style*="#F0F0F0" i] input[type="date"],
+                .modular-window div[style*="#F0F0F0" i] select,
+                .modular-window div[style*="rgb(240, 240, 240)"] input[type="text"],
+                .modular-window div[style*="rgb(240, 240, 240)"] input[type="date"],
+                .modular-window div[style*="rgb(240, 240, 240)"] select {
+                    border: 1px solid #cbd5e1 !important;
+                    border-radius: 5px !important;
+                    padding: 3px 7px !important;
+                    background-color: #ffffff !important;
+                    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                }
+                .modular-window div[style*="#F0F0F0" i] input:focus,
+                .modular-window div[style*="#F0F0F0" i] select:focus,
+                .modular-window div[style*="rgb(240, 240, 240)"] input:focus,
+                .modular-window div[style*="rgb(240, 240, 240)"] select:focus {
+                    border-color: var(--theme-primary, #1F4E79) !important;
+                    box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12) !important;
+                    outline: none !important;
+                }
+                .modular-window table tbody tr:hover {
+                    background-color: #f8fafc !important;
+                }
+                .modular-window fieldset {
+                    border-color: #cbd5e1 !important;
+                    border-radius: 6px !important;
+                }
+            `;
+            document.head.appendChild(st);
         }
 
         // Modernize classic gray (#F0F0F0 / #EAEAEA / #c0c0c0) report panels & footers dynamically with active theme
