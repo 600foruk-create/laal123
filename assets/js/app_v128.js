@@ -3714,21 +3714,33 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
         // --- FINANCIAL YEAR LOGIC --- //
 
-        function initFinancialYearView() {
-            renderFinancialYearList();
-            addFinancialYear(); 
-        }
-
-        function renderFinancialYearList() {
-            const listObj = document.getElementById('fyListBox');
-            if(!listObj) return;
-            let html = '';
-            financialYears.forEach(fy => {
-                const activeId = document.getElementById('fyEditId') ? document.getElementById('fyEditId').value : '';
-                const activeCls = (activeId == fy.id) ? 'active' : '';
-                html += `<div class="listbox-item ${activeCls}" onclick="selectFinancialYear(${fy.id})">${fy.abbr}</div>`;
-            });
-            listObj.innerHTML = html;
+        async function initFinancialYearView() {
+            if (Array.isArray(financialYears) && financialYears.length > 0) {
+                selectFinancialYear(financialYears[0].id);
+            } else {
+                addFinancialYear();
+            }
+            try {
+                const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const cId = sessionData.company_id || 1;
+                const res = await fetch(`api/admin.php?action=get_financial_years&company_id=${cId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                if (res.ok) {
+                    const fyData = await res.json();
+                    if (Array.isArray(fyData)) {
+                        financialYears = fyData.map(f => ({
+                            id: f.id,
+                            start: f.start_date,
+                            end: f.end_date,
+                            abbr: f.year_label || f.abbreviation || f.year || 'FY'
+                        }));
+                        if (financialYears.length > 0) {
+                            selectFinancialYear(financialYears[0].id);
+                        } else {
+                            renderFinancialYearList();
+                        }
+                    }
+                }
+            } catch (err) { console.error('Failed to load financial years:', err); }
         }
 
         function renderFinancialYearList() {
