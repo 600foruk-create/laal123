@@ -442,6 +442,11 @@
                         pendingBadge.style.background = pendingCount > 0 ? '#e74c3c' : '#15803d';
                     }
 
+                    // Keep right-sidebar POS Activity & FBR Digital Invoicing cards live-synced
+                    if (typeof window.syncDashboardSidebarSummary === 'function') {
+                        window.syncDashboardSidebarSummary();
+                    }
+
                     // 4. Render Recent Invoices Table
                     const tbody = document.getElementById('posRecentInvoicesTable');
                     if (tbody) {

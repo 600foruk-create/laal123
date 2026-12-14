@@ -888,6 +888,34 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             };
         }
 
+        window.syncDashboardSidebarSummary = async function() {
+            try {
+                const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                if (!sess.company_id || (sess.role || '').toUpperCase() === 'POS') return;
+                const d = new Date();
+                const localDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const res = await fetch(`api/admin.php?action=get_summary&company_id=${sess.company_id}&report_date=${localDate}&_cb=${Date.now()}`);
+                if (!res.ok) return;
+                const summary = await res.json();
+                if (!summary || summary.summary_error) return;
+                dailySummary = Object.assign(dailySummary || {}, {
+                    sales: parseFloat(summary.sales || 0), cashOpening: parseFloat(summary.cash_opening || 0), cashReceipts: parseFloat(summary.cash_receipts || 0), cashPayments: parseFloat(summary.cash_payments || 0),
+                    bankOpening: parseFloat(summary.bank_opening || 0), bankReceipts: parseFloat(summary.bank_receipts || 0), bankPayments: parseFloat(summary.bank_payments || 0), bankBalance: parseFloat(summary.bank_balance || 0),
+                    recOpening: parseFloat(summary.rec_opening || 0), recSales: parseFloat(summary.rec_sales || 0), recReceipts: parseFloat(summary.rec_receipts || 0),
+                    payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0),
+                    newInvoices: parseInt(summary.new_invoices || 0), customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0),
+                    newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
+                    posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0),
+                    posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
+                    digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0),
+                    digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0),
+                    digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                });
+                window.dailySummary = dailySummary;
+                updateDashboardSummary();
+            } catch (e) {}
+        };
+
         function updateDashboardSummary() {
             const _curSess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             if ((_curSess.role || '').toUpperCase() === 'POS') {

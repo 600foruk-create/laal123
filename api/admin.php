@@ -269,6 +269,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $summary['outstanding'] = $summary['pay_opening'] + $summary['pay_purchases'] - $summary['pay_payments'];
             $summary['overdue'] = $summary['rec_opening'] + $summary['rec_sales'] - $summary['rec_receipts'];
 
+            date_default_timezone_set('Asia/Karachi');
             $targetDate = $report_date ?: date('Y-m-d');
 
             // 1. POS Specific Calculations (Today) - Guarded and branch-aware
@@ -281,23 +282,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $posNetTotal = 0.0;
 
             try {
-                $posCond = "company_id = ? AND is_cancelled = 0 AND (invoice_type = 'POS' OR (pos_invoice_no IS NOT NULL AND pos_invoice_no != ''))";
+                $posCond = "si.company_id = ? AND si.is_cancelled = 0 AND (si.invoice_type = 'POS' OR (si.pos_invoice_no IS NOT NULL AND si.pos_invoice_no != ''))";
                 $posParams = [$company_id];
                 if ($sess_role === 'POS' && $sess_branch > 0) {
-                    $posCond .= " AND COALESCE(branch_id, inventory_location_id) = ?";
+                    $posCond .= " AND COALESCE(si.branch_id, si.inventory_location_id) = ?";
                     $posParams[] = $sess_branch;
                 }
                 $posParams[] = $targetDate;
 
                 $stmtPos = $pdo->prepare("
                     SELECT 
-                        COUNT(id) as pos_inv_count,
-                        COALESCE(SUM(net_total), 0) as pos_sales_total,
-                        COALESCE(SUM(COALESCE(sales_tax, 0)), 0) as pos_tax_total,
-                        COALESCE(SUM(CASE WHEN payment_terms = 'Cash' OR payment_terms IS NULL OR payment_terms = '' THEN COALESCE(NULLIF(amount_received, 0), net_total) ELSE 0 END), 0) as pos_cash_sales,
-                        COALESCE(SUM(CASE WHEN payment_terms != 'Cash' AND payment_terms IS NOT NULL AND payment_terms != '' THEN net_total ELSE 0 END), 0) as pos_card_sales
-                    FROM sale_invoices 
-                    WHERE $posCond AND DATE(invoice_date) = ?
+                        COUNT(si.id) as pos_inv_count,
+                        COALESCE(SUM(si.net_total), 0) as pos_sales_total,
+                        COALESCE(SUM(COALESCE(sii.st, 0)), 0) as pos_tax_total,
+                        COALESCE(SUM(CASE WHEN si.payment_terms = 'Cash' OR si.payment_terms IS NULL OR si.payment_terms = '' THEN COALESCE(NULLIF(si.amount_received, 0), si.net_total) ELSE 0 END), 0) as pos_cash_sales,
+                        COALESCE(SUM(CASE WHEN si.payment_terms != 'Cash' AND si.payment_terms IS NOT NULL AND si.payment_terms != '' THEN si.net_total ELSE 0 END), 0) as pos_card_sales
+                    FROM sale_invoices si
+                    LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount + further_tax_amount) as st FROM sale_invoice_items GROUP BY invoice_id) sii ON sii.invoice_id = si.id
+                    WHERE $posCond AND DATE(si.invoice_date) = ?
                 ");
                 $stmtPos->execute($posParams);
                 $posRow = $stmtPos->fetch(PDO::FETCH_ASSOC) ?: [];
