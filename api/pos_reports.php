@@ -78,6 +78,21 @@ try {
     $limit = max(5, min(500, intval($_GET['limit'] ?? 50)));
     $offset = ($page - 1) * $limit;
 
+    function buildPosFbrStatusCondition($statusFilter, &$params) {
+        if (empty($statusFilter) || $statusFilter === 'all') return null;
+        if ($statusFilter === 'Submitted') {
+            return "si.fbr_status IN ('Submitted', 'Accepted', 'Verified')";
+        }
+        if ($statusFilter === 'Pending') {
+            return "(si.fbr_status IS NULL OR si.fbr_status = '' OR si.fbr_status = 'Pending' OR si.fbr_status = 'Not Submitted')";
+        }
+        if ($statusFilter === 'Failed') {
+            return "si.fbr_status IN ('Failed', 'Rejected', 'Error')";
+        }
+        $params[] = $statusFilter;
+        return "si.fbr_status = ?";
+    }
+
     // -------------------------------------------------------------------------
     // 1. SALES REPORT
     // -------------------------------------------------------------------------
@@ -106,10 +121,10 @@ try {
             $params[] = $term;
         }
 
-        $fbr_status_filter = trim($_GET['fbr_status'] ?? '');
-        if (!empty($fbr_status_filter) && $fbr_status_filter !== 'all') {
-            $where[] = "si.fbr_status = ?";
-            $params[] = $fbr_status_filter;
+        $fbr_status_filter = trim($_GET['fbr_status'] ?? $_GET['status'] ?? '');
+        $fbrCond = buildPosFbrStatusCondition($fbr_status_filter, $params);
+        if ($fbrCond !== null) {
+            $where[] = $fbrCond;
         }
 
         $whereClause = implode(' AND ', $where);
@@ -528,15 +543,10 @@ try {
             $params[] = $term;
         }
 
-        $fbr_status_filter = trim($_GET['status'] ?? '');
-        if (!empty($fbr_status_filter) && $fbr_status_filter !== 'all') {
-            if ($fbr_status_filter === 'Submitted') {
-                $where[] = "si.fbr_status IN ('Submitted', 'Accepted', 'Verified')";
-            } elseif ($fbr_status_filter === 'Pending') {
-                $where[] = "(si.fbr_status IS NULL OR si.fbr_status = '' OR si.fbr_status = 'Pending' OR si.fbr_status = 'Not Submitted')";
-            } elseif ($fbr_status_filter === 'Failed') {
-                $where[] = "si.fbr_status IN ('Failed', 'Rejected', 'Error')";
-            }
+        $fbr_status_filter = trim($_GET['status'] ?? $_GET['fbr_status'] ?? '');
+        $fbrCond = buildPosFbrStatusCondition($fbr_status_filter, $params);
+        if ($fbrCond !== null) {
+            $where[] = $fbrCond;
         }
 
         $whereClause = implode(' AND ', $where);
