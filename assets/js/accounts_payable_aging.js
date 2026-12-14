@@ -202,7 +202,25 @@ window.AccountsPayableAgingModule = {
             return d.toLocaleDateString('en-GB').replace(/\//g, '-');
         };
 
-        self.reportData.forEach((row, idx) => {
+        const grpChk = document.getElementById('apa_chk_group');
+        const toggleBtn = document.getElementById('apa_btn_toggle_all');
+        if (grpChk && !grpChk.dataset.bound) {
+            grpChk.dataset.bound = '1';
+            grpChk.addEventListener('change', () => {
+                if (toggleBtn) toggleBtn.style.display = grpChk.checked ? 'inline-block' : 'none';
+                self.renderMainGrid();
+            });
+        }
+        if (toggleBtn && !toggleBtn.dataset.bound) {
+            toggleBtn.dataset.bound = '1';
+            toggleBtn.addEventListener('click', () => {
+                self.allGroupsExpanded = !self.allGroupsExpanded;
+                toggleBtn.textContent = self.allGroupsExpanded ? 'Collapse All' : 'Expand All';
+                self.renderMainGrid();
+            });
+        }
+
+        const buildRow = (row, idx) => {
             const tr = document.createElement('tr');
             
             tr.onclick = () => {
@@ -224,14 +242,30 @@ window.AccountsPayableAgingModule = {
                 <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap4 > 0 ? parseFloat(row.gap4).toFixed(2) : ''}</td>
                 <td style="width: 80px; padding: 2px; text-align: right;">${parseFloat(row.balance_amt||0).toFixed(2)}</td>
             `;
-            tbody.appendChild(tr);
+            return tr;
+        };
 
+        self.reportData.forEach((row) => {
             tGap1 += parseFloat(row.gap1 || 0);
             tGap2 += parseFloat(row.gap2 || 0);
             tGap3 += parseFloat(row.gap3 || 0);
             tGap4 += parseFloat(row.gap4 || 0);
             tBal  += parseFloat(row.balance_amt || 0);
         });
+
+        if (typeof window.renderGroupedAgingTable === 'function') {
+            window.renderGroupedAgingTable({
+                tbody,
+                data: self.reportData,
+                isGrouped: !!(grpChk && grpChk.checked),
+                allExpanded: !!self.allGroupsExpanded,
+                codeField: 'vendor_code',
+                nameField: 'vendor_name',
+                buildRowFn: buildRow
+            });
+        } else {
+            self.reportData.forEach((row, idx) => tbody.appendChild(buildRow(row, idx)));
+        }
 
         document.getElementById('apa_tot_gap1').innerText = tGap1.toFixed(2);
         document.getElementById('apa_tot_gap2').innerText = tGap2.toFixed(2);

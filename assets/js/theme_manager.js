@@ -3338,4 +3338,69 @@
             });
         });
     };
+
+    /**
+     * Shared collapsible party-grouping renderer for AR & AP Aging reports.
+     */
+    window.renderGroupedAgingTable = function(opts) {
+        const { tbody, data, isGrouped, allExpanded, codeField, nameField, buildRowFn } = opts || {};
+        if (!tbody) return;
+        if (!isGrouped) {
+            data.forEach((row, idx) => tbody.appendChild(buildRowFn(row, idx)));
+            return;
+        }
+        const groups = new Map();
+        data.forEach((row, idx) => {
+            const code = row[codeField] || '';
+            const name = row[nameField] || 'Unknown';
+            const gKey = `${code}||${name}`;
+            if (!groups.has(gKey)) {
+                groups.set(gKey, { code, name, rows: [], inv: 0, g1: 0, g2: 0, g3: 0, g4: 0, bal: 0 });
+            }
+            const g = groups.get(gKey);
+            g.inv += parseFloat(row.invoice_amount || 0);
+            g.g1 += parseFloat(row.gap1 || 0);
+            g.g2 += parseFloat(row.gap2 || 0);
+            g.g3 += parseFloat(row.gap3 || 0);
+            g.g4 += parseFloat(row.gap4 || 0);
+            g.bal += parseFloat(row.balance_amt || 0);
+            g.rows.push({ row, idx });
+        });
+
+        let gIdx = 0;
+        groups.forEach(g => {
+            const curIdx = gIdx++;
+            const grpTr = document.createElement('tr');
+            grpTr.style.cssText = 'background: #f1f5f9; font-weight: 700; cursor: pointer; user-select: none;';
+            grpTr.innerHTML = `
+                <td style="width: 25px; border-right: 1px solid #e0e0e0; padding: 2px; text-align:center; color: var(--theme-primary, #1F4E79); font-weight: 800;" data-ag-icon="${curIdx}">${allExpanded ? '[-]' : '[+]'}</td>
+                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; color: var(--theme-primary, #1F4E79);">${g.code}</td>
+                <td colspan="4" style="border-right: 1px solid #e0e0e0; padding: 2px; color: var(--theme-primary, #1F4E79);">${g.name} <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${g.rows.length} inv)</span></td>
+                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${g.inv.toFixed(2)}</td>
+                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${g.g1 > 0 ? g.g1.toFixed(2) : ''}</td>
+                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${g.g2 > 0 ? g.g2.toFixed(2) : ''}</td>
+                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${g.g3 > 0 ? g.g3.toFixed(2) : ''}</td>
+                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${g.g4 > 0 ? g.g4.toFixed(2) : ''}</td>
+                <td style="width: 80px; padding: 2px; text-align: right;">${g.bal.toFixed(2)}</td>
+            `;
+            grpTr.addEventListener('click', () => {
+                const children = tbody.querySelectorAll(`tr[data-ag-group="${curIdx}"]`);
+                const iconEl = grpTr.querySelector(`[data-ag-icon="${curIdx}"]`);
+                let show = false;
+                children.forEach((c, i) => {
+                    if (i === 0) show = (c.style.display === 'none');
+                    c.style.display = show ? '' : 'none';
+                });
+                if (iconEl) iconEl.textContent = show ? '[-]' : '[+]';
+            });
+            tbody.appendChild(grpTr);
+
+            g.rows.forEach(({ row, idx }) => {
+                const tr = buildRowFn(row, idx);
+                tr.dataset.agGroup = String(curIdx);
+                if (!allExpanded) tr.style.display = 'none';
+                tbody.appendChild(tr);
+            });
+        });
+    };
 })();
