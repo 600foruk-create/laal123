@@ -313,7 +313,7 @@ window.IncomeStatement = {
                             <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
                                 <tbody>
                                     ${s.items.map(it => `
-                                        <tr style="border-top: 1px solid #f1f5f9;">
+                                        <tr class="inc-acc-row" data-acc-id="${it.account_id || ''}" data-acc-code="${String(it.account_code || '').replace(/"/g, '&quot;')}" data-acc-name="${String(it.account_name || '').replace(/"/g, '&quot;')}" title="Double-click to open Account Ledger" style="border-top: 1px solid #f1f5f9; cursor: pointer;">
                                             <td style="padding: 5px 14px; color: #64748b; width: 100px; font-family: monospace;">${it.account_code || ''}</td>
                                             <td style="padding: 5px 10px; color: #1e293b;">${it.account_name}</td>
                                             <td style="padding: 5px 14px; text-align: right; font-weight: 600; color: ${parseFloat(it.balance) < 0 ? '#dc2626' : '#0f172a'};">Rs. ${this.formatNumber(it.balance)}</td>
@@ -343,10 +343,44 @@ window.IncomeStatement = {
                 ${secCards}
             `;
             this.printArea.style.display = 'block';
+            this.bindAccountRowEvents();
         }
         if (this.btnPrint) {
             this.btnPrint.style.display = 'inline-block';
         }
+    },
+
+    bindAccountRowEvents: function() {
+        if (!this.printArea) return;
+        const rows = Array.from(this.printArea.querySelectorAll('tr.inc-acc-row'));
+        rows.forEach(tr => {
+            tr.addEventListener('click', () => {
+                rows.forEach(r => r.classList.remove('selected'));
+                tr.classList.add('selected');
+            });
+            tr.addEventListener('dblclick', () => {
+                this.openAccountLedger(tr.dataset.accId, tr.dataset.accCode, tr.dataset.accName);
+            });
+        });
+    },
+
+    openAccountLedger: function(accountId, accountCode, accountName) {
+        if (!accountId && !accountCode) return;
+        if (window.hideAllDropdowns) window.hideAllDropdowns();
+        if (typeof openModularPopup !== 'function') return;
+        openModularPopup('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Account Ledger', () => {
+            if (window.AccountLedgerModule) {
+                window.AccountLedgerModule.init();
+                setTimeout(() => {
+                    if (typeof window.AccountLedgerModule.selectAccount === 'function') {
+                        window.AccountLedgerModule.selectAccount(accountId, accountCode, accountName);
+                    }
+                    if (typeof window.AccountLedgerModule.fetchLedger === 'function') {
+                        window.AccountLedgerModule.fetchLedger();
+                    }
+                }, 500);
+            }
+        }, 'View Account Ledger', true, true);
     },
 
     openPrintWindow: function() {
