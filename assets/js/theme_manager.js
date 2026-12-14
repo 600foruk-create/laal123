@@ -1189,11 +1189,11 @@
                     color: #ffffff !important;
                 }
 
-                html body tr.selected-row td:not(.row-selector) input:focus,
-                html body .modal-container tr.selected-row td:not(.row-selector) input:focus,
-                html body [class*="-row-selected"] input:focus,
-                html body tr.row-selected input:focus,
-                html body .ob-row.selected .ob-input:focus {
+                html body tr.selected-row td:not(.row-selector) input:not([readonly]):focus,
+                html body .modal-container tr.selected-row td:not(.row-selector) input:not([readonly]):focus,
+                html body [class*="-row-selected"] input:not([readonly]):focus,
+                html body tr.row-selected input:not([readonly]):focus,
+                html body .ob-row.selected .ob-input:not([readonly]):focus {
                     background: #ffffff !important;
                     color: #111827 !important;
                 }
