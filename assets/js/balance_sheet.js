@@ -2088,7 +2088,7 @@
             }
 
             box.innerHTML = filtered.map(n => `
-                <div style="border: 1px solid #e2e8f0; border-radius: 5px; overflow: hidden;">
+                <div style="flex-shrink: 0; border: 1px solid #e2e8f0; border-radius: 5px; overflow: hidden;">
                     <div style="background: #f8fafc; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="background: ${n.sectionColor}; color: white; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">Note ${n.noteNo}</span>
