@@ -831,6 +831,62 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
                 padding: 4px 4px !important;
             }
 
+            .pl-mobile-sheet {
+                width: 100% !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+            .pl-mobile-sheet .ribbon-bar {
+                height: auto !important;
+                flex-wrap: wrap !important;
+                justify-content: center !important;
+                gap: 4px !important;
+                padding: 6px 8px !important;
+            }
+            .pl-mobile-sheet .pill-title {
+                position: static !important;
+                transform: none !important;
+                left: auto !important;
+                font-size: 11.5px !important;
+                padding: 3px 12px !important;
+                text-align: center !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                white-space: normal !important;
+                line-height: 1.25 !important;
+            }
+            .pl-mobile-sheet .date-badge {
+                margin-left: 0 !important;
+                font-size: 10px !important;
+                width: 100% !important;
+                text-align: center !important;
+            }
+            .pl-mobile-sheet table.cat-table {
+                width: 100% !important;
+                font-size: 9px !important;
+            }
+            .pl-mobile-sheet table.cat-table th {
+                width: auto !important;
+                font-size: 8.5px !important;
+                padding: 4px 2px !important;
+            }
+            .pl-mobile-sheet table.cat-table td {
+                font-size: 9px !important;
+                padding: 3px 2px !important;
+            }
+            .pl-mobile-sheet td.cell-group-name {
+                font-size: 9.5px !important;
+                padding: 3px 3px !important;
+            }
+            .pl-mobile-sheet td.cell-image {
+                width: 52px !important;
+                padding: 2px !important;
+            }
+            .pl-mobile-sheet td.cell-image img {
+                max-width: 48px !important;
+                max-height: 48px !important;
+            }
+
             .lower-section {
                 flex-direction: column !important;
                 gap: 12px !important;
@@ -888,7 +944,9 @@ elseif ($type === 'cash_receipt' || $type === 'bank_receipt' || $type === 'recei
 
     <?php if ($type === 'price_list'): ?>
     <div class="page-container" id="printable-content" style="padding: 12px 16px;">
-        <?= $priceListHtml ?? '' ?>
+        <div class="pl-mobile-sheet">
+            <?= $priceListHtml ?? '' ?>
+        </div>
     </div>
     <?php else: ?>
     <div class="page-container" id="printable-content">
