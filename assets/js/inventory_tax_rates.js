@@ -262,13 +262,16 @@ window.TaxRatesModule = {
                 <td>
                     <input type="number" step="0.01" class="tax-input-cell" 
                            value="${parseFloat(item.tax_rate || 0).toFixed(2)}" 
-                           onclick="event.stopPropagation(); this.select();"
-                           onfocus="this.select()"
+                           onclick="window.TaxRatesModule.selectRow(${idx}); this.select();"
+                           onfocus="window.TaxRatesModule.selectRow(${idx}); this.select();"
                            onchange="window.TaxRatesModule.updateTax(${item.id}, this.value)">
                 </td>
             `;
 
             tr.addEventListener('click', () => {
+                this.selectRow(idx);
+            });
+            tr.addEventListener('focusin', () => {
                 this.selectRow(idx);
             });
 
@@ -283,19 +286,19 @@ window.TaxRatesModule = {
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     if (this.selectedRowIndex < this.data.length - 1) {
-                        this.selectRow(this.selectedRowIndex + 1);
+                        this.selectRow(this.selectedRowIndex + 1, true);
                     }
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     if (this.selectedRowIndex > 0) {
-                        this.selectRow(this.selectedRowIndex - 1);
+                        this.selectRow(this.selectedRowIndex - 1, true);
                     }
                 }
             });
         }
     },
 
-    selectRow: function(idx) {
+    selectRow: function(idx, moveFocus = false) {
         this.selectedRowIndex = idx;
         const tbody = document.getElementById('itemTaxRatesTableBody');
         if (!tbody) return;
@@ -306,6 +309,13 @@ window.TaxRatesModule = {
         });
         if (rows[idx]) {
             rows[idx].scrollIntoView({ block: 'nearest' });
+            if (moveFocus) {
+                const targetInp = rows[idx].querySelector('.tax-input-cell');
+                if (targetInp) {
+                    targetInp.focus();
+                    targetInp.select();
+                }
+            }
         }
     },
 
