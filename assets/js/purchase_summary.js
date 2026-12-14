@@ -144,7 +144,7 @@ window.PurchaseSummaryReport = {
             const userName = session.name || session.username || 'User';
             
             // Fetch fresh company data directly from API
-            let companyInfo = { name: '', address: '', phone: '', email: '' };
+            let companyInfo = { name: '', address: '', phone: '', email: '', website: '' };
             try {
                 const res = await fetch(`api/admin.php?action=get_company&company_id=${companyId}&_cb=${Date.now()}`);
                 if (res.ok) {
@@ -155,10 +155,13 @@ window.PurchaseSummaryReport = {
                             address: (data.address || '').trim(),
                             phone:   (data.phone   || '').trim(),
                             email:   (data.email   || '').trim(),
+                            website: (data.website || '').trim(),
                         };
                     }
                 }
             } catch(e) { console.error('Could not fetch company info for print:', e); }
+
+            const themePrimary = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79';
 
             const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
             const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
@@ -182,18 +185,18 @@ window.PurchaseSummaryReport = {
                     body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; color: #000; margin: 10mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     .page-container { padding: 0; position: relative; box-sizing: border-box; }
                     
-                    .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 10px; margin-bottom: 15px; }
+                    .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid ${themePrimary}; padding-bottom: 10px; margin-bottom: 15px; }
                     .logo-box { width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
                     .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
                     
                     .company-info { flex: 1; padding-left: 20px; display: flex; flex-direction: column; justify-content: center; }
-                    .company-name { color: #1F4E79; font-size: 22px; font-weight: bold; margin: 0 0 10px 0; text-transform: uppercase; }
+                    .company-name { color: ${themePrimary}; font-size: 22px; font-weight: bold; margin: 0 0 10px 0; text-transform: uppercase; }
                     .company-contacts { font-size: 9px; line-height: 1.6; }
-                    .company-contacts i { color: #1F4E79; width: 12px; text-align: center; margin-right: 3px; }
+                    .company-contacts i { color: ${themePrimary}; width: 12px; text-align: center; margin-right: 3px; }
                     .contact-row { display: flex; align-items: center; gap: 15px; margin-bottom: 4px; }
                     
                     .invoice-badge-area { text-align: right; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-                    .invoice-title { color: #1F4E79; font-size: 14px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; width: 100%; }
+                    .invoice-title { color: ${themePrimary}; font-size: 14px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; width: 100%; }
                     
                     table { width: 100%; border-collapse: collapse; font-size: 10px; }
                     th, td { border: 1px solid #000; padding: 4px 4px; }
@@ -216,7 +219,7 @@ window.PurchaseSummaryReport = {
                             <div class="contact-row">
                                 <span><i class="fas fa-phone-alt"></i> ${companyInfo.phone || ''}</span>
                                 <span><i class="fas fa-envelope"></i> ${companyInfo.email || ''}</span>
-                                <span><i class="fas fa-globe"></i> www.seastonepipes.com</span>
+                                ${companyInfo.website ? `<span><i class="fas fa-globe"></i> ${companyInfo.website}</span>` : ''}
                             </div>
                         </div>
                     </div>
@@ -432,8 +435,13 @@ window.PurchaseSummaryReport = {
         if (dateFrom) url += `&date_from=${dateFrom}`;
         if (dateTo) url += `&date_to=${dateTo}`;
 
+        if (self._fetchController) {
+            self._fetchController.abort();
+        }
+        self._fetchController = new AbortController();
+
         try {
-            const res = await fetch(url);
+            const res = await fetch(url, { signal: self._fetchController.signal });
             const data = await res.json();
             
             if (data.error) throw new Error(data.error);
@@ -481,10 +489,13 @@ window.PurchaseSummaryReport = {
 
                 tr.addEventListener('dblclick', () => {
                     const sn = parseInt(row.invoice_no);
+                    const invUrl = row.id
+                        ? `api/purchases.php?action=get_invoice&id=${row.id}&company_id=${companyId}`
+                        : `api/purchases.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}`;
                     const initCb = async () => {
                         try {
                             if (window.PIModule && window.PIModule.init) await window.PIModule.init();
-                            const invoiceRes = await fetch(`api/purchases.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}`);
+                            const invoiceRes = await fetch(invUrl);
                             if(invoiceRes.ok) {
                                 const invData = await invoiceRes.json();
                                 if(invData && !invData.error && window.PIModule && window.PIModule.loadInvoiceData) {
@@ -517,8 +528,10 @@ window.PurchaseSummaryReport = {
             self.selectedIndex = -1;
 
         } catch (e) {
+            if (e.name === 'AbortError') return;
             console.error('Fetch error:', e);
             tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:20px; color:red;">Error loading data: ${e.message}</td></tr>`;
+            self.updateTotals();
         }
     },
 
@@ -532,9 +545,16 @@ window.PurchaseSummaryReport = {
         // Don't hijack if user is typing in inputs
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
 
-        if (e.key === 'ArrowDown' && self.selectedIndex === -1) {
+        const rows = tbody.querySelectorAll('tr[data-index]');
+        if (rows.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
             e.preventDefault();
-            self.selectedIndex = 0;
+            self.selectedIndex = self.selectedIndex < 0 ? 0 : Math.min(self.selectedIndex + 1, rows.length - 1);
+            self.updateRowHighlight();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            self.selectedIndex = self.selectedIndex <= 0 ? 0 : self.selectedIndex - 1;
             self.updateRowHighlight();
         } else if (e.key === 'Enter' && self.selectedIndex >= 0) {
             e.preventDefault();
