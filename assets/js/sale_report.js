@@ -52,6 +52,10 @@ window.SaleReportModule = {
         document.getElementById('sr_btn_display').onclick = self.fetchReport;
         document.getElementById('sr_btn_print').onclick = self.printReport;
         document.getElementById('sr_btn_excel').onclick = self.exportExcel;
+
+        document.querySelectorAll('input[name="sr_inv_type"]').forEach(r => {
+            r.addEventListener('change', () => self.fetchReport());
+        });
         // Navigation is handled globally by app.js for all modal tables
 
         // Suggest box events handled by setupCustomerSearch
@@ -230,10 +234,34 @@ window.SaleReportModule = {
         const invType = document.querySelector('input[name="sr_inv_type"]:checked').value;
         url += `&invoice_type_filter=${invType}`;
 
+        if (document.getElementById('sr_use_cust_type')?.checked) {
+            const ct = document.getElementById('sr_cust_type').value;
+            if (ct) url += `&customer_type_id=${encodeURIComponent(ct)}`;
+        }
         if (document.getElementById('sr_use_customer').checked) {
             const custId = document.getElementById('sr_customer_id').value;
             if (!custId) { alert("Please select a valid Customer."); return; }
             url += `&customer_coa_id=${custId}`;
+        }
+        if (document.getElementById('sr_use_main_region')?.checked) {
+            const mr = document.getElementById('sr_main_region').value;
+            if (mr) url += `&main_region_id=${encodeURIComponent(mr)}`;
+        }
+        if (document.getElementById('sr_use_sub_region')?.checked) {
+            const sr = document.getElementById('sr_sub_region').value;
+            if (sr) url += `&sub_region_id=${encodeURIComponent(sr)}`;
+        }
+        if (document.getElementById('sr_use_sector')?.checked) {
+            const sec = document.getElementById('sr_sector').value;
+            if (sec) url += `&business_sector_id=${encodeURIComponent(sec)}`;
+        }
+        if (document.getElementById('sr_use_dept')?.checked) {
+            const dp = document.getElementById('sr_dept').value;
+            if (dp) url += `&department_id=${encodeURIComponent(dp)}`;
+        }
+        if (document.getElementById('sr_use_emp')?.checked) {
+            const em = document.getElementById('sr_emp').value;
+            if (em) url += `&employee_id=${encodeURIComponent(em)}`;
         }
 
         if (document.getElementById('sr_use_date').checked) {
