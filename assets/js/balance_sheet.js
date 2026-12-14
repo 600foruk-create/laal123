@@ -2015,11 +2015,7 @@
             } else if (type === 'notes') {
                 this.openNotesModal();
             } else if (type === 'cash_flow') {
-                if (typeof this.openCashFlowModal === 'function') {
-                    this.openCashFlowModal();
-                } else {
-                    alert('Cash Flow Statement Step 3 mein add hoga.');
-                }
+                this.openCashFlowModal();
             }
         },
 
@@ -2149,6 +2145,151 @@
                 </div>
             `).join('');
             win.document.write(`<html><head><title>Notes to Accounts</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a;} @media print{@page{margin:1cm;}}</style></head><body><h2 style="margin:0;text-align:center;">${compName}</h2><h4 style="margin:4px 0 16px;text-align:center;color:#475569;">Notes to the Accounts (As on ${asOn})</h4>${body}<script>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+            win.document.close();
+        },
+
+        buildCashFlowData: function() {
+            const reportData = this.data?.lastReportData;
+            if (!reportData || !reportData.sections) return null;
+            const sec = reportData.sections;
+
+            const isCashOrBank = (name) => {
+                const n = String(name || '').toLowerCase();
+                return n.includes('cash in hand') || n === 'cash' || n.includes('bank');
+            };
+            const isPnlGroup = (name) => {
+                const n = String(name || '').toLowerCase();
+                return n.includes('profit & loss') || n.includes('profit and loss') || n.includes('p&l');
+            };
+
+            const operating = [];
+            const investing = [];
+            const financing = [];
+            const cashItems = [];
+
+            let netProfit = 0;
+            (sec.equity?.groups || []).forEach(g => {
+                const amt = parseFloat(g.total || 0);
+                if (isPnlGroup(g.sub_head)) {
+                    netProfit += amt;
+                } else {
+                    financing.push({ label: g.sub_head || 'Equity / Capital', amount: amt });
+                }
+            });
+            operating.push({ label: 'Net Profit / (Loss) for the Period', amount: netProfit, isBold: true });
+
+            (sec.current_assets?.groups || []).forEach(g => {
+                const amt = parseFloat(g.total || 0);
+                if (isCashOrBank(g.sub_head)) {
+                    cashItems.push({ label: g.sub_head, amount: amt });
+                } else {
+                    operating.push({ label: `Working Capital: ${g.sub_head}`, amount: -amt });
+                }
+            });
+
+            (sec.current_liabilities?.groups || []).forEach(g => {
+                operating.push({ label: `Working Capital: ${g.sub_head}`, amount: parseFloat(g.total || 0) });
+            });
+
+            (sec.non_current_assets?.groups || []).forEach(g => {
+                investing.push({ label: `Capital Expenditure / ${g.sub_head}`, amount: -parseFloat(g.total || 0) });
+            });
+
+            (sec.non_current_liabilities?.groups || []).forEach(g => {
+                financing.push({ label: g.sub_head || 'Long-Term Borrowings', amount: parseFloat(g.total || 0) });
+            });
+
+            const sumRows = (rows) => rows.reduce((s, r) => s + r.amount, 0);
+            const opTotal = sumRows(operating);
+            const invTotal = sumRows(investing);
+            const finTotal = sumRows(financing);
+            const netCashFlow = opTotal + invTotal + finTotal;
+            const totalCashBank = sumRows(cashItems);
+
+            return { operating, investing, financing, cashItems, opTotal, invTotal, finTotal, netCashFlow, totalCashBank };
+        },
+
+        renderCashFlowHtml: function(cf, forPrint = false) {
+            const fmt = (v) => {
+                const n = parseFloat(v || 0);
+                return n < 0 ? `(${this.formatCurrency(Math.abs(n))})` : this.formatCurrency(n);
+            };
+            const secBlock = (title, color, rows, totalLabel, totalVal) => `
+                <div style="margin-bottom: 14px; border: 1px solid #e2e8f0; border-radius: 5px; overflow: hidden;">
+                    <div style="background: #f8fafc; padding: 6px 12px; font-weight: 800; font-size: 11.5px; color: ${color}; border-bottom: 1px solid #e2e8f0;">${title}</div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                        <tbody>
+                            ${rows.length === 0 ? `<tr><td colspan="2" style="padding: 6px 12px; color: #94a3b8; font-style: italic;">No activity recorded.</td></tr>` : rows.map(r => `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 5px 12px; color: #1e293b; font-weight: ${r.isBold ? '700' : '500'};">${r.label}</td>
+                                    <td style="padding: 5px 12px; text-align: right; font-weight: 600; width: 170px; color: ${r.amount < 0 ? '#dc2626' : '#0f172a'};">${fmt(r.amount)}</td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background: #f1f5f9; font-weight: 800;">
+                                <td style="padding: 6px 12px; color: ${color};">${totalLabel}</td>
+                                <td style="padding: 6px 12px; text-align: right; color: ${totalVal < 0 ? '#dc2626' : color};">${fmt(totalVal)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            return `
+                ${secBlock('A. Cash Flows from Operating Activities', '#0369a1', cf.operating, 'Net Cash from Operating Activities (A)', cf.opTotal)}
+                ${secBlock('B. Cash Flows from Investing Activities', '#b45309', cf.investing, 'Net Cash used in Investing Activities (B)', cf.invTotal)}
+                ${secBlock('C. Cash Flows from Financing Activities', '#6d28d9', cf.financing, 'Net Cash from Financing Activities (C)', cf.finTotal)}
+                <div style="border: 1.5px solid #0e7490; border-radius: 5px; overflow: hidden; background: #ecfeff;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
+                        <tbody>
+                            <tr style="border-bottom: 1px solid #bae6fd; font-weight: 800; color: #0e7490;">
+                                <td style="padding: 7px 12px;">Net Increase / (Decrease) in Cash &amp; Cash Equivalents (A + B + C)</td>
+                                <td style="padding: 7px 12px; text-align: right; width: 170px;">Rs. ${fmt(cf.netCashFlow)}</td>
+                            </tr>
+                            ${cf.cashItems.map(c => `
+                                <tr style="background: #ffffff; border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 5px 12px; color: #334155;">Closing Balance: ${c.label}</td>
+                                    <td style="padding: 5px 12px; text-align: right; font-weight: 600;">Rs. ${fmt(c.amount)}</td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background: #0e7490; color: #ffffff; font-weight: 800;">
+                                <td style="padding: 8px 12px;">Total Cash &amp; Bank Balances (Reconciled with Balance Sheet)</td>
+                                <td style="padding: 8px 12px; text-align: right;">Rs. ${fmt(cf.totalCashBank)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        },
+
+        openCashFlowModal: function() {
+            if (!this.data?.lastReportData) {
+                return alert('Please generate the Balance Sheet first.');
+            }
+            const cf = this.buildCashFlowData();
+            if (!cf) return;
+            const modal = document.getElementById('bsCashFlowModal');
+            const box = document.getElementById('bsCashFlowContent');
+            const lbl = document.getElementById('bsCashFlowAsOnLabel');
+            const asOn = document.getElementById('bsAsOnDate')?.value || '';
+            if (lbl) lbl.textContent = asOn ? `As on ${asOn}` : '';
+            if (box) box.innerHTML = this.renderCashFlowHtml(cf);
+            if (modal) modal.style.display = 'flex';
+        },
+
+        closeCashFlowModal: function() {
+            const modal = document.getElementById('bsCashFlowModal');
+            if (modal) modal.style.display = 'none';
+        },
+
+        printCashFlowModal: function() {
+            const cf = this.buildCashFlowData();
+            if (!cf) return alert('No Cash Flow data available.');
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const compName = session.company_name || 'M/S SEASTONE PVC PIPE INDUSTRIES';
+            const asOn = document.getElementById('bsAsOnDate')?.value || '';
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) return alert('Popup blocked. Please allow popups to print.');
+            win.document.write(`<html><head><title>Statement of Cash Flows</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a;} @media print{@page{margin:1cm;}}</style></head><body><h2 style="margin:0;text-align:center;">${compName}</h2><h4 style="margin:4px 0 16px;text-align:center;color:#475569;">Statement of Cash Flows — Indirect Method (As on ${asOn})</h4>${this.renderCashFlowHtml(cf, true)}<script>setTimeout(()=>window.print(),300);<\/script></body></html>`);
             win.document.close();
         }
     };
