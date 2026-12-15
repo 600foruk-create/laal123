@@ -18,37 +18,41 @@ window.POModule = {
             setTimeout(() => this.init(), 50);
             return;
         }
+        if (container.dataset.poInitialized === '1') return;
+        container.dataset.poInitialized = '1';
         
-        // Setup dropdown listeners
-        document.addEventListener('click', e => {
-            const isJobClick = e.target.closest('#po_job_display');
-            const jd = document.getElementById('po_job_dropdown');
-            if (isJobClick) {
-                if (jd) jd.style.display = (jd.style.display === 'block') ? 'none' : 'block';
-            } else if (!e.target.closest('#po_job_wrapper')) {
-                if (jd) jd.style.display = 'none';
-            }
+        // Setup dropdown listeners (bind document click only once globally)
+        if (!window._poDocDropdownBound) {
+            window._poDocDropdownBound = true;
+            document.addEventListener('click', e => {
+                const isJobClick = e.target.closest('#po_job_display');
+                const jd = document.getElementById('po_job_dropdown');
+                if (isJobClick) {
+                    if (jd) jd.style.display = (jd.style.display === 'block') ? 'none' : 'block';
+                } else if (!e.target.closest('#po_job_wrapper')) {
+                    if (jd) jd.style.display = 'none';
+                }
+                const isEmpClick = e.target.closest('#po_employee_display');
+                const ed = document.getElementById('po_employee_dropdown');
+                if (isEmpClick) {
+                    if (ed) ed.style.display = (ed.style.display === 'block') ? 'none' : 'block';
+                } else if (!e.target.closest('#po_employee_wrapper')) {
+                    if (ed) ed.style.display = 'none';
+                }
 
-            const isEmpClick = e.target.closest('#po_employee_display');
-            const ed = document.getElementById('po_employee_dropdown');
-            if (isEmpClick) {
-                if (ed) ed.style.display = (ed.style.display === 'block') ? 'none' : 'block';
-            } else if (!e.target.closest('#po_employee_wrapper')) {
-                if (ed) ed.style.display = 'none';
-            }
+                // Deselect grid row if clicking outside
+                if (!e.target.closest('tr.selected-row') && !e.target.closest('.row-selector')) {
+                    document.querySelectorAll('#poGridBody tr').forEach((r, idx) => {
+                        r.classList.remove('selected-row');
+                        if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
+                    });
+                }
 
-            // Deselect grid row if clicking outside
-            if (!e.target.closest('tr.selected-row') && !e.target.closest('.row-selector')) {
-                document.querySelectorAll('#poGridBody tr').forEach((r, idx) => {
-                    r.classList.remove('selected-row');
-                    if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
-                });
-            }
-
-            if (!e.target.closest('.item-code-search') && !e.target.closest('.grid-suggest') && !e.target.closest('.po-suggest')) {
-                document.querySelectorAll('.grid-suggest, .po-suggest').forEach(s => { s.style.display = 'none'; });
-            }
-        });
+                if (!e.target.closest('.item-code-search') && !e.target.closest('.grid-suggest') && !e.target.closest('.po-suggest')) {
+                    document.querySelectorAll('.grid-suggest, .po-suggest').forEach(s => { s.style.display = 'none'; });
+                }
+            });
+        }
 
         const setupKeyboardNav = (displayId, dropdownId) => {
             const display = document.getElementById(displayId);
@@ -494,7 +498,8 @@ window.POModule = {
         };
 
         const attachVendorEvents = (inp) => {
-            if (!inp) return;
+            if (!inp || inp.dataset.poVendorBound === '1') return;
+            inp.dataset.poVendorBound = '1';
             inp.addEventListener('focus', () => {
                 inp.select();
                 if (inp.value) handleVendorInput(inp.value, inp);
@@ -1185,7 +1190,8 @@ window.POModule = {
 
     setupKeyboardNav: function() {
         const gridBody = document.getElementById('poGridBody');
-        if (gridBody) {
+        if (gridBody && gridBody.dataset.poGridBound !== '1') {
+            gridBody.dataset.poGridBound = '1';
             gridBody.addEventListener('keydown', (e) => this.handleGridKeyDown(e));
             gridBody.addEventListener('click', (e) => {
                 const selector = e.target.closest('.row-selector');
@@ -1203,19 +1209,24 @@ window.POModule = {
             });
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 's') {
-                e.preventDefault();
-                this.savePO();
-            } else if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                const selectedRow = document.querySelector('#poGridBody tr.selected-row');
-                if (selectedRow) {
-                    selectedRow.remove();
-                    this.reindexRows();
-                    this.calculateTotals();
+        if (!window._poDocKeyBound) {
+            window._poDocKeyBound = true;
+            document.addEventListener('keydown', (e) => {
+                const activePo = document.getElementById('purchaseOrderContainer');
+                if (!activePo || activePo.offsetParent === null) return;
+                if (e.ctrlKey && e.key === 's') {
+                    e.preventDefault();
+                    this.savePO();
+                } else if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                    const selectedRow = document.querySelector('#poGridBody tr.selected-row');
+                    if (selectedRow) {
+                        selectedRow.remove();
+                        this.reindexRows();
+                        this.calculateTotals();
+                    }
                 }
-            }
-        });
+            });
+        }
     },
 
     handleGridKeyDown: function(e) {
