@@ -1,6 +1,6 @@
 <!-- Bank Receipts Module -->
 <div id="bankReceiptContainer" data-module="Bank Receipts"
-    style="width: 100%; height: 100%; min-height: 520px; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden !important; border: 1px solid #cbd5e0; border-radius: 4px; position: relative;">
+    style="width: 100%; height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative;">
 
             <!-- Top Toolbar -->
     <div style="background: #e2e8f0; padding: 2px; display: flex; gap: 2px; border-bottom: 1px solid #cbd5e0; align-items: center; overflow-x: auto; white-space: nowrap;">
@@ -20,7 +20,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f1f5f9; overflow: hidden !important;">
+    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f1f5f9; overflow-y: auto; overflow-x: auto;">
 
         <!-- Header Info Row -->
         <div style="display: flex; gap: 8px; background: white; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px;">
@@ -44,18 +44,32 @@
 
                 <label class="br-label">Job No & Description</label>
                 <div></div>
-                <select id="br_job_id" class="br-input" style="width: 250px;"></select>
+                <div class="custom-select-wrapper" style="width: 250px;">
+                    <input type="hidden" id="br_job_id" value="">
+                    <div id="br_job_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="br_job_text">Select Job</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="br_job_dropdown" class="custom-select-dropdown"></div>
+                </div>
 
                 <label class="br-label">Employee Reference</label>
                 <div></div>
-                <select id="br_employee_id" class="br-input" style="width: 250px;"></select>
+                <div class="custom-select-wrapper" style="width: 250px;">
+                    <input type="hidden" id="br_employee_id" value="">
+                    <div id="br_employee_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="br_employee_text">Select Employee</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="br_employee_dropdown" class="custom-select-dropdown"></div>
+                </div>
             </div>
 
             <div style="width: 190px; display: flex; flex-direction: column; gap: 6px; justify-content: center; padding: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px;">
-                <label style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: #1e3a8a;">
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: var(--theme-primary, #1F4E79);">
                     <input type="radio" name="br_type" value="Customer" checked onclick="window.BRModule.updateReceivedFromLabel('Customer')"> Receipt From Customer
                 </label>
-                <label style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: #1e3a8a;">
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: var(--theme-primary, #1F4E79);">
                     <input type="radio" name="br_type" value="Petty" onclick="window.BRModule.updateReceivedFromLabel('Petty')"> Petty Receipt
                 </label>
             </div>
@@ -104,8 +118,9 @@
         </div>
 
         <div style="border: 1px solid #cbd5e0; border-radius: 4px; display: flex; flex-direction: column; background: #fff; min-height: 200px; flex: 1;">
-            <div id="brGridTitle" style="background: #1e3a8a; color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase;">
-                Detail of Sale Invoices Against Which Amount has been Received
+            <div id="brGridTitle" style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center;">
+                <span>Detail of Sale Invoices Against Which Amount has been Received</span>
+                <span id="br_f4_hint" style="color: #ff0000; font-weight: 700; font-style: italic; display: none;">Press F4 to view pending invoices.</span>
             </div>
             <div style="overflow-y: auto; border-bottom: 1px solid #cbd5e0; flex: 1; min-height: 120px;">
                 <table id="brGrid" style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e0; table-layout: fixed;">
@@ -154,21 +169,26 @@
                       </colgroup>
                       <!-- Prepayment Row -->
                       <tr style="height: 26px;">
-                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 215px;">Prepayment / Advance</td>
+                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 215px;">Prepayment / Advance</td>
                           <td style="width: 140px; padding: 1px 1px;">
                               <input type="text" id="br_prepayment" class="br-grid-total" value="0.00" style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px; box-sizing: border-box; width: 100%;">
                           </td>
-                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 205px;">Adjustment Debit to</td>
+                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 205px;">Adjustment Debit to</td>
                           <td colspan="3" style="width: 235px; padding: 1px 1px;">
-                              <select id="br_adj_debit_to" class="br-input" style="height: 24px; font-size: 9px; border: 1px solid #94a3b8; padding: 0 1px; width: 100%;">
-                                  <option value="">Select Account</option>
-                              </select>
+                              <div class="custom-select-wrapper" style="width: 100%;">
+                                  <input type="hidden" id="br_adj_debit_to" value="">
+                                  <div id="br_adj_debit_trigger" class="custom-select-trigger" tabindex="0" style="height: 24px; font-size: 9px; border: 1px solid #94a3b8;">
+                                      <span id="br_adj_debit_text">Select Account</span>
+                                      <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                                  </div>
+                                  <div id="br_adj_debit_dropdown" class="custom-select-dropdown" style="bottom: 100%; top: auto; max-height: 180px;"></div>
+                              </div>
                           </td>
                           <td style="width: auto; padding: 1px 1px;"><input type="text" id="br_total_advance" class="br-grid-total" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; background: #f8fafc; height: 24px; box-sizing: border-box; width: 100%;"></td>
                       </tr>
                       <!-- Main Totals Row -->
                       <tr style="height: 26px; border-top: 1px solid #cbd5e0;">
-                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 215px;">Totals</td>
+                          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 215px;">Totals</td>
                           <td style="width: 140px; padding: 1px 1px;"><input type="text" id="br_total_received" class="br-grid-total" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px; box-sizing: border-box; width: 100%;"></td>
                           <td style="width: 60px;"></td>
                           <td style="width: 85px; padding: 1px 1px;"><input type="text" id="br_total_wht" class="br-grid-total" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px; box-sizing: border-box; width: 100%;"></td>
@@ -184,7 +204,7 @@
             <!-- Petty Totals Footer -->
             <div id="brPettyFooter" style="background: #e2e8f0; border-top: 1px solid #cbd5e0; padding: 4px; display: none;">
                 <div style="display: flex; gap: 0; align-items: center;">
-                    <div style="width: 380px; text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px;">Totals</div>
+                    <div style="width: 380px; text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px;">Totals</div>
                     <div style="flex: 1;"></div>
                     <div style="width: 110px;"><input type="text" id="br_grand_total_petty" class="br-grid-total" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px; box-sizing: border-box; width: 100%;"></div>
                 </div>
@@ -197,7 +217,7 @@
         <div style="display: flex; flex-direction: column; gap: 2px; background: white; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <label class="br-label" style="width: 90px;">Amt In Words</label>
-                <span id="br_amt_words" style="font-size: 9px; font-weight: 700; color: #1e3a8a;">Rupees zero and 00/100 only.</span>
+                <span id="br_amt_words" style="font-size: 9px; font-weight: 700; color: var(--theme-primary, #1F4E79);">Rupees zero and 00/100 only.</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <label class="br-label" style="width: 90px;">Remarks</label>
@@ -212,7 +232,7 @@
     <!-- Find Modal -->
     <div id="br_find_modal" style="display: none; position: fixed; top: 10vh; left: 15vw; z-index: 99999; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
         <div id="br_find_modal_content" style="background: white; width: 900px; border-radius: 4px; display: flex; flex-direction: column; font-family: Arial, sans-serif; border: 1px solid #cbd5e0;">
-            <div id="br_find_modal_header" style="background: #1e3a8a; color: white; padding: 5px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0; cursor: move;">
+            <div id="br_find_modal_header" style="background: var(--theme-primary, #1F4E79); color: white; padding: 5px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0; cursor: move;">
                 <div style="display: flex; align-items: center; gap: 5px;">
                     <span id="br_find_window_title">Find Bank Receipts</span>
                 </div>
@@ -336,8 +356,30 @@
             color: #000000;
         }
         select.br-input option:checked, select.br-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
+        }
+        .custom-select-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .custom-select-trigger {
+            height: 24px;
+            padding: 0 8px;
+            border: 1px solid #cbd5e0;
+            border-radius: 3px;
+            background: #fff;
+            font-size: 11px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+        .custom-select-trigger:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            outline: none;
         }
 
         .br-nav-btn {
@@ -361,7 +403,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }
@@ -382,13 +424,13 @@
         }
         #brGrid td { border: 1px solid #94a3b8; padding: 0; height: 22px; position: relative; }
 
-        .br-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .br-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .br-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .br-suggest div:hover, .br-suggest div.active { background: #1F4E79; color: white; }
+        .br-suggest div:hover, .br-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
-        .br-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .br-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .br-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .br-suggest div:hover, .br-suggest div.active { background: #1F4E79; color: white; }
+        .br-suggest div:hover, .br-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         .cancelled-stamp {
             position: absolute;
@@ -413,15 +455,16 @@
             left: 0;
             width: 100%;
             background: white;
-            border: 1px solid #94a3b8;
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 3px;
             max-height: 200px;
             overflow-y: auto;
-            z-index: 9999;
+            z-index: 10000;
             display: none;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
         }
-        .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: #1F4E79; color: white; }
+        .custom-select-dropdown div { padding: 4px 8px; cursor: pointer; font-size: 11px; color: #1e293b; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.selected, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         #brGrid td {
             border: 1px solid #cbd5e0;
@@ -432,11 +475,11 @@
         }
         
         #brGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #brGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         
@@ -457,7 +500,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }

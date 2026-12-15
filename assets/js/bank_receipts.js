@@ -17,6 +17,7 @@ window.BRModule = {
             
             this.setupSmartSearch('br_cash_code', 'br_cash_name', 'br_cash_suggest', 'search_bank_accounts', 'cash');
             this.setupSmartSearch('br_received_from_code', 'br_received_from_name', 'br_received_from_suggest', 'search_parties', 'received_from');
+            this.setupCustomDropdowns();
             
             const gridBody = document.getElementById('brGridBody');
             if (gridBody) {
@@ -47,7 +48,7 @@ window.BRModule = {
                         }
                     }
                     if (e.key === 'Enter' && !e.target.classList.contains('br-grid-input')) {
-                        const masterSequence = ['br_date', 'br_job_id', 'br_employee_id', 'br_cash_code', 'br_cash_name', 'br_cheque_no', 'br_drawn_on_bank', 'br_cheque_date', 'br_received_from_code', 'br_received_from_name'];
+                        const masterSequence = ['br_date', 'br_job_trigger', 'br_employee_trigger', 'br_cash_code', 'br_cash_name', 'br_cheque_no', 'br_drawn_on_bank', 'br_cheque_date', 'br_received_from_code', 'br_received_from_name'];
                         if (masterSequence.includes(e.target.id)) {
                             e.preventDefault();
                             const index = masterSequence.indexOf(e.target.id);
@@ -164,11 +165,18 @@ window.BRModule = {
         try {
             const res = await fetch(`api/jobs.php?action=get_jobs&company_id=${session.company_id || 1}`);
             this.jobs = await res.json();
-            const select = document.getElementById('br_job_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Job</option>';
-                this.jobs.forEach(j => select.innerHTML += `<option value="${j.id}">${j.job_no} - ${j.description}</option>`);
+            const dropdown = document.getElementById('br_job_dropdown');
+            if (dropdown) {
+                dropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Job</div>';
+                this.jobs.forEach(j => {
+                    const opt = document.createElement('div');
+                    opt.className = 'custom-select-option';
+                    opt.dataset.value = j.id;
+                    opt.textContent = `${j.job_no} - ${j.description}`;
+                    dropdown.appendChild(opt);
+                });
             }
+            this.syncHeaderDropdownTexts();
         } catch (e) {}
     },
 
@@ -177,11 +185,18 @@ window.BRModule = {
         try {
             const res = await fetch(`api/maintain.php?action=get_employees&company_id=${session.company_id || 1}`);
             this.employees = await res.json();
-            const select = document.getElementById('br_employee_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Employee</option>';
-                this.employees.forEach(e => select.innerHTML += `<option value="${e.id}">${e.name}</option>`);
+            const dropdown = document.getElementById('br_employee_dropdown');
+            if (dropdown) {
+                dropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Employee</div>';
+                this.employees.forEach(e => {
+                    const opt = document.createElement('div');
+                    opt.className = 'custom-select-option';
+                    opt.dataset.value = e.id;
+                    opt.textContent = e.name;
+                    dropdown.appendChild(opt);
+                });
             }
+            this.syncHeaderDropdownTexts();
         } catch (e) {}
     },
 
@@ -190,12 +205,140 @@ window.BRModule = {
         try {
             const res = await fetch(`api/bank_receipts.php?action=search_grid_accounts&company_id=${session.company_id || 1}&q=`);
             const accounts = await res.json();
-            const select = document.getElementById('br_adj_debit_to');
-            if (select) {
-                select.innerHTML = '<option value="">Select Account</option>';
-                accounts.forEach(acc => select.innerHTML += `<option value="${acc.id}">${acc.code} - ${acc.name}</option>`);
+            const dropdown = document.getElementById('br_adj_debit_dropdown');
+            if (dropdown) {
+                dropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Account</div>';
+                accounts.forEach(acc => {
+                    const opt = document.createElement('div');
+                    opt.className = 'custom-select-option';
+                    opt.dataset.value = acc.id;
+                    opt.textContent = `${acc.code} - ${acc.name}`;
+                    dropdown.appendChild(opt);
+                });
             }
+            this.syncHeaderDropdownTexts();
         } catch (e) {}
+    },
+
+    setupCustomDropdowns: function() {
+        const configs = [
+            { inputId: 'br_job_id', triggerId: 'br_job_trigger', textId: 'br_job_text', dropdownId: 'br_job_dropdown', defaultText: 'Select Job' },
+            { inputId: 'br_employee_id', triggerId: 'br_employee_trigger', textId: 'br_employee_text', dropdownId: 'br_employee_dropdown', defaultText: 'Select Employee' },
+            { inputId: 'br_adj_debit_to', triggerId: 'br_adj_debit_trigger', textId: 'br_adj_debit_text', dropdownId: 'br_adj_debit_dropdown', defaultText: 'Select Account' }
+        ];
+
+        const closeAll = (exceptId) => {
+            configs.forEach(c => {
+                if (c.dropdownId !== exceptId) {
+                    const dd = document.getElementById(c.dropdownId);
+                    if (dd) dd.style.display = 'none';
+                }
+            });
+        };
+
+        configs.forEach(cfg => {
+            const trigger = document.getElementById(cfg.triggerId);
+            const dropdown = document.getElementById(cfg.dropdownId);
+            const hiddenInput = document.getElementById(cfg.inputId);
+            const textEl = document.getElementById(cfg.textId);
+            if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+            let activeIdx = -1;
+            const highlightOption = (opts) => {
+                opts.forEach((o, i) => {
+                    o.classList.toggle('active', i === activeIdx);
+                    if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                });
+            };
+
+            const chooseOption = (opt) => {
+                hiddenInput.value = opt.dataset.value || '';
+                textEl.textContent = opt.textContent || cfg.defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                opt.classList.add('selected');
+                dropdown.style.display = 'none';
+                activeIdx = -1;
+            };
+
+            trigger.onclick = (e) => {
+                e.stopPropagation();
+                const isOpen = dropdown.style.display === 'block';
+                closeAll(cfg.dropdownId);
+                dropdown.style.display = isOpen ? 'none' : 'block';
+                if (!isOpen) {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                    highlightOption(opts);
+                }
+            };
+
+            trigger.onkeydown = (e) => {
+                const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                const isOpen = dropdown.style.display === 'block';
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!isOpen) {
+                        closeAll(cfg.dropdownId);
+                        dropdown.style.display = 'block';
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        if (activeIdx < 0) activeIdx = 0;
+                    } else if (activeIdx < opts.length - 1) {
+                        activeIdx++;
+                    }
+                    highlightOption(opts);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (isOpen && activeIdx > 0) {
+                        activeIdx--;
+                        highlightOption(opts);
+                    }
+                } else if (e.key === 'Enter') {
+                    if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        chooseOption(opts[activeIdx]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                }
+            };
+
+            dropdown.onclick = (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (opt) chooseOption(opt);
+            };
+        });
+
+        if (!window._brCustomSelectDocClickBound) {
+            window._brCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#bankReceiptContainer .custom-select-wrapper')) {
+                    document.querySelectorAll('#bankReceiptContainer .custom-select-dropdown').forEach(dd => {
+                        dd.style.display = 'none';
+                    });
+                }
+            });
+        }
+    },
+
+    syncHeaderDropdownTexts: function() {
+        const syncOne = (inputId, textId, dropdownId, defaultText) => {
+            const val = document.getElementById(inputId)?.value || '';
+            const textEl = document.getElementById(textId);
+            const dropdown = document.getElementById(dropdownId);
+            if (!textEl || !dropdown) return;
+            let matchedText = defaultText;
+            dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                const isMatch = (opt.dataset.value || '') === String(val);
+                opt.classList.toggle('selected', isMatch);
+                if (isMatch) matchedText = opt.textContent;
+            });
+            textEl.textContent = matchedText;
+        };
+        syncOne('br_job_id', 'br_job_text', 'br_job_dropdown', 'Select Job');
+        syncOne('br_employee_id', 'br_employee_text', 'br_employee_dropdown', 'Select Employee');
+        syncOne('br_adj_debit_to', 'br_adj_debit_text', 'br_adj_debit_dropdown', 'Select Account');
     },
 
     setupSmartSearch: function(codeId, nameId, suggestId, apiAction, type) {
@@ -213,7 +356,7 @@ window.BRModule = {
                 if (data.length > 0) {
                     this.suggestIndex = -1;
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.BRModule.selectAccount('${type}', ${item.id}, '${item.code}', '${item.name}')">
+                        <div onmousedown="event.preventDefault();" onclick="window.BRModule.selectAccount('${type}', ${item.id}, '${item.code}', '${(item.name || '').replace(/'/g, "\\'")}')">
                              <b>${item.code}</b> &nbsp; ${item.name}
                         </div>
                     `).join('');
@@ -255,21 +398,35 @@ window.BRModule = {
         nameInput.oninput = (e) => handleSearch(e.target.value);
         codeInput.oninput = (e) => handleSearch(e.target.value);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        window._brSmartSearchTargets = window._brSmartSearchTargets || {};
+        window._brSmartSearchTargets[suggestId] = { codeId, nameId, suggestId };
+        if (!window._brSmartSearchDocClickBound) {
+            window._brSmartSearchDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                Object.values(window._brSmartSearchTargets || {}).forEach(t => {
+                    const nEl = document.getElementById(t.nameId);
+                    const cEl = document.getElementById(t.codeId);
+                    const sEl = document.getElementById(t.suggestId);
+                    if (sEl && (!nEl || !nEl.contains(e.target)) && (!cEl || !cEl.contains(e.target)) && !sEl.contains(e.target)) {
+                        sEl.style.display = 'none';
+                        this.suggestIndex = -1;
+                    }
+                });
+            });
+        }
     },
 
     updateSuggestHighlight: function(items) {
         items.forEach((item, idx) => {
             if (idx === this.suggestIndex) {
                 item.classList.add('active');
+                item.style.background = 'var(--theme-primary, #1F4E79)';
+                item.style.color = '#ffffff';
                 item.scrollIntoView({ block: 'nearest' });
             } else {
                 item.classList.remove('active');
+                item.style.background = '';
+                item.style.color = '';
             }
         });
     },
@@ -306,19 +463,19 @@ window.BRModule = {
                 const bal = parseFloat(data.balance || 0);
                 if (bal > 0) {
                     balEl.value = Math.abs(bal).toFixed(2) + ' Dr';
-                    balEl.style.color = '#1e3a8a';
+                    balEl.style.color = 'var(--theme-primary, #1F4E79)';
                 } else if (bal < 0) {
                     balEl.value = Math.abs(bal).toFixed(2) + ' Cr';
                     balEl.style.color = 'red';
                 } else {
                     balEl.value = '0.00';
-                    balEl.style.color = '#1e3a8a';
+                    balEl.style.color = 'var(--theme-primary, #1F4E79)';
                 }
             }
         } catch (e) { 
             if (balEl) {
                 balEl.value = '0.00'; 
-                balEl.style.color = '#1e3a8a';
+                balEl.style.color = 'var(--theme-primary, #1F4E79)';
             }
         }
     },
@@ -332,7 +489,7 @@ window.BRModule = {
             const customerRow = document.getElementById('customerReceivedFromRow');
             if (customerRow) customerRow.style.display = type === 'Petty' ? 'none' : 'grid';
 
-            document.getElementById('brGridTitle').style.display = type === 'Petty' ? 'none' : 'block';
+            document.getElementById('brGridTitle').style.display = type === 'Petty' ? 'none' : 'flex';
             document.getElementById('brCustomerFooter').style.display = type === 'Petty' ? 'none' : 'block';
             document.getElementById('brPettyFooter').style.display = type === 'Petty' ? 'block' : 'none';
             document.getElementById('brCustomerHeader').style.display = type === 'Petty' ? 'none' : '';
@@ -355,7 +512,8 @@ window.BRModule = {
         ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         
         const selectAdj = document.getElementById('br_adj_debit_to');
-        if (selectAdj) selectAdj.selectedIndex = 0;
+        if (selectAdj) selectAdj.value = '';
+        this.syncHeaderDropdownTexts();
 
         const cancel = document.getElementById('br_is_cancelled');
         if (cancel) cancel.checked = false;
@@ -374,8 +532,11 @@ window.BRModule = {
             if (dateEl) { dateEl.value = new Date().toISOString().split('T')[0]; dateEl.focus(); }
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             fetch(`api/bank_receipts.php?action=get_next_serial&company_id=${session.company_id || 1}`)
-                .then(r => r.json()).then(d => { document.getElementById('br_sn').value = d.next_sn; })
-                .catch(() => { document.getElementById('br_sn').value = '1'; });
+                .then(r => r.json()).then(d => {
+                    const snEl = document.getElementById('br_sn');
+                    if (snEl) snEl.value = (d && d.next_sn !== undefined && d.next_sn !== null) ? d.next_sn : '1';
+                })
+                .catch(() => { const snEl = document.getElementById('br_sn'); if (snEl) snEl.value = '1'; });
         }
     },
 
@@ -410,7 +571,7 @@ window.BRModule = {
                 tr.innerHTML = `
                     <td class="row-selector" data-idx="${idx + 1}" style="width: 30px; text-align:center; font-size:10px; color:#64748b; border: 1px solid #cbd5e0; height: 20px; cursor: pointer;">${idx + 1}</td>
                     <td class="br-grid-cell" style="width: 90px; position:relative;">
-                        <input type="text" class="br-grid-input inv-no" ondblclick="window.BRModule.showPendingInvoices()" value="${data.invoice_no || ''}">
+                        <input type="text" class="br-grid-input inv-no" onfocus="const h=document.getElementById('br_f4_hint');if(h)h.style.display='inline'" onblur="const h=document.getElementById('br_f4_hint');if(h)h.style.display='none'" ondblclick="window.BRModule.showPendingInvoices()" value="${data.invoice_no || ''}">
                     </td>
                     <td class="br-grid-cell" style="width: 95px;"><input type="${data.invoice_date ? 'date' : 'text'}" onfocus="(this.type='date')" onblur="if(!this.value) this.type='text'" class="br-grid-input inv-date" value="${data.invoice_date || ''}"></td>
                     <td class="br-grid-cell" style="width: 140px;"><input type="text" class="br-grid-input num received-amt" value="${data.received_amount !== undefined && data.received_amount !== null && data.received_amount !== '' ? data.received_amount : ''}"></td>
@@ -465,7 +626,7 @@ window.BRModule = {
                 if (data && data.length > 0) {
                     this.suggestIndex = -1;
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.BRModule.selectRowAccount(this, ${item.id}, '${item.code}', '${item.name}')">
+                        <div onmousedown="event.preventDefault();" onclick="window.BRModule.selectRowAccount(this, ${item.id}, '${item.code}', '${(item.name || '').replace(/'/g, "\\'")}')">
                              <b>${item.code}</b> &nbsp; ${item.name}
                         </div>
                     `).join('');
@@ -490,12 +651,15 @@ window.BRModule = {
         nameInput.oninput = (e) => handleSearch(e.target.value);
         codeInput.oninput = (e) => handleSearch(e.target.value);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        if (!window._brRowDocClickBound) {
+            window._brRowDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.br-suggest') && !e.target.classList.contains('br-grid-input')) {
+                    document.querySelectorAll('#brGridBody .br-suggest, #br_invoice_suggest').forEach(s => { s.style.display = 'none'; });
+                    this.suggestIndex = -1;
+                }
+            });
+        }
     },
 
     selectRowAccount: function(el, id, code, name) {
@@ -535,7 +699,7 @@ window.BRModule = {
                     suggest.style.left = `${rect.left - containerRect.left}px`;
                     suggest.style.width = '250px';
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.BRModule.selectRowInvoice(this, '${item.serial_no}', '${item.invoice_date}', ${item.net_total})">
+                        <div onmousedown="event.preventDefault();" onclick="window.BRModule.selectRowInvoice(this, '${item.serial_no}', '${item.invoice_date}', ${item.net_total})">
                              Invoice <b>#${item.serial_no}</b> &nbsp; (${item.invoice_date}) &nbsp; [${parseFloat(item.net_total).toFixed(2)}]
                         </div>
                     `).join('');
@@ -553,11 +717,15 @@ window.BRModule = {
 
         invInput.oninput = (e) => handleSearch(e.target.value);
 
-        document.addEventListener('click', (e) => {
-            if (!invInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-            }
-        });
+        if (!window._brRowDocClickBound) {
+            window._brRowDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.br-suggest') && !e.target.classList.contains('br-grid-input')) {
+                    document.querySelectorAll('#brGridBody .br-suggest, #br_invoice_suggest').forEach(s => { s.style.display = 'none'; });
+                    this.suggestIndex = -1;
+                }
+            });
+        }
     },
 
     selectRowInvoice: function(el, serialNo, date, total) {
@@ -605,7 +773,7 @@ window.BRModule = {
 
         overlay.innerHTML = `
         <div style="background:#fff;border-radius:6px;width:95%;max-width:960px;height:85vh;max-height:95vh;display:flex;flex-direction:column;font-family:'Segoe UI',sans-serif;box-shadow:0 10px 40px rgba(0,0,0,0.4);overflow:hidden;">
-            <div style="background:#1f4668;color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+            <div style="background:var(--theme-primary, #1F4E79);color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
                 <div>
                     <div style="font-size:15px;font-weight:700;letter-spacing:1px;">PENDING SALE INVOICES</div>
                     <div style="font-size:12px;opacity:0.85;margin-top:3px;">${customerCode} &nbsp; ${customerName}</div>
@@ -615,7 +783,7 @@ window.BRModule = {
             <div style="overflow:auto;flex:1;">
                 <table style="width:100%;border-collapse:collapse;font-size:12px;">
                     <thead>
-                        <tr style="background:#1f4668;color:white;position:sticky;top:0;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;position:sticky;top:0;">
                             <th style="padding:4px 8px;text-align:left;width:100px;">Invoice No.</th>
                             <th style="padding:4px 8px;text-align:center;width:110px;">Invoice Date</th>
                             <th style="padding:4px 8px;text-align:right;width:140px;">Invoice Amount</th>
@@ -644,14 +812,14 @@ window.BRModule = {
                         </tr>`).join('')}
                     </tbody>
                     <tfoot>
-                        <tr style="background:#1f4668;color:white;font-weight:700;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;font-weight:700;">
                             <td colspan="6" style="padding:5px 8px;text-align:right;font-size:12px;">Total Balance:</td>
                             <td style="padding:5px 8px;text-align:right;font-size:12px;">${totalBalance.toFixed(2)}</td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
-            <div style="padding:6px 16px;font-size:11px;color:#1f4668;background:#eaf1f8;border-top:2px solid #1f4668;font-weight:600;">
+            <div style="padding:6px 16px;font-size:11px;color:var(--theme-primary, #1F4E79);background:#eaf1f8;border-top:2px solid var(--theme-primary, #1F4E79);font-weight:600;">
                 <b>Double-click</b> or press <b>Enter</b> on any row to fill it into the receipt grid. Use <b>Up/Down</b> arrows to navigate.
             </div>
         </div>`;
@@ -1072,6 +1240,7 @@ window.BRModule = {
         document.getElementById('br_date').value = data.receipt_date;
         document.getElementById('br_job_id').value = data.job_id || '';
         document.getElementById('br_employee_id').value = data.employee_id || '';
+        this.syncHeaderDropdownTexts();
         document.getElementById('br_cash_code').value = data.bank_account ? data.bank_account.code : '';
         document.getElementById('br_cash_name').value = data.bank_account ? data.bank_account.name : '';
         document.getElementById('br_cheque_no').value = data.cheque_no || '';
@@ -1118,7 +1287,7 @@ window.BRModule = {
 
         // Disable all inputs except search and nav buttons
         document.querySelectorAll('#bankReceiptContainer input, #bankReceiptContainer select, #bankReceiptContainer textarea').forEach(el => {
-            const alwaysEditable = ['br_date', 'br_job_id', 'br_employee_id', 'br_remarks'];
+            const alwaysEditable = ['br_date', 'br_job_id', 'br_employee_id', 'br_job_trigger', 'br_employee_trigger', 'br_remarks'];
             if (el.id !== 'nav_search' && !el.classList.contains('br-nav-btn') && el.id !== 'br_is_cancelled' && !alwaysEditable.includes(el.id)) {
                 el.disabled = isReadOnly;
             }
@@ -1166,7 +1335,7 @@ window.BRModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'br_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
