@@ -53,7 +53,7 @@
                             <label style="margin-left: 10px; font-size: 14px; font-weight: 900; display: flex; align-items: center; gap: 3px; color: #c00;">
                                 <input type="checkbox" id="dc_is_cancelled" onchange="window.DeliveryChallanModule.updateCancellationUI()"> Cancel
                             </label>
-                            <label style="margin-left: 10px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 3px; color: #007bff; margin-top: 2px;">
+                            <label style="margin-left: 10px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 3px; color: var(--theme-primary, #1F4E79); margin-top: 2px;">
                                 <input type="checkbox" id="dc_is_stn" onchange="if(window.DeliveryChallanModule.toggleStnUI) window.DeliveryChallanModule.toggleStnUI()"> STN SUPPLY
                             </label>
                         </div>
@@ -64,8 +64,8 @@
                         </div>
                     </div>
 
-                    <label class="dc-label dc-stn-field" style="display: none; color: #007bff; font-weight: bold;">STN No.</label>
-                    <input type="text" id="dc_stn_no" class="dc-input dc-stn-field" style="display: none; width: 120px; color: #007bff; font-weight: bold; font-size: 11px;" readonly>
+                    <label class="dc-label dc-stn-field" style="display: none; color: var(--theme-primary, #1F4E79); font-weight: bold;">STN No.</label>
+                    <input type="text" id="dc_stn_no" class="dc-input dc-stn-field" style="display: none; width: 120px; color: var(--theme-primary, #1F4E79); font-weight: bold; font-size: 11px;" readonly>
 
                     <label class="dc-label">Date</label>
                     <input type="date" id="dc_date" class="dc-input" style="width: 120px;">
@@ -83,10 +83,13 @@
                     </div>
 
                     <label class="dc-label">Job No & Description</label>
-                    <div style="position: relative; width: 100%; z-index: 20;">
-                        <select id="dc_job_id" class="dc-input" style="width: 100%;">
-                            <option value="">Select Option</option>
-                        </select>
+                    <div id="dc_job_wrapper" style="position: relative; width: 100%; z-index: 20;">
+                        <input type="hidden" id="dc_job_id" value="">
+                        <div id="dc_job_display" class="dc-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                            <span id="dc_job_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Option</span>
+                            <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                        </div>
+                        <div id="dc_job_dropdown" class="custom-select-dropdown"><div data-val="">Select Option</div></div>
                     </div>
                 </div>
             </div>
@@ -98,7 +101,7 @@
                     <label class="dc-label">Code</label>
                     <div style="display: flex; gap: 3px; align-items: center; position: relative;">
                         <input type="text" id="dc_cust_code" class="dc-input" placeholder="Search customer..." autocomplete="off" style="flex: 1; font-weight: bold;">
-                        <div id="dc_cust_results" class="dc-suggest" style="width: 100%;"></div>
+                        <div id="dc_cust_results" class="dc-suggest" style="width: 100%; min-width: 0 !important; max-width: 100%; left: 0; right: 0; box-sizing: border-box;"></div>
                     </div>
 
                     <label class="dc-label">Name</label>
@@ -153,9 +156,14 @@
         <div style="background: #f0f0f0; border-top: 1px solid #cbd5e0; padding: 6px;">
             <div style="display: grid; grid-template-columns: 120px 1fr 110px 1fr; gap: 4px; align-items: center;">
                 <label class="dc-label" style="height: 22px; line-height: 22px; margin: 0;">Inventory Location</label>
-                <select id="dc_location_id" class="dc-input">
-                    <option value="">Select Option</option>
-                </select>
+                <div id="dc_loc_wrapper" style="position: relative; width: 100%; z-index: 20;">
+                    <input type="hidden" id="dc_location_id" value="">
+                    <div id="dc_loc_display" class="dc-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="dc_loc_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Option</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="dc_loc_dropdown" class="custom-select-dropdown"><div data-val="">Select Option</div></div>
+                </div>
 
                 <label class="dc-label" style="padding-left: 8px; height: 22px; line-height: 22px; margin: 0;">Time of Supply</label>
                 <input type="time" id="dc_time_of_supply" class="dc-input">
@@ -261,7 +269,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 11px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
         }
 
@@ -325,8 +333,8 @@
             color: #ffffff !important;
         }
         
-        #dc_grid tr.dc-selected-row td:not(.dc-row-selector) { background-color: #000000 !important; color: #ffffff !important; }
-        #dc_grid tr.dc-selected-row td:not(.dc-row-selector) input { background-color: #000000 !important; color: #ffffff !important; }
+        #dc_grid tr.dc-selected-row td:not(.dc-row-selector) { background-color: var(--theme-primary, #1F4E79) !important; color: #ffffff !important; }
+        #dc_grid tr.dc-selected-row td:not(.dc-row-selector) input { background-color: var(--theme-primary, #1F4E79) !important; color: #ffffff !important; }
         #dc_grid tr.dc-selected-row .dc-row-selector { background-color: #1a1a1a !important; color: #ffffff !important; }
         
         .row-selector {

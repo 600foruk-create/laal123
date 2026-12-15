@@ -202,6 +202,7 @@
                 return this.init();
             }
             await this.loadDependencies();
+            this.setupCustomDropdowns();
             this.setupEventListeners();
             if (!this.data.secondaryCloseListenerAdded) {
                 window.addEventListener('secondaryModalClosed', () => {
@@ -236,24 +237,125 @@
             } catch (err) { console.error("Dependency Load Error:", err); }
         },
 
+        setupCustomDropdowns: function() {
+            const configs = [
+                { display: 'dc_job_display', text: 'dc_job_text', dropdown: 'dc_job_dropdown', hidden: 'dc_job_id' },
+                { display: 'dc_loc_display', text: 'dc_loc_text', dropdown: 'dc_loc_dropdown', hidden: 'dc_location_id' }
+            ];
+            configs.forEach(cfg => {
+                const disp = document.getElementById(cfg.display);
+                const drop = document.getElementById(cfg.dropdown);
+                const hidden = document.getElementById(cfg.hidden);
+                const textEl = document.getElementById(cfg.text);
+                if (!disp || !drop || !hidden || !textEl) return;
+
+                if (disp.dataset.dcDropBound !== '1') {
+                    disp.dataset.dcDropBound = '1';
+                    let ddIdx = -1;
+                    const highlightDD = (items) => {
+                        items.forEach((it, i) => {
+                            if (i === ddIdx) {
+                                it.classList.add('active');
+                                it.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                                it.style.color = 'white';
+                                it.scrollIntoView({ block: 'nearest' });
+                            } else {
+                                it.classList.remove('active');
+                                it.style.backgroundColor = '';
+                                it.style.color = '';
+                            }
+                        });
+                    };
+                    disp.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const wasOpen = drop.style.display === 'block';
+                        document.querySelectorAll('#deliveryChallanContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                        drop.style.display = wasOpen ? 'none' : 'block';
+                        if (!wasOpen) {
+                            const items = drop.querySelectorAll('div');
+                            ddIdx = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                            highlightDD(items);
+                        }
+                    });
+                    disp.addEventListener('keydown', (e) => {
+                        const items = drop.querySelectorAll('div');
+                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            if (drop.style.display !== 'block') {
+                                drop.style.display = 'block';
+                                ddIdx = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                            } else {
+                                ddIdx = e.key === 'ArrowDown'
+                                    ? Math.min((ddIdx ?? -1) + 1, items.length - 1)
+                                    : Math.max((ddIdx ?? 0) - 1, 0);
+                            }
+                            highlightDD(items);
+                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (drop.style.display === 'block' && ddIdx > -1 && items[ddIdx]) {
+                                items[ddIdx].click();
+                            } else {
+                                disp.click();
+                            }
+                        } else if (e.key === 'Escape') {
+                            drop.style.display = 'none';
+                        }
+                    });
+                    drop.addEventListener('click', (e) => {
+                        const opt = e.target.closest('div[data-val]');
+                        if (!opt) return;
+                        hidden.value = opt.dataset.val;
+                        textEl.innerText = opt.innerText.trim();
+                        drop.style.display = 'none';
+                    });
+                }
+            });
+            if (!window._dcCustomSelectDocClickBound) {
+                window._dcCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest || !e.target.closest('.custom-select-dropdown')) {
+                        document.querySelectorAll('#deliveryChallanContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                    }
+                });
+            }
+            this.syncHeaderDropdownTexts();
+        },
+
+        syncHeaderDropdownTexts: function() {
+            const pairs = [
+                { hidden: 'dc_job_id', text: 'dc_job_text', dropdown: 'dc_job_dropdown', fallback: 'Select Option' },
+                { hidden: 'dc_location_id', text: 'dc_loc_text', dropdown: 'dc_loc_dropdown', fallback: 'Select Option' }
+            ];
+            pairs.forEach(p => {
+                const hidden = document.getElementById(p.hidden);
+                const textEl = document.getElementById(p.text);
+                const drop = document.getElementById(p.dropdown);
+                if (!hidden || !textEl || !drop) return;
+                const match = Array.from(drop.querySelectorAll('div[data-val]')).find(d => d.dataset.val == hidden.value);
+                textEl.innerText = match ? match.innerText.trim() : p.fallback;
+            });
+        },
+
         populateSelects: function() {
-            const jobSelect = document.getElementById('dc_job_id');
-            const locSelect = document.getElementById('dc_location_id');
+            const jobDrop = document.getElementById('dc_job_dropdown');
+            const locDrop = document.getElementById('dc_loc_dropdown');
+            const locHidden = document.getElementById('dc_location_id');
             const drvSelect = document.getElementById('dc_driver_select');
 
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDrop) {
+                jobDrop.innerHTML = '<div data-val="">Select Option</div>' + 
+                    this.data.jobs.map(j => `<div data-val="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDrop) {
+                locDrop.innerHTML = '<div data-val="">Select Option</div>' + 
+                    this.data.locations.map(l => `<div data-val="${l.id}">${l.name}</div>`).join('');
                 
                 const mainStore = this.data.locations.find(l => l.name.toLowerCase().includes('main store'));
-                if (mainStore) {
-                    locSelect.value = mainStore.id;
+                if (mainStore && locHidden) {
+                    locHidden.value = mainStore.id;
                 }
             }
+            this.syncHeaderDropdownTexts();
             if (drvSelect && this.data.drivers) {
                 const curVal = drvSelect.value;
                 drvSelect.innerHTML = '<option value="">Select Driver</option>' +
@@ -561,38 +663,49 @@
                 }
             });
 
-            // Delete key -> remove selected row
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                    const selectedRow = document.querySelector('#dc_grid tbody tr.dc-selected-row');
-                    if (selectedRow) {
-                        const results = document.getElementById('dc_item_results');
-                        if (results && selectedRow.contains(results)) {
-                            results.style.display = 'none';
-                            document.getElementById('deliveryChallanContainer').appendChild(results);
+            // Delete key -> remove selected row (single global listener)
+            if (!window._dcDocEventsBound) {
+                window._dcDocEventsBound = true;
+                document.addEventListener('keydown', (e) => {
+                    if (!document.getElementById('deliveryChallanContainer')) return;
+                    if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                        const selectedRow = document.querySelector('#dc_grid tbody tr.dc-selected-row');
+                        if (selectedRow) {
+                            const results = document.getElementById('dc_item_results');
+                            if (results && selectedRow.contains(results)) {
+                                results.style.display = 'none';
+                                document.getElementById('deliveryChallanContainer').appendChild(results);
+                            }
+                            selectedRow.remove();
+                            this.reindexRows();
+                            this.calculateTotals();
                         }
-                        selectedRow.remove();
-                        this.reindexRows();
-                        this.calculateTotals();
                     }
-                }
-            });
+                });
 
-            // Click outside grid -> clear selection
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('#dc_grid tbody')) {
-                    document.querySelectorAll('#dc_grid tbody tr').forEach((r, i) => {
-                        r.classList.remove('dc-selected-row');
-                        const sel = r.querySelector('.dc-row-selector');
-                        if (sel) sel.innerHTML = i + 1;
-                    });
-                }
-            });
+                // Click outside grid -> clear selection
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#dc_grid tbody')) {
+                        document.querySelectorAll('#dc_grid tbody tr').forEach((r, i) => {
+                            r.classList.remove('dc-selected-row');
+                            const sel = r.querySelector('.dc-row-selector');
+                            if (sel) sel.innerHTML = i + 1;
+                        });
+                    }
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#dc_driver_name') && !e.target.closest('#dc_driver_dropdown_toggle') && !e.target.closest('#dc_driver_suggestions')) {
+                        const results = document.getElementById('dc_driver_suggestions');
+                        if (results) results.style.display = 'none';
+                    }
+                });
+            }
 
             // Cancellation listener
             document.getElementById('dc_is_cancelled').addEventListener('change', () => this.updateCancellationUI());
 
-            // Driver suggestions outside click & blur
+            // Driver suggestions blur
             const drvInput = document.getElementById('dc_driver_name');
             if (drvInput) {
                 drvInput.addEventListener('blur', () => {
@@ -602,12 +715,6 @@
                     }, 250);
                 });
             }
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('#dc_driver_name') && !e.target.closest('#dc_driver_dropdown_toggle') && !e.target.closest('#dc_driver_suggestions')) {
-                    const results = document.getElementById('dc_driver_suggestions');
-                    if (results) results.style.display = 'none';
-                }
-            });
         },
 
         handleCustomerSearch: function(val) {
@@ -921,6 +1028,7 @@
                 const mainStore = this.data.locations.find(l => l.name.toLowerCase().includes('main store'));
                 if (mainStore) locSelect.value = mainStore.id;
             }
+            this.syncHeaderDropdownTexts();
 
             this.renderGrid();
             this.calculateTotals();
@@ -1118,6 +1226,7 @@
             document.getElementById('dc_po_date').value = data.purchase_order_date || '';
             document.getElementById('dc_job_id').value = data.job_id || '';
             document.getElementById('dc_location_id').value = data.inventory_location_id || '';
+            this.syncHeaderDropdownTexts();
             document.getElementById('dc_vehicle_desc').value = data.vehicle_description || '';
             document.getElementById('dc_driver_name').value = data.driver_name || '';
             document.getElementById('dc_time_of_supply').value = data.time_of_supply || '';
