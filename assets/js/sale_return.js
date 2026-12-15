@@ -45,20 +45,27 @@ window.SRModule = {
         const postBtn = document.getElementById('sr_post_btn');
         if (postBtn) postBtn.addEventListener('click', () => this.togglePost());
         
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('#sr_emp_wrapper')) {
-                const ed = document.getElementById('sr_emp_dropdown');
-                if (ed) ed.style.display = 'none';
-            }
-            if (!e.target.closest('#sr_job_wrapper')) {
-                const jd = document.getElementById('sr_job_dropdown');
-                if (jd) jd.style.display = 'none';
-            }
-            if (!e.target.closest('#sr_location_wrapper')) {
-                const ld = document.getElementById('sr_location_dropdown');
-                if (ld) ld.style.display = 'none';
-            }
-        });
+        if (!window._srDropdownDocClickBound) {
+            window._srDropdownDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#sr_nature_wrapper')) {
+                    const nd = document.getElementById('sr_nature_dropdown');
+                    if (nd) nd.style.display = 'none';
+                }
+                if (!e.target.closest('#sr_emp_wrapper')) {
+                    const ed = document.getElementById('sr_emp_dropdown');
+                    if (ed) ed.style.display = 'none';
+                }
+                if (!e.target.closest('#sr_job_wrapper')) {
+                    const jd = document.getElementById('sr_job_dropdown');
+                    if (jd) jd.style.display = 'none';
+                }
+                if (!e.target.closest('#sr_location_wrapper')) {
+                    const ld = document.getElementById('sr_location_dropdown');
+                    if (ld) ld.style.display = 'none';
+                }
+            });
+        }
     },
 
     toggleCancelledStamp: function() {
