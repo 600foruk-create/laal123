@@ -17,7 +17,109 @@
             console.log("Initializing Customer Follow-Up Module...");
             await this.resetForm(true);
             await this.loadDependencies();
+            this.setupCustomDropdowns();
             this.setupEventListeners();
+        },
+
+        setupCustomDropdowns: function() {
+            const configs = [
+                { display: 'cfu_event_display', text: 'cfu_event_text', dropdown: 'cfu_event_dropdown', hidden: 'cfu_event_type' },
+                { display: 'cfu_mgr_display', text: 'cfu_mgr_text', dropdown: 'cfu_acc_manager_dropdown', hidden: 'cfu_acc_manager' },
+                { display: 'cfu_job_display', text: 'cfu_job_text', dropdown: 'cfu_job_no_dropdown', hidden: 'cfu_job_no' }
+            ];
+            configs.forEach(cfg => {
+                const disp = document.getElementById(cfg.display);
+                const drop = document.getElementById(cfg.dropdown);
+                const hidden = document.getElementById(cfg.hidden);
+                const textEl = document.getElementById(cfg.text);
+                if (!disp || !drop || !hidden || !textEl) return;
+
+                if (disp.dataset.cfuDropBound !== '1') {
+                    disp.dataset.cfuDropBound = '1';
+                    let ddIdx = -1;
+                    const highlightDD = (items) => {
+                        items.forEach((it, i) => {
+                            if (i === ddIdx) {
+                                it.classList.add('active');
+                                it.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                                it.style.color = 'white';
+                                it.scrollIntoView({ block: 'nearest' });
+                            } else {
+                                it.classList.remove('active');
+                                it.style.backgroundColor = '';
+                                it.style.color = '';
+                            }
+                        });
+                    };
+                    disp.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const wasOpen = drop.style.display === 'block';
+                        document.querySelectorAll('#cfuContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                        drop.style.display = wasOpen ? 'none' : 'block';
+                        if (!wasOpen) {
+                            const items = drop.querySelectorAll('div');
+                            ddIdx = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                            highlightDD(items);
+                        }
+                    });
+                    disp.addEventListener('keydown', (e) => {
+                        const items = drop.querySelectorAll('div');
+                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            if (drop.style.display !== 'block') {
+                                drop.style.display = 'block';
+                                ddIdx = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                            } else {
+                                ddIdx = e.key === 'ArrowDown'
+                                    ? Math.min((ddIdx ?? -1) + 1, items.length - 1)
+                                    : Math.max((ddIdx ?? 0) - 1, 0);
+                            }
+                            highlightDD(items);
+                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (drop.style.display === 'block' && ddIdx > -1 && items[ddIdx]) {
+                                items[ddIdx].click();
+                            } else {
+                                disp.click();
+                            }
+                        } else if (e.key === 'Escape') {
+                            drop.style.display = 'none';
+                        }
+                    });
+                    drop.addEventListener('click', (e) => {
+                        const opt = e.target.closest('div[data-val]');
+                        if (!opt) return;
+                        hidden.value = opt.dataset.val;
+                        textEl.innerText = opt.innerText.trim();
+                        drop.style.display = 'none';
+                    });
+                }
+            });
+            if (!window._cfuCustomSelectDocClickBound) {
+                window._cfuCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest || !e.target.closest('.custom-select-dropdown')) {
+                        document.querySelectorAll('#cfuContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                    }
+                });
+            }
+            this.syncHeaderDropdownTexts();
+        },
+
+        syncHeaderDropdownTexts: function() {
+            const pairs = [
+                { hidden: 'cfu_event_type', text: 'cfu_event_text', dropdown: 'cfu_event_dropdown', fallback: 'Select Event Type' },
+                { hidden: 'cfu_acc_manager', text: 'cfu_mgr_text', dropdown: 'cfu_acc_manager_dropdown', fallback: 'Select Option' },
+                { hidden: 'cfu_job_no', text: 'cfu_job_text', dropdown: 'cfu_job_no_dropdown', fallback: 'Select Option' }
+            ];
+            pairs.forEach(p => {
+                const hidden = document.getElementById(p.hidden);
+                const textEl = document.getElementById(p.text);
+                const drop = document.getElementById(p.dropdown);
+                if (!hidden || !textEl || !drop) return;
+                const match = Array.from(drop.querySelectorAll('div[data-val]')).find(d => d.dataset.val == hidden.value);
+                textEl.innerText = match ? match.innerText.trim() : p.fallback;
+            });
         },
 
         loadDependencies: async function() {
@@ -52,9 +154,14 @@
         },
 
         populateSelect: function(id, items, valKey, textKey) {
+            const drop = document.getElementById(id + '_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Option</div>' + items.map(item => `<div data-val="${item[valKey]}">${item[textKey]}</div>`).join('');
+                this.syncHeaderDropdownTexts();
+                return;
+            }
             const select = document.getElementById(id);
             if (!select) return;
-            const originalHtml = select.innerHTML;
             select.innerHTML = '<option value="">Select Option</option>';
             items.forEach(item => {
                 const opt = document.createElement('option');
@@ -70,9 +177,15 @@
             let activeIndex = -1;
 
             const setActive = (items, idx) => {
-                items.forEach(d => d.classList.remove('active'));
+                items.forEach(d => {
+                    d.classList.remove('active');
+                    d.style.backgroundColor = '';
+                    d.style.color = '';
+                });
                 if (idx >= 0 && idx < items.length) {
                     items[idx].classList.add('active');
+                    items[idx].style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                    items[idx].style.color = 'white';
                     items[idx].scrollIntoView({ block: 'nearest' });
                 }
             };
@@ -129,12 +242,17 @@
                 }
             });
 
-            document.addEventListener('click', (e) => {
-                if (!codeInput.contains(e.target) && !suggestBox.contains(e.target)) {
-                    suggestBox.style.display = 'none';
-                    activeIndex = -1;
-                }
-            });
+            if (!window._cfuCustSuggestDocClickBound) {
+                window._cfuCustSuggestDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    const cInp = document.getElementById('cfu_customer_code');
+                    const cSug = document.getElementById('cfu_customer_suggest');
+                    if (cSug && (!cInp || !cInp.contains(e.target)) && !cSug.contains(e.target)) {
+                        cSug.style.display = 'none';
+                        activeIndex = -1;
+                    }
+                });
+            }
 
             // Ctrl+S to save
             const container = document.getElementById('cfuContainer');
@@ -214,6 +332,7 @@
             setVal('cfu_event_type', '');
             setVal('cfu_acc_manager', '');
             setVal('cfu_job_no', '');
+            this.syncHeaderDropdownTexts();
             setVal('cfu_customer_code', '');
             setVal('cfu_customer_name', '');
             setVal('cfu_customer_address', '');
@@ -345,6 +464,7 @@
             document.getElementById('cfu_event_type').value = item.event_type || '';
             document.getElementById('cfu_acc_manager').value = item.acc_manager_id || '';
             document.getElementById('cfu_job_no').value = item.job_id || '';
+            this.syncHeaderDropdownTexts();
             
             document.getElementById('cfu_customer_code').value = item.customer_code;
             document.getElementById('cfu_customer_code').dataset.id = item.customer_coa_id;
@@ -385,7 +505,7 @@
             overlay.innerHTML = `
             <div style="background:#f0f0f0;border:2px solid #a0a0a0;border-radius:4px;width:900px;height:600px;display:flex;flex-direction:column;font-family:'Segoe UI',Arial,sans-serif;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,0.4);">
                 <!-- Title bar -->
-                <div style="background:#1F4E79;color:white;padding:5px 10px;display:flex;justify-content:space-between;align-items:center;border-radius:2px 2px 0 0;">
+                <div style="background:var(--theme-primary, #1F4E79);color:white;padding:5px 10px;display:flex;justify-content:space-between;align-items:center;border-radius:2px 2px 0 0;">
                     <b>Find Follow Ups</b>
                     <button id="cfu_find_close" style="background:none;border:none;color:white;font-size:16px;cursor:pointer;font-weight:bold;padding:0 4px;">&#x2715;</button>
                 </div>
@@ -434,10 +554,10 @@
                     <!-- Action Buttons -->
                     <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
                         <button id="cfu_f_find_btn" style="width:70px;height:55px;background:#f0f0f0;border:2px outset #c0c0c0;cursor:pointer;font-size:11px;font-weight:600;border-radius:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#000;">
-                            <i class="fas fa-search" style="font-size:18px;color:#1F4E79;"></i> Find
+                            <i class="fas fa-search" style="font-size:18px;color:var(--theme-primary, #1F4E79);"></i> Find
                         </button>
                         <button id="cfu_f_refresh_btn" style="width:70px;height:55px;background:#f0f0f0;border:2px outset #c0c0c0;cursor:pointer;font-size:11px;font-weight:600;border-radius:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#000;">
-                            <i class="fas fa-sync-alt" style="font-size:18px;color:#1F4E79;"></i> Refresh
+                            <i class="fas fa-sync-alt" style="font-size:18px;color:var(--theme-primary, #1F4E79);"></i> Refresh
                         </button>
                     </div>
                 </div>

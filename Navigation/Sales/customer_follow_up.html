@@ -5,7 +5,7 @@
 <div id="cfuContainer" data-module="Customer Follow-Up" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative; padding-bottom: 0; box-sizing: border-box;">
     
     <!-- Top Toolbar -->
-    <div style="background: #e2e8f0; padding: 2px; display: flex; gap: 2px; border-bottom: 1px solid #cbd5e0; align-items: center; overflow-x: hidden; width: 100%; box-sizing: border-box;">
+    <div style="background: #e2e8f0; padding: 2px; display: flex; gap: 2px; border-bottom: 1px solid #cbd5e0; align-items: center; overflow-x: auto; width: 100%; box-sizing: border-box;">
         <button class="cfu-tool-btn cfu-btn-info" onclick="openSecondaryModularPopup('Navigation/Maintain/customers.html', 'fa-users', 'Customers', window.initCustomersView, 'Customers', true)">New Customer</button>
         
         <div style="width: 1px; height: 16px; background: #cbd5e0; margin: 0 1px;"></div>
@@ -22,11 +22,11 @@
     </div>
 
         <!-- Main Content Area -->
-    <div style="flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: #f8fafc; overflow: hidden;">
+    <div style="flex: 1; min-height: 0; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: #f8fafc; overflow-y: auto; overflow-x: auto;">
         
-        <div style="display: flex; gap: 20px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 20px;">
             <!-- Left Side: Follow-up Details -->
-            <div style="flex: 1; display: grid; grid-template-columns: 90px 30px 1fr; gap: 5px 2px; align-content: start; align-items: center;">
+            <div style="flex: 1; min-width: 320px; display: grid; grid-template-columns: 90px 30px 1fr; gap: 5px 2px; align-content: start; align-items: center;">
                 <label class="cfu-label" style="justify-content: flex-end; padding-right: 8px;">Serial No</label>
                 <button class="cfu-nav-btn" onclick="window.CFUModule.navigate('prev')"><<</button>
                 <div style="display: flex; align-items: center; gap: 4px;">
@@ -42,32 +42,49 @@
 
                 <label class="cfu-label" style="justify-content: flex-end; padding-right: 8px;">Event Type</label>
                 <div></div>
-                    <select id="cfu_event_type" class="cfu-input" style="width: 250px;">
-                        <option value="">Select Event Type</option>
-                        <option value="Call">Call</option>
-                        <option value="Meeting">Meeting</option>
-                        <option value="Email">Email</option>
-                        <option value="Visit">Visit</option>
-                        <option value="Quotation">Quotation</option>
-                        <option value="Follow-up">Follow-up</option>
-                    </select>
+                <div id="cfu_event_wrapper" style="position: relative; width: 250px; max-width: 100%; z-index: 35;">
+                    <input type="hidden" id="cfu_event_type" value="">
+                    <div id="cfu_event_display" class="cfu-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="cfu_event_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Event Type</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="cfu_event_dropdown" class="custom-select-dropdown">
+                        <div data-val="">Select Event Type</div>
+                        <div data-val="Call">Call</div>
+                        <div data-val="Meeting">Meeting</div>
+                        <div data-val="Email">Email</div>
+                        <div data-val="Visit">Visit</div>
+                        <div data-val="Quotation">Quotation</div>
+                        <div data-val="Follow-up">Follow-up</div>
+                    </div>
+                </div>
 
                 <label class="cfu-label" style="justify-content: flex-end; padding-right: 8px;">Acc. Manager</label>
                 <div></div>
-                    <select id="cfu_acc_manager" class="cfu-input" style="width: 250px;">
-                        <option value="">Select Manager</option>
-                    </select>
+                <div id="cfu_mgr_wrapper" style="position: relative; width: 250px; max-width: 100%; z-index: 30;">
+                    <input type="hidden" id="cfu_acc_manager" value="">
+                    <div id="cfu_mgr_display" class="cfu-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="cfu_mgr_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Option</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="cfu_acc_manager_dropdown" class="custom-select-dropdown"><div data-val="">Select Option</div></div>
+                </div>
 
                 <label class="cfu-label" style="justify-content: flex-end; padding-right: 8px;">Job No</label>
                 <div></div>
-                    <select id="cfu_job_no" class="cfu-input" style="width: 250px;">
-                        <option value="">Select Job</option>
-                    </select>
+                <div id="cfu_job_wrapper" style="position: relative; width: 250px; max-width: 100%; z-index: 25;">
+                    <input type="hidden" id="cfu_job_no" value="">
+                    <div id="cfu_job_display" class="cfu-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="cfu_job_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Option</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="cfu_job_no_dropdown" class="custom-select-dropdown"><div data-val="">Select Option</div></div>
+                </div>
             </div>
 
             <!-- Right Side: Customer Info -->
-            <fieldset style="flex: 1; border: 1px solid #000000; border-radius: 4px; padding: 12px; margin: 0; background: white;">
-                <legend style="font-size: 11px; font-weight: 800; color: #1e3a8a; text-transform: uppercase; padding: 0 6px; margin-left: 10px;">Customer</legend>
+            <fieldset style="flex: 1; min-width: 300px; border: 1px solid #000000; border-radius: 4px; padding: 12px; margin: 0; background: white;">
+                <legend style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); text-transform: uppercase; padding: 0 6px; margin-left: 10px;">Customer</legend>
                 <div style="display: grid; grid-template-columns: 80px 1fr; gap: 8px 4px; align-items: center; margin-top: 5px;">
                     <label class="cfu-label" style="justify-content: flex-end; padding-right: 8px;">Code</label>
                     <div style="position: relative;">
@@ -159,7 +176,7 @@
             color: #000000;
         }
         select.cfu-input option:checked, select.cfu-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
         }
         
@@ -177,11 +194,14 @@
         .cfu-nav-btn:hover { background: #f1f5f9; }
         
         .cfu-suggest {
-            position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #1F4E79;
+            position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid var(--theme-primary, #1F4E79);
             max-height: 200px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
         .cfu-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .cfu-suggest div:hover, .cfu-suggest div.active { background: #1F4E79; color: white; }
+        .cfu-suggest div:hover, .cfu-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
+        .custom-select-dropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #94a3b8; max-height: 200px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }
+        .custom-select-dropdown div { padding: 3px 6px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
         #cfu_details img {
             max-width: 150px;
