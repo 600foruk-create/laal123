@@ -550,6 +550,31 @@
             });
 
             tbody.innerHTML = rows;
+
+            if (!tbody.dataset.micKeyNav) {
+                tbody.dataset.micKeyNav = '1';
+                tbody.addEventListener('keydown', (e) => {
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                    const inp = e.target && e.target.classList && e.target.classList.contains('mic-phys-input') ? e.target : null;
+                    if (!inp || !inp.id) return;
+                    const m = inp.id.match(/^(micPhys(?:Ctn|Pcs|Kgs)_)(\d+)$/);
+                    if (!m) return;
+                    e.preventDefault();
+                    const prefix = m[1];
+                    const curIdx = parseInt(m[2], 10);
+                    const step = e.key === 'ArrowDown' ? 1 : -1;
+                    const maxIdx = (this.data && Array.isArray(this.data.items)) ? this.data.items.length - 1 : 0;
+                    for (let ni = curIdx + step; ni >= 0 && ni <= maxIdx; ni += step) {
+                        const target = document.getElementById(prefix + ni);
+                        if (target && !target.disabled && target.offsetParent !== null) {
+                            target.focus();
+                            target.select();
+                            target.scrollIntoView({ block: 'nearest' });
+                            break;
+                        }
+                    }
+                });
+            }
         },
 
         onPhysicalChange: function(index, val, source = null) {
