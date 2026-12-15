@@ -2037,6 +2037,11 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     }
                 }
 
+                // Modules with their own dedicated row-selected keyboard navigation
+                if (activeModal.querySelector('#itemCostMethodContainer, #itemPriceSettingsContainer, #itemTaxRatesContainer, #itemReorderLevelsContainer')) {
+                    return;
+                }
+
                 const selectedRow = activeModal.querySelector('tbody tr.selected');
                 if (selectedRow) {
                     e.preventDefault();
