@@ -516,8 +516,11 @@ window.CRModule = {
             if (dateEl) { dateEl.value = new Date().toISOString().split('T')[0]; dateEl.focus(); }
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             fetch(`api/cash_receipts.php?action=get_next_serial&company_id=${session.company_id || 1}`)
-                .then(r => r.json()).then(d => { document.getElementById('cr_sn').value = d.next_sn; })
-                .catch(() => { document.getElementById('cr_sn').value = '1'; });
+                .then(r => r.json()).then(d => {
+                    const snEl = document.getElementById('cr_sn');
+                    if (snEl) snEl.value = (d && d.next_sn !== undefined && d.next_sn !== null) ? d.next_sn : '1';
+                })
+                .catch(() => { const snEl = document.getElementById('cr_sn'); if (snEl) snEl.value = '1'; });
         }
         this.syncHeaderDropdownTexts();
         this.updateCancellationUI();
