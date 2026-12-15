@@ -339,6 +339,7 @@ window.PIModule = {
     reindexRows: function() {
         document.querySelectorAll('#piGridBody tr').forEach((tr, idx) => {
             tr.dataset.index = idx;
+            if (tr._suggestBox) tr._suggestBox.dataset.trIndex = idx;
             if (!tr.classList.contains('selected-row')) {
                 tr.firstElementChild.innerHTML = idx + 1;
             }
@@ -498,7 +499,14 @@ window.PIModule = {
                 suggest.style.zIndex = '9999';
             } else { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { if (e.target !== input) suggest.style.display = 'none'; });
+        if (!window._piVendorDocClickBound) {
+            window._piVendorDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const vInp = document.getElementById('pi_vendor_code');
+                const vSug = document.getElementById('pi_vendor_suggest');
+                if (vSug && e.target !== vInp && !vSug.contains(e.target)) vSug.style.display = 'none';
+            });
+        }
     },
 
     selectVendor: async function(coaId) {
@@ -572,7 +580,14 @@ window.PIModule = {
                 suggest.style.display = 'block';
             } else { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { if (e.target !== input) suggest.style.display = 'none'; });
+        if (!window._piExpenseDocClickBound) {
+            window._piExpenseDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const expInp = document.getElementById('expense_name');
+                const expSug = document.getElementById('expense_suggest');
+                if (expSug && e.target !== expInp && !expSug.contains(e.target)) expSug.style.display = 'none';
+            });
+        }
     },
 
     selectExpense: function(code, name) {
@@ -800,7 +815,7 @@ window.PIModule = {
 
         codeInput.oninput = async (e) => {
             const val = e.target.value.toLowerCase().trim();
-            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
             if (!suggest) return;
 
             if (!val) { 
@@ -828,7 +843,7 @@ window.PIModule = {
 
             if (matches.length > 0) {
                 this.suggestIndex = -1;
-                suggest.dataset.trIndex = idx;
+                suggest.dataset.trIndex = tr.dataset.index;
                 suggest.innerHTML = typeof window.renderGlobalItemSuggestHTML === 'function' ?
                     window.renderGlobalItemSuggestHTML(matches, { isPurchase: true, rateLabel: 'Purchase Rate' }) :
                     matches.map((i, mIdx) => `
@@ -854,7 +869,7 @@ window.PIModule = {
                     item.addEventListener('mousedown', (ev) => {
                         ev.preventDefault();
                         ev.stopPropagation();
-                        this.selectGridItem(idx, parseInt(item.dataset.idx));
+                        this.selectGridItem(tr, parseInt(item.dataset.idx));
                     });
                 });
             } else { 
@@ -865,21 +880,20 @@ window.PIModule = {
             if (tr === tbody.lastElementChild && val !== '') { this.addEmptyRow(); }
         };
 
-        // Auto-select and auto-pick item on blur if exact match
+        // Auto-select item on blur ONLY if exact code/name match (never pick partial match)
         codeInput.addEventListener('blur', () => {
             const val = codeInput.value.trim().toLowerCase();
             if (val && !tr.dataset.coaId && this.inventory && this.inventory.length > 0) {
                 const match = this.inventory.find(i => String(i.item_code || i.code || '').toLowerCase() === val)
-                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val)
-                    || (this.currentMatches && this.currentMatches.length > 0 ? this.currentMatches[0] : null);
+                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val);
                 if (match) {
                     this.currentMatches = [match];
                     tr._currentMatches = [match];
-                    this.selectGridItem(idx, 0);
+                    this.selectGridItem(tr, 0);
                 }
             }
             setTimeout(() => {
-                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
                 if (s) s.style.display = 'none';
             }, 200);
         });
@@ -943,14 +957,17 @@ window.PIModule = {
             }
         });
 
-        // Close suggestions on outside click
-        document.addEventListener('click', (e) => { 
-            const currSuggest = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
-            if (e.target !== codeInput && (!currSuggest || !currSuggest.contains(e.target))) {
-                if (currSuggest) currSuggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        // Close suggestions on outside click (single global listener)
+        if (!window._piGridSuggestDocClickBound) {
+            window._piGridSuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.grid-suggest') || e.target.classList.contains('col-code'))) return;
+                document.querySelectorAll('#purchaseInvoiceContainer .grid-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.PIModule) window.PIModule.suggestIndex = -1;
+            });
+        }
     },
 
     selectGridItem: function(trOrIndex, matchIdx) {
@@ -1409,7 +1426,7 @@ window.PIModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'pi_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;

@@ -33,9 +33,9 @@
     <div style="flex: 1; min-height: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: auto;">
         
         <!-- Header Info Rows -->
-        <div style="display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 50;">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; position: relative; z-index: 50; flex-shrink: 0;">
             <!-- Left Side: Invoice Details -->
-            <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="flex: 1; min-width: 340px; display: flex; flex-direction: column; justify-content: space-between;">
                 <!-- Top Group -->
                 <div style="display: grid; grid-template-columns: 90px 30px 1fr; gap: 2px; align-items: center;">
                     <label class="po-label">Serial No</label>
@@ -46,7 +46,7 @@
                         <label style="display:flex;align-items:center;gap:2px;margin-left:5px;font-weight:bold;color:#c00;">
                             <input type="checkbox" id="pi_is_cancelled"> Cancel
                         </label>
-                        <label style="display:flex;align-items:center;gap:2px;margin-left:5px;font-weight:bold;color:#004085;">
+                        <label style="display:flex;align-items:center;gap:2px;margin-left:5px;font-weight:bold;color:var(--theme-primary, #1F4E79);">
                             <input type="checkbox" id="pi_is_tax" onchange="window.PIModule.toggleTaxMode()"> Tax Invoice
                         </label>
                         <div id="pi_posted_stamp" style="display: none; position: absolute; left: 160px; top: 25px; color: #dc3545; font-size: 16px; font-weight: bold; border: 2px solid #dc3545; padding: 2px 6px; border-radius: 4px; letter-spacing: 2px; text-transform: uppercase; background: rgba(255,255,255,0.8); z-index: 10; opacity: 0.75;">POSTED</div>
@@ -137,8 +137,8 @@
         <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 2px 0;">
 
         <!-- Grid Section -->
-        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 200px;">
-            <div style="flex: 1; overflow-y: auto;">
+        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 170px;">
+            <div style="flex: 1; overflow: auto;">
                 <table id="piGrid" style="width: 100%; border-collapse: collapse; background: white; table-layout: fixed;">
                     <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
                         <tr>
@@ -220,7 +220,7 @@
                 <label class="po-label">Remarks</label>
                 <textarea id="pi_remarks" class="po-input" style="height: 36px; resize: none;"></textarea>
                 <label class="po-label" style="min-width: 75px;">Amount in Words:</label>
-                <span id="pi_amt_words" style="font-size: 11px; font-weight: 700; color: #1e3a8a;">Rupees zero only.</span>
+                <span id="pi_amt_words" style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79);">Rupees zero only.</span>
             </div>
             <div id="piTotalsBox" style="flex: 0 1 315px; min-width: 240px; width: clamp(240px, 26%, 390px); background: #f8fafc; padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; display: grid; grid-template-columns: 135px 1fr; gap: 4px; align-content: start; box-sizing: border-box;">
                 <label class="po-label pi-nontax-col" style="text-align: right; font-weight: bold; font-size: 13px;">Additional Discount</label>
@@ -310,7 +310,7 @@
             color: #000000;
         }
         select.po-input option:checked, select.po-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
         }
 
@@ -335,7 +335,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }
@@ -356,13 +356,13 @@
         }
         #piGrid td { border: 1px solid #94a3b8; padding: 0; height: 22px; position: relative; }
 
-        .po-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .po-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .po-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .po-suggest div:hover, .po-suggest div.active { background: #1F4E79; color: white; }
+        .po-suggest div:hover, .po-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
-        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .grid-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .grid-suggest div:hover, .grid-suggest div.active { background: #1F4E79; color: white; }
+        .grid-suggest div:hover, .grid-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         .cancelled-stamp {
             position: absolute;
@@ -395,7 +395,7 @@
             box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
         }
         .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: #1F4E79; color: white; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         #piGrid td {
             border: 1px solid #cbd5e0;
@@ -406,11 +406,11 @@
         }
         
         #piGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #piGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         
@@ -434,7 +434,7 @@
         <div style="background: white; width: 900px; border-radius: 4px; display: flex; flex-direction: column; font-family: Arial, sans-serif; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
             
             <!-- Window Title -->
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0;">
                 <div style="display: flex; align-items: center; gap: 5px;">
                     <span id="pi_find_window_title">Find Purchases (Sales Tax)</span>
                 </div>
