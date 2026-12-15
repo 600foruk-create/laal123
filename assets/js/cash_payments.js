@@ -1609,7 +1609,7 @@ window.CPModule = {
 
         overlay.innerHTML = `
         <div style="background:#fff;border-radius:6px;width:95%;max-width:960px;height:85vh;max-height:95vh;display:flex;flex-direction:column;font-family:'Segoe UI',sans-serif;box-shadow:0 10px 40px rgba(0,0,0,0.4);overflow:hidden;">
-            <div style="background:#1f4668;color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+            <div style="background:var(--theme-primary, #1F4E79);color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
                 <div>
                     <div style="font-size:15px;font-weight:700;letter-spacing:1px;">PENDING PURCHASE INVOICES</div>
                     <div style="font-size:12px;opacity:0.85;margin-top:3px;">${vendorCode} &nbsp; ${vendorName}</div>
@@ -1619,7 +1619,7 @@ window.CPModule = {
             <div style="overflow:auto;flex:1;">
                 <table style="width:100%;border-collapse:collapse;font-size:13px;">
                     <thead>
-                        <tr style="background:#1f4668;color:white;position:sticky;top:0;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;position:sticky;top:0;">
                             <th style="padding:8px 12px;text-align:left;width:100px;">Invoice No.</th>
                             <th style="padding:8px 12px;text-align:center;width:110px;">Invoice Date</th>
                             <th style="padding:8px 12px;text-align:right;width:140px;">Invoice Amount</th>
@@ -1641,11 +1641,11 @@ window.CPModule = {
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.returns||0).toFixed(2)}</td>
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.amount_paid||0).toFixed(2)}</td>
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.taxes_paid||0).toFixed(2)}</td>
-                            <td style="padding:7px 12px;text-align:right;font-weight:700;color:#1f4668;">${parseFloat(inv.balance_amount||0).toFixed(2)}</td>
+                            <td style="padding:7px 12px;text-align:right;font-weight:700;color:var(--theme-primary, #1F4E79);">${parseFloat(inv.balance_amount||0).toFixed(2)}</td>
                         </tr>`).join('')}
                     </tbody>
                     <tfoot>
-                        <tr style="background:#1f4668;color:white;font-weight:700;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;font-weight:700;">
                             <td colspan="6" style="padding:8px 12px;text-align:right;font-size:13px;">Total Balance:</td>
                             <td style="padding:8px 12px;text-align:right;font-size:13px;">${totalBalance.toFixed(2)}</td>
                         </tr>
