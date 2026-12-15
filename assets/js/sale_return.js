@@ -498,7 +498,14 @@ window.SRModule = {
                 suggest.style.zIndex = '9999';
             } else { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { if (e.target !== input) suggest.style.display = 'none'; });
+        if (!window._srCustDocClickBound) {
+            window._srCustDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const cInp = document.getElementById('sr_cust_code');
+                const cSug = document.getElementById('sr_cust_suggest');
+                if (cSug && e.target !== cInp && !cSug.contains(e.target)) cSug.style.display = 'none';
+            });
+        }
     },
 
     selectCustomer: async function(coaId) {
@@ -578,9 +585,14 @@ window.SRModule = {
                 } else { suggest.style.display = 'none'; }
             } catch(err) { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { 
-            if (e.target !== codeInput) suggest.style.display = 'none'; 
-        });
+        if (!window._srIncomeDocClickBound) {
+            window._srIncomeDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const incInp = document.getElementById('income_code');
+                const incSug = document.getElementById('income_suggest');
+                if (incSug && e.target !== incInp) incSug.style.display = 'none';
+            });
+        }
     },
 
     selectExpense: function(code, name) {
@@ -694,7 +706,7 @@ window.SRModule = {
 
         codeInput.oninput = async (e) => {
             const val = e.target.value.toLowerCase().trim();
-            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
             if (!suggest) return;
 
             if (!val) { 
@@ -722,7 +734,7 @@ window.SRModule = {
 
             if (matches.length > 0) {
                 this.suggestIndex = -1;
-                suggest.dataset.trIndex = idx;
+                suggest.dataset.trIndex = tr.dataset.index;
                 suggest.innerHTML = typeof window.renderGlobalItemSuggestHTML === 'function' ?
                     window.renderGlobalItemSuggestHTML(matches, { isPurchase: false }) :
                     matches.map((i, mIdx) => `
@@ -748,7 +760,7 @@ window.SRModule = {
                     item.addEventListener('mousedown', (ev) => {
                         ev.preventDefault();
                         ev.stopPropagation();
-                        this.selectGridItem(idx, parseInt(item.dataset.idx));
+                        this.selectGridItem(tr, parseInt(item.dataset.idx));
                     });
                 });
             } else { 
@@ -759,21 +771,20 @@ window.SRModule = {
             if (tr === tbody.lastElementChild && val !== '') { this.addEmptyRow(); }
         };
 
-        // Auto-select and auto-pick item on blur if exact match
+        // Auto-select item on blur ONLY if exact code/name match (never pick partial match)
         codeInput.addEventListener('blur', () => {
             const val = codeInput.value.trim().toLowerCase();
             if (val && !tr.dataset.coaId && this.inventory && this.inventory.length > 0) {
                 const match = this.inventory.find(i => String(i.item_code || i.code || '').toLowerCase() === val)
-                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val)
-                    || (this.currentMatches && this.currentMatches.length > 0 ? this.currentMatches[0] : null);
+                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val);
                 if (match) {
                     this.currentMatches = [match];
                     tr._currentMatches = [match];
-                    this.selectGridItem(idx, 0);
+                    this.selectGridItem(tr, 0);
                 }
             }
             setTimeout(() => {
-                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
                 if (s) s.style.display = 'none';
             }, 200);
         });
@@ -834,14 +845,17 @@ window.SRModule = {
             }
         });
 
-        // Close suggestions on outside click
-        document.addEventListener('click', (e) => { 
-            const currSuggest = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
-            if (e.target !== codeInput && (!currSuggest || !currSuggest.contains(e.target))) {
-                if (currSuggest) currSuggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        // Close suggestions on outside click (single global listener)
+        if (!window._srGridSuggestDocClickBound) {
+            window._srGridSuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.grid-suggest') || e.target.classList.contains('col-code'))) return;
+                document.querySelectorAll('#saleReturnContainer .grid-suggest, .grid-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.SRModule) window.SRModule.suggestIndex = -1;
+            });
+        }
     },
 
     selectGridItem: function(trOrIndex, matchIdx) {
@@ -987,16 +1001,18 @@ window.SRModule = {
             return;
         }
 
-        const integerPart = Math.floor(amount);
-        let decimalPart = Math.round((amount - integerPart) * 100);
+        const isNeg = amount < 0;
+        const absAmount = Math.abs(amount);
+        let integerPart = Math.floor(absAmount);
+        let decimalPart = Math.round((absAmount - integerPart) * 100);
+        if (decimalPart >= 100) { integerPart += 1; decimalPart = 0; }
         
-        const words = this.numberToWords(integerPart);
+        const words = this.numberToWords(integerPart) || 'zero';
         const decStr = decimalPart < 10 ? '0' + decimalPart : decimalPart;
         
         // Capitalize first letter
         const capitalizedWords = words.charAt(0).toUpperCase() + words.slice(1);
-        
-        el.innerText = `Rupees ${capitalizedWords} and ${decStr}/100 only.`;
+        el.innerText = `${isNeg ? 'Minus ' : ''}Rupees ${capitalizedWords} and ${decStr}/100 only.`;
     },
 
     toggleTaxMode: async function() { this.calculateTotals(); },
@@ -1347,7 +1363,7 @@ window.SRModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'sr_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
