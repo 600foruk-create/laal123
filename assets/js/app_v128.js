@@ -2038,7 +2038,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 }
 
                 // Modules with their own dedicated row-selected keyboard navigation
-                if (activeModal.querySelector('#itemCostMethodContainer, #itemPriceSettingsContainer, #itemTaxRatesContainer, #itemReorderLevelsContainer')) {
+                if (activeModal.querySelector('#itemCostMethodContainer, #itemPriceSettingsContainer, #itemTaxRatesContainer, #itemReorderLevelsContainer, #micItemsTbody')) {
                     return;
                 }
 
