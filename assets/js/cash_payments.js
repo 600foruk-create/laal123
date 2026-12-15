@@ -43,6 +43,7 @@ window.CPModule = {
             this.loadAccounts();
             this.setupSmartSearch('cp_cash_code', 'cp_cash_name', 'cp_cash_suggest', 'search_cash_accounts', 'cash');
             this.setupSmartSearch('cp_paid_to_code', 'cp_paid_to_name', 'cp_paid_to_suggest', 'search_parties', 'paid_to');
+            this.setupCustomDropdowns();
             
             const gridBody = document.getElementById('cpGridBody');
             if (gridBody) {
@@ -195,15 +196,99 @@ window.CPModule = {
         }
     },
 
+    setupCustomDropdowns: function() {
+        const configs = [
+            { display: 'cp_job_display', text: 'cp_job_text', dropdown: 'cp_job_dropdown', hidden: 'cp_job_id' },
+            { display: 'cp_emp_display', text: 'cp_emp_text', dropdown: 'cp_emp_dropdown', hidden: 'cp_employee_id' }
+        ];
+        configs.forEach(cfg => {
+            const disp = document.getElementById(cfg.display);
+            const drop = document.getElementById(cfg.dropdown);
+            const hidden = document.getElementById(cfg.hidden);
+            const textEl = document.getElementById(cfg.text);
+            if (!disp || !drop || !hidden || !textEl) return;
+
+            if (disp.dataset.cpDropBound !== '1') {
+                disp.dataset.cpDropBound = '1';
+                disp.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = drop.style.display === 'block';
+                    document.querySelectorAll('#cashPaymentContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                    drop.style.display = wasOpen ? 'none' : 'block';
+                    if (!wasOpen) {
+                        const items = drop.querySelectorAll('div');
+                        this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        this.updateSuggestHighlight(items);
+                    }
+                });
+                disp.addEventListener('keydown', (e) => {
+                    const items = drop.querySelectorAll('div');
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (drop.style.display !== 'block') {
+                            drop.style.display = 'block';
+                            this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        } else {
+                            this.suggestIndex = e.key === 'ArrowDown'
+                                ? Math.min((this.suggestIndex ?? -1) + 1, items.length - 1)
+                                : Math.max((this.suggestIndex ?? 0) - 1, 0);
+                        }
+                        this.updateSuggestHighlight(items);
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (drop.style.display === 'block' && this.suggestIndex > -1 && items[this.suggestIndex]) {
+                            items[this.suggestIndex].click();
+                        } else {
+                            disp.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        drop.style.display = 'none';
+                    }
+                });
+                drop.addEventListener('click', (e) => {
+                    const opt = e.target.closest('div[data-val]');
+                    if (!opt) return;
+                    hidden.value = opt.dataset.val;
+                    textEl.innerText = opt.innerText.trim();
+                    drop.style.display = 'none';
+                });
+            }
+        });
+        if (!window._cpCustomSelectDocClickBound) {
+            window._cpCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest || !e.target.closest('.custom-select-dropdown')) {
+                    document.querySelectorAll('#cashPaymentContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                }
+            });
+        }
+        this.syncHeaderDropdownTexts();
+    },
+
+    syncHeaderDropdownTexts: function() {
+        const pairs = [
+            { hidden: 'cp_job_id', text: 'cp_job_text', dropdown: 'cp_job_dropdown', fallback: 'Select Job' },
+            { hidden: 'cp_employee_id', text: 'cp_emp_text', dropdown: 'cp_emp_dropdown', fallback: 'Select Employee' }
+        ];
+        pairs.forEach(p => {
+            const hidden = document.getElementById(p.hidden);
+            const textEl = document.getElementById(p.text);
+            const drop = document.getElementById(p.dropdown);
+            if (!hidden || !textEl || !drop) return;
+            const match = Array.from(drop.querySelectorAll('div[data-val]')).find(d => d.dataset.val == hidden.value);
+            textEl.innerText = match ? match.innerText.trim() : p.fallback;
+        });
+    },
+
     loadJobs: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         try {
             const res = await fetch(`api/jobs.php?action=get_jobs&company_id=${session.company_id || 1}`);
             this.jobs = await res.json();
-            const select = document.getElementById('cp_job_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Job</option>';
-                this.jobs.forEach(j => select.innerHTML += `<option value="${j.id}">${j.job_no} - ${j.description}</option>`);
+            const drop = document.getElementById('cp_job_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Job</div>' + this.jobs.map(j => `<div data-val="${j.id}">${j.job_no} - ${j.description}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) {}
     },
@@ -213,10 +298,10 @@ window.CPModule = {
         try {
             const res = await fetch(`api/maintain.php?action=get_employees&company_id=${session.company_id || 1}`);
             this.employees = await res.json();
-            const select = document.getElementById('cp_employee_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Employee</option>';
-                this.employees.forEach(e => select.innerHTML += `<option value="${e.id}">${e.name}</option>`);
+            const drop = document.getElementById('cp_emp_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Employee</div>' + this.employees.map(e => `<div data-val="${e.id}">${e.name}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) {}
     },
@@ -278,21 +363,35 @@ window.CPModule = {
         nameInput.oninput = (e) => handleSearch(e.target.value);
         codeInput.oninput = (e) => handleSearch(e.target.value);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        if (!window._cpSmartSearchDocClickBound) {
+            window._cpSmartSearchDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                ['cp_cash', 'cp_paid_to'].forEach(prefix => {
+                    const n = document.getElementById(prefix + '_name');
+                    const c = document.getElementById(prefix + '_code');
+                    const s = document.getElementById(prefix + '_suggest');
+                    if (s && (!n || !n.contains(e.target)) && (!c || !c.contains(e.target)) && !s.contains(e.target)) {
+                        s.style.display = 'none';
+                    }
+                });
+                if (window.CPModule) window.CPModule.suggestIndex = -1;
+            });
+        }
     },
 
     updateSuggestHighlight: function(items) {
         items.forEach((item, idx) => {
             if (idx === this.suggestIndex) {
                 item.classList.add('active');
+                item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                item.style.color = 'white';
+                item.querySelectorAll('*').forEach(el => el.style.color = 'white');
                 item.scrollIntoView({ block: 'nearest' });
             } else {
                 item.classList.remove('active');
+                item.style.backgroundColor = '';
+                item.style.color = '';
+                item.querySelectorAll('*').forEach(el => el.style.color = '');
             }
         });
     },
@@ -316,7 +415,7 @@ window.CPModule = {
     fetchBalance: async function(coaId, targetId) {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const balEl = document.getElementById(targetId);
-        if (balEl) { balEl.value = '...'; balEl.style.color = '#1e3a8a'; }
+        if (balEl) { balEl.value = '...'; balEl.style.color = 'var(--theme-primary, #1F4E79)'; }
         try {
             const res = await fetch(`api/maintain.php?action=get_coa_balance&coa_id=${coaId}&fy_id=${session.fy_id || 0}&company_id=${session.company_id || 1}`);
             const data = await res.json();
@@ -327,11 +426,11 @@ window.CPModule = {
                     balEl.style.color = 'red';
                 } else {
                     balEl.value = bal.toFixed(2) + ' Dr';
-                    balEl.style.color = '#1e3a8a';
+                    balEl.style.color = 'var(--theme-primary, #1F4E79)';
                 }
             }
         } catch (e) { 
-            if (balEl) { balEl.value = '0.00 Dr'; balEl.style.color = '#1e3a8a'; }
+            if (balEl) { balEl.value = '0.00 Dr'; balEl.style.color = 'var(--theme-primary, #1F4E79)'; }
         }
     },
 
@@ -376,6 +475,7 @@ window.CPModule = {
         });
         const cancel = document.getElementById('cp_is_cancelled');
         if (cancel) cancel.checked = false;
+        this.syncHeaderDropdownTexts();
         
         const typeEl = document.querySelector('input[name="cp_type"]:checked');
         const currentType = typeEl ? typeEl.value : 'Vendor';
@@ -572,7 +672,7 @@ window.CPModule = {
                 this.suggestIndex = -1;
                 suggest.innerHTML = matches.map((item, idx) => `
                     <div class="cp-acc-suggest-item" data-idx="${idx}" onclick="window.CPModule.selectRowAccount(this, ${item.id}, '${String(item.code).replace(/'/g, "\\'")}', '${String(item.name).replace(/'/g, "\\'")}')" style="padding: 5px 8px; cursor: pointer; font-size: 11.5px; border-bottom: 1px solid #f1f5f9;">
-                         <span><b style="color: #1e3a8a;">${item.code}</b> &nbsp; ${item.name}</span>
+                         <span><b style="color: var(--theme-primary, #1F4E79);">${item.code}</b> &nbsp; ${item.name}</span>
                     </div>
                 `).join('');
                 suggest.style.display = 'block';
@@ -603,12 +703,16 @@ window.CPModule = {
             }
         });
 
-        document.addEventListener('click', (e) => {
-            if (!codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        if (!window._cpPettySuggestDocClickBound) {
+            window._cpPettySuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.cp-suggest') || e.target.classList.contains('acc-code'))) return;
+                document.querySelectorAll('#cashPaymentContainer .cp-suggest, .cp-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.CPModule) window.CPModule.suggestIndex = -1;
+            });
+        }
     },
 
     selectRowAccount: function(trOrEl, id, code, name) {
@@ -813,6 +917,7 @@ window.CPModule = {
         document.getElementById('cp_date').value = data.payment_date;
         document.getElementById('cp_job_id').value = data.job_id || '';
         document.getElementById('cp_employee_id').value = data.employee_id || '';
+        this.syncHeaderDropdownTexts();
         document.getElementById('cp_cash_code').value = data.cash_account ? data.cash_account.code : '';
         document.getElementById('cp_cash_name').value = data.cash_account ? data.cash_account.name : '';
         document.getElementById('cp_paid_to_code').value = data.paid_to ? data.paid_to.code : '';
@@ -841,7 +946,7 @@ window.CPModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'cp_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
@@ -1395,17 +1500,6 @@ window.CPModule = {
             }, 500);
         }
         } catch (e) { alert('PRINT ERROR: ' + e.message + ' at ' + e.stack); }
-    },
-
-    updateSuggestHighlight: function(items) {
-        items.forEach((item, idx) => {
-            if (idx === this.suggestIndex) {
-                item.classList.add('active');
-                item.scrollIntoView({ block: 'nearest' });
-            } else {
-                item.classList.remove('active');
-            }
-        });
     },
 
     updateCancellationUI: function() {
