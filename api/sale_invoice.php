@@ -113,6 +113,24 @@ function buildInvoiceTypeCondition($invoiceType) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($action === 'get_customer_invoices') {
+        $customer_coa_id = $_GET['customer_coa_id'] ?? 0;
+        if (!$customer_coa_id) {
+            echo json_encode([]);
+            exit;
+        }
+        $stmt = $pdo->prepare("
+            SELECT id, serial_no, invoice_date, net_total, is_tax_invoice, inventory_location_id, job_no, employee_ref
+            FROM sale_invoices
+            WHERE company_id = ? AND customer_coa_id = ? AND COALESCE(is_cancelled, 0) = 0
+            ORDER BY invoice_date DESC, id DESC
+            LIMIT 100
+        ");
+        $stmt->execute([$company_id, $customer_coa_id]);
+        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+        exit;
+    }
+
     if ($action === 'search_invoices') {
         try {
             $stmt = $pdo->prepare("

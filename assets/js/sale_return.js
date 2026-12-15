@@ -1,6 +1,8 @@
 window.SRModule = {
     customers: [],
     inventory: [],
+    customerInvoices: [],
+    selectedInvoiceItems: null,
     currentMatches: [],
     employees: [],
     jobs: [],
@@ -30,6 +32,7 @@ window.SRModule = {
         
         this.setupKeyboardShortcuts();
         this.setupCustomerSearch();
+        this.setupSaleInvoiceNoSearch();
         this.setupExpenseSearch();
         this.toggleTaxMode(false);
 
@@ -515,11 +518,147 @@ window.SRModule = {
         }
     },
 
+    loadCustomerInvoices: async function(customerCoaId) {
+        this.customerInvoices = [];
+        if (!customerCoaId) return;
+        try {
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const res = await fetch(`api/sale_invoice.php?action=get_customer_invoices&customer_coa_id=${customerCoaId}&company_id=${session.company_id || 1}`);
+            const data = await res.json();
+            this.customerInvoices = Array.isArray(data) ? data : [];
+        } catch (e) {
+            console.error("SR Module: Load Customer Invoices Error:", e);
+            this.customerInvoices = [];
+        }
+    },
+
+    setupSaleInvoiceNoSearch: function() {
+        const input = document.getElementById('sr_si_no');
+        const suggest = document.getElementById('sr_si_suggest');
+        if (!input || !suggest) return;
+
+        const renderList = (val) => {
+            if (!this.customerInvoices || this.customerInvoices.length === 0) {
+                suggest.style.display = 'none';
+                return;
+            }
+            const q = (val || '').toLowerCase().trim();
+            const matches = q
+                ? this.customerInvoices.filter(inv => `${inv.serial_no} ${inv.invoice_date || ''}`.toLowerCase().includes(q))
+                : this.customerInvoices;
+
+            if (matches.length === 0) {
+                suggest.style.display = 'none';
+                return;
+            }
+            this.suggestIndex = -1;
+            suggest.innerHTML = matches.slice(0, 30).map((inv, idx) => `
+                <div class="suggest-item" data-inv-id="${inv.id}" data-idx="${idx}" style="display:flex; justify-content:space-between; gap:8px;">
+                    <span><b>SI #${inv.serial_no}</b> &nbsp; ${inv.invoice_date || ''}</span>
+                    <span style="color:#15803d; font-weight:700;">Rs. ${parseFloat(inv.net_total || 0).toFixed(2)}</span>
+                </div>
+            `).join('');
+            suggest.style.display = 'block';
+            suggest.style.zIndex = '99999';
+
+            const items = suggest.querySelectorAll('.suggest-item');
+            items.forEach(el => {
+                el.addEventListener('mouseenter', () => {
+                    this.suggestIndex = parseInt(el.dataset.idx);
+                    this.updateSuggestHighlight(items);
+                });
+                el.addEventListener('mousedown', (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    this.selectSaleInvoice(el.dataset.invId);
+                });
+            });
+        };
+
+        if (input.dataset.srSiBound !== '1') {
+            input.dataset.srSiBound = '1';
+            input.addEventListener('focus', () => renderList(input.value));
+            input.addEventListener('click', () => renderList(input.value));
+            input.addEventListener('input', () => {
+                if (!input.value.trim()) this.selectedInvoiceItems = null;
+                renderList(input.value);
+            });
+            input.addEventListener('keydown', (e) => {
+                if (suggest.style.display !== 'block') return;
+                const items = suggest.querySelectorAll('.suggest-item');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.suggestIndex = Math.min((this.suggestIndex ?? -1) + 1, items.length - 1);
+                    this.updateSuggestHighlight(items);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    this.suggestIndex = Math.max((this.suggestIndex ?? 0) - 1, 0);
+                    this.updateSuggestHighlight(items);
+                } else if (e.key === 'Enter' && this.suggestIndex > -1 && items[this.suggestIndex]) {
+                    e.preventDefault();
+                    this.selectSaleInvoice(items[this.suggestIndex].dataset.invId);
+                } else if (e.key === 'Escape') {
+                    suggest.style.display = 'none';
+                }
+            });
+        }
+
+        if (!window._srSiNoDocClickBound) {
+            window._srSiNoDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const sInp = document.getElementById('sr_si_no');
+                const sSug = document.getElementById('sr_si_suggest');
+                if (sSug && e.target !== sInp && !sSug.contains(e.target)) {
+                    sSug.style.display = 'none';
+                }
+            });
+        }
+    },
+
+    selectSaleInvoice: async function(invId) {
+        const suggest = document.getElementById('sr_si_suggest');
+        if (suggest) suggest.style.display = 'none';
+        const inv = (this.customerInvoices || []).find(x => String(x.id) === String(invId));
+        if (!inv) return;
+
+        document.getElementById('sr_si_no').value = inv.serial_no || '';
+        document.getElementById('sr_si_date').value = inv.invoice_date || '';
+
+        try {
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const res = await fetch(`api/sale_invoice.php?action=get_invoice&id=${inv.id}&company_id=${session.company_id || 1}`);
+            const fullInv = await res.json();
+            if (fullInv && Array.isArray(fullInv.items)) {
+                this.selectedInvoiceItems = fullInv.items.map(it => ({
+                    id: it.item_coa_id,
+                    item_code: it.item_code || '',
+                    code: it.item_code || '',
+                    hs_code: it.hs_code || '',
+                    item_name: it.description || it.item_name || it.master_name || '',
+                    name: it.description || it.item_name || it.master_name || '',
+                    unit: it.unit || 'Pcs',
+                    sales_price: parseFloat(it.rate) || 0,
+                    rate: parseFloat(it.rate) || 0,
+                    tax_rate: parseFloat(it.sales_tax_rate) || 0,
+                    sales_tax_rate: parseFloat(it.sales_tax_rate) || 0,
+                    further_tax_rate: parseFloat(it.further_tax_rate) || 0,
+                    qty_per_piece: parseFloat(it.qty_per_piece) || 0
+                }));
+                this.showToast(`SI #${inv.serial_no} ke ${this.selectedInvoiceItems.length} items load ho gaye`);
+            }
+        } catch (e) {
+            console.error("SR Module: Fetch Invoice Items Error:", e);
+            this.selectedInvoiceItems = null;
+        }
+    },
+
     selectCustomer: async function(coaId) {
         const v = this.customers.find(x => x.id == coaId || x.coa_list_id == coaId);
         if (v) {
             document.getElementById('sr_cust_code').value = v.code;
             document.getElementById('sr_cust_code').dataset.coaId = v.id;
+            this.selectedInvoiceItems = null;
+            this.loadCustomerInvoices(v.id);
             document.getElementById('sr_cust_name').value = v.name;
             document.getElementById('sr_cust_address').value = v.address || '';
             document.getElementById('sr_cust_phone').value = v.telephone || '';
@@ -708,7 +847,9 @@ window.SRModule = {
 
         // --- Combined Input Handler (Autocomplete + AutoRow) ---
         codeInput.addEventListener('focus', () => {
-            if (codeInput.value) codeInput.dispatchEvent(new Event('input'));
+            if (codeInput.value || (this.selectedInvoiceItems && this.selectedInvoiceItems.length > 0)) {
+                codeInput.dispatchEvent(new Event('input'));
+            }
         });
 
         codeInput.oninput = async (e) => {
@@ -716,24 +857,28 @@ window.SRModule = {
             suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
             if (!suggest) return;
 
-            if (!val) { 
+            const hasInvItems = (this.selectedInvoiceItems && this.selectedInvoiceItems.length > 0);
+            if (!val && !hasInvItems) { 
                 suggest.style.display = 'none'; 
                 return; 
             }
 
-            if (!this.inventory || this.inventory.length === 0) {
+            if (!hasInvItems && (!this.inventory || this.inventory.length === 0)) {
                 await this.loadInventory();
             }
             
-            const searchWords = val.split(/\s+/);
-            const matches = typeof window.smartSearchFilterAndSort === 'function' ? 
-                window.smartSearchFilterAndSort(this.inventory, val) : 
-                (this.inventory || []).filter(i => {
-                    const code = String(i.item_code || i.code || '');
-                    const name = String(i.item_name || i.name || i.description || '');
-                    const searchStr = `${code} ${name}`.toLowerCase();
-                    return searchWords.every(word => (typeof window.smartSearchMatchWord === 'function' ? window.smartSearchMatchWord(searchStr, word) : searchStr.includes(word)));
-                }).slice(0, 25);
+            const sourceList = hasInvItems ? this.selectedInvoiceItems : (this.inventory || []);
+            const searchWords = val ? val.split(/\s+/) : [];
+            const matches = !val
+                ? sourceList
+                : (typeof window.smartSearchFilterAndSort === 'function' ? 
+                    window.smartSearchFilterAndSort(sourceList, val) : 
+                    sourceList.filter(i => {
+                        const code = String(i.item_code || i.code || '');
+                        const name = String(i.item_name || i.name || i.description || '');
+                        const searchStr = `${code} ${name}`.toLowerCase();
+                        return searchWords.every(word => (typeof window.smartSearchMatchWord === 'function' ? window.smartSearchMatchWord(searchStr, word) : searchStr.includes(word)));
+                    }).slice(0, 25));
             
             const maxLimit = (typeof window.getGridDropdownSettings === 'function' ? window.getGridDropdownSettings().maxRows : 20);
             this.currentMatches = matches.slice(0, maxLimit);
@@ -909,7 +1054,9 @@ window.SRModule = {
             if (rateInput) rateInput.value = saleRate > 0 ? saleRate.toFixed(2) : '0.00';
             
             const taxRateInput = tr.querySelector('.stax-rate');
-            if (taxRateInput) taxRateInput.value = parseFloat(item.tax_rate || 0).toFixed(2);
+            if (taxRateInput) taxRateInput.value = parseFloat(item.sales_tax_rate ?? item.tax_rate ?? 0).toFixed(2);
+            const ftaxRateInput = tr.querySelector('.ftax-rate');
+            if (ftaxRateInput) ftaxRateInput.value = parseFloat(item.further_tax_rate ?? 0).toFixed(2);
             
             this.calculateRow(tr);
             
@@ -1026,6 +1173,8 @@ window.SRModule = {
 
     resetForm: async function(fetchNext = false) {
         this.currentId = null;
+        this.customerInvoices = [];
+        this.selectedInvoiceItems = null;
         const container = document.getElementById('saleReturnContainer');
         if (!container) return;
         

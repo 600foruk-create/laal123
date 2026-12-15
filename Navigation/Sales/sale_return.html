@@ -66,8 +66,9 @@
                 <div style="display: grid; grid-template-columns: 125px 30px 1fr; gap: 2px; align-items: center; margin-top: 2px;">
                     <label class="si-label">Sale Invoice No.</label>
                     <div></div>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <input type="text" id="sr_si_no" class="si-input" style="width: 120px;" placeholder="Invoice No">
+                    <div style="display: flex; align-items: center; gap: 4px; position: relative;">
+                        <input type="text" id="sr_si_no" class="si-input" style="width: 120px;" placeholder="Invoice No" autocomplete="off" onclick="this.select()">
+                        <div id="sr_si_suggest" class="si-suggest" style="width: 320px; min-width: 0 !important; max-width: 90vw; left: 0; box-sizing: border-box; z-index: 99999;"></div>
                         <label class="si-label" style="margin-left: 10px;">Dated</label>
                         <input type="date" id="sr_si_date" class="si-input" style="width: 120px;">
                     </div>
