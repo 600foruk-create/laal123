@@ -4246,8 +4246,8 @@
             margin: 8px 10px 0 10px !important;
             padding: 5px 6px !important;
             gap: 3px !important;
-            flex-wrap: nowrap !important;
-            overflow-x: auto !important;
+            flex-wrap: wrap !important;
+            overflow-x: visible !important;
             scrollbar-width: thin;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
             flex-shrink: 0 !important;
@@ -4261,7 +4261,7 @@
             font-size: 10.5px !important;
             font-weight: 600 !important;
             white-space: nowrap !important;
-            flex: 1 0 auto !important;
+            flex: 1 1 auto !important;
             line-height: 1 !important;
             box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04) !important;
         }
