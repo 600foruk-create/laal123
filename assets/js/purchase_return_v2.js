@@ -2,6 +2,8 @@
 window.PRModule = {
     vendors: [],
     inventory: [],
+    vendorInvoices: [],
+    selectedInvoiceItems: null,
     currentMatches: [],
     employees: [],
     jobs: [],
@@ -30,6 +32,7 @@ window.PRModule = {
         this.loadLocations().catch(e => console.error("Load Locations Error:", e));
 
         this.setupVendorSearch();
+        this.setupPurchaseNoSearch();
         this.setupCustomDropdowns();
         this.setupKeyboardNav();
 
@@ -303,6 +306,8 @@ window.PRModule = {
             document.getElementById('vendor_gst').value = v.st_reg_no || '';
             document.getElementById('vendor_ntn').value = v.ntn_cnic || '';
             this.selectedVendorCoaId = v.id;
+            this.selectedInvoiceItems = null;
+            this.loadVendorInvoices(v.id);
             
             // Load Balance
             const balEl = document.getElementById('vendor_balance');
@@ -332,6 +337,141 @@ window.PRModule = {
         }
         document.getElementById('vendor_suggest').style.display = 'none';
         document.getElementById('pr_date').focus();
+    },
+
+    loadVendorInvoices: async function(vendorCoaId) {
+        this.vendorInvoices = [];
+        if (!vendorCoaId) return;
+        try {
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const res = await fetch(`api/purchases.php?action=get_vendor_invoices&vendor_coa_id=${vendorCoaId}&company_id=${session.company_id || 1}`);
+            const data = await res.json();
+            this.vendorInvoices = Array.isArray(data) ? data : [];
+        } catch (e) {
+            console.error("PR Module: Load Vendor Invoices Error:", e);
+            this.vendorInvoices = [];
+        }
+    },
+
+    setupPurchaseNoSearch: function() {
+        const input = document.getElementById('pr_purchase_no');
+        const suggest = document.getElementById('pr_purchase_suggest');
+        if (!input || !suggest) return;
+
+        const renderList = (val) => {
+            if (!this.vendorInvoices || this.vendorInvoices.length === 0) {
+                suggest.style.display = 'none';
+                return;
+            }
+            const q = (val || '').toLowerCase().trim();
+            const matches = q
+                ? this.vendorInvoices.filter(inv => `${inv.serial_no} ${inv.vendor_invoice_no || ''} ${inv.invoice_date || ''}`.toLowerCase().includes(q))
+                : this.vendorInvoices;
+
+            if (matches.length === 0) {
+                suggest.style.display = 'none';
+                return;
+            }
+            this.suggestIndex = -1;
+            suggest.innerHTML = matches.slice(0, 30).map((inv, idx) => `
+                <div class="suggest-item" data-inv-id="${inv.id}" data-idx="${idx}" style="display:flex; justify-content:space-between; gap:8px;">
+                    <span><b>PI #${inv.serial_no}</b> &nbsp; ${inv.invoice_date || ''}${inv.vendor_invoice_no ? ' &nbsp;|&nbsp; V.Inv: ' + inv.vendor_invoice_no : ''}</span>
+                    <span style="color:#15803d; font-weight:700;">Rs. ${parseFloat(inv.net_total || 0).toFixed(2)}</span>
+                </div>
+            `).join('');
+            suggest.style.display = 'block';
+            suggest.style.zIndex = '99999';
+
+            const items = suggest.querySelectorAll('.suggest-item');
+            items.forEach(el => {
+                el.addEventListener('mouseenter', () => {
+                    this.suggestIndex = parseInt(el.dataset.idx);
+                    this.updateSuggestHighlight(items);
+                });
+                el.addEventListener('mousedown', (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    this.selectPurchaseInvoice(el.dataset.invId);
+                });
+            });
+        };
+
+        if (input.dataset.prPurchaseBound !== '1') {
+            input.dataset.prPurchaseBound = '1';
+            input.addEventListener('focus', () => renderList(input.value));
+            input.addEventListener('click', () => renderList(input.value));
+            input.addEventListener('input', () => {
+                if (!input.value.trim()) this.selectedInvoiceItems = null;
+                renderList(input.value);
+            });
+            input.addEventListener('keydown', (e) => {
+                if (suggest.style.display !== 'block') return;
+                const items = suggest.querySelectorAll('.suggest-item');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.suggestIndex = Math.min((this.suggestIndex ?? -1) + 1, items.length - 1);
+                    this.updateSuggestHighlight(items);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    this.suggestIndex = Math.max((this.suggestIndex ?? 0) - 1, 0);
+                    this.updateSuggestHighlight(items);
+                } else if (e.key === 'Enter' && this.suggestIndex > -1 && items[this.suggestIndex]) {
+                    e.preventDefault();
+                    this.selectPurchaseInvoice(items[this.suggestIndex].dataset.invId);
+                } else if (e.key === 'Escape') {
+                    suggest.style.display = 'none';
+                }
+            });
+        }
+
+        if (!window._prPurchaseNoDocClickBound) {
+            window._prPurchaseNoDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const pInp = document.getElementById('pr_purchase_no');
+                const pSug = document.getElementById('pr_purchase_suggest');
+                if (pSug && (!pInp || !pInp.contains(e.target)) && !pSug.contains(e.target)) {
+                    pSug.style.display = 'none';
+                }
+            });
+        }
+    },
+
+    selectPurchaseInvoice: async function(invId) {
+        const suggest = document.getElementById('pr_purchase_suggest');
+        if (suggest) suggest.style.display = 'none';
+        const inv = (this.vendorInvoices || []).find(x => String(x.id) === String(invId));
+        if (!inv) return;
+
+        document.getElementById('pr_purchase_no').value = inv.serial_no || '';
+        document.getElementById('pr_purchase_date').value = inv.invoice_date || '';
+        document.getElementById('pr_vendor_inv_no').value = inv.vendor_invoice_no || '';
+        document.getElementById('pr_vendor_inv_date').value = inv.vendor_invoice_date || '';
+
+        try {
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const res = await fetch(`api/purchases.php?action=get_invoice&id=${inv.id}&company_id=${session.company_id || 1}`);
+            const fullInv = await res.json();
+            if (fullInv && Array.isArray(fullInv.items)) {
+                this.selectedInvoiceItems = fullInv.items.map(it => ({
+                    id: it.item_coa_id,
+                    item_code: it.item_code || '',
+                    code: it.item_code || '',
+                    item_name: it.description || it.item_name || it.master_name || '',
+                    name: it.description || it.item_name || it.master_name || '',
+                    unit: it.unit || 'Pcs',
+                    purchase_price: parseFloat(it.rate) || 0,
+                    rate: parseFloat(it.rate) || 0,
+                    tax_rate: parseFloat(it.sales_tax_rate) || 0,
+                    sales_tax_rate: parseFloat(it.sales_tax_rate) || 0,
+                    further_tax_rate: parseFloat(it.further_tax_rate) || 0,
+                    qty_per_piece: parseFloat(it.qty_per_piece) || 0
+                }));
+                this.showToast(`PI #${inv.serial_no} ke ${this.selectedInvoiceItems.length} items load ho gaye`);
+            }
+        } catch (e) {
+            console.error("PR Module: Fetch Invoice Items Error:", e);
+            this.selectedInvoiceItems = null;
+        }
     },
 
     updateSuggestHighlight: function(items) {
@@ -416,24 +556,30 @@ window.PRModule = {
         }
         
         codeInput.addEventListener('focus', () => {
-            if (codeInput.value) codeInput.dispatchEvent(new Event('input'));
+            if (codeInput.value || (this.selectedInvoiceItems && this.selectedInvoiceItems.length > 0)) {
+                codeInput.dispatchEvent(new Event('input'));
+            }
         });
 
         codeInput.oninput = (e) => {
             const val = e.target.value.toLowerCase().trim();
             suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
             if (!suggest) return;
-            if (!val) { suggest.style.display = 'none'; return; }
+            const hasInvItems = (this.selectedInvoiceItems && this.selectedInvoiceItems.length > 0);
+            if (!val && !hasInvItems) { suggest.style.display = 'none'; return; }
             
-            const searchWords = val.split(/\s+/);
-            const matches = typeof window.smartSearchFilterAndSort === 'function' ? 
-                window.smartSearchFilterAndSort(this.inventory, val) : 
-                (this.inventory || []).filter(i => {
-                    const code = i.item_code || i.code || '';
-                    const name = i.item_name || i.name || '';
-                    const searchStr = `${code} ${name}`.toLowerCase();
-                    return searchWords.every(word => (typeof window.smartSearchMatchWord === 'function' ? window.smartSearchMatchWord(searchStr, word) : searchStr.includes(word)));
-                }).slice(0, 25);
+            const sourceList = hasInvItems ? this.selectedInvoiceItems : (this.inventory || []);
+            const searchWords = val ? val.split(/\s+/) : [];
+            const matches = !val
+                ? sourceList
+                : (typeof window.smartSearchFilterAndSort === 'function' ? 
+                    window.smartSearchFilterAndSort(sourceList, val) : 
+                    sourceList.filter(i => {
+                        const code = i.item_code || i.code || '';
+                        const name = i.item_name || i.name || '';
+                        const searchStr = `${code} ${name}`.toLowerCase();
+                        return searchWords.every(word => (typeof window.smartSearchMatchWord === 'function' ? window.smartSearchMatchWord(searchStr, word) : searchStr.includes(word)));
+                    }).slice(0, 25));
             
             const maxLimit = (typeof window.getGridDropdownSettings === 'function' ? window.getGridDropdownSettings().maxRows : 20);
             this.currentMatches = matches.slice(0, maxLimit);
@@ -536,15 +682,17 @@ window.PRModule = {
             tr.querySelector('.item-code-search').value = item.item_code || item.code;
             tr.cells[2].querySelector('input').value = item.item_name || item.name;
             tr.cells[5].querySelector('input').value = item.unit || 'Pcs';
-            tr.querySelector('.rate').value = (item.sales_price || item.selling_price || 0);
-            tr.querySelector('.tax-rate').value = (item.tax_rate || 0);
+            tr.querySelector('.rate').value = (item.purchase_price ?? item.rate ?? item.sales_price ?? item.selling_price ?? 0);
+            tr.querySelector('.tax-rate').value = (item.sales_tax_rate ?? item.tax_rate ?? 0);
+            const frthEl = tr.querySelector('.frth-rate');
+            if (frthEl) frthEl.value = (item.further_tax_rate ?? 0);
             this.calculateRow(rowIndex);
             
             // Move focus to Pieces immediately after selection
             const piecesInput = tr.querySelector('.pieces');
             if (piecesInput) setTimeout(() => piecesInput.focus(), 50);
         }
-        const suggest = tr.querySelector('.po-suggest');
+        const suggest = tr ? (tr._suggestBox || tr.querySelector('.grid-suggest') || tr.querySelector('.po-suggest')) : null;
         if (suggest) suggest.style.display = 'none';
     },
 
@@ -816,6 +964,8 @@ window.PRModule = {
         console.log("PR Module: Resetting Form, isNew:", isNew);
         this.currentId = null;
         this.selectedVendorCoaId = null;
+        this.vendorInvoices = [];
+        this.selectedInvoiceItems = null;
         
         // 1. SET SERIAL AND DATE IMMEDIATELY
         const snField = document.getElementById('pr_sn');

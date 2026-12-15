@@ -48,8 +48,9 @@
 
                 <label class="po-label">Purchase No.</label>
                 <div></div>
-                <div style="display: flex; gap: 4px;">
-                    <input type="text" id="pr_purchase_no" class="po-input" style="width: 125px;">
+                <div style="display: flex; gap: 4px; position: relative;">
+                    <input type="text" id="pr_purchase_no" class="po-input" style="width: 125px;" placeholder="Select / Search..." autocomplete="off" onclick="this.select()">
+                    <div id="pr_purchase_suggest" class="po-suggest" style="width: 340px; min-width: 0 !important; max-width: 90vw; left: 0; box-sizing: border-box; z-index: 99999;"></div>
                     <label class="po-label" style="min-width: 45px; display: flex; align-items: center;">Dated</label>
                     <input type="date" id="pr_purchase_date" class="po-input" style="width: 110px;">
                 </div>

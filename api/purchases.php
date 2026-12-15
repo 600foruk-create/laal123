@@ -297,6 +297,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         exit;
     }
 
+    if ($action === 'get_vendor_invoices') {
+        $vendor_coa_id = $_GET['vendor_coa_id'] ?? 0;
+        if (!$vendor_coa_id) {
+            echo json_encode([]);
+            exit;
+        }
+        $stmt = $pdo->prepare("
+            SELECT id, serial_no, invoice_date, vendor_invoice_no, vendor_invoice_date, payment_terms, net_total, is_tax_invoice, inventory_location_id, job_no, employee_ref
+            FROM purchase_invoices
+            WHERE company_id = ? AND vendor_coa_id = ? AND COALESCE(is_cancelled, 0) = 0
+            ORDER BY invoice_date DESC, id DESC
+            LIMIT 100
+        ");
+        $stmt->execute([$company_id, $vendor_coa_id]);
+        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+        exit;
+    }
+
     if ($action === 'search_returns') {
         $stmt = $pdo->prepare("
             SELECT pr.id, pr.serial_no, pr.return_date, c.name as vendor_name, pr.net_total, pr.is_posted, pr.is_cancelled, pr.purchase_no, pr.purchase_date, pr.vendor_invoice_no, pr.payment_terms, pr.created_at
