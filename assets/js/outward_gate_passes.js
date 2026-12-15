@@ -94,17 +94,138 @@
         },
 
         populateSelects: function() {
-            const jobSelect = document.getElementById('ogp_job_id');
-            const locSelect = document.getElementById('ogp_location_id');
+            const jobDropdown = document.getElementById('ogp_job_dropdown');
+            const locDropdown = document.getElementById('ogp_location_dropdown');
 
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDropdown) {
+                jobDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.jobs.map(j => `<div class="custom-select-option" data-value="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
+        },
+
+        setupCustomDropdowns: function() {
+            const configs = [
+                { inputId: 'ogp_job_id', triggerId: 'ogp_job_trigger', textId: 'ogp_job_text', dropdownId: 'ogp_job_dropdown', defaultText: 'Select Option' },
+                { inputId: 'ogp_location_id', triggerId: 'ogp_location_trigger', textId: 'ogp_location_text', dropdownId: 'ogp_location_dropdown', defaultText: 'Select Option' }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || '';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._ogpCustomSelectDocClickBound) {
+                window._ogpCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#outwardGatePassContainer .custom-select-wrapper')) {
+                        document.querySelectorAll('#outwardGatePassContainer .custom-select-dropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdownTexts: function() {
+            const syncOne = (inputId, textId, dropdownId, defaultText) => {
+                const val = document.getElementById(inputId)?.value || '';
+                const textEl = document.getElementById(textId);
+                const dropdown = document.getElementById(dropdownId);
+                if (!textEl || !dropdown) return;
+                let matchedText = defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                    const isMatch = (opt.dataset.value || '') === String(val);
+                    opt.classList.toggle('selected', isMatch);
+                    if (isMatch) matchedText = opt.textContent;
+                });
+                textEl.textContent = matchedText;
+            };
+            syncOne('ogp_job_id', 'ogp_job_text', 'ogp_job_dropdown', 'Select Option');
+            syncOne('ogp_location_id', 'ogp_location_text', 'ogp_location_dropdown', 'Select Option');
         },
 
         setupEventListeners: function() {
@@ -188,21 +309,26 @@
                 }
             });
 
-            // Keyboard delete logic for selected row
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                    const selectedRow = document.querySelector('#ogp_grid tbody tr.ogp-row-selected');
-                    if (selectedRow) {
-                        selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
-                        const codeInput = selectedRow.querySelector('.ogp-item-code');
-                        if (codeInput) {
-                            delete codeInput.dataset.id;
-                            delete codeInput.dataset.qtyPerPiece;
+            // Keyboard delete logic for selected row (bind once)
+            if (!window._ogpGlobalKeydownBound) {
+                window._ogpGlobalKeydownBound = true;
+                document.addEventListener('keydown', (e) => {
+                    const cont = document.getElementById('outwardGatePassContainer');
+                    if (!cont || cont.offsetParent === null) return;
+                    if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                        const selectedRow = document.querySelector('#ogp_grid tbody tr.ogp-row-selected');
+                        if (selectedRow) {
+                            selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
+                            const codeInput = selectedRow.querySelector('.ogp-item-code');
+                            if (codeInput) {
+                                delete codeInput.dataset.id;
+                                delete codeInput.dataset.qtyPerPiece;
+                            }
+                            this.calculateTotals();
                         }
-                        this.calculateTotals();
                     }
-                }
-            });
+                });
+            }
 
             // Cancellation Stamp Toggle
             const cancelCheck = document.getElementById('ogp_is_cancelled');
@@ -235,7 +361,7 @@
             this.data.suggestIndex = -1;
             results.innerHTML = matches.map((p, idx) => `
                 <div class="so-suggest-item" data-index="${idx}">
-                    <span class="code" style="color: #1F4E79; font-weight: 800;">${p.code}</span>
+                    <span class="code" style="color: var(--theme-primary, #1F4E79); font-weight: 800;">${p.code}</span>
                     <span class="name" style="margin-left: 10px;">${p.name}</span>
                 </div>
             `).join('');
@@ -550,6 +676,7 @@
             document.getElementById('ogp_job_id').value = '';
             const mainStore = this.data.locations.find(l => l.name === 'Main Store');
             document.getElementById('ogp_location_id').value = mainStore ? mainStore.id : '';
+            this.syncCustomDropdownTexts();
             document.getElementById('ogp_vehicle_desc').value = '';
             document.getElementById('ogp_remarks').value = '';
             document.getElementById('ogp_driver_name').value = '';
@@ -787,6 +914,7 @@
             document.getElementById('ogp_dc_date').value = data.delivery_challan_date || '';
             document.getElementById('ogp_job_id').value = data.job_id || '';
             document.getElementById('ogp_location_id').value = data.inventory_location_id || '';
+            this.syncCustomDropdownTexts();
             document.getElementById('ogp_vehicle_desc').value = data.vehicle_description || '';
             document.getElementById('ogp_driver_name').value = data.driver_name || '';
             document.getElementById('ogp_time_of_supply').value = data.time_of_supply || '';
@@ -1483,7 +1611,7 @@
             };
 
             if (index === this.findSelectedIndex) {
-                tr.style.backgroundColor = '#000000';
+                tr.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                 tr.style.color = 'white';
                 this.updateFindFooter(ogp);
             } else {
