@@ -2,7 +2,7 @@
     Purchase Order Module 
     Size: Width 950px, Height 520px 
 -->
-<div id="purchaseOrderContainer" data-module="Purchase Order" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow-x: hidden !important; overflow-y: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative; box-sizing: border-box;">
+<div id="purchaseOrderContainer" data-module="Purchase Order" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative; box-sizing: border-box;">
     
     <div id="po_cancelled_stamp" class="cancelled-stamp">CANCELLED</div>
 
@@ -32,12 +32,12 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: hidden;">
+    <div style="flex: 1; min-height: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow-y: auto; overflow-x: auto;">
         
         <!-- Header Info Rows -->
-        <div style="display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 50; flex-shrink: 0;">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; position: relative; z-index: 50; flex-shrink: 0;">
             <!-- Left Side: Order Details -->
-            <div style="flex: 1; min-width: 480px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: flex-start;">
+            <div style="flex: 1; min-width: 340px; display: flex; flex-direction: column; justify-content: flex-start;">
                 <!-- Top Group -->
                 <div style="display: grid; grid-template-columns: 75px 30px 1fr; gap: 2px; align-items: center;">
                     <label class="po-label">Serial No</label>
@@ -132,8 +132,8 @@
         <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 2px 0;">
 
         <!-- Grid Table Section -->
-        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 210px; margin-top: 2px;">
-            <div style="flex: 1; overflow-y: auto;">
+        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 170px; margin-top: 2px;">
+            <div style="flex: 1; overflow: auto;">
                 <table id="poGrid" style="width: 100%; border-collapse: collapse; background: white; table-layout: fixed;">
                     <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
                         <tr>
@@ -261,7 +261,7 @@
             color: #000000;
         }
         select.po-input option:checked, select.po-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
         }
 
@@ -286,7 +286,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 11px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
         }
 
@@ -329,14 +329,13 @@
         .grid-input:focus { background: #eff6ff; }
         .grid-input.num { text-align: right; }
 
-        .modal-container:has(#purchaseOrderContainer), .modal-container:has(#purchaseOrderContainer) .modal-body, #purchaseOrderContainer { overflow-x: hidden !important; }
-        .po-suggest { position: absolute; top: 100%; left: 0; right: 0; width: 100%; max-width: 100%; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; overflow-x: hidden; z-index: 999999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); box-sizing: border-box; }
+        .po-suggest { position: absolute; top: 100%; left: 0; right: 0; width: 100%; max-width: 100%; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; overflow-x: hidden; z-index: 999999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); box-sizing: border-box; }
         .po-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .po-suggest div:hover, .po-suggest div.active { background: #1F4E79; color: white; }
+        .po-suggest div:hover, .po-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
-        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .grid-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .grid-suggest div:hover, .grid-suggest div.active { background: #1F4E79; color: white; }
+        .grid-suggest div:hover, .grid-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         .custom-select-dropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #94a3b8; max-height: 200px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }
         .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -351,11 +350,11 @@
         }
         
         #poGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #poGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         

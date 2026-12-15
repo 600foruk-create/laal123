@@ -549,11 +549,17 @@ window.POModule = {
         attachVendorEvents(input);
         attachVendorEvents(nameInput);
 
-        document.addEventListener('click', (e) => { 
-            if (e.target !== input && e.target !== nameInput && !suggest.contains(e.target)) {
-                suggest.style.display = 'none'; 
-            }
-        });
+        if (!window._poVendorDocClickBound) {
+            window._poVendorDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const vInp = document.getElementById('vendor_code');
+                const vName = document.getElementById('vendor_name');
+                const vSug = document.getElementById('vendor_suggest');
+                if (vSug && e.target !== vInp && e.target !== vName && !vSug.contains(e.target)) {
+                    vSug.style.display = 'none';
+                }
+            });
+        }
     },
 
     selectVendor: async function(coaId) {
@@ -845,14 +851,17 @@ window.POModule = {
             }
         });
 
-        // Close suggestions on outside click
-        document.addEventListener('click', (e) => { 
-            const currSuggest = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
-            if (e.target !== codeInput && (!currSuggest || !currSuggest.contains(e.target))) {
-                if (currSuggest) currSuggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        // Close suggestions on outside click (single global listener)
+        if (!window._poGridSuggestDocClickBound) {
+            window._poGridSuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.grid-suggest') || e.target.classList.contains('col-code'))) return;
+                document.querySelectorAll('#purchaseOrderContainer .grid-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.POModule) window.POModule.suggestIndex = -1;
+            });
+        }
     },
 
     selectGridItem: function(trOrIndex, matchIdx) {
@@ -1449,7 +1458,7 @@ window.POModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'po_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
