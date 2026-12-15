@@ -553,6 +553,19 @@
 
             if (!tbody.dataset.micKeyNav) {
                 tbody.dataset.micKeyNav = '1';
+                const selectMicRow = (tr) => {
+                    if (!tr) return;
+                    tbody.querySelectorAll('tr.mic-row-selected').forEach(r => r.classList.remove('mic-row-selected'));
+                    tr.classList.add('mic-row-selected');
+                };
+                tbody.addEventListener('click', (e) => {
+                    const tr = e.target && e.target.closest ? e.target.closest('tr') : null;
+                    if (tr && tr.parentElement === tbody) selectMicRow(tr);
+                });
+                tbody.addEventListener('focusin', (e) => {
+                    const tr = e.target && e.target.closest ? e.target.closest('tr') : null;
+                    if (tr && tr.parentElement === tbody) selectMicRow(tr);
+                });
                 tbody.addEventListener('keydown', (e) => {
                     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
                     const inp = e.target && e.target.classList && e.target.classList.contains('mic-phys-input') ? e.target : null;
