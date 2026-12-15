@@ -341,7 +341,7 @@ window.CRModule = {
                 if (data.length > 0) {
                     this.suggestIndex = -1;
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.CRModule.selectAccount('${type}', ${item.id}, '${item.code}', '${item.name}')">
+                        <div onmousedown="event.preventDefault();" onclick="window.CRModule.selectAccount('${type}', ${item.id}, '${item.code}', '${(item.name || '').replace(/'/g, "\\'")}')">
                              <b>${item.code}</b> &nbsp; ${item.name}
                         </div>
                     `).join('');
@@ -697,7 +697,7 @@ window.CRModule = {
                 if (data.length > 0) {
                     this.suggestIndex = -1;
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.CRModule.selectRowAccount(this, ${item.id}, '${item.code}', '${item.name}')">
+                        <div onmousedown="event.preventDefault();" onclick="window.CRModule.selectRowAccount(this, ${item.id}, '${item.code}', '${(item.name || '').replace(/'/g, "\\'")}')">
                              <b>${item.code}</b> &nbsp; ${item.name}
                         </div>
                     `).join('');
@@ -767,7 +767,7 @@ window.CRModule = {
                     suggest.style.left = `${rect.left - containerRect.left}px`;
                     suggest.style.width = '250px';
                     suggest.innerHTML = data.map(item => `
-                        <div onclick="window.CRModule.selectRowInvoice(this, '${item.serial_no}', '${item.invoice_date}', ${item.net_total})">
+                        <div onmousedown="event.preventDefault();" onclick="window.CRModule.selectRowInvoice(this, '${item.serial_no}', '${item.invoice_date}', ${item.net_total})">
                              Invoice <b>#${item.serial_no}</b> &nbsp; (${item.invoice_date}) &nbsp; [${parseFloat(item.net_total).toFixed(2)}]
                         </div>
                     `).join('');
