@@ -100,17 +100,138 @@
         },
 
         populateSelects: function() {
-            const jobSelect = document.getElementById('igp_job_id');
-            const locSelect = document.getElementById('igp_location_id');
+            const jobDropdown = document.getElementById('igp_job_dropdown');
+            const locDropdown = document.getElementById('igp_location_dropdown');
 
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDropdown) {
+                jobDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.jobs.map(j => `<div class="custom-select-option" data-value="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
+        },
+
+        setupCustomDropdowns: function() {
+            const configs = [
+                { inputId: 'igp_job_id', triggerId: 'igp_job_trigger', textId: 'igp_job_text', dropdownId: 'igp_job_dropdown', defaultText: 'Select Option' },
+                { inputId: 'igp_location_id', triggerId: 'igp_location_trigger', textId: 'igp_location_text', dropdownId: 'igp_location_dropdown', defaultText: 'Select Option' }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || '';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._igpCustomSelectDocClickBound) {
+                window._igpCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#inwardGatePassContainer .custom-select-wrapper')) {
+                        document.querySelectorAll('#inwardGatePassContainer .custom-select-dropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdownTexts: function() {
+            const syncOne = (inputId, textId, dropdownId, defaultText) => {
+                const val = document.getElementById(inputId)?.value || '';
+                const textEl = document.getElementById(textId);
+                const dropdown = document.getElementById(dropdownId);
+                if (!textEl || !dropdown) return;
+                let matchedText = defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                    const isMatch = (opt.dataset.value || '') === String(val);
+                    opt.classList.toggle('selected', isMatch);
+                    if (isMatch) matchedText = opt.textContent;
+                });
+                textEl.textContent = matchedText;
+            };
+            syncOne('igp_job_id', 'igp_job_text', 'igp_job_dropdown', 'Select Option');
+            syncOne('igp_location_id', 'igp_location_text', 'igp_location_dropdown', 'Select Option');
         },
 
         setupEventListeners: function() {
@@ -128,41 +249,44 @@
                 }, 300));
             }
 
-            // Row selection logic via clicking document
-            document.addEventListener('click', (e) => {
-                if (e.target.classList.contains('igp-row-selector')) {
-                    const tr = e.target.closest('tr');
-                    document.querySelectorAll('#igp_grid tbody tr').forEach((r, idx) => {
-                        r.classList.remove('igp-row-selected');
-                        r.firstElementChild.innerHTML = idx + 1;
-                    });
-                    tr.classList.add('igp-row-selected');
-                    e.target.innerHTML = '▶';
-                } else if (!e.target.closest('tr.igp-row-selected')) {
-                    document.querySelectorAll('#igp_grid tbody tr').forEach((r, idx) => {
-                        r.classList.remove('igp-row-selected');
-                        r.firstElementChild.innerHTML = idx + 1;
-                    });
-                }
-            });
-
-            // Keyboard delete logic for selected row
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                    const selectedRow = document.querySelector('#igp_grid tbody tr.igp-row-selected');
-                    if (selectedRow) {
-                        selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
-                        const codeInput = selectedRow.querySelector('.igp-item-code');
-                        if (codeInput) {
-                            codeInput.dataset.id = '';
-                            codeInput.dataset.qtyPerPiece = '';
-                        }
-                        // IGPModule.calculateTotals();
-                        if (window.IGPModule && window.IGPModule.calculateTotals) window.IGPModule.calculateTotals();
-                        e.preventDefault();
+            // Row selection & Delete key listeners (bind once)
+            if (!window._igpGlobalDocEventsBound) {
+                window._igpGlobalDocEventsBound = true;
+                document.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('igp-row-selector')) {
+                        const tr = e.target.closest('tr');
+                        document.querySelectorAll('#igp_grid tbody tr').forEach((r, idx) => {
+                            r.classList.remove('igp-row-selected');
+                            r.firstElementChild.innerHTML = idx + 1;
+                        });
+                        tr.classList.add('igp-row-selected');
+                        e.target.innerHTML = '▶';
+                    } else if (!e.target.closest('tr.igp-row-selected')) {
+                        document.querySelectorAll('#igp_grid tbody tr').forEach((r, idx) => {
+                            r.classList.remove('igp-row-selected');
+                            r.firstElementChild.innerHTML = idx + 1;
+                        });
                     }
-                }
-            });
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    const cont = document.getElementById('inwardGatePassContainer');
+                    if (!cont || cont.offsetParent === null) return;
+                    if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                        const selectedRow = document.querySelector('#igp_grid tbody tr.igp-row-selected');
+                        if (selectedRow) {
+                            selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
+                            const codeInput = selectedRow.querySelector('.igp-item-code');
+                            if (codeInput) {
+                                codeInput.dataset.id = '';
+                                codeInput.dataset.qtyPerPiece = '';
+                            }
+                            if (window.IGPModule && window.IGPModule.calculateTotals) window.IGPModule.calculateTotals();
+                            e.preventDefault();
+                        }
+                    }
+                });
+            }
 
             // Grid event delegation
             const gridBody = document.querySelector('#igp_grid tbody');
@@ -443,8 +567,15 @@
 
         updateSuggestHighlight: function(items) {
             items.forEach((item, i) => {
-                if (i === this.data.suggestIndex) item.classList.add('active');
-                else item.classList.remove('active');
+                if (i === this.data.suggestIndex) {
+                    item.classList.add('active');
+                    item.style.background = 'var(--theme-primary, #1F4E79)';
+                    item.style.color = '#ffffff';
+                } else {
+                    item.classList.remove('active');
+                    item.style.background = '';
+                    item.style.color = '';
+                }
             });
             if (this.data.suggestIndex > -1 && items[this.data.suggestIndex]) {
                 items[this.data.suggestIndex].scrollIntoView({ block: 'nearest' });
@@ -558,6 +689,9 @@
             if (locEl && mainStore) {
                 locEl.value = mainStore.id;
             }
+            const jobEl = document.getElementById('igp_job_id');
+            if (jobEl) jobEl.value = '';
+            this.syncCustomDropdownTexts();
 
             // Set current Date
             const today = new Date();
@@ -761,6 +895,7 @@
             document.getElementById('igp_dc_date').value = data.delivery_challan_date || '';
             document.getElementById('igp_job_id').value = data.job_id || '';
             document.getElementById('igp_location_id').value = data.inventory_location_id || '';
+            this.syncCustomDropdownTexts();
             document.getElementById('igp_vehicle_desc').value = data.vehicle_description || '';
             document.getElementById('igp_driver_name').value = data.driver_name || '';
             document.getElementById('igp_time_of_supply').value = data.time_of_supply || '';
@@ -984,6 +1119,7 @@
                     const matchedJob = this.data.jobs.find(j => j.job_no == po.job_ref);
                     if (matchedJob) {
                         document.getElementById('igp_job_id').value = matchedJob.id;
+                        this.syncCustomDropdownTexts();
                     }
                 }
 
@@ -1377,7 +1513,7 @@
             };
 
             if (index === this.findSelectedIndex) {
-                tr.style.backgroundColor = '#000000';
+                tr.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
                 tr.style.color = 'white';
                 this.updateFindFooter(igp);
             } else {

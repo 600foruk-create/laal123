@@ -24,7 +24,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;">
+    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overflow-x: auto;">
         
         <div style="display: flex; gap: 20px;">
             <!-- Left Section: Basic Info -->
@@ -70,9 +70,14 @@
 
                 <!-- Row 5: Job No -->
                 <label class="so-label">Job No & Description</label>
-                <select id="igp_job_id" class="so-input" style="width: 100%; box-sizing: border-box; grid-column: span 3;">
-                    <option value="">Select Option</option>
-                </select>
+                <div class="custom-select-wrapper" style="width: 100%; grid-column: span 3;">
+                    <input type="hidden" id="igp_job_id" value="">
+                    <div id="igp_job_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="igp_job_text">Select Option</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="igp_job_dropdown" class="custom-select-dropdown"></div>
+                </div>
             </div>
 
             <!-- Right Side: Vendor Info --><!-- Right Side: Vendor Info -->
@@ -118,12 +123,12 @@
                 </tbody>
                 <tfoot style="position: sticky; bottom: 0; background: #f1f5f9; z-index: 10;">
                     <tr style="height: 24px;">
-                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: #1e3a8a; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
+                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="igp_total_pieces" class="igp-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="igp_total_pieces" class="igp-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="igp_total_qty" class="igp-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="igp_total_qty" class="igp-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td colspan="2" style="border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;"></td>
                     </tr>
@@ -137,9 +142,14 @@
             <div style="display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;">
                 <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                     <label class="so-label" style="width: 110px;">Inventory Location</label>
-                    <select id="igp_location_id" class="so-input" style="flex: 1;">
-                        <option value="">Select Option</option>
-                    </select>
+                    <div class="custom-select-wrapper" style="flex: 1;">
+                        <input type="hidden" id="igp_location_id" value="">
+                        <div id="igp_location_trigger" class="custom-select-trigger" tabindex="0">
+                            <span id="igp_location_text">Select Option</span>
+                            <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                        </div>
+                        <div id="igp_location_dropdown" class="custom-select-dropdown" style="bottom: 100%; top: auto; max-height: 180px;"></div>
+                    </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                     <label class="so-label" style="width: 110px;">Vehicle Description</label>
@@ -166,11 +176,11 @@
 
     <!-- Find IGP Modal -->
     <div id="igp_find_modal" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-        <div style="background: #e2e8f0; width: 950px; border: 2px solid #4a789c; box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex; flex-direction: column; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+        <div style="background: #e2e8f0; width: 950px; border: 2px solid var(--theme-primary, #1F4E79); box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex; flex-direction: column; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
             <!-- Header -->
-            <div style="background: linear-gradient(to bottom, #1e3a5f, #0f1c2e); color: white; padding: 4px 8px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #c2c2c2;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 4px 8px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #c2c2c2;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <i class="fas fa-search" style="color: #60a5fa;"></i>
+                    <i class="fas fa-search" style="color: #fff;"></i>
                     <span id="igp_find_window_title">Find Inward Gate Passes</span>
                 </div>
                 <button onclick="window.IGPModule.closeFindModal()" style="background: none; border: none; color: white; cursor: pointer; font-size: 16px; font-weight: bold; padding: 0 4px; line-height: 14px;">&times;</button>
@@ -283,7 +293,7 @@
             top: 100%;
             left: 0;
             background: #fff;
-            border: 1px solid #1F4E79;
+            border: 1px solid var(--theme-primary, #1F4E79);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             z-index: 1000;
             max-height: 250px;
@@ -302,9 +312,23 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .so-suggest-item:hover, .so-suggest-item.active { background: #1F4E79; color: #fff; }
+        .so-suggest-item:hover, .so-suggest-item.active { background: var(--theme-primary, #1F4E79); color: #fff; }
         .so-suggest-item .code { font-weight: 800; color: black; }
         .so-suggest-item:hover .code, .so-suggest-item.active .code { color: #fff; }
+        .custom-select-wrapper { position: relative; display: inline-block; box-sizing: border-box; }
+        .custom-select-trigger {
+            height: 22px; padding: 0 6px; border: 1px solid #000000; border-radius: 2px; background: #fff;
+            font-size: 12px; color: #000000; display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none; box-sizing: border-box; width: 100%;
+        }
+        .custom-select-trigger:focus { border-color: var(--theme-primary, #1F4E79); outline: none; }
+        .custom-select-dropdown {
+            display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff;
+            border: 1px solid var(--theme-primary, #1F4E79); border-radius: 3px; max-height: 200px;
+            overflow-y: auto; z-index: 10000; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .custom-select-option { padding: 4px 8px; font-size: 11px; color: #1e293b; cursor: pointer; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-option:hover, .custom-select-option.selected, .custom-select-option.active { background: var(--theme-primary, #1F4E79); color: #fff; }
         
         #igpGridHeader th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; }
         .igp-grid-cell { border: 1px solid #94a3b8; padding: 0; position: relative; height: 22px; }
@@ -316,11 +340,11 @@
         .igp-grid-input.focused { border: 1px solid #3b82f6 !important; }
         
         #igp_grid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #igp_grid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         
