@@ -263,13 +263,16 @@ window.ReorderLevelsModule = {
                 <td style="text-align: center;">
                     <input type="number" step="0.01" class="reorder-input-cell" 
                            value="${parseFloat(item.order_qty || 0).toFixed(2)}" 
-                           onclick="event.stopPropagation(); this.select();"
-                           onfocus="this.select()"
+                           onclick="window.ReorderLevelsModule.selectRow(${idx}); this.select();"
+                           onfocus="window.ReorderLevelsModule.selectRow(${idx}); this.select();"
                            onchange="window.ReorderLevelsModule.updateQty(${item.id}, this.value)">
                 </td>
             `;
 
             tr.addEventListener('click', () => {
+                this.selectRow(idx, true);
+            });
+            tr.addEventListener('focusin', () => {
                 this.selectRow(idx);
             });
 
@@ -284,19 +287,19 @@ window.ReorderLevelsModule = {
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     if (this.selectedRowIndex < this.data.length - 1) {
-                        this.selectRow(this.selectedRowIndex + 1);
+                        this.selectRow(this.selectedRowIndex + 1, true);
                     }
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     if (this.selectedRowIndex > 0) {
-                        this.selectRow(this.selectedRowIndex - 1);
+                        this.selectRow(this.selectedRowIndex - 1, true);
                     }
                 }
             });
         }
     },
 
-    selectRow: function(idx) {
+    selectRow: function(idx, moveFocus = false) {
         this.selectedRowIndex = idx;
         const tbody = document.getElementById('itemReorderLevelsTableBody');
         if (!tbody) return;
@@ -307,6 +310,13 @@ window.ReorderLevelsModule = {
         });
         if (rows[idx]) {
             rows[idx].scrollIntoView({ block: 'nearest' });
+            if (moveFocus) {
+                const targetInp = rows[idx].querySelector('.reorder-input-cell');
+                if (targetInp) {
+                    targetInp.focus();
+                    targetInp.select();
+                }
+            }
         }
     },
 
