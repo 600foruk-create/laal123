@@ -3091,6 +3091,7 @@ window.SIModule = {
     },
 
     saveInvoice: async function(silent = false) {
+        this._lastSaveError = null;
         this.finalizeAllPendingRows();
         const customerId = document.getElementById('si_cust_code').dataset.coaId;
         if (!customerId) {
@@ -3259,10 +3260,12 @@ window.SIModule = {
                 }
                 return true;
             } else { 
+                this._lastSaveError = result.message || 'Save failed';
                 if (!silent) alert("Error: " + result.message); 
                 return false;
             }
         } catch (e) { 
+            this._lastSaveError = e?.message || 'Failed to save';
             if (!silent) alert("Failed to save."); 
             return false;
         }
@@ -4136,22 +4139,24 @@ window.SIModule = {
         }
 
         try {
-            const saveBtn = document.querySelector('.si-tool-btn.si-btn-save');
-            let saveSuccess = false;
-            
-            if (saveBtn) {
-                const originalText = saveBtn.innerText;
-                saveBtn.innerText = 'Saving...';
-                saveSuccess = await this.saveInvoice(true);
-                saveBtn.innerText = originalText;
-            } else {
-                saveSuccess = await this.saveInvoice(true);
-            }
-            
-            if (!saveSuccess) {
-                if (printWindow) printWindow.close();
-                alert("Failed to auto-save invoice before printing. Please make sure all details are filled.");
-                return;
+            if (!(this.currentId && this.isPosted)) {
+                const saveBtn = document.querySelector('.si-tool-btn.si-btn-save');
+                let saveSuccess = false;
+                
+                if (saveBtn) {
+                    const originalText = saveBtn.innerText;
+                    saveBtn.innerText = 'Saving...';
+                    saveSuccess = await this.saveInvoice(true);
+                    saveBtn.innerText = originalText;
+                } else {
+                    saveSuccess = await this.saveInvoice(true);
+                }
+                
+                if (!saveSuccess) {
+                    if (printWindow) printWindow.close();
+                    alert(this._lastSaveError || "Failed to auto-save invoice before printing. Please make sure all details are filled.");
+                    return;
+                }
             }
 
             if (!this.currentId) {
