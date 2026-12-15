@@ -645,10 +645,8 @@ window.BRModule = {
             });
         };
 
-        setupEvents(nameInput);
         setupEvents(codeInput);
 
-        nameInput.oninput = (e) => handleSearch(e.target.value);
         codeInput.oninput = (e) => handleSearch(e.target.value);
 
         if (!window._brRowDocClickBound) {
