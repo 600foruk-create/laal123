@@ -1005,7 +1005,14 @@ window.SIModule = {
                 suggest.style.zIndex = '999999';
             } else { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { if (e.target !== input && !suggest.contains(e.target)) suggest.style.display = 'none'; });
+        if (!window._siCustDocClickBound) {
+            window._siCustDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const cInp = document.getElementById('si_cust_code');
+                const cSug = document.getElementById('si_cust_suggest');
+                if (cSug && e.target !== cInp && !cSug.contains(e.target)) cSug.style.display = 'none';
+            });
+        }
     },
 
     selectCustomer: async function(coaId) {
@@ -1176,7 +1183,14 @@ window.SIModule = {
                 suggest.style.display = 'block';
             } else { suggest.style.display = 'none'; }
         };
-        document.addEventListener('click', (e) => { if (e.target !== input) suggest.style.display = 'none'; });
+        if (!window._siIncomeDocClickBound) {
+            window._siIncomeDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const incInp = document.getElementById('income_name');
+                const incSug = document.getElementById('income_suggest');
+                if (incSug && e.target !== incInp) incSug.style.display = 'none';
+            });
+        }
     },
 
     selectExpense: function(code, name) {
@@ -1929,12 +1943,16 @@ window.SIModule = {
                 }
             });
 
-            document.addEventListener('click', (e) => { 
-                if (e.target !== codeInput && !suggest.contains(e.target)) {
-                    suggest.style.display = 'none'; 
-                    this.suggestIndex = -1;
-                }
-            });
+            if (!window._siGridSuggestDocClickBound) {
+                window._siGridSuggestDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (e.target && e.target.closest && (e.target.closest('.grid-suggest') || e.target.classList.contains('col-code'))) return;
+                    document.querySelectorAll('#saleInvoiceContainer .grid-suggest, .grid-suggest').forEach(box => {
+                        box.style.display = 'none';
+                    });
+                    if (window.SIModule) window.SIModule.suggestIndex = -1;
+                });
+            }
         }
 
         // Qty inputs
@@ -3276,7 +3294,7 @@ window.SIModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'si_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;

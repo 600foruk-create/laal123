@@ -42,12 +42,12 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: auto;">
+    <div style="flex: 1; min-height: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: auto;">
         
         <!-- Header Info Rows -->
-        <div style="display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 50;">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; position: relative; z-index: 50; flex-shrink: 0;">
             <!-- Left Side: Invoice Details -->
-            <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="flex: 1; min-width: 340px; display: flex; flex-direction: column; justify-content: space-between;">
                 <!-- Top Group -->
                 <div style="display: grid; grid-template-columns: 125px 30px 1fr; gap: 2px; align-items: center;">
                     <label class="si-label">Serial No</label>
@@ -60,7 +60,7 @@
                                 <input type="checkbox" id="si_is_cancelled"> Cancel
                             </label>
                         </div>
-                        <label style="display:flex;align-items:center;gap:2px;margin-left:5px;font-weight:bold;color:#004085;">
+                        <label style="display:flex;align-items:center;gap:2px;margin-left:5px;font-weight:bold;color:var(--theme-primary, #1F4E79);">
                             <input type="checkbox" id="si_is_tax" onchange="window.SIModule.toggleTaxMode()"> Tax Invoice
                         </label>
 
@@ -129,7 +129,7 @@
                         <input type="text" id="si_cust_code" class="si-input" placeholder="Search customer..." autocomplete="off" onclick="this.select()" onfocus="this.select()" style="flex: 1; font-weight: bold;">
                         <label class="si-label" style="min-width: 45px; text-align: center;">Balance</label>
                         <input type="text" id="si_cust_balance" class="si-input" style="flex: 1; text-align: right; font-weight: bold;" readonly>
-                        <div id="si_cust_suggest" class="si-suggest" style="width: 100%;"></div>
+                        <div id="si_cust_suggest" class="si-suggest" style="width: 100%; min-width: 0 !important; max-width: 100%; left: 0; right: 0; box-sizing: border-box;"></div>
                     </div>
 
                     <label class="si-label">Name</label>
@@ -156,8 +156,8 @@
         <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 2px 0;">
 
         <!-- Grid Section -->
-        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 200px;">
-            <div id="si_grid_scroll_container" style="flex: 1; overflow-y: auto;">
+        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 165px;">
+            <div id="si_grid_scroll_container" style="flex: 1; overflow: auto;">
                 <table id="siGrid" style="width: 100%; border-collapse: collapse; background: white; table-layout: fixed;">
                     <thead style="position: sticky; top: 0; background: #002060; z-index: 10;">
                         <tr style="background: #002060; color: #ffffff;">
@@ -395,7 +395,7 @@
             color: #000000;
         }
         select.si-input option:checked, select.si-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
         }
 
@@ -420,7 +420,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }
@@ -441,13 +441,13 @@
         }
         #siGrid td { border: 1px solid #94a3b8; padding: 0; height: 22px; position: relative; }
 
-        .si-suggest { position: absolute !important; top: 100% !important; left: 0 !important; width: 100%; min-width: 420px; background: #ffffff !important; border: 1px solid #1F4E79 !important; max-height: 250px; overflow-y: auto !important; z-index: 999999 !important; display: none; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); border-radius: 4px; }
+        .si-suggest { position: absolute !important; top: 100% !important; left: 0 !important; width: 100%; min-width: 0; background: #ffffff !important; border: 1px solid var(--theme-primary, #1F4E79) !important; max-height: 250px; overflow-y: auto !important; z-index: 999999 !important; display: none; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); border-radius: 4px; }
         .si-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .si-suggest div:hover, .si-suggest div.active { background: #1F4E79; color: white; }
+        .si-suggest div:hover, .si-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
-        .grid-suggest { position: fixed !important; width: 450px; background: #ffffff !important; border: 1px solid #1F4E79 !important; max-height: 250px; overflow-y: auto !important; z-index: 999999999 !important; display: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); border-radius: 4px; }
+        .grid-suggest { position: fixed !important; width: 450px; background: #ffffff !important; border: 1px solid var(--theme-primary, #1F4E79) !important; max-height: 250px; overflow-y: auto !important; z-index: 999999999 !important; display: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); border-radius: 4px; }
         .grid-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .grid-suggest div:hover, .grid-suggest div.active { background: #1F4E79; color: white; }
+        .grid-suggest div:hover, .grid-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         .cancelled-stamp {
             position: absolute;
@@ -480,7 +480,7 @@
             box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
         }
         .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: #1F4E79; color: white; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         #siGrid td {
             border: 1px solid #cbd5e0;
@@ -491,11 +491,11 @@
         }
         
         #siGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #siGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         
@@ -515,12 +515,12 @@
     
         /* Category Header & Subtotal styles */
         .si-cat-header-row td {
-            background: #002060 !important;
+            background: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
             font-weight: 700 !important;
             font-size: 10.5px !important;
             padding: 3px 6px !important;
-            border: 1px solid #1e3a8a !important;
+            border: 1px solid var(--theme-primary, #1F4E79) !important;
             height: 24px !important;
         }
         .si-cat-subtotal-row td {
@@ -615,7 +615,7 @@
         <div style="background: white; width: 100%; height: 100%; border-radius: 0; display: flex; flex-direction: column; font-family: Arial, sans-serif; box-shadow: none;">
             
             <!-- Window Title -->
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 0;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 0;">
                 <div style="display: flex; align-items: center; gap: 5px;">
                     <span id="si_find_window_title">Find Sales (Sales Tax)</span>
                 </div>
