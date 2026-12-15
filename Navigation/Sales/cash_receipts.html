@@ -112,8 +112,9 @@
 
         <!-- Grid Section -->
         <div style="flex: 1; border: 1px solid #cbd5e0; border-radius: 4px; display: flex; flex-direction: column; background: #fff; min-height: 200px; margin-top: 4px;">
-            <div id="crGridTitle" style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between;">
+            <div id="crGridTitle" style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center;">
                 <span>Detail of Sale Invoices Against Which Amount has been Received</span>
+                <span id="cr_f4_hint" style="color: #ffcccc; font-style: italic; display: none;">Press F4 to view pending invoices.</span>
             </div>
             <div style="flex: 1; overflow-y: auto; border-bottom: 1px solid #cbd5e0;">
                 <table id="crGrid" style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e0; table-layout: fixed;">

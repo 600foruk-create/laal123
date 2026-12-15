@@ -479,7 +479,7 @@ window.CRModule = {
             const customerRow = document.getElementById('customerReceivedFromRow');
             if (customerRow) customerRow.style.display = type === 'Petty' ? 'none' : 'grid';
 
-            document.getElementById('crGridTitle').style.display = type === 'Petty' ? 'none' : 'block';
+            document.getElementById('crGridTitle').style.display = type === 'Petty' ? 'none' : 'flex';
             document.getElementById('crCustomerFooter').style.display = type === 'Petty' ? 'none' : 'block';
             document.getElementById('crPettyFooter').style.display = type === 'Petty' ? 'block' : 'none';
             document.getElementById('crCustomerHeader').style.display = type === 'Petty' ? 'none' : '';
@@ -619,7 +619,7 @@ window.CRModule = {
                 tr.innerHTML = `
                     <td class="cr-row-selector" data-idx="${idx + 1}" style="width: 30px; text-align:center; font-size:10px; color:#64748b; border: 1px solid #cbd5e0; height: 20px; cursor: pointer;">${idx + 1}</td>
                     <td class="cr-grid-cell" style="width: 90px; position:relative;">
-                        <input type="text" class="cr-grid-input inv-no" ondblclick="window.CRModule.showPendingInvoices()" value="${data.invoice_no || ''}">
+                        <input type="text" class="cr-grid-input inv-no" onfocus="const h=document.getElementById('cr_f4_hint');if(h)h.style.display='inline'" onblur="const h=document.getElementById('cr_f4_hint');if(h)h.style.display='none'" ondblclick="window.CRModule.showPendingInvoices()" value="${data.invoice_no || ''}">
                     </td>
                     <td class="cr-grid-cell" style="width: 95px;">
                         <input type="${data.invoice_date ? 'date' : 'text'}" onfocus="(this.type='date')" onblur="if(!this.value) this.type='text'" class="cr-grid-input inv-date" value="${data.invoice_date || ''}">
