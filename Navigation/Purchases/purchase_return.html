@@ -64,13 +64,20 @@
 
                 <label class="po-label">Nature of Debit Note</label>
                 <div></div>
-                <select id="pr_nature_dn" class="po-input">
-                    <option value="Purchase Return (Reduces Inventory)">Purchase Return (Reduces Inventory)</option>
-                    <option value="Shortage (Reduces Inventory)">Shortage (Reduces Inventory)</option>
-                    <option value="Price Difference (No Inventory Effect)">Price Difference (No Inventory Effect)</option>
-                    <option value="Tax Correction">Tax Correction</option>
-                    <option value="Other">Other</option>
-                </select>
+                <div id="pr_nature_wrapper" style="position: relative; width: 100%; z-index: 40;">
+                    <input type="hidden" id="pr_nature_dn" value="Purchase Return (Reduces Inventory)">
+                    <div id="pr_nature_display" class="po-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="pr_nature_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Purchase Return (Reduces Inventory)</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="pr_nature_dropdown" class="custom-select-dropdown">
+                        <div data-val="Purchase Return (Reduces Inventory)">Purchase Return (Reduces Inventory)</div>
+                        <div data-val="Shortage (Reduces Inventory)">Shortage (Reduces Inventory)</div>
+                        <div data-val="Price Difference (No Inventory Effect)">Price Difference (No Inventory Effect)</div>
+                        <div data-val="Tax Correction">Tax Correction</div>
+                        <div data-val="Other">Other</div>
+                    </div>
+                </div>
 
                 <label class="po-label">Terms of Payment</label>
                 <div></div>
@@ -161,13 +168,34 @@
         <div style="display: flex; gap: 8px; border-top: 1px solid #e2e8f0; padding-top: 2px;">
             <div style="flex: 1; display: grid; grid-template-columns: 120px 1fr; gap: 2px;">
                 <label class="po-label">Location</label>
-                <select id="pr_location" class="po-input"><option value="1">Main Store</option></select>
+                <div id="pr_location_wrapper" style="position: relative; width: 100%; z-index: 30;">
+                    <input type="hidden" id="pr_location" value="1">
+                    <div id="pr_location_display" class="po-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="pr_location_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Main Store</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="pr_location_dropdown" class="custom-select-dropdown"><div data-val="1">Main Store</div></div>
+                </div>
                 
                 <label class="po-label">Job No/Desc</label>
-                <select id="pr_job_no" class="po-input"><option value="">Select Job</option></select>
+                <div id="pr_job_wrapper" style="position: relative; width: 100%; z-index: 25;">
+                    <input type="hidden" id="pr_job_no" value="">
+                    <div id="pr_job_display" class="po-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="pr_job_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Job</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="pr_job_dropdown" class="custom-select-dropdown"><div data-val="">Select Job</div></div>
+                </div>
                 
                 <label class="po-label">Employee</label>
-                <select id="pr_employee_ref" class="po-input"><option value="">Select Employee</option></select>
+                <div id="pr_emp_wrapper" style="position: relative; width: 100%; z-index: 20;">
+                    <input type="hidden" id="pr_employee_ref" value="">
+                    <div id="pr_emp_display" class="po-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;">
+                        <span id="pr_emp_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Employee</span>
+                        <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                    </div>
+                    <div id="pr_emp_dropdown" class="custom-select-dropdown"><div data-val="">Select Employee</div></div>
+                </div>
 
                 <label class="po-label">Remarks</label>
                 <textarea id="pr_remarks" class="po-input" style="height: 40px; resize: none; font-size: 11px;"></textarea>

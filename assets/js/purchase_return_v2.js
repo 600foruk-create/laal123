@@ -30,6 +30,7 @@ window.PRModule = {
         this.loadLocations().catch(e => console.error("Load Locations Error:", e));
 
         this.setupVendorSearch();
+        this.setupCustomDropdowns();
         this.setupKeyboardNav();
 
         // Cancel checkbox stamp
@@ -73,6 +74,94 @@ window.PRModule = {
         } catch(e) { alert("Post status change fail ho gaya."); }
     },
 
+    setupCustomDropdowns: function() {
+        const configs = [
+            { wrapper: 'pr_nature_wrapper', display: 'pr_nature_display', text: 'pr_nature_text', dropdown: 'pr_nature_dropdown', hidden: 'pr_nature_dn' },
+            { wrapper: 'pr_location_wrapper', display: 'pr_location_display', text: 'pr_location_text', dropdown: 'pr_location_dropdown', hidden: 'pr_location' },
+            { wrapper: 'pr_job_wrapper', display: 'pr_job_display', text: 'pr_job_text', dropdown: 'pr_job_dropdown', hidden: 'pr_job_no' },
+            { wrapper: 'pr_emp_wrapper', display: 'pr_emp_display', text: 'pr_emp_text', dropdown: 'pr_emp_dropdown', hidden: 'pr_employee_ref' }
+        ];
+        configs.forEach(cfg => {
+            const disp = document.getElementById(cfg.display);
+            const drop = document.getElementById(cfg.dropdown);
+            const hidden = document.getElementById(cfg.hidden);
+            const textEl = document.getElementById(cfg.text);
+            if (!disp || !drop || !hidden || !textEl) return;
+
+            if (disp.dataset.prDropBound !== '1') {
+                disp.dataset.prDropBound = '1';
+                disp.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = drop.style.display === 'block';
+                    document.querySelectorAll('#purchaseReturnContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                    drop.style.display = wasOpen ? 'none' : 'block';
+                    if (!wasOpen) {
+                        const items = drop.querySelectorAll('div');
+                        this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        this.updateSuggestHighlight(items);
+                    }
+                });
+                disp.addEventListener('keydown', (e) => {
+                    const items = drop.querySelectorAll('div');
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (drop.style.display !== 'block') {
+                            drop.style.display = 'block';
+                            this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        } else {
+                            this.suggestIndex = e.key === 'ArrowDown'
+                                ? Math.min((this.suggestIndex ?? -1) + 1, items.length - 1)
+                                : Math.max((this.suggestIndex ?? 0) - 1, 0);
+                        }
+                        this.updateSuggestHighlight(items);
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (drop.style.display === 'block' && this.suggestIndex > -1 && items[this.suggestIndex]) {
+                            items[this.suggestIndex].click();
+                        } else {
+                            disp.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        drop.style.display = 'none';
+                    }
+                });
+                drop.addEventListener('click', (e) => {
+                    const opt = e.target.closest('div[data-val]');
+                    if (!opt) return;
+                    hidden.value = opt.dataset.val;
+                    textEl.innerText = opt.innerText.trim();
+                    drop.style.display = 'none';
+                });
+            }
+        });
+        if (!window._prCustomSelectDocClickBound) {
+            window._prCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest || !e.target.closest('.custom-select-dropdown')) {
+                    document.querySelectorAll('#purchaseReturnContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                }
+            });
+        }
+        this.syncHeaderDropdownTexts();
+    },
+
+    syncHeaderDropdownTexts: function() {
+        const pairs = [
+            { hidden: 'pr_nature_dn', text: 'pr_nature_text', dropdown: 'pr_nature_dropdown', fallback: 'Purchase Return (Reduces Inventory)' },
+            { hidden: 'pr_location', text: 'pr_location_text', dropdown: 'pr_location_dropdown', fallback: 'Main Store' },
+            { hidden: 'pr_job_no', text: 'pr_job_text', dropdown: 'pr_job_dropdown', fallback: 'Select Job' },
+            { hidden: 'pr_employee_ref', text: 'pr_emp_text', dropdown: 'pr_emp_dropdown', fallback: 'Select Employee' }
+        ];
+        pairs.forEach(p => {
+            const hidden = document.getElementById(p.hidden);
+            const textEl = document.getElementById(p.text);
+            const drop = document.getElementById(p.dropdown);
+            if (!hidden || !textEl || !drop) return;
+            const match = Array.from(drop.querySelectorAll('div[data-val]')).find(d => d.dataset.val == hidden.value);
+            textEl.innerText = match ? match.innerText.trim() : p.fallback;
+        });
+    },
+
     loadVendors: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
@@ -99,10 +188,10 @@ window.PRModule = {
         try {
             const res = await fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`);
             this.employees = await res.json();
-            const select = document.getElementById('pr_employee_ref');
-            if (select) {
-                select.innerHTML = '<option value="">Select Employee</option>';
-                this.employees.forEach(e => select.innerHTML += `<option value="${e.id}">${e.name}</option>`);
+            const drop = document.getElementById('pr_emp_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Employee</div>' + this.employees.map(e => `<div data-val="${e.id}">${e.name}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) { console.error("PR Module: Load Employees Error:", e); }
     },
@@ -113,10 +202,10 @@ window.PRModule = {
         try {
             const res = await fetch(`api/jobs.php?action=get_jobs&company_id=${companyId}`);
             this.jobs = await res.json();
-            const select = document.getElementById('pr_job_no');
-            if (select) {
-                select.innerHTML = '<option value="">Select Job</option>';
-                this.jobs.forEach(j => select.innerHTML += `<option value="${j.id}">${j.job_no} - ${j.description}</option>`);
+            const drop = document.getElementById('pr_job_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Job</div>' + this.jobs.map(j => `<div data-val="${j.id}">${j.job_no} - ${j.description}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) { console.error("PR Module: Load Jobs Error:", e); }
     },
@@ -133,11 +222,12 @@ window.PRModule = {
         try {
             const res = await fetch(`api/inventory.php?action=get_locations&company_id=${companyId}`);
             const locations = await res.json();
-            const select = document.getElementById('pr_location');
-            if (select) {
-                select.innerHTML = '';
-                locations.forEach(l => select.innerHTML += `<option value="${l.id}">${l.name}</option>`);
-                if (locations.length === 0) select.innerHTML = '<option value="1">Main Store</option>';
+            const drop = document.getElementById('pr_location_dropdown');
+            if (drop) {
+                drop.innerHTML = locations.length > 0
+                    ? locations.map(l => `<div data-val="${l.id}">${l.name}</div>`).join('')
+                    : '<div data-val="1">Main Store</div>';
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) { console.error("PR Module: Load Locations Error:", e); }
     },
@@ -761,6 +851,9 @@ window.PRModule = {
 
         const natureSelect = document.getElementById('pr_nature_dn');
         if (natureSelect) natureSelect.value = 'Purchase Return (Reduces Inventory)';
+        const locEl = document.getElementById('pr_location');
+        if (locEl && !locEl.value) locEl.value = '1';
+        this.syncHeaderDropdownTexts();
         
         // Reset Grid
         const gridBody = document.getElementById('prGridBody');
@@ -882,6 +975,7 @@ window.PRModule = {
         document.getElementById('pr_job_no').value = ret.job_no || '';
         document.getElementById('pr_employee_ref').value = ret.employee_ref || '';
         document.getElementById('pr_location').value = ret.inventory_location_id || '1';
+        this.syncHeaderDropdownTexts();
         document.getElementById('pr_remarks').value = ret.remarks || '';
         document.getElementById('pr_carriage').value = ret.carriage_freight || '0.00';
         document.getElementById('pr_received').value = ret.amount_received || '0.00';
