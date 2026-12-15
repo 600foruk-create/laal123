@@ -7,7 +7,7 @@
         </div>
         <div style="flex: 1; background: white; border: 1px solid #cbd5e0; overflow-y: auto;">
             <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-                <thead style="position: sticky; top: 0; background: #1F4E79; color: white;">
+                <thead style="position: sticky; top: 0; background: var(--theme-primary, #1F4E79); color: white;">
                     <tr>
                         <th style="padding: 4px; text-align: left; border: 1px solid #cbd5e0;">Job No</th>
                         <th style="padding: 4px; text-align: left; border: 1px solid #cbd5e0;">Date</th>
@@ -76,7 +76,7 @@
 
             <!-- Right Side: Customer Info -->
             <div style="width: 350px; display: flex; flex-direction: column; gap: 8px;">
-                <div style="font-size: 11px; font-weight: 800; color: #1e3a8a; border-bottom: 1px solid #1e3a8a; padding-bottom: 2px; text-transform: uppercase;">Customer Information</div>
+                <div style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); border-bottom: 1px solid var(--theme-primary, #1F4E79); padding-bottom: 2px; text-transform: uppercase;">Customer Information</div>
                 <div style="display: grid; grid-template-columns: 80px 1fr; gap: 8px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 4px;">
                     <label class="jobs-label">Code</label>
                     <div style="position: relative;">
@@ -125,14 +125,14 @@
         .jobs-btn:active:not(:disabled) { transform: translateY(1px); }
         .jobs-btn:disabled { opacity: 0.5; cursor: not-allowed; background: #f8fafc !important; border-color: #cbd5e0 !important; color: #94a3b8 !important; }
 
-        .jobs-add { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .jobs-add:hover:not(:disabled) { background: #3b6998 !important; }
-        .jobs-save { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .jobs-save:hover:not(:disabled) { background: #3b6998 !important; }
-        .jobs-cancel { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .jobs-cancel:hover:not(:disabled) { background: #3b6998 !important; }
-        .jobs-print { background: #4a789c !important; color: white !important; border-color: #4a789c !important; width: 60px; }
-        .jobs-print:hover:not(:disabled) { background: #3b6998 !important; }
+        .jobs-add { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
+        .jobs-add:hover:not(:disabled) { background: var(--theme-hover, #3b6998) !important; }
+        .jobs-save { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
+        .jobs-save:hover:not(:disabled) { background: var(--theme-hover, #3b6998) !important; }
+        .jobs-cancel { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
+        .jobs-cancel:hover:not(:disabled) { background: var(--theme-hover, #3b6998) !important; }
+        .jobs-print { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; width: 60px; }
+        .jobs-print:hover:not(:disabled) { background: var(--theme-hover, #3b6998) !important; }
         .jobs-delete { background: #dc3545 !important; color: white !important; border-color: #dc3545 !important; }
         .jobs-delete:hover:not(:disabled) { background: #c82333 !important; }
 
@@ -148,7 +148,7 @@
             width: 100%;
             transition: border 0.2s;
         }
-        .jobs-input:focus:not(:disabled) { border-color: #4a789c; box-shadow: 0 0 0 1px rgba(74,120,156,0.2); }
+        .jobs-input:focus:not(:disabled) { border-color: var(--theme-primary, #1F4E79); box-shadow: 0 0 0 1px rgba(31,78,121,0.18); }
         .jobs-input:disabled { background-color: #f8fafc; color: #64748b; }
         
         textarea.jobs-input { height: auto; min-height: 40px; padding-top: 4px; }

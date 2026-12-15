@@ -69,6 +69,29 @@ window.JobsModule = {
             `;
             tbody.appendChild(tr);
         });
+
+        if (!window._jobsDocKeyNavBound) {
+            window._jobsDocKeyNavBound = true;
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+                const activeBody = document.getElementById('jobListBody');
+                if (!activeBody || activeBody.offsetParent === null) return;
+                const list = window.JobsModule && Array.isArray(window.JobsModule.jobs) ? window.JobsModule.jobs : [];
+                if (list.length === 0) return;
+                e.preventDefault();
+                const curIdx = list.findIndex(x => x.id == window.JobsModule.selectedJobId);
+                const nextIdx = e.key === 'ArrowDown'
+                    ? (curIdx < list.length - 1 ? curIdx + 1 : 0)
+                    : (curIdx > 0 ? curIdx - 1 : list.length - 1);
+                if (list[nextIdx]) {
+                    window.JobsModule.selectJob(list[nextIdx].id);
+                    const rows = activeBody.querySelectorAll('tr');
+                    if (rows[nextIdx]) rows[nextIdx].scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
     },
 
     selectJob: function(id) {
