@@ -4240,6 +4240,9 @@
 
         /* Top Toolbar Card */
         #window-manager .modal-body > div[data-module] > div:has(> .si-tool-btn, > .po-tool-btn, > .dc-tool-btn, > .so-tool-btn, > .cr-tool-btn, > .br-tool-btn, > .cfu-tool-btn, > .gj-tool-btn, > .aia-tool-btn, > .ria-tool-btn) {
+            width: auto !important;
+            max-width: calc(100% - 20px) !important;
+            box-sizing: border-box !important;
             background: #ffffff !important;
             border: 1px solid #e2e8f0 !important;
             border-radius: 8px !important;
