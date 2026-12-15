@@ -385,6 +385,12 @@
                     `<div class="so-suggest-item" data-index="${i}" onmousedown="window.IGPModule.selectVendor(${JSON.stringify(p).replace(/"/g, '&quot;')})">
                         <strong class="code">${p.code}</strong> &nbsp; ${p.name}
                     </div>`).join('');
+                results.style.width = '100%';
+                results.style.minWidth = '0';
+                results.style.maxWidth = '100%';
+                results.style.left = '0';
+                results.style.right = '0';
+                results.style.boxSizing = 'border-box';
                 results.style.display = 'block';
             } else {
                 results.style.display = 'none';
