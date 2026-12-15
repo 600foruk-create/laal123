@@ -1244,16 +1244,19 @@ window.PIModule = {
             return;
         }
 
-        const integerPart = Math.floor(amount);
-        let decimalPart = Math.round((amount - integerPart) * 100);
+        const isNeg = amount < 0;
+        const absAmount = Math.abs(amount);
+        let integerPart = Math.floor(absAmount);
+        let decimalPart = Math.round((absAmount - integerPart) * 100);
+        if (decimalPart >= 100) { integerPart += 1; decimalPart = 0; }
         
-        const words = this.numberToWords(integerPart);
+        const words = this.numberToWords(integerPart) || 'zero';
         const decStr = decimalPart < 10 ? '0' + decimalPart : decimalPart;
         
         // Capitalize first letter
         const capitalizedWords = words.charAt(0).toUpperCase() + words.slice(1);
         
-        el.innerText = `Rupees ${capitalizedWords} and ${decStr}/100 only.`;
+        el.innerText = `${isNeg ? 'Minus ' : ''}Rupees ${capitalizedWords} and ${decStr}/100 only.`;
     },
 
     toggleTaxMode: async function(fetchNextSerial = true) {
@@ -1382,7 +1385,7 @@ window.PIModule = {
             });
         });
 
-        // if (payload.items.length === 0) return alert("Please add at least one item!");
+        if (payload.items.length === 0) return alert("Please add at least one item!");
 
         try {
             const res = await fetch(`api/purchases.php?action=save_invoice&company_id=${session.company_id || 1}`, {
