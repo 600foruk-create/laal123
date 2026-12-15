@@ -190,12 +190,17 @@ window.PRModule = {
             } else { suggest.style.display = 'none'; }
         };
         
-        // Handle focus loss
-        document.addEventListener('click', (e) => {
-            if (!input.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-            }
-        });
+        // Handle focus loss (single global listener)
+        if (!window._prVendorDocClickBound) {
+            window._prVendorDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const vInp = document.getElementById('vendor_code');
+                const vSug = document.getElementById('vendor_suggest');
+                if (vSug && (!vInp || !vInp.contains(e.target)) && !vSug.contains(e.target)) {
+                    vSug.style.display = 'none';
+                }
+            });
+        }
     },
 
     selectVendor: async function(coaId) {
@@ -243,9 +248,15 @@ window.PRModule = {
         items.forEach((item, idx) => {
             if (idx === this.suggestIndex) {
                 item.classList.add('active');
+                item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                item.style.color = 'white';
+                item.querySelectorAll('*').forEach(el => el.style.color = 'white');
                 item.scrollIntoView({ block: 'nearest' });
             } else {
                 item.classList.remove('active');
+                item.style.backgroundColor = '';
+                item.style.color = '';
+                item.querySelectorAll('*').forEach(el => el.style.color = '');
             }
         });
     },
@@ -259,9 +270,9 @@ window.PRModule = {
         
         tr.innerHTML = `
             <td class="row-selector" style="text-align:center; font-size:10px; color:#64748b; border: 1px solid #cbd5e0; cursor:pointer;"></td>
-            <td style="border: 1px solid #cbd5e0;">
-                <input type="text" class="grid-input item-code-search" placeholder="">
-                <div class="po-suggest"></div>
+            <td style="border: 1px solid #cbd5e0; position: relative;">
+                <input type="text" class="grid-input item-code-search" placeholder="" autocomplete="off">
+                <div class="grid-suggest"></div>
             </td>
             <td style="border: 1px solid #cbd5e0;"><input type="text" class="grid-input si-description"></td>
             <td style="border: 1px solid #cbd5e0;"><input type="text" class="grid-input num pieces"></td>
@@ -307,9 +318,12 @@ window.PRModule = {
         this.setupGridEvents(tr);
     },
     setupGridEvents: function(tr) {
-        const idx = tr.dataset.index;
         const codeInput = tr.querySelector('.item-code-search');
-        const suggest = tr.querySelector('.po-suggest');
+        let suggest = tr.querySelector('.grid-suggest') || tr.querySelector('.po-suggest');
+        if (suggest) {
+            suggest.dataset.trIndex = tr.dataset.index;
+            tr._suggestBox = suggest;
+        }
         
         codeInput.addEventListener('focus', () => {
             if (codeInput.value) codeInput.dispatchEvent(new Event('input'));
@@ -317,28 +331,52 @@ window.PRModule = {
 
         codeInput.oninput = (e) => {
             const val = e.target.value.toLowerCase().trim();
+            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
+            if (!suggest) return;
             if (!val) { suggest.style.display = 'none'; return; }
             
             const searchWords = val.split(/\s+/);
             const matches = typeof window.smartSearchFilterAndSort === 'function' ? 
                 window.smartSearchFilterAndSort(this.inventory, val) : 
-                this.inventory.filter(i => {
+                (this.inventory || []).filter(i => {
                     const code = i.item_code || i.code || '';
                     const name = i.item_name || i.name || '';
-                    const searchStr = ` ${name}`.toLowerCase();
+                    const searchStr = `${code} ${name}`.toLowerCase();
                     return searchWords.every(word => (typeof window.smartSearchMatchWord === 'function' ? window.smartSearchMatchWord(searchStr, word) : searchStr.includes(word)));
-                }).slice(0, 15);
+                }).slice(0, 25);
             
-            this.currentMatches = matches;
+            const maxLimit = (typeof window.getGridDropdownSettings === 'function' ? window.getGridDropdownSettings().maxRows : 20);
+            this.currentMatches = matches.slice(0, maxLimit);
+            tr._currentMatches = this.currentMatches;
             if (matches.length > 0) {
                 this.suggestIndex = -1;
-                suggest.innerHTML = matches.map((i, mIdx) => `
-                    <div onclick="window.PRModule.selectGridItem(${tr.dataset.index}, ${mIdx})">
-                         <b>${i.item_code || i.code}</b> &nbsp; ${i.item_name || i.name}
+                suggest.dataset.trIndex = tr.dataset.index;
+                suggest.innerHTML = typeof window.renderGlobalItemSuggestHTML === 'function' ?
+                    window.renderGlobalItemSuggestHTML(matches, { isPurchase: true, rateLabel: 'Purchase Rate' }) :
+                    matches.map((i, mIdx) => `
+                    <div class="suggest-item" data-idx="${mIdx}">
+                         <span><b>${i.item_code || i.code}</b> &nbsp; ${i.item_name || i.name}</span>
+                         <span style="color:#15803d; font-weight:700; font-size:11px; float:right;">Rs. ${parseFloat(i.purchase_price || i.cost_price || i.rate || i.sales_price || 0).toFixed(2)}</span>
                     </div>
                 `).join('');
-                suggest.style.display = 'block';
-                suggest.style.zIndex = '9999';
+                if (typeof window.positionGridDropdown === 'function') {
+                    window.positionGridDropdown(suggest, codeInput);
+                } else {
+                    suggest.style.display = 'block';
+                    suggest.style.zIndex = '999999999';
+                }
+                const items = suggest.querySelectorAll('.suggest-item, div');
+                items.forEach(item => {
+                    item.addEventListener('mouseenter', () => {
+                        this.suggestIndex = parseInt(item.dataset.idx);
+                        this.updateSuggestHighlight(items);
+                    });
+                    item.addEventListener('mousedown', (ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        this.selectGridItem(tr.dataset.index, parseInt(item.dataset.idx));
+                    });
+                });
             } else { suggest.style.display = 'none'; }
 
             const tbody = document.getElementById('prGridBody');
@@ -365,13 +403,17 @@ window.PRModule = {
             input.oninput = () => this.calculateRow(tr.dataset.index);
         });
 
-        // Hide suggest on click outside
-        document.addEventListener('click', (e) => {
-            if (!codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        // Hide suggest on click outside (single global listener)
+        if (!window._prGridSuggestDocClickBound) {
+            window._prGridSuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.grid-suggest') || e.target.classList.contains('item-code-search'))) return;
+                document.querySelectorAll('#purchaseReturnContainer .grid-suggest, .grid-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.PRModule) window.PRModule.suggestIndex = -1;
+            });
+        }
 
         const selector = tr.querySelector('.row-selector');
         if (selector) {
@@ -503,7 +545,12 @@ window.PRModule = {
     },
 
         numberToWords: function(num) {
-        if (num === 0) return 'zero';
+        if (num === 0 || isNaN(num)) return 'zero and 00/100';
+        const isNeg = num < 0;
+        const absNum = Math.abs(num);
+        let intPart = Math.floor(absNum);
+        let decPart = Math.round((absNum - intPart) * 100);
+        if (decPart >= 100) { intPart += 1; decPart = 0; }
         
         const a = ['', 'one ', 'two ', 'three ', 'four ', 'five ', 'six ', 'seven ', 'eight ', 'nine ', 'ten ', 'eleven ', 'twelve ', 'thirteen ', 'fourteen ', 'fifteen ', 'sixteen ', 'seventeen ', 'eighteen ', 'nineteen '];
         const b = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -517,40 +564,48 @@ window.PRModule = {
             return inWords(Math.floor(n / 10000000)) + 'crore ' + (n % 10000000 !== 0 ? inWords(n % 10000000) : '');
         };
 
-        return inWords(Math.floor(num)).trim() + ' and ' + Math.round((num % 1) * 100) + '/100';
+        return (isNeg ? 'Minus ' : '') + (inWords(intPart).trim() || 'zero') + ' and ' + (decPart < 10 ? '0' + decPart : decPart) + '/100';
     },
 
     setupKeyboardNav: function() {
         const gridBody = document.getElementById('prGridBody');
-        if (gridBody) {
+        if (gridBody && gridBody.dataset.prGridBound !== '1') {
+            gridBody.dataset.prGridBound = '1';
             gridBody.addEventListener('keydown', (e) => this.handleGridKeyDown(e));
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 's') {
-                e.preventDefault();
-                this.saveReturn();
-            } else if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                const selectedRow = document.querySelector('#prGridBody tr.selected-row');
-                if (selectedRow) {
-                    selectedRow.remove();
-                    this.reindexRows();
-                    this.calculateTotals();
+        if (!window._prDocKeyBound) {
+            window._prDocKeyBound = true;
+            document.addEventListener('keydown', (e) => {
+                if (!document.getElementById('purchaseReturnContainer')) return;
+                if (e.ctrlKey && e.key === 's') {
+                    e.preventDefault();
+                    this.saveReturn();
+                } else if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                    const selectedRow = document.querySelector('#prGridBody tr.selected-row');
+                    if (selectedRow) {
+                        selectedRow.remove();
+                        this.reindexRows();
+                        this.calculateTotals();
+                    }
                 }
-            }
-        });
+            });
+        }
 
         // Click anywhere outside a row selector to deselect rows
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.row-selector')) {
-                document.querySelectorAll('#prGridBody tr').forEach((r) => {
-                    r.classList.remove('selected-row');
-                    r.style.backgroundColor = 'transparent';
-                    const s = r.querySelector('.row-selector');
-                    if (s) s.innerHTML = '';
-                });
-            }
-        });
+        if (!window._prDocRowDeselectBound) {
+            window._prDocRowDeselectBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.row-selector')) {
+                    document.querySelectorAll('#prGridBody tr').forEach((r) => {
+                        r.classList.remove('selected-row');
+                        r.style.backgroundColor = 'transparent';
+                        const s = r.querySelector('.row-selector');
+                        if (s) s.innerHTML = '';
+                    });
+                }
+            });
+        }
 
         const carriageInput = document.getElementById('pr_carriage');
         if (carriageInput) carriageInput.oninput = () => this.calculateTotals();
@@ -565,11 +620,11 @@ window.PRModule = {
 
         const tr = target.closest('tr');
         const gridBody = document.getElementById('prGridBody');
-        const suggest = tr.querySelector('.po-suggest');
+        const suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || tr.querySelector('.po-suggest');
 
         // Handle suggestion box keyboard nav
         if (target.classList.contains('item-code-search') && suggest && suggest.style.display === 'block') {
-            const items = suggest.querySelectorAll('div');
+            const items = suggest.querySelectorAll('.suggest-item, div');
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 this.suggestIndex = Math.min(this.suggestIndex + 1, items.length - 1);
@@ -582,7 +637,11 @@ window.PRModule = {
                 return;
             } else if (e.key === 'Enter' && this.suggestIndex > -1) {
                 e.preventDefault();
-                items[this.suggestIndex].click();
+                const selItem = items[this.suggestIndex];
+                if (selItem) {
+                    const targetIdx = parseInt(selItem.dataset.idx ?? this.suggestIndex);
+                    this.selectGridItem(tr.dataset.index, targetIdx);
+                }
                 return;
             }
         }
@@ -861,7 +920,7 @@ window.PRModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'pr_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
@@ -1488,17 +1547,6 @@ window.PRModule = {
                 }, 500);
             }
         }
-    },
-
-    updateSuggestHighlight: function(items) {
-        items.forEach((item, idx) => {
-            if (idx === this.suggestIndex) {
-                item.classList.add('active');
-                item.scrollIntoView({ block: 'nearest' });
-            } else {
-                item.classList.remove('active');
-            }
-        });
     }
 };
 
