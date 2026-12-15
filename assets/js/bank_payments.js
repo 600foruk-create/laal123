@@ -54,6 +54,7 @@ window.BPModule = {
             this.loadAccounts();
             this.setupSmartSearch('bp_cash_code', 'bp_cash_name', 'bp_cash_suggest', 'search_bank_accounts', 'cash');
             this.setupSmartSearch('bp_paid_to_code', 'bp_paid_to_name', 'bp_paid_to_suggest', 'search_parties', 'paid_to');
+            this.setupCustomDropdowns();
             
             const gridBody = document.getElementById('bpGridBody');
             if (gridBody) {
@@ -206,15 +207,99 @@ window.BPModule = {
         }
     },
 
+    setupCustomDropdowns: function() {
+        const configs = [
+            { display: 'bp_job_display', text: 'bp_job_text', dropdown: 'bp_job_dropdown', hidden: 'bp_job_id' },
+            { display: 'bp_emp_display', text: 'bp_emp_text', dropdown: 'bp_emp_dropdown', hidden: 'bp_employee_id' }
+        ];
+        configs.forEach(cfg => {
+            const disp = document.getElementById(cfg.display);
+            const drop = document.getElementById(cfg.dropdown);
+            const hidden = document.getElementById(cfg.hidden);
+            const textEl = document.getElementById(cfg.text);
+            if (!disp || !drop || !hidden || !textEl) return;
+
+            if (disp.dataset.bpDropBound !== '1') {
+                disp.dataset.bpDropBound = '1';
+                disp.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = drop.style.display === 'block';
+                    document.querySelectorAll('#bankPaymentContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                    drop.style.display = wasOpen ? 'none' : 'block';
+                    if (!wasOpen) {
+                        const items = drop.querySelectorAll('div');
+                        this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        this.updateSuggestHighlight(items);
+                    }
+                });
+                disp.addEventListener('keydown', (e) => {
+                    const items = drop.querySelectorAll('div');
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (drop.style.display !== 'block') {
+                            drop.style.display = 'block';
+                            this.suggestIndex = Array.from(items).findIndex(el => el.dataset.val === hidden.value);
+                        } else {
+                            this.suggestIndex = e.key === 'ArrowDown'
+                                ? Math.min((this.suggestIndex ?? -1) + 1, items.length - 1)
+                                : Math.max((this.suggestIndex ?? 0) - 1, 0);
+                        }
+                        this.updateSuggestHighlight(items);
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (drop.style.display === 'block' && this.suggestIndex > -1 && items[this.suggestIndex]) {
+                            items[this.suggestIndex].click();
+                        } else {
+                            disp.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        drop.style.display = 'none';
+                    }
+                });
+                drop.addEventListener('click', (e) => {
+                    const opt = e.target.closest('div[data-val]');
+                    if (!opt) return;
+                    hidden.value = opt.dataset.val;
+                    textEl.innerText = opt.innerText.trim();
+                    drop.style.display = 'none';
+                });
+            }
+        });
+        if (!window._bpCustomSelectDocClickBound) {
+            window._bpCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest || !e.target.closest('.custom-select-dropdown')) {
+                    document.querySelectorAll('#bankPaymentContainer .custom-select-dropdown').forEach(d => d.style.display = 'none');
+                }
+            });
+        }
+        this.syncHeaderDropdownTexts();
+    },
+
+    syncHeaderDropdownTexts: function() {
+        const pairs = [
+            { hidden: 'bp_job_id', text: 'bp_job_text', dropdown: 'bp_job_dropdown', fallback: 'Select Job' },
+            { hidden: 'bp_employee_id', text: 'bp_emp_text', dropdown: 'bp_emp_dropdown', fallback: 'Select Employee' }
+        ];
+        pairs.forEach(p => {
+            const hidden = document.getElementById(p.hidden);
+            const textEl = document.getElementById(p.text);
+            const drop = document.getElementById(p.dropdown);
+            if (!hidden || !textEl || !drop) return;
+            const match = Array.from(drop.querySelectorAll('div[data-val]')).find(d => d.dataset.val == hidden.value);
+            textEl.innerText = match ? match.innerText.trim() : p.fallback;
+        });
+    },
+
     loadJobs: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         try {
             const res = await fetch(`api/jobs.php?action=get_jobs&company_id=${session.company_id || 1}`);
             this.jobs = await res.json();
-            const select = document.getElementById('bp_job_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Job</option>';
-                this.jobs.forEach(j => select.innerHTML += `<option value="${j.id}">${j.job_no} - ${j.description}</option>`);
+            const drop = document.getElementById('bp_job_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Job</div>' + this.jobs.map(j => `<div data-val="${j.id}">${j.job_no} - ${j.description}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) {}
     },
@@ -224,10 +309,10 @@ window.BPModule = {
         try {
             const res = await fetch(`api/maintain.php?action=get_employees&company_id=${session.company_id || 1}`);
             this.employees = await res.json();
-            const select = document.getElementById('bp_employee_id');
-            if (select) {
-                select.innerHTML = '<option value="">Select Employee</option>';
-                this.employees.forEach(e => select.innerHTML += `<option value="${e.id}">${e.name}</option>`);
+            const drop = document.getElementById('bp_emp_dropdown');
+            if (drop) {
+                drop.innerHTML = '<div data-val="">Select Employee</div>' + this.employees.map(e => `<div data-val="${e.id}">${e.name}</div>`).join('');
+                this.syncHeaderDropdownTexts();
             }
         } catch (e) {}
     },
@@ -289,21 +374,35 @@ window.BPModule = {
         nameInput.oninput = (e) => handleSearch(e.target.value);
         codeInput.oninput = (e) => handleSearch(e.target.value);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        if (!window._bpSmartSearchDocClickBound) {
+            window._bpSmartSearchDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                ['bp_cash', 'bp_paid_to'].forEach(prefix => {
+                    const n = document.getElementById(prefix + '_name');
+                    const c = document.getElementById(prefix + '_code');
+                    const s = document.getElementById(prefix + '_suggest');
+                    if (s && (!n || !n.contains(e.target)) && (!c || !c.contains(e.target)) && !s.contains(e.target)) {
+                        s.style.display = 'none';
+                    }
+                });
+                if (window.BPModule) window.BPModule.suggestIndex = -1;
+            });
+        }
     },
 
     updateSuggestHighlight: function(items) {
         items.forEach((item, idx) => {
             if (idx === this.suggestIndex) {
                 item.classList.add('active');
+                item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                item.style.color = 'white';
+                item.querySelectorAll('*').forEach(el => el.style.color = 'white');
                 item.scrollIntoView({ block: 'nearest' });
             } else {
                 item.classList.remove('active');
+                item.style.backgroundColor = '';
+                item.style.color = '';
+                item.querySelectorAll('*').forEach(el => el.style.color = '');
             }
         });
     },
@@ -327,7 +426,7 @@ window.BPModule = {
     fetchBalance: async function(coaId, targetId) {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const balEl = document.getElementById(targetId);
-        if (balEl) { balEl.value = '...'; balEl.style.color = '#1e3a8a'; }
+        if (balEl) { balEl.value = '...'; balEl.style.color = 'var(--theme-primary, #1F4E79)'; }
         try {
             const res = await fetch(`api/maintain.php?action=get_coa_balance&coa_id=${coaId}&fy_id=${session.fy_id || 0}&company_id=${session.company_id || 1}`);
             const data = await res.json();
@@ -338,11 +437,11 @@ window.BPModule = {
                     balEl.style.color = 'red';
                 } else {
                     balEl.value = bal.toFixed(2) + ' Dr';
-                    balEl.style.color = '#1e3a8a';
+                    balEl.style.color = 'var(--theme-primary, #1F4E79)';
                 }
             }
         } catch (e) { 
-            if (balEl) { balEl.value = '0.00 Dr'; balEl.style.color = '#1e3a8a'; }
+            if (balEl) { balEl.value = '0.00 Dr'; balEl.style.color = 'var(--theme-primary, #1F4E79)'; }
         }
     },
 
@@ -387,6 +486,7 @@ window.BPModule = {
         });
         const cancel = document.getElementById('bp_is_cancelled');
         if (cancel) cancel.checked = false;
+        this.syncHeaderDropdownTexts();
         
         const typeEl = document.querySelector('input[name="bp_type"]:checked');
         const currentType = typeEl ? typeEl.value : 'Vendor';
@@ -583,7 +683,7 @@ window.BPModule = {
                 this.suggestIndex = -1;
                 suggest.innerHTML = matches.map((item, idx) => `
                     <div class="bp-acc-suggest-item" data-idx="${idx}" onclick="window.BPModule.selectRowAccount(this, ${item.id}, '${String(item.code).replace(/'/g, "\\'")}', '${String(item.name).replace(/'/g, "\\'")}')" style="padding: 5px 8px; cursor: pointer; font-size: 11.5px; border-bottom: 1px solid #f1f5f9;">
-                         <span><b style="color: #1e3a8a;">${item.code}</b> &nbsp; ${item.name}</span>
+                         <span><b style="color: var(--theme-primary, #1F4E79);">${item.code}</b> &nbsp; ${item.name}</span>
                     </div>
                 `).join('');
                 suggest.style.display = 'block';
@@ -614,12 +714,16 @@ window.BPModule = {
             }
         });
 
-        document.addEventListener('click', (e) => {
-            if (!codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                this.suggestIndex = -1;
-            }
-        });
+        if (!window._bpPettySuggestDocClickBound) {
+            window._bpPettySuggestDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && (e.target.closest('.bp-suggest') || e.target.classList.contains('acc-code'))) return;
+                document.querySelectorAll('#bankPaymentContainer .bp-suggest, .bp-suggest').forEach(box => {
+                    box.style.display = 'none';
+                });
+                if (window.BPModule) window.BPModule.suggestIndex = -1;
+            });
+        }
     },
 
     selectRowAccount: function(trOrEl, id, code, name) {
@@ -828,6 +932,7 @@ window.BPModule = {
         document.getElementById('bp_cheque_date').value = data.cheque_date || '';
         document.getElementById('bp_job_id').value = data.job_id || '';
         document.getElementById('bp_employee_id').value = data.employee_id || '';
+        this.syncHeaderDropdownTexts();
         document.getElementById('bp_cash_code').value = data.cash_account ? data.cash_account.code : '';
         document.getElementById('bp_cash_name').value = data.cash_account ? data.cash_account.name : '';
         document.getElementById('bp_paid_to_code').value = data.paid_to ? data.paid_to.code : '';
@@ -856,7 +961,7 @@ window.BPModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'bp_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
@@ -1412,17 +1517,6 @@ window.BPModule = {
         } catch (e) { alert('PRINT ERROR: ' + e.message + ' at ' + e.stack); }
     },
 
-    updateSuggestHighlight: function(items) {
-        items.forEach((item, idx) => {
-            if (idx === this.suggestIndex) {
-                item.classList.add('active');
-                item.scrollIntoView({ block: 'nearest' });
-            } else {
-                item.classList.remove('active');
-            }
-        });
-    },
-
     updateCancellationUI: function() {
         const isCancelled = document.getElementById('bp_is_cancelled')?.checked;
         const isPosted = this.is_posted;
@@ -1530,7 +1624,7 @@ window.BPModule = {
 
         overlay.innerHTML = `
         <div style="background:#fff;border-radius:6px;width:95%;max-width:960px;height:85vh;max-height:95vh;display:flex;flex-direction:column;font-family:'Segoe UI',sans-serif;box-shadow:0 10px 40px rgba(0,0,0,0.4);overflow:hidden;">
-            <div style="background:#1f4668;color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+            <div style="background:var(--theme-primary, #1F4E79);color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
                 <div>
                     <div style="font-size:15px;font-weight:700;letter-spacing:1px;">PENDING PURCHASE INVOICES</div>
                     <div style="font-size:12px;opacity:0.85;margin-top:3px;">${vendorCode} &nbsp; ${vendorName}</div>
@@ -1540,7 +1634,7 @@ window.BPModule = {
             <div style="overflow:auto;flex:1;">
                 <table style="width:100%;border-collapse:collapse;font-size:13px;">
                     <thead>
-                        <tr style="background:#1f4668;color:white;position:sticky;top:0;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;position:sticky;top:0;">
                             <th style="padding:8px 12px;text-align:left;width:100px;">Invoice No.</th>
                             <th style="padding:8px 12px;text-align:center;width:110px;">Invoice Date</th>
                             <th style="padding:8px 12px;text-align:right;width:140px;">Invoice Amount</th>
@@ -1562,18 +1656,18 @@ window.BPModule = {
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.returns||0).toFixed(2)}</td>
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.amount_paid||0).toFixed(2)}</td>
                             <td style="padding:7px 12px;text-align:right;">${parseFloat(inv.taxes_paid||0).toFixed(2)}</td>
-                            <td style="padding:7px 12px;text-align:right;font-weight:700;color:#1f4668;">${parseFloat(inv.balance_amount||0).toFixed(2)}</td>
+                            <td style="padding:7px 12px;text-align:right;font-weight:700;color:var(--theme-primary, #1F4E79);">${parseFloat(inv.balance_amount||0).toFixed(2)}</td>
                         </tr>`).join('')}
                     </tbody>
                     <tfoot>
-                        <tr style="background:#1f4668;color:white;font-weight:700;">
+                        <tr style="background:var(--theme-primary, #1F4E79);color:white;font-weight:700;">
                             <td colspan="6" style="padding:8px 12px;text-align:right;font-size:13px;">Total Balance:</td>
                             <td style="padding:8px 12px;text-align:right;font-size:13px;">${totalBalance.toFixed(2)}</td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
-            <div style="padding:10px 16px;font-size:11px;color:#1f4668;background:#eaf1f8;border-top:2px solid #1f4668;font-weight:600;">
+            <div style="padding:10px 16px;font-size:11px;color:var(--theme-primary, #1F4E79);background:#f8fafc;border-top:2px solid var(--theme-primary, #1F4E79);font-weight:600;">
                 <b>Double-click</b> any row to fill it into the payment grid.
             </div>
         </div>`;
