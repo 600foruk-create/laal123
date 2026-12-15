@@ -566,27 +566,57 @@
                     const tr = e.target && e.target.closest ? e.target.closest('tr') : null;
                     if (tr && tr.parentElement === tbody) selectMicRow(tr);
                 });
-                tbody.addEventListener('keydown', (e) => {
-                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-                    const inp = e.target && e.target.classList && e.target.classList.contains('mic-phys-input') ? e.target : null;
-                    if (!inp || !inp.id) return;
-                    const m = inp.id.match(/^(micPhys(?:Ctn|Pcs|Kgs)_)(\d+)$/);
-                    if (!m) return;
-                    e.preventDefault();
-                    const prefix = m[1];
-                    const curIdx = parseInt(m[2], 10);
-                    const step = e.key === 'ArrowDown' ? 1 : -1;
-                    const maxIdx = (this.data && Array.isArray(this.data.items)) ? this.data.items.length - 1 : 0;
-                    for (let ni = curIdx + step; ni >= 0 && ni <= maxIdx; ni += step) {
-                        const target = document.getElementById(prefix + ni);
-                        if (target && !target.disabled && target.offsetParent !== null) {
-                            target.focus();
-                            target.select();
-                            target.scrollIntoView({ block: 'nearest' });
-                            break;
+                if (!window._micDocKeyNavBound) {
+                    window._micDocKeyNavBound = true;
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                        const activeTbody = document.getElementById('micItemsTbody');
+                        if (!activeTbody || activeTbody.offsetParent === null) return;
+
+                        const inp = e.target && e.target.classList && e.target.classList.contains('mic-phys-input') ? e.target : null;
+                        if (inp && inp.id) {
+                            const m = inp.id.match(/^(micPhys(?:Ctn|Pcs|Kgs)_)(\d+)$/);
+                            if (!m) return;
+                            e.preventDefault();
+                            const prefix = m[1];
+                            const curIdx = parseInt(m[2], 10);
+                            const step = e.key === 'ArrowDown' ? 1 : -1;
+                            const maxIdx = (window.MonthlyClosingModule.data && Array.isArray(window.MonthlyClosingModule.data.items))
+                                ? window.MonthlyClosingModule.data.items.length - 1
+                                : 0;
+                            for (let ni = curIdx + step; ni >= 0 && ni <= maxIdx; ni += step) {
+                                const target = document.getElementById(prefix + ni);
+                                if (target && !target.disabled && target.offsetParent !== null) {
+                                    target.focus();
+                                    target.select();
+                                    target.scrollIntoView({ block: 'nearest' });
+                                    break;
+                                }
+                            }
+                            return;
                         }
-                    }
-                });
+
+                        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+                        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+                        const allRows = Array.from(activeTbody.querySelectorAll('tr'));
+                        if (allRows.length === 0) return;
+                        const curRow = activeTbody.querySelector('tr.mic-row-selected');
+                        const curRowIdx = curRow ? allRows.indexOf(curRow) : -1;
+                        if (curRowIdx === -1 && e.key === 'ArrowUp') return;
+
+                        e.preventDefault();
+                        const nextRowIdx = e.key === 'ArrowDown'
+                            ? Math.min(curRowIdx + 1, allRows.length - 1)
+                            : Math.max(curRowIdx - 1, 0);
+                        const nextTr = allRows[nextRowIdx];
+                        if (nextTr) {
+                            activeTbody.querySelectorAll('tr.mic-row-selected').forEach(r => r.classList.remove('mic-row-selected'));
+                            nextTr.classList.add('mic-row-selected');
+                            nextTr.scrollIntoView({ block: 'nearest' });
+                        }
+                    });
+                }
             }
         },
 
