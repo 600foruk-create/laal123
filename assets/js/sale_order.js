@@ -2161,6 +2161,7 @@ window.SaleOrderModule = {
                 try { printWindow.focus(); } catch(e) {}
             }, 300);
         }
+    }
 };
 
 // Global entry point for ERP modular popup system
