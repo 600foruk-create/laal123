@@ -37,7 +37,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;">
+    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overflow-x: auto;">
         
         <div style="display: flex; gap: 20px;">
             <!-- Left Section: Basic Info -->
@@ -52,7 +52,7 @@
                         <label id="min_cancel_label" style="display:flex;align-items:center;gap:2px;font-weight:bold;color:#c00;margin-bottom:0;cursor:pointer;">
                             <input type="checkbox" id="min_is_cancelled" onchange="window.MINModule.updateCancellationUI()"> Cancel
                         </label>
-                        <label style="display:flex; align-items:center; gap:2px; font-size:12px; cursor:pointer; color: #1e3a8a; font-weight: bold; margin-left: 15px;">
+                        <label style="display:flex; align-items:center; gap:2px; font-size:12px; cursor:pointer; color: var(--theme-primary, #1F4E79); font-weight: bold; margin-left: 15px;">
                             <input type="checkbox" id="min_use_formula" onchange="window.MINModule.toggleFormulaMode()"> Use Formula
                         </label>
                         <div id="min_posted_stamp" style="display: none; color: #dc3545; font-size: 13px; font-weight: bold; border: 2px solid #dc3545; padding: 1px 5px; border-radius: 4px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.85; white-space: nowrap;">POSTED</div>
@@ -67,26 +67,46 @@
 
                 <label id="lbl_min_location" class="so-label">Inventory Location</label>
                 <div style="position: relative; width: 100%; height: 22px;">
-                    <select id="min_location_id" class="so-input">
-                        <option value="">Select Option</option>
-                    </select>
-                    <select id="min_formula_id" class="so-input" style="display: none; position: absolute; top: 0; left: 0;" onchange="window.MINModule.loadFormulaItems()">
-                        <option value="">Select Formula</option>
-                    </select>
+                    <div id="min_location_wrapper" class="custom-select-wrapper" style="width: 100%;">
+                        <input type="hidden" id="min_location_id" value="">
+                        <div id="min_location_trigger" class="custom-select-trigger" tabindex="0">
+                            <span id="min_location_text">Select Option</span>
+                            <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                        </div>
+                        <div id="min_location_dropdown" class="custom-select-dropdown"></div>
+                    </div>
+                    <div id="min_formula_wrapper" class="custom-select-wrapper" style="display: none; position: absolute; top: 0; left: 0; width: 100%;">
+                        <input type="hidden" id="min_formula_id" value="">
+                        <div id="min_formula_trigger" class="custom-select-trigger" tabindex="0">
+                            <span id="min_formula_text">Select Formula</span>
+                            <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                        </div>
+                        <div id="min_formula_dropdown" class="custom-select-dropdown"></div>
+                    </div>
                 </div>
 
                 <label id="lbl_min_job_no" class="so-label">Job No & Description</label>
                 <div style="position: relative; width: 100%; height: 22px;">
-                    <select id="min_job_id" class="so-input">
-                        <option value="">Select Option</option>
-                    </select>
+                    <div id="min_job_wrapper" class="custom-select-wrapper" style="width: 100%;">
+                        <input type="hidden" id="min_job_id" value="">
+                        <div id="min_job_trigger" class="custom-select-trigger" tabindex="0">
+                            <span id="min_job_text">Select Option</span>
+                            <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                        </div>
+                        <div id="min_job_dropdown" class="custom-select-dropdown"></div>
+                    </div>
                     <input type="number" id="min_formula_qty" class="so-input no-spinners" style="display: none; position: absolute; top: 0; left: 0;" placeholder="Number of Formulas" value="1" min="1" onfocus="this.select()">
                 </div>
 
                 <label class="so-label">Employee Reference</label>
-                <select id="min_employee_id" class="so-input">
-                    <option value="">Select Option</option>
-                </select>
+                <div id="min_employee_wrapper" class="custom-select-wrapper" style="width: 100%;">
+                    <input type="hidden" id="min_employee_id" value="">
+                    <div id="min_employee_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="min_employee_text">Select Option</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="min_employee_dropdown" class="custom-select-dropdown"></div>
+                </div>
             </div>
 
             <!-- Right Section: Account Details -->
@@ -115,15 +135,22 @@
                 <!-- Valuation Filters -->
                 <div id="min_valuation_container" style="display: flex; align-items: center; margin-bottom: 5px; flex-wrap: wrap; gap: 4px;">
                     <label class="so-label" style="width: 90px; font-size: 10px;">Valuation</label>
-                    <select id="min_valuation_method" class="so-input" style="width: 120px;" onchange="window.MINModule.toggleValuationDates()">
-                        <option value="last_purchase">Last Purchase</option>
-                        <option value="avg_purchase">Average Price</option>
-                        <option value="min_purchase">Minimum Price</option>
-                        <option value="max_purchase">Maximum Price</option>
-                    </select>
+                    <div id="min_valuation_wrapper" class="custom-select-wrapper" style="width: 130px;">
+                        <input type="hidden" id="min_valuation_method" value="last_purchase">
+                        <div id="min_valuation_trigger" class="custom-select-trigger" tabindex="0">
+                            <span id="min_valuation_text">Last Purchase</span>
+                            <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                        </div>
+                        <div id="min_valuation_dropdown" class="custom-select-dropdown">
+                            <div class="custom-select-option selected" data-value="last_purchase">Last Purchase</div>
+                            <div class="custom-select-option" data-value="avg_purchase">Average Price</div>
+                            <div class="custom-select-option" data-value="min_purchase">Minimum Price</div>
+                            <div class="custom-select-option" data-value="max_purchase">Maximum Price</div>
+                        </div>
+                    </div>
 
-                    <label id="lbl_min_default_val" style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; margin-left: 6px; cursor: pointer; color: #1e3a8a; user-select: none; background: #eff6ff; padding: 2px 8px; border-radius: 4px; border: 1px solid #bfdbfe;" title="Current valuation ko naye notes k liye default set karein">
-                        <input type="checkbox" id="min_set_default_val" style="cursor: pointer; width: 13px; height: 13px; margin: 0; accent-color: #1e40af;" onchange="window.MINModule.saveDefaultValuationMethod()">
+                    <label id="lbl_min_default_val" style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; margin-left: 6px; cursor: pointer; color: var(--theme-primary, #1F4E79); user-select: none; background: #f8fafc; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--theme-primary, #1F4E79);" title="Current valuation ko naye notes k liye default set karein">
+                        <input type="checkbox" id="min_set_default_val" style="cursor: pointer; width: 13px; height: 13px; margin: 0; accent-color: var(--theme-primary, #1F4E79);" onchange="window.MINModule.saveDefaultValuationMethod()">
                         <span style="font-weight: 700; white-space: nowrap;">Set as Default</span>
                     </label>
 
@@ -159,16 +186,16 @@
                 </tbody>
                 <tfoot style="position: sticky; bottom: 0; background: #f1f5f9; z-index: 10;">
                     <tr style="height: 24px;">
-                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: #1e3a8a; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
+                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="min_total_pieces" class="min-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="min_total_pieces" class="min-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="min_total_qty" class="min-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="min_total_qty" class="min-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td colspan="2" style="border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;"></td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="min_total_amount" class="min-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="min_total_amount" class="min-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                     </tr>
                 </tfoot>
@@ -179,7 +206,7 @@
         <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
             <div style="display: flex; align-items: center; gap: 10px;">
                 <span style="font-size: 11px; color: #475569; font-weight: bold;">Amount in Words:</span>
-                <span id="min_amount_words" style="font-size: 11px; font-weight: 800; color: #1F4E79; font-style: italic;">Rupees zero and 00/100 only.</span>
+                <span id="min_amount_words" style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); font-style: italic;">Rupees zero and 00/100 only.</span>
             </div>
             <div style="display: flex; align-items: start;">
                 <label class="so-label" style="width: 80px; margin-top: 4px;">Remarks</label>
@@ -233,7 +260,7 @@
             top: 100%;
             left: 0;
             background: #fff;
-            border: 1px solid #1F4E79;
+            border: 1px solid var(--theme-primary, #1F4E79);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             z-index: 1000;
             max-height: 250px;
@@ -253,16 +280,30 @@
             text-overflow: ellipsis;
             color: #000 !important;
         }
-        .so-suggest-item:hover, .so-suggest-item.active { background: #1F4E79; color: #fff !important; }
+        .so-suggest-item:hover, .so-suggest-item.active { background: var(--theme-primary, #1F4E79); color: #fff !important; }
         .so-suggest-item .code { font-weight: 800; color: #000 !important; }
         .so-suggest-item:hover .code, .so-suggest-item.active .code { color: #fff !important; }
+        .custom-select-wrapper { position: relative; display: inline-block; box-sizing: border-box; }
+        .custom-select-trigger {
+            height: 22px; padding: 0 6px; border: 1px solid #000000; border-radius: 2px; background: #fff;
+            font-size: 12px; color: #000000; display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none; box-sizing: border-box; width: 100%;
+        }
+        .custom-select-trigger:focus { border-color: var(--theme-primary, #1F4E79); outline: none; }
+        .custom-select-dropdown {
+            display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff;
+            border: 1px solid var(--theme-primary, #1F4E79); border-radius: 3px; max-height: 200px;
+            overflow-y: auto; z-index: 10000; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .custom-select-option { padding: 4px 8px; font-size: 11px; color: #1e293b; cursor: pointer; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-option:hover, .custom-select-option.selected, .custom-select-option.active { background: var(--theme-primary, #1F4E79); color: #fff; }
         
         #minGridHeader th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; }
         .min-grid-cell { border: 1px solid #94a3b8; padding: 0; position: relative; height: 22px; }
         .min-grid-input { width: 100%; height: 100%; border: none; padding: 0 4px; font-size: 12px; outline: none; background: transparent; display: block; box-sizing: border-box; color: #000000; font-weight: bold; }
         .min-grid-input:focus { background: #eff6ff; }
         .min-grid-input.num { text-align: right; }
-        .min-row-selected { background-color: #000000 !important; }
+        .min-row-selected { background-color: var(--theme-primary, #1F4E79) !important; }
         .min-row-selected .min-grid-input { color: #ffffff !important; }
         
         /* Find Modal Styles */
@@ -271,13 +312,13 @@
         
         #min_find_table_body tr { cursor: pointer; }
         #min_find_table_body tr:hover td { background-color: #e0f0ff; }
-        #min_find_table_body tr.selected td { background-color: #000000 !important; color: white !important; }
+        #min_find_table_body tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
     </style>
 
     <!-- Find MIN Modal -->
     <div id="min_find_modal">
         <div class="modal-content">
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
                 <span>Find Material Issue Notes</span>
                 <button onclick="window.MINModule.closeFindModal()" style="background: none; border: none; color: white; cursor: pointer; font-size: 16px; font-weight: bold;">&times;</button>
             </div>

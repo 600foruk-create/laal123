@@ -82,30 +82,158 @@
         },
 
         populateSelects: function() {
-            const jobSelect = document.getElementById('min_job_id');
-            const locSelect = document.getElementById('min_location_id');
-            const empSelect = document.getElementById('min_employee_id');
+            const jobDropdown = document.getElementById('min_job_dropdown');
+            const locDropdown = document.getElementById('min_location_dropdown');
+            const empDropdown = document.getElementById('min_employee_dropdown');
+            const formulaDropdown = document.getElementById('min_formula_dropdown');
 
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDropdown) {
+                jobDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.jobs.map(j => `<div class="custom-select-option" data-value="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
-            if (empSelect) {
-                empSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+            if (empDropdown) {
+                empDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.employees.map(e => `<div class="custom-select-option" data-value="${e.id}">${e.name}</div>`).join('');
             }
-            const formulaSelect = document.getElementById('min_formula_id');
-            if (formulaSelect) {
-                formulaSelect.innerHTML = '<option value="">Select Formula</option>' + 
+            if (formulaDropdown) {
+                formulaDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Formula</div>' +
                     this.data.formulas.map(f => {
                         const brandsLabel = f.linked_categories ? ` [${f.linked_categories}]` : '';
-                        return `<option value="${f.id}">${f.serial_no} - ${f.formula_name || 'Formula'}${brandsLabel}</option>`;
+                        return `<div class="custom-select-option" data-value="${f.id}">${f.serial_no} - ${f.formula_name || 'Formula'}${brandsLabel}</div>`;
                     }).join('');
             }
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
+        },
+
+        setupCustomDropdowns: function() {
+            const configs = [
+                { inputId: 'min_location_id', triggerId: 'min_location_trigger', textId: 'min_location_text', dropdownId: 'min_location_dropdown', defaultText: 'Select Option' },
+                { inputId: 'min_formula_id', triggerId: 'min_formula_trigger', textId: 'min_formula_text', dropdownId: 'min_formula_dropdown', defaultText: 'Select Formula', onChange: () => this.loadFormulaItems() },
+                { inputId: 'min_job_id', triggerId: 'min_job_trigger', textId: 'min_job_text', dropdownId: 'min_job_dropdown', defaultText: 'Select Option' },
+                { inputId: 'min_employee_id', triggerId: 'min_employee_trigger', textId: 'min_employee_text', dropdownId: 'min_employee_dropdown', defaultText: 'Select Option' },
+                { inputId: 'min_valuation_method', triggerId: 'min_valuation_trigger', textId: 'min_valuation_text', dropdownId: 'min_valuation_dropdown', defaultText: 'Last Purchase', onChange: () => this.toggleValuationDates() }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || '';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                    if (typeof cfg.onChange === 'function') cfg.onChange();
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._minCustomSelectDocClickBound) {
+                window._minCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#materialIssueNotesContainer .custom-select-wrapper')) {
+                        document.querySelectorAll('#materialIssueNotesContainer .custom-select-dropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdownTexts: function() {
+            const syncOne = (inputId, textId, dropdownId, defaultText) => {
+                const val = document.getElementById(inputId)?.value || '';
+                const textEl = document.getElementById(textId);
+                const dropdown = document.getElementById(dropdownId);
+                if (!textEl || !dropdown) return;
+                let matchedText = defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                    const isMatch = (opt.dataset.value || '') === String(val);
+                    opt.classList.toggle('selected', isMatch);
+                    if (isMatch) matchedText = opt.textContent;
+                });
+                textEl.textContent = matchedText;
+            };
+            syncOne('min_location_id', 'min_location_text', 'min_location_dropdown', 'Select Option');
+            syncOne('min_formula_id', 'min_formula_text', 'min_formula_dropdown', 'Select Formula');
+            syncOne('min_job_id', 'min_job_text', 'min_job_dropdown', 'Select Option');
+            syncOne('min_employee_id', 'min_employee_text', 'min_employee_dropdown', 'Select Option');
+            syncOne('min_valuation_method', 'min_valuation_text', 'min_valuation_dropdown', 'Last Purchase');
         },
 
         toggleFormulaMode: function() {
@@ -113,10 +241,12 @@
             document.getElementById('lbl_min_location').innerText = isFormula ? 'Select Formula' : 'Inventory Location';
             document.getElementById('lbl_min_job_no').innerText = isFormula ? 'Number of Formulas' : 'Job No & Description';
             
-            document.getElementById('min_location_id').style.display = isFormula ? 'none' : 'block';
-            document.getElementById('min_formula_id').style.display = isFormula ? 'block' : 'none';
-            
-            document.getElementById('min_job_id').style.display = isFormula ? 'none' : 'block';
+            const locWrap = document.getElementById('min_location_wrapper');
+            const fWrap = document.getElementById('min_formula_wrapper');
+            const jobWrap = document.getElementById('min_job_wrapper');
+            if (locWrap) locWrap.style.display = isFormula ? 'none' : 'inline-block';
+            if (fWrap) fWrap.style.display = isFormula ? 'inline-block' : 'none';
+            if (jobWrap) jobWrap.style.display = isFormula ? 'none' : 'inline-block';
             document.getElementById('min_formula_qty').style.display = isFormula ? 'block' : 'none';
 
             if (document.getElementById('min_valuation_container')) {
@@ -126,6 +256,7 @@
             if (!isFormula) {
                 document.getElementById('min_formula_id').value = '';
                 document.getElementById('min_formula_qty').value = '1';
+                this.syncCustomDropdownTexts();
             }
         },
 
@@ -425,31 +556,35 @@
                 }
             }
 
-            // Clear row selection when clicking anywhere except the row selector
-            document.addEventListener('click', (e) => {
-                if (!e.target.classList.contains('min-row-selector')) {
-                    const gridBody = document.querySelector('#min_grid tbody');
-                    if (gridBody) {
-                        gridBody.querySelectorAll('tr').forEach(r => r.classList.remove('min-row-selected'));
-                    }
-                }
-            });
-
-            // Keyboard delete logic for selected row
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                    const selectedRow = document.querySelector('#min_grid tbody tr.min-row-selected');
-                    if (selectedRow) {
-                        selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
-                        const codeInput = selectedRow.querySelector('.min-item-code');
-                        if (codeInput) {
-                            delete codeInput.dataset.id;
-                            delete codeInput.dataset.qtyPerPiece;
+            // Global row selection & Delete key listeners (bind once)
+            if (!window._minGlobalDocEventsBound) {
+                window._minGlobalDocEventsBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('min-row-selector')) {
+                        const gridBody = document.querySelector('#min_grid tbody');
+                        if (gridBody) {
+                            gridBody.querySelectorAll('tr').forEach(r => r.classList.remove('min-row-selected'));
                         }
-                        this.calculateTotals();
                     }
-                }
-            });
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    const cont = document.getElementById('materialIssueNotesContainer');
+                    if (!cont || cont.offsetParent === null) return;
+                    if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                        const selectedRow = document.querySelector('#min_grid tbody tr.min-row-selected');
+                        if (selectedRow) {
+                            selectedRow.querySelectorAll('input').forEach(inp => inp.value = '');
+                            const codeInput = selectedRow.querySelector('.min-item-code');
+                            if (codeInput) {
+                                delete codeInput.dataset.id;
+                                delete codeInput.dataset.qtyPerPiece;
+                            }
+                            this.calculateTotals();
+                        }
+                    }
+                });
+            }
 
             container.addEventListener('keydown', (e) => {
                 if (e.ctrlKey && e.key.toLowerCase() === 's') {
@@ -527,7 +662,7 @@
             this.data.activeSuggestType = type;
             results.innerHTML = matches.map((a, idx) => `
                 <div class="so-suggest-item" data-index="${idx}" onmousedown="window.MINModule.selectAccount(${JSON.stringify(a).replace(/"/g, '&quot;')}, '${type}')">
-                    <span class="code" style="color: #1F4E79; font-weight: 800;">${a.code}</span>
+                    <span class="code" style="color: var(--theme-primary, #1F4E79); font-weight: 800;">${a.code}</span>
                     <span class="name" style="margin-left: 10px;">${a.name}</span>
                 </div>
             `).join('');
@@ -943,6 +1078,7 @@
             if (valSelect) {
                 valSelect.value = defaultVal;
             }
+            this.syncCustomDropdownTexts();
             if (defCheck) {
                 defCheck.checked = true;
             }
@@ -1187,6 +1323,7 @@
                     this.toggleFormulaMode();
                 }
             }
+            this.syncCustomDropdownTexts();
 
             const tbody = document.querySelector('#min_grid tbody');
             tbody.innerHTML = '';
@@ -1348,9 +1485,9 @@
             const sn = document.getElementById('min_sn').value;
             const date = document.getElementById('min_date').value;
             const reqNo = document.getElementById('min_requisition_no').value;
-            const location = document.getElementById('min_location_id').options[document.getElementById('min_location_id').selectedIndex]?.text || '';
-            const job = document.getElementById('min_job_id').options[document.getElementById('min_job_id').selectedIndex]?.text || '';
-            const employee = document.getElementById('min_employee_id').options[document.getElementById('min_employee_id').selectedIndex]?.text || '';
+            const location = (document.getElementById('min_location_id')?.value ? document.getElementById('min_location_text')?.textContent : '') || '';
+            const job = (document.getElementById('min_job_id')?.value ? document.getElementById('min_job_text')?.textContent : '') || '';
+            const employee = (document.getElementById('min_employee_id')?.value ? document.getElementById('min_employee_text')?.textContent : '') || '';
             const drCode = document.getElementById('min_dr_code').value;
             const drName = document.getElementById('min_dr_name').value;
             const crCode = document.getElementById('min_cr_code').value;
