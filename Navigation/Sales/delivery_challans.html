@@ -162,7 +162,7 @@
                         <span id="dc_loc_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Select Option</span>
                         <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
                     </div>
-                    <div id="dc_loc_dropdown" class="custom-select-dropdown"><div data-val="">Select Option</div></div>
+                    <div id="dc_loc_dropdown" class="custom-select-dropdown" style="top: auto; bottom: 100%;"><div data-val="">Select Option</div></div>
                 </div>
 
                 <label class="dc-label" style="padding-left: 8px; height: 22px; line-height: 22px; margin: 0;">Time of Supply</label>
@@ -333,6 +333,10 @@
             color: #ffffff !important;
         }
         
+        .custom-select-dropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #94a3b8; max-height: 200px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }
+        .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
+
         #dc_grid tr.dc-selected-row td:not(.dc-row-selector) { background-color: var(--theme-primary, #1F4E79) !important; color: #ffffff !important; }
         #dc_grid tr.dc-selected-row td:not(.dc-row-selector) input { background-color: var(--theme-primary, #1F4E79) !important; color: #ffffff !important; }
         #dc_grid tr.dc-selected-row .dc-row-selector { background-color: #1a1a1a !important; color: #ffffff !important; }
