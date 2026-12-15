@@ -309,7 +309,7 @@ window.SRModule = {
                 }
             }
             
-            const activeIds = ['sr_location_display', 'sr_job_display', 'sr_emp_display'];
+            const activeIds = ['sr_nature_display', 'sr_location_display', 'sr_job_display', 'sr_emp_display'];
             if (activeIds.includes(e.target.id)) {
                 const wrapper = e.target.parentElement;
                 const suggest = wrapper.querySelector('.custom-select-dropdown');
@@ -1435,6 +1435,10 @@ window.SRModule = {
     },
 
     syncHeaderDropdownTexts: function() {
+        const natureVal = document.getElementById('sr_nature')?.value || 'Sale Return (Increases Inventory)';
+        const natureTxt = document.getElementById('sr_nature_text');
+        if (natureTxt) natureTxt.innerText = natureVal;
+
         const mappings = [
             { valId: 'sr_location', txtId: 'sr_location_text', list: this.locations, def: 'Select Location', fmt: l => l.name || '' },
             { valId: 'sr_job_desc', txtId: 'sr_job_text', list: this.jobs, def: 'Select Job', fmt: j => `${j.job_no || ''} - ${j.description || ''}`.trim() },

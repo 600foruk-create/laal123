@@ -74,10 +74,17 @@
 
                     <label class="si-label">Nature of Credit Note</label>
                     <div></div>
-                    <select id="sr_nature" class="si-input" style="width: 100%;">
-                        <option value="Sale Return (Increases Inventory)">Sale Return (Increases Inventory)</option>
-                        <option value="Rate Adjustment (No Change in Inventory)">Rate Adjustment (No Change in Inventory)</option>
-                    </select>
+                    <div id="sr_nature_wrapper" style="position: relative; width: 100%; z-index: 40;">
+                        <input type="hidden" id="sr_nature" value="Sale Return (Increases Inventory)">
+                        <div id="sr_nature_display" class="si-input" tabindex="0" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; height: 22px; padding: 0 4px;" onclick="const d = document.getElementById('sr_nature_dropdown'); d.style.display = d.style.display === 'block' ? 'none' : 'block'; window.SRModule.suggestIndex = -1;">
+                            <span id="sr_nature_text" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">Sale Return (Increases Inventory)</span>
+                            <span style="font-size: 9px; margin-left: 4px;">&#9660;</span>
+                        </div>
+                        <div id="sr_nature_dropdown" class="custom-select-dropdown">
+                            <div onclick="document.getElementById('sr_nature').value='Sale Return (Increases Inventory)'; document.getElementById('sr_nature_text').innerText='Sale Return (Increases Inventory)'; document.getElementById('sr_nature_dropdown').style.display='none';">Sale Return (Increases Inventory)</div>
+                            <div onclick="document.getElementById('sr_nature').value='Rate Adjustment (No Change in Inventory)'; document.getElementById('sr_nature_text').innerText='Rate Adjustment (No Change in Inventory)'; document.getElementById('sr_nature_dropdown').style.display='none';">Rate Adjustment (No Change in Inventory)</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Bottom Group -->
