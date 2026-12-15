@@ -715,7 +715,7 @@ window.POModule = {
 
         codeInput.oninput = async (e) => {
             const val = e.target.value.toLowerCase().trim();
-            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+            suggest = tr._suggestBox || tr.querySelector('.grid-suggest') || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
             if (!suggest) return;
 
             if (!val) { 
@@ -743,7 +743,7 @@ window.POModule = {
 
             if (matches.length > 0) {
                 this.suggestIndex = -1;
-                suggest.dataset.trIndex = idx;
+                suggest.dataset.trIndex = tr.dataset.index;
                 suggest.innerHTML = typeof window.renderGlobalItemSuggestHTML === 'function' ?
                     window.renderGlobalItemSuggestHTML(matches, { isPurchase: true, rateLabel: 'Purchase Rate' }) :
                     matches.map((i, mIdx) => `
@@ -769,7 +769,7 @@ window.POModule = {
                     item.addEventListener('mousedown', (ev) => {
                         ev.preventDefault();
                         ev.stopPropagation();
-                        this.selectGridItem(idx, parseInt(item.dataset.idx));
+                        this.selectGridItem(tr, parseInt(item.dataset.idx));
                     });
                 });
             } else { 
@@ -780,21 +780,20 @@ window.POModule = {
             if (tr === tbody.lastElementChild && val !== '') { this.addRow(); }
         };
 
-        // Auto-select and auto-pick item on blur if exact match
+        // Auto-select item on blur ONLY if exact code/name match (never pick partial match)
         codeInput.addEventListener('blur', () => {
             const val = codeInput.value.trim().toLowerCase();
             if (val && !tr.dataset.coaId && this.inventory && this.inventory.length > 0) {
                 const match = this.inventory.find(i => String(i.item_code || i.code || '').toLowerCase() === val)
-                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val)
-                    || (this.currentMatches && this.currentMatches.length > 0 ? this.currentMatches[0] : null);
+                    || this.inventory.find(i => String(i.item_name || i.name || '').toLowerCase() === val);
                 if (match) {
                     this.currentMatches = [match];
                     tr._currentMatches = [match];
-                    this.selectGridItem(idx, 0);
+                    this.selectGridItem(tr, 0);
                 }
             }
             setTimeout(() => {
-                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${idx}"]`);
+                const s = tr._suggestBox || document.querySelector(`.grid-suggest[data-tr-index="${tr.dataset.index}"]`);
                 if (s) s.style.display = 'none';
             }, 200);
         });
@@ -1067,6 +1066,7 @@ window.POModule = {
     reindexRows: function() {
         document.querySelectorAll('#poGridBody tr').forEach((tr, idx) => {
             tr.dataset.index = idx;
+            if (tr._suggestBox) tr._suggestBox.dataset.trIndex = idx;
             if (!tr.classList.contains('selected-row')) {
                 tr.firstElementChild.innerHTML = '';
             }
