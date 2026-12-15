@@ -1,6 +1,6 @@
 <!-- Cash Receipts Module -->
 <div id="cashReceiptContainer" data-module="Cash Receipts"
-    style="width: 100%; height: 100%; min-height: 520px; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden !important; border: 1px solid #cbd5e0; border-radius: 4px; position: relative;">
+    style="width: 100%; height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; border: 1px solid #cbd5e0; border-radius: 4px; position: relative;">
 
     <!-- Top Toolbar -->
     <div
@@ -22,7 +22,7 @@
 
     <!-- Main Content Area -->
     <div
-        style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f1f5f9; overflow: hidden !important;">
+        style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f1f5f9; overflow-y: auto; overflow-x: auto;">
 
         <!-- Header Info Row -->
         <div
@@ -47,22 +47,36 @@
 
                 <label class="cr-label">Job No & Description</label>
                 <div></div>
-                <select id="cr_job_id" class="cr-input" style="width: 250px;"></select>
+                <div class="custom-select-wrapper" style="width: 250px;">
+                    <input type="hidden" id="cr_job_id" value="">
+                    <div id="cr_job_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="cr_job_text">Select Job</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="cr_job_dropdown" class="custom-select-dropdown"></div>
+                </div>
 
                 <label class="cr-label">Employee Reference</label>
                 <div></div>
-                <select id="cr_employee_id" class="cr-input" style="width: 250px;"></select>
+                <div class="custom-select-wrapper" style="width: 250px;">
+                    <input type="hidden" id="cr_employee_id" value="">
+                    <div id="cr_employee_trigger" class="custom-select-trigger" tabindex="0">
+                        <span id="cr_employee_text">Select Employee</span>
+                        <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                    </div>
+                    <div id="cr_employee_dropdown" class="custom-select-dropdown"></div>
+                </div>
             </div>
 
             <div
                 style="width: 190px; display: flex; flex-direction: column; gap: 6px; justify-content: center; padding: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px;">
                 <label
-                    style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: #1e3a8a;">
+                    style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: var(--theme-primary, #1F4E79);">
                     <input type="radio" name="cr_type" value="Customer" checked
                         onclick="window.CRModule.updateReceivedFromLabel('Customer')"> Receipt From Customer
                 </label>
                 <label
-                    style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: #1e3a8a;">
+                    style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; cursor: pointer; color: var(--theme-primary, #1F4E79);">
                     <input type="radio" name="cr_type" value="Petty"
                         onclick="window.CRModule.updateReceivedFromLabel('Petty')"> Petty Receipt
                 </label>
@@ -98,7 +112,7 @@
 
         <!-- Grid Section -->
         <div style="flex: 1; border: 1px solid #cbd5e0; border-radius: 4px; display: flex; flex-direction: column; background: #fff; min-height: 200px; margin-top: 4px;">
-            <div id="crGridTitle" style="background: #1e3a8a; color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between;">
+            <div id="crGridTitle" style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between;">
                 <span>Detail of Sale Invoices Against Which Amount has been Received</span>
             </div>
             <div style="flex: 1; overflow-y: auto; border-bottom: 1px solid #cbd5e0;">
@@ -136,13 +150,13 @@
                     <!-- Prepayment Row -->
                     <tr style="height: 26px;">
                         <td colspan="3"
-                            style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 215px;">
+                            style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 215px;">
                             Prepayment / Advance</td>
                         <td style="width: 110px; padding: 1px 2px;">
                             <input type="text" id="cr_prepayment" class="cr-total-input" value="0.00"
                                 style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px;"></td>
                         <td colspan="6"
-                            style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 460px;">
+                            style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 460px;">
                             Total Adv</td>
                         <td style="width: 110px; padding: 1px 2px;"><input type="text"
                                 id="cr_total_advance" class="cr-total-input" value="0.00" readonly
@@ -151,7 +165,7 @@
                     <!-- Main Totals Row -->
                     <tr style="height: 26px; border-top: 1px solid #cbd5e0;">
                         <td colspan="3"
-                            style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px; width: 215px;">
+                            style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px; width: 215px;">
                             Totals</td>
                         <td style="width: 110px; padding: 1px 2px;"><input type="text" id="cr_total_received"
                                 class="cr-total-input" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px;"></td>
@@ -165,9 +179,9 @@
                                 class="cr-total-input" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px;"></td>
                         <td style="width: 85px; padding: 1px 2px;"><input type="text" id="cr_total_disc"
                                 class="cr-total-input" value="0.00" readonly style="border: 1px solid #94a3b8; border-radius: 2px; height: 24px;"></td>
-                        <td style="width: 110px; padding: 1px 2px; background: #1e3a8a;"><input type="text" id="cr_grand_total_customer"
+                        <td style="width: 110px; padding: 1px 2px; background: var(--theme-primary, #1F4E79);"><input type="text" id="cr_grand_total_customer"
                                 class="cr-total-input" value="0.00" readonly
-                                style="border: 1px solid #1e3a8a; background: transparent; color: white; height: 24px;"></td>
+                                style="border: 1px solid var(--theme-primary, #1F4E79); background: transparent; color: white; height: 24px;"></td>
                     </tr>
                 </table>
             </div>
@@ -175,11 +189,11 @@
             <!-- Petty Totals Footer -->
             <div id="crPettyFooter" style="background: #e2e8f0; border-top: 1px solid #cbd5e0; padding: 4px; display: none;">
                 <div style="display: flex; justify-content: flex-end; align-items: center;">
-                    <div style="text-align: right; font-weight: 700; font-size: 10px; color: #1e3a8a; padding-right: 10px;">
+                    <div style="text-align: right; font-weight: 700; font-size: 10px; color: var(--theme-primary, #1F4E79); padding-right: 10px;">
                         Totals</div>
                     <div style="width: 110px;"><input type="text" id="cr_grand_total_petty" class="cr-total-input"
                             value="0.00" readonly
-                            style="background: #1e3a8a; color: white; height: 22px; font-size: 10px;"></div>
+                            style="background: var(--theme-primary, #1F4E79); color: white; height: 22px; font-size: 10px;"></div>
                 </div>
             </div>
         </div>
@@ -191,7 +205,7 @@
             style="display: flex; flex-direction: column; gap: 2px; background: white; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <label class="cr-label" style="width: 90px;">Amt In Words</label>
-                <span id="cr_amt_words" style="font-size: 9px; font-weight: 700; color: #1e3a8a;">Rupees zero and 00/100
+                <span id="cr_amt_words" style="font-size: 9px; font-weight: 700; color: var(--theme-primary, #1F4E79);">Rupees zero and 00/100
                     only.</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -271,8 +285,57 @@
             color: #000000;
         }
         select.cr-input option:checked, select.cr-input option:hover {
-            background-color: #1F4E79;
+            background-color: var(--theme-primary, #1F4E79);
             color: white;
+        }
+        .custom-select-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .custom-select-trigger {
+            height: 24px;
+            padding: 0 8px;
+            border: 1px solid #cbd5e0;
+            border-radius: 3px;
+            background: #fff;
+            font-size: 11px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+        .custom-select-trigger:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            outline: none;
+        }
+        .custom-select-dropdown {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 3px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 10000;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .custom-select-option {
+            padding: 4px 8px;
+            font-size: 11px;
+            color: #1e293b;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .custom-select-option:hover,
+        .custom-select-option.selected,
+        .custom-select-option.active {
+            background: var(--theme-primary, #1F4E79);
+            color: #fff;
         }
 
         .cr-nav-btn {
@@ -296,7 +359,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }
@@ -318,11 +381,11 @@
         #crGrid td { border: 1px solid #94a3b8; padding: 0; height: 22px; position: relative; overflow: visible; }
 
         #crGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #crGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         
@@ -340,16 +403,16 @@
             width: 20px;
         }
 
-        .cr-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .cr-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .cr-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .cr-suggest div:hover, .cr-suggest div.active { background: #1F4E79; color: white; }
+        .cr-suggest div:hover, .cr-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         .cr-suggest div b { color: inherit; }
     </style>
 
     <!-- Find Modal -->
     <div id="cr_find_modal" style="display: none; position: fixed; top: 10vh; left: 15vw; z-index: 99999; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
         <div id="cr_find_modal_content" style="background: white; width: 900px; border-radius: 4px; display: flex; flex-direction: column; font-family: Arial, sans-serif; border: 1px solid #cbd5e0;">
-            <div id="cr_find_modal_header" style="background: #1F4E79; color: white; padding: 5px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0; cursor: move;">
+            <div id="cr_find_modal_header" style="background: var(--theme-primary, #1F4E79); color: white; padding: 5px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0; cursor: move;">
                 <div style="display: flex; align-items: center; gap: 5px;">
                     <span id="cr_find_window_title">Find Cash Receipts</span>
                 </div>
