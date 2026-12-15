@@ -100,12 +100,12 @@
 </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow: hidden;">
+    <div style="flex: 1; min-height: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: white; overflow-y: auto; overflow-x: auto;">
         
         <!-- Header Info Rows -->
-        <div style="display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 50;">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; position: relative; z-index: 50; flex-shrink: 0;">
             <!-- Left Side: Quotation Details -->
-            <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="flex: 1; min-width: 340px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: grid; grid-template-columns: 90px 30px 1fr; gap: 2px; align-items: center;">
                     <label class="po-label">Serial No</label>
                     <button class="po-nav-btn" style="font-weight: 900; width: 30px;" onclick="window.QuotationModule.navigate('prev')">&lt;&lt;</button>
@@ -362,7 +362,7 @@
                         <input type="text" id="q_customer_code" class="po-input" placeholder="Search customer..." autocomplete="off" onclick="this.select()" onfocus="this.select()" style="flex: 1; font-weight: bold;">
                         <label class="po-label" style="min-width: 45px; text-align: center;">Balance</label>
                         <input type="text" id="q_customer_balance" class="po-input" style="flex: 1; text-align: right; font-weight: bold; color: red;" readonly>
-                        <div id="q_customer_suggest" class="po-suggest" style="width: 100%;"></div>
+                        <div id="q_customer_suggest" class="po-suggest" style="width: 100%; min-width: 0 !important; max-width: 100%; left: 0; right: 0; box-sizing: border-box;"></div>
                         <!-- Find Quotations Modal (Legacy Style) -->
     <div id="qFindModal" class="legacy-find-modal" style="display:none;" tabindex="-1">
         <div class="modal-content">
@@ -517,8 +517,8 @@
         <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 2px 0;">
 
         <!-- Grid Section -->
-        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 200px;">
-            <div style="flex: 1; overflow-y: auto;">
+        <div style="flex: 1; border: 1px solid #cbd5e0; display: flex; flex-direction: column; background: #fff; min-height: 165px;">
+            <div style="flex: 1; overflow: auto;">
                 <table id="qGrid" style="width: 100%; border-collapse: collapse; background: white; table-layout: fixed;">
                     <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
                         <tr>
@@ -629,7 +629,7 @@
         <div style="display: flex; gap: 10px; background: white; padding: 6px 0 0 0; margin-top: 2px;">
             <div style="flex: 1; display: grid; grid-template-columns: 100px 1fr; gap: 4px; align-content: start;">
                 <label class="po-label">Amount in Words:</label>
-                <span id="q_amt_words" style="font-size: 11px; font-weight: 700; color: #1e3a8a;">Rupees zero only.</span>
+                <span id="q_amt_words" style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79);">Rupees zero only.</span>
                 
                 <label class="po-label">Remarks</label>
                 <textarea id="q_remarks" class="po-input" style="height: 36px; resize: none;"></textarea>
@@ -782,7 +782,7 @@
             text-align: right;
             font-weight: bold;
             font-size: 12px;
-            color: #1e3a8a;
+            color: var(--theme-primary, #1F4E79);
             padding: 0 4px;
             box-sizing: border-box;
         }
@@ -803,13 +803,13 @@
         }
         #qGrid td { border: 1px solid #94a3b8; padding: 0; height: 22px; position: relative; }
 
-        .po-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .po-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .po-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #000000; }
-        .po-suggest div:hover, .po-suggest div.active { background: #1F4E79; color: white; }
+        .po-suggest div:hover, .po-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         
-        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .grid-suggest { position: absolute; top: 100%; left: 0; width: 450px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .grid-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #000000; }
-        .grid-suggest div:hover, .grid-suggest div.active { background: #1F4E79; color: white; }
+        .grid-suggest div:hover, .grid-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         .cancelled-stamp {
             position: absolute;
@@ -841,7 +841,7 @@
             box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
         }
         .custom-select-dropdown div { padding: 2px 4px; cursor: pointer; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: #1F4E79; color: white; }
+        .custom-select-dropdown div:hover, .custom-select-dropdown div.active { background: var(--theme-primary, #1F4E79); color: white; }
 
         #qGrid td {
             border: 1px solid #cbd5e0;
@@ -852,11 +852,11 @@
         }
         
         #qGrid tr.selected-row td:not(.row-selector) {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         #qGrid tr.selected-row td:not(.row-selector) input {
-            background-color: #000000 !important;
+            background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
         }
         

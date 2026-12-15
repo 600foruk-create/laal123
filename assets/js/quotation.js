@@ -289,8 +289,7 @@
                         const tr = e.target.closest('tr');
                         if (val && tr && !tr.dataset.coaId && this.data.items && this.data.items.length > 0) {
                             const match = this.data.items.find(i => String(i.item_code || i.code || '').toLowerCase() === val)
-                                || this.data.items.find(i => String(i.item_name || i.name || '').toLowerCase() === val)
-                                || (this.currentMatches && this.currentMatches.length > 0 ? this.currentMatches[0] : null);
+                                || this.data.items.find(i => String(i.item_name || i.name || '').toLowerCase() === val);
                             if (match) {
                                 this.currentMatches = [match];
                                 this.selectItem(tr, 0);
@@ -408,9 +407,15 @@
             items.forEach((item, idx) => {
                 if (idx === this.suggestIndex) {
                     item.classList.add('active');
+                    item.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+                    item.style.color = 'white';
+                    item.querySelectorAll('*').forEach(el => el.style.color = 'white');
                     item.scrollIntoView({ block: 'nearest' });
                 } else {
                     item.classList.remove('active');
+                    item.style.backgroundColor = '';
+                    item.style.color = '';
+                    item.querySelectorAll('*').forEach(el => el.style.color = '');
                 }
             });
         },
@@ -746,18 +751,23 @@
         },
 
         updateAmountInWords: function(amount) {
+            const el = document.getElementById('q_amt_words');
+            if (!el) return;
             if (!amount || isNaN(amount) || amount === 0) {
-                document.getElementById('q_amt_words').innerText = 'Rupees zero and 00/100 only.';
+                el.innerText = 'Rupees zero and 00/100 only.';
                 return;
             }
-            const integerPart = Math.floor(amount);
-            let decimalPart = Math.round((amount - integerPart) * 100);
+            const isNeg = amount < 0;
+            const absAmount = Math.abs(amount);
+            let integerPart = Math.floor(absAmount);
+            let decimalPart = Math.round((absAmount - integerPart) * 100);
+            if (decimalPart >= 100) { integerPart += 1; decimalPart = 0; }
             
-            const words = this.numberToWords(integerPart);
+            const words = this.numberToWords(integerPart) || 'zero';
             const decStr = decimalPart < 10 ? '0' + decimalPart : decimalPart;
             const capitalizedWords = words.charAt(0).toUpperCase() + words.slice(1);
             
-            document.getElementById('q_amt_words').innerText = `Rupees ${capitalizedWords} and ${decStr}/100 only.`;
+            el.innerText = `${isNeg ? 'Minus ' : ''}Rupees ${capitalizedWords} and ${decStr}/100 only.`;
         },
 
         numberToWords: function(num) {
