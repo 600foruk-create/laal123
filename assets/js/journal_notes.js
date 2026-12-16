@@ -6,52 +6,90 @@
             editingNoteId: null
         },
 
+        getLocalDateStr: function(offsetDays = 0) {
+            const d = new Date();
+            if (offsetDays) d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        },
+
         init: async function() {
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             this.data.company_id = session.company_id || 1;
             this.cancelEdit();
 
-            // Set default dates
-            const today = new Date().toISOString().split('T')[0];
-            const thirtyDaysAgo = new Date();
-            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-            const fromDateStr = thirtyDaysAgo.toISOString().split('T')[0];
+            // Set default local dates
+            const today = this.getLocalDateStr(0);
+            const fromDateStr = this.getLocalDateStr(-30);
 
             document.getElementById('jnNoteDate').value = today;
             document.getElementById('jnFromDate').value = fromDateStr;
             document.getElementById('jnToDate').value = today;
 
-            // Fetch users from API and populate the single dropdown
-            const notifySelect = document.getElementById('jnNotifyTarget');
-            if (notifySelect) {
-                // Clear any dynamic user options, keep only Do Not Send and ALL Users
-                notifySelect.innerHTML = `
-                    <option value="0">Do Not Send Notification</option>
-                    <option value="ALL">All Users</option>
-                `;
+            this.setupCustomDropdowns();
 
-                try {
-                    const res = await fetch(`api/admin.php?action=get_users&company_id=${this.data.company_id}`);
-                    if (res.ok) {
-                        const usersList = await res.json();
-                        if (Array.isArray(usersList)) {
-                            usersList.forEach(u => {
-                                if (u.username) {
-                                    const opt = document.createElement('option');
-                                    opt.value = u.username;
-                                    opt.textContent = `User: ${u.username}`;
-                                    notifySelect.appendChild(opt);
-                                }
-                            });
-                        }
+            if (!window._jnGlobalDocClickBound) {
+                window._jnGlobalDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.custom-select-dropdown')) {
+                        document.querySelectorAll('#journalNotesContainer .custom-select-dropdown.open').forEach(dd => {
+                            dd.classList.remove('open');
+                        });
                     }
-                } catch (e) {
-                    console.error("Failed to load users for notifications:", e);
-                }
+                });
             }
 
-            // Load Notes for the default 30-day range on initialization
-            this.loadNotes();
+            // Load Users & Notes in parallel
+            await Promise.all([
+                this.loadUsersForNotifications(),
+                this.loadNotes()
+            ]);
+        },
+
+        loadUsersForNotifications: async function() {
+            const notifySelect = document.getElementById('jnNotifyTarget');
+            const ddMenu = document.querySelector('#jnNotifyTargetDropdown .custom-select-menu');
+            if (!notifySelect) return;
+
+            notifySelect.innerHTML = `
+                <option value="0">Do Not Send Notification</option>
+                <option value="ALL">All Users</option>
+            `;
+            if (ddMenu) {
+                ddMenu.innerHTML = `
+                    <div class="custom-select-option selected" data-value="0">Do Not Send Notification</div>
+                    <div class="custom-select-option" data-value="ALL">All Users</div>
+                `;
+            }
+
+            try {
+                const res = await fetch(`api/admin.php?action=get_users&company_id=${this.data.company_id}`);
+                if (res.ok) {
+                    const usersList = await res.json();
+                    if (Array.isArray(usersList)) {
+                        usersList.forEach(u => {
+                            if (u.username) {
+                                const opt = document.createElement('option');
+                                opt.value = u.username;
+                                opt.textContent = `User: ${u.username}`;
+                                notifySelect.appendChild(opt);
+                                if (ddMenu) {
+                                    const item = document.createElement('div');
+                                    item.className = 'custom-select-option';
+                                    item.dataset.value = u.username;
+                                    item.textContent = `User: ${u.username}`;
+                                    ddMenu.appendChild(item);
+                                }
+                            }
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to load users for notifications:", e);
+            }
+            this.syncCustomDropdownTexts();
         },
 
         saveNote: async function() {
@@ -116,12 +154,13 @@
             
             const notifySelect = document.getElementById('jnNotifyTarget');
             if (notifySelect) notifySelect.value = '0';
+            if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
 
-            document.getElementById('jnNoteDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('jnNoteDate').value = this.getLocalDateStr(0);
         },
 
         loadToday: function() {
-            const today = new Date().toISOString().split('T')[0];
+            const today = this.getLocalDateStr(0);
             document.getElementById('jnFromDate').value = today;
             document.getElementById('jnToDate').value = today;
             this.loadNotes();
@@ -187,7 +226,7 @@
                         <div style="flex-shrink: 0; display: flex; align-items: center; gap: 6px;">
                             ${notifyBadge}
                             ${isAdmin ? `
-                                <button onclick="event.stopPropagation(); window.JournalNotesModule.editNote(${note.id})" style="background: none; border: none; color: #1F4E79; cursor: pointer; padding: 2px 5px; font-size: 11px;" title="Edit Note"><i class="fas fa-edit"></i></button>
+                                <button onclick="event.stopPropagation(); window.JournalNotesModule.editNote(${note.id})" style="background: none; border: none; color: var(--theme-primary, #1F4E79); cursor: pointer; padding: 2px 5px; font-size: 11px;" title="Edit Note"><i class="fas fa-edit"></i></button>
                                 <button onclick="event.stopPropagation(); window.JournalNotesModule.deleteNote(${note.id})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 2px 5px; font-size: 11px;" title="Delete Note"><i class="fas fa-trash-alt"></i></button>
                             ` : ''}
                             <i class="fas fa-chevron-down" style="color: #94a3b8; font-size: 11px;"></i>
@@ -213,6 +252,7 @@
             
             const notifySelect = document.getElementById('jnNotifyTarget');
             if (notifySelect) notifySelect.value = note.notify_users;
+            if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
             
             const btn = document.getElementById('btnSaveNote');
             if (btn) {
@@ -267,6 +307,92 @@
                 console.error("Error deleting note:", err);
                 alert("Failed to delete note.");
             }
+        },
+
+        setupCustomDropdowns: function() {
+            const container = document.getElementById('journalNotesContainer');
+            if (!container) return;
+
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                if (dd.dataset.bound === '1') return;
+                dd.dataset.bound = '1';
+
+                const trigger = dd.querySelector('.custom-select-trigger');
+                const menu = dd.querySelector('.custom-select-menu');
+                const selectId = dd.dataset.selectId;
+
+                if (trigger) {
+                    trigger.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const wasOpen = dd.classList.contains('open');
+                        container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                        if (!wasOpen) dd.classList.add('open');
+                    });
+
+                    trigger.addEventListener('keydown', (e) => {
+                        const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                        if (!opts.length) return;
+                        let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = (idx + 1) % opts.length;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (!dd.classList.contains('open')) {
+                                dd.classList.add('open');
+                            } else {
+                                const targetOpt = opts[idx >= 0 ? idx : 0];
+                                if (targetOpt) targetOpt.click();
+                            }
+                        } else if (e.key === 'Escape') {
+                            dd.classList.remove('open');
+                        }
+                    });
+                }
+
+                if (menu) {
+                    menu.addEventListener('click', (e) => {
+                        const opt = e.target.closest('.custom-select-option');
+                        if (!opt) return;
+                        const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                        const selectEl = document.getElementById(selectId);
+                        if (selectEl) {
+                            selectEl.value = val;
+                            selectEl.dispatchEvent(new Event('change'));
+                        }
+                        dd.classList.remove('open');
+                        this.syncCustomDropdownTexts();
+                    });
+                }
+            });
+        },
+
+        syncCustomDropdownTexts: function() {
+            const container = document.getElementById('journalNotesContainer');
+            if (!container) return;
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                const selectEl = document.getElementById(dd.dataset.selectId);
+                const textEl = dd.querySelector('.custom-select-text');
+                if (!selectEl || !textEl) return;
+                const val = selectEl.value;
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+                dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                    opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                    opt.classList.remove('highlighted');
+                });
+            });
         },
 
         escapeHTML: function(str) {
