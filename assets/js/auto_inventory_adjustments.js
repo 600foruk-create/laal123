@@ -25,28 +25,53 @@ window.AAModule = {
             document.getElementById('aa_date_from').value = today;
             document.getElementById('aa_date_to').value = today;
             
-            // Arrow key navigation
-            document.getElementById('aa_grid_body').addEventListener('keydown', function(e) {
-                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                    const input = e.target;
-                    if (input.tagName === 'INPUT' && input.type === 'number') {
-                        e.preventDefault();
-                        const tr = input.closest('tr');
-                        const isPcs = input.classList.contains('phys-pcs');
-                        const selector = isPcs ? '.phys-pcs' : '.phys-qty';
-                        
-                        let targetTr = e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling;
-                        while (targetTr && targetTr.style.display === 'none') {
-                            targetTr = e.key === 'ArrowUp' ? targetTr.previousElementSibling : targetTr.nextElementSibling;
+            // Arrow & Enter key navigation + active row highlight
+            const gridBody = document.getElementById('aa_grid_body');
+            if (gridBody) {
+                gridBody.addEventListener('focusin', function(e) {
+                    const tr = e.target.closest('tr[data-id]');
+                    gridBody.querySelectorAll('tr.aa-active-row').forEach(r => r.classList.remove('aa-active-row'));
+                    if (tr) tr.classList.add('aa-active-row');
+                });
+                gridBody.addEventListener('focusout', function() {
+                    setTimeout(() => {
+                        if (!gridBody.contains(document.activeElement)) {
+                            gridBody.querySelectorAll('tr.aa-active-row').forEach(r => r.classList.remove('aa-active-row'));
                         }
-                        
+                    }, 50);
+                });
+                gridBody.addEventListener('keydown', function(e) {
+                    const input = e.target;
+                    if (input.tagName !== 'INPUT' || input.type !== 'number') return;
+                    const tr = input.closest('tr');
+                    const isPcs = input.classList.contains('phys-pcs');
+                    const selector = isPcs ? '.phys-pcs' : '.phys-qty';
+
+                    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+                        e.preventDefault();
+                        const goPrev = (e.key === 'ArrowUp');
+                        let targetTr = goPrev ? tr.previousElementSibling : tr.nextElementSibling;
+                        while (targetTr && (targetTr.style.display === 'none' || !targetTr.querySelector(selector))) {
+                            targetTr = goPrev ? targetTr.previousElementSibling : targetTr.nextElementSibling;
+                        }
                         if (targetTr) {
                             const targetInput = targetTr.querySelector(selector);
-                            if (targetInput) targetInput.focus();
+                            if (targetInput) {
+                                targetInput.focus();
+                                targetInput.select();
+                            }
                         }
+                    } else if (e.key === 'ArrowRight' && isPcs) {
+                        e.preventDefault();
+                        const qtyInp = tr.querySelector('.phys-qty');
+                        if (qtyInp) { qtyInp.focus(); qtyInp.select(); }
+                    } else if (e.key === 'ArrowLeft' && !isPcs) {
+                        e.preventDefault();
+                        const pcsInp = tr.querySelector('.phys-pcs');
+                        if (pcsInp) { pcsInp.focus(); pcsInp.select(); }
                     }
-                }
-            });
+                });
+            }
             
         } catch (err) {
             console.error("Auto Adjust Dependencies Load Error:", err);
@@ -54,17 +79,139 @@ window.AAModule = {
     },
 
     populateSelects: function() {
-        const catSelect = document.getElementById('aa_category_id');
-        if (catSelect) {
-            catSelect.innerHTML = '<option value="all">All Categories</option>' + 
-                this.data.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        const catDropdown = document.getElementById('aa_category_dropdown');
+        if (catDropdown) {
+            catDropdown.innerHTML = '<div class="custom-select-option" data-value="all">All Categories</div>' + 
+                this.data.categories.map(c => `<div class="custom-select-option" data-value="${c.id}">${c.name}</div>`).join('');
         }
 
-        const brandSelect = document.getElementById('aa_brand_id');
-        if (brandSelect) {
-            brandSelect.innerHTML = '<option value="all">All Brands</option>' + 
-                this.data.brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+        const brandDropdown = document.getElementById('aa_brand_dropdown');
+        if (brandDropdown) {
+            brandDropdown.innerHTML = '<div class="custom-select-option" data-value="all">All Brands</div>' + 
+                this.data.brands.map(b => `<div class="custom-select-option" data-value="${b.id}">${b.name}</div>`).join('');
         }
+        this.setupCustomDropdowns();
+        this.syncCustomDropdownTexts();
+    },
+
+    setupCustomDropdowns: function() {
+        const configs = [
+            { inputId: 'aa_category_id', triggerId: 'aa_category_trigger', textId: 'aa_category_text', dropdownId: 'aa_category_dropdown', defaultText: 'All Categories' },
+            { inputId: 'aa_brand_id', triggerId: 'aa_brand_trigger', textId: 'aa_brand_text', dropdownId: 'aa_brand_dropdown', defaultText: 'All Brands' }
+        ];
+
+        const closeAll = (exceptId) => {
+            configs.forEach(c => {
+                if (c.dropdownId !== exceptId) {
+                    const dd = document.getElementById(c.dropdownId);
+                    if (dd) dd.style.display = 'none';
+                }
+            });
+        };
+
+        configs.forEach(cfg => {
+            const trigger = document.getElementById(cfg.triggerId);
+            const dropdown = document.getElementById(cfg.dropdownId);
+            const hiddenInput = document.getElementById(cfg.inputId);
+            const textEl = document.getElementById(cfg.textId);
+            if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+            let activeIdx = -1;
+            const highlightOption = (opts) => {
+                opts.forEach((o, i) => {
+                    o.classList.toggle('active', i === activeIdx);
+                    if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                });
+            };
+
+            const chooseOption = (opt) => {
+                hiddenInput.value = opt.dataset.value || 'all';
+                textEl.textContent = opt.textContent || cfg.defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                opt.classList.add('selected');
+                dropdown.style.display = 'none';
+                activeIdx = -1;
+                this.refreshList();
+            };
+
+            trigger.onclick = (e) => {
+                e.stopPropagation();
+                const isOpen = dropdown.style.display === 'block';
+                closeAll(cfg.dropdownId);
+                dropdown.style.display = isOpen ? 'none' : 'block';
+                if (!isOpen) {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                    highlightOption(opts);
+                }
+            };
+
+            trigger.onkeydown = (e) => {
+                const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                const isOpen = dropdown.style.display === 'block';
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!isOpen) {
+                        closeAll(cfg.dropdownId);
+                        dropdown.style.display = 'block';
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        if (activeIdx < 0) activeIdx = 0;
+                    } else if (activeIdx < opts.length - 1) {
+                        activeIdx++;
+                    }
+                    highlightOption(opts);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (isOpen && activeIdx > 0) {
+                        activeIdx--;
+                        highlightOption(opts);
+                    }
+                } else if (e.key === 'Enter') {
+                    if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        chooseOption(opts[activeIdx]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                }
+            };
+
+            dropdown.onclick = (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (opt) chooseOption(opt);
+            };
+        });
+
+        if (!window._aaCustomSelectDocClickBound) {
+            window._aaCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#autoAdjustContainer .custom-select-wrapper')) {
+                    document.querySelectorAll('#autoAdjustContainer .custom-select-dropdown').forEach(dd => {
+                        dd.style.display = 'none';
+                    });
+                }
+            });
+        }
+    },
+
+    syncCustomDropdownTexts: function() {
+        const syncOne = (inputId, textId, dropdownId, defaultText) => {
+            const val = document.getElementById(inputId)?.value || 'all';
+            const textEl = document.getElementById(textId);
+            const dropdown = document.getElementById(dropdownId);
+            if (!textEl || !dropdown) return;
+            let matchedText = defaultText;
+            dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                const isMatch = (opt.dataset.value || '') === String(val);
+                opt.classList.toggle('selected', isMatch);
+                if (isMatch) matchedText = opt.textContent;
+            });
+            textEl.textContent = matchedText;
+        };
+        syncOne('aa_category_id', 'aa_category_text', 'aa_category_dropdown', 'All Categories');
+        syncOne('aa_brand_id', 'aa_brand_text', 'aa_brand_dropdown', 'All Brands');
     },
 
     refreshList: function() {
