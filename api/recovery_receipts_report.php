@@ -69,7 +69,7 @@ if ($action === 'get_data') {
             cr.receipt_date as date,
             DATE_FORMAT(cr.receipt_date, '%d-%m-%Y') as formatted_date,
             CONCAT('CRV ', cr.serial_no) as tran_no,
-            COALESCE(cl.name, c.contact_person) as customer_name,
+            COALESCE(NULLIF(cl.name, ''), NULLIF(c.contact_person, ''), NULLIF(cri.description, ''), '') as customer_name,
             cash_acc.name as cash_bank,
             '' as cheque_no,
             cri.received_amount,
@@ -80,7 +80,7 @@ if ($action === 'get_data') {
             cri.discount_given
         FROM cash_receipts cr
         JOIN cash_receipt_items cri ON cri.receipt_id = cr.id
-        LEFT JOIN coa_list cl ON cr.received_from_coa_id = cl.id
+        LEFT JOIN coa_list cl ON cl.id = COALESCE(NULLIF(cr.received_from_coa_id, 0), cri.coa_id)
         LEFT JOIN customers c ON c.coa_list_id = cl.id
         LEFT JOIN coa_list cash_acc ON cr.cash_account_coa_id = cash_acc.id
         WHERE $where_cr
@@ -91,7 +91,7 @@ if ($action === 'get_data') {
             br.receipt_date as date,
             DATE_FORMAT(br.receipt_date, '%d-%m-%Y') as formatted_date,
             CONCAT('BRV ', br.serial_no) as tran_no,
-            COALESCE(cl.name, c.contact_person) as customer_name,
+            COALESCE(NULLIF(cl.name, ''), NULLIF(c.contact_person, ''), NULLIF(bri.description, ''), '') as customer_name,
             bank_acc.name as cash_bank,
             br.cheque_no as cheque_no,
             bri.received_amount,
@@ -102,12 +102,12 @@ if ($action === 'get_data') {
             bri.discount_given
         FROM bank_receipts br
         JOIN bank_receipt_items bri ON bri.receipt_id = br.id
-        LEFT JOIN coa_list cl ON br.received_from_coa_id = cl.id
+        LEFT JOIN coa_list cl ON cl.id = COALESCE(NULLIF(br.received_from_coa_id, 0), bri.coa_id)
         LEFT JOIN customers c ON c.coa_list_id = cl.id
         LEFT JOIN coa_list bank_acc ON br.bank_account_coa_id = bank_acc.id
         WHERE $where_br
 
-        ORDER BY date DESC
+        ORDER BY date DESC, tran_no DESC
     ";
 
     try {
