@@ -1,19 +1,88 @@
-<div style="padding: 20px; background-color: white; height: 100%; overflow-y: auto; font-family: 'Segoe UI', Tahoma, sans-serif; border-radius: 4px;">
-    
+<div class="pv-container" style="padding: 14px 18px; background-color: #f4f6f9; height: 100%; overflow-y: auto; font-family: 'Segoe UI', Tahoma, sans-serif; box-sizing: border-box;">
+    <style>
+        .pv-container input[type="radio"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+            margin: 0;
+        }
+        .pv-btn {
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            height: 36px;
+            padding: 0 18px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.15s ease;
+        }
+        .pv-btn:hover {
+            filter: brightness(0.92);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.14);
+        }
+        .pv-btn:active {
+            transform: translateY(0);
+        }
+        .pv-card {
+            border: 1px solid #e2e8f0;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .pv-card legend {
+            font-weight: 700;
+            font-size: 13px;
+            padding: 0 8px;
+            color: var(--theme-primary, #1F4E79);
+        }
+        .pv-input {
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 8px;
+            height: 28px;
+            width: 140px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .pv-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            border-color: #e2e8f0;
+        }
+        .pv-input:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+    </style>
+
     <!-- Header Controls -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
-        <h2 style="margin: 0; font-size: 24px; font-weight: bold; color: #1F4E79;">Print Vouchers</h2>
-        <button onclick="window.PrintVoucherModule.executePrint()" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 50px; background: #fff; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-            <i class="fas fa-print" style="font-size: 20px; color: #1F4E79; margin-bottom: 3px;"></i>
-            <span style="font-size: 11px; font-weight: bold; color: #333;">Print</span>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-print" style="font-size: 18px; color: var(--theme-primary, #1F4E79);"></i>
+            <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--theme-primary, #1F4E79);">Print Vouchers</h2>
+        </div>
+        <button class="pv-btn" onclick="window.PrintVoucherModule.executePrint()">
+            <i class="fas fa-print"></i> Print
         </button>
     </div>
 
     <!-- Voucher Type Section -->
-    <fieldset style="border: 1px solid #e2e8f0; padding: 15px; margin-bottom: 20px; background-color: #f8f9fa; border-radius: 4px;">
-        <legend style="font-weight: bold; font-size: 14px; padding: 0 5px; color: #1F4E79;">Voucher Type</legend>
-        
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+    <fieldset class="pv-card">
+        <legend>Voucher Type</legend>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; font-size: 12.5px; color: #1e293b;">
             <label style="cursor: pointer; display: flex; align-items: center; gap: 8px;">
                 <input type="radio" name="pv_type" value="purchases" checked> Purchase Vouchers
             </label>
@@ -57,34 +126,34 @@
     </fieldset>
 
     <!-- Selection Criteria Section -->
-    <fieldset style="border: 1px solid #e2e8f0; padding: 15px; background-color: #f8f9fa; border-radius: 4px;">
-        <legend style="font-weight: bold; font-size: 14px; padding: 0 5px; color: #1F4E79;">Selection Criteria</legend>
-        
-        <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px;">
+    <fieldset class="pv-card" style="margin-bottom: 0;">
+        <legend>Selection Criteria</legend>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; color: #1e293b;">
             <label style="cursor: pointer; display: flex; align-items: center; gap: 8px;">
                 <input type="radio" name="pv_criteria" value="all" onchange="window.PrintVoucherModule.toggleCriteria()" checked> All Records
             </label>
-            
-            <div style="display: flex; align-items: center; gap: 15px;">
-                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; width: 100px;">
+
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; width: 105px;">
                     <input type="radio" name="pv_criteria" value="date" onchange="window.PrintVoucherModule.toggleCriteria()"> Date From
                 </label>
-                <input type="date" id="pv_date_from" disabled style="border: 1px solid #aaa; padding: 2px 5px; width: 130px; font-size: 12px;">
-                <span style="font-weight: bold;">To</span>
-                <input type="date" id="pv_date_to" disabled style="border: 1px solid #aaa; padding: 2px 5px; width: 130px; font-size: 12px;">
+                <input type="date" id="pv_date_from" class="pv-input" disabled>
+                <span style="font-weight: 600; color: #475569;">To</span>
+                <input type="date" id="pv_date_to" class="pv-input" disabled>
             </div>
-            
-            <div style="display: flex; align-items: center; gap: 15px;">
-                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; width: 100px;">
+
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; width: 105px;">
                     <input type="radio" name="pv_criteria" value="serial" onchange="window.PrintVoucherModule.toggleCriteria()"> Serial From
                 </label>
-                <input type="number" id="pv_serial_from" disabled style="border: 1px solid #aaa; padding: 2px 5px; width: 130px; font-size: 12px;">
-                <span style="font-weight: bold;">To</span>
-                <input type="number" id="pv_serial_to" disabled style="border: 1px solid #aaa; padding: 2px 5px; width: 130px; font-size: 12px;">
+                <input type="number" id="pv_serial_from" class="pv-input" disabled onkeydown="if(event.key==='Enter') window.PrintVoucherModule.executePrint()">
+                <span style="font-weight: 600; color: #475569;">To</span>
+                <input type="number" id="pv_serial_to" class="pv-input" disabled onkeydown="if(event.key==='Enter') window.PrintVoucherModule.executePrint()">
             </div>
         </div>
     </fieldset>
-    
+
 </div>
 <script>
     if (window.PrintVoucherModule) {
