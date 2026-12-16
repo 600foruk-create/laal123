@@ -5,12 +5,21 @@ window.GJVModule = {
     currentId: null,
     suggestIndex: -1,
 
+    getLocalDateStr: function() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
     init: async function() {
         console.log("GJV Module: Initializing...");
         try {
             this.resetForm(true);
-            await this.loadJobs();
-            await this.loadEmployees();
+            this.setupCustomDropdowns();
+            await Promise.all([
+                this.loadJobs(),
+                this.loadEmployees()
+            ]);
+            this.syncCustomDropdownTexts();
             
             const gridBody = document.getElementById('gjGridBody');
             if (gridBody) {
@@ -72,6 +81,9 @@ window.GJVModule = {
                             if (r.firstElementChild) r.firstElementChild.innerHTML = rowIdx + 1;
                         });
                     }
+                    if (!e.target.closest('.custom-select-dropdown')) {
+                        container.querySelectorAll('.custom-select-dropdown.open').forEach(dd => dd.classList.remove('open'));
+                    }
                 }
             };
             document.addEventListener('click', this._clickHandler);
@@ -90,8 +102,8 @@ window.GJVModule = {
         const gridBody = document.getElementById('gjGridBody');
         const suggest = tr.querySelector('.row-suggest');
 
-        // Handle suggestion box keyboard nav
-        if (target.classList.contains('acc-code') && suggest && suggest.style.display === 'block') {
+        // Handle suggestion box keyboard nav (on both Account Code & Account Name)
+        if ((target.classList.contains('acc-code') || target.classList.contains('acc-name')) && suggest && suggest.style.display === 'block') {
             const items = suggest.querySelectorAll('div');
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -180,9 +192,24 @@ window.GJVModule = {
             const res = await fetch(`api/jobs.php?action=get_jobs&company_id=${session.company_id || 1}`);
             this.jobs = await res.json();
             const select = document.getElementById('gj_job_id');
+            const ddMenu = document.querySelector('#gjJobDropdown .custom-select-menu');
             if (select) {
                 select.innerHTML = '<option value="">Select Job</option>';
-                this.jobs.forEach(j => select.innerHTML += `<option value="${j.id}">${j.job_no} - ${j.description}</option>`);
+                if (ddMenu) ddMenu.innerHTML = '<div class="custom-select-option selected" data-value="">Select Job</div>';
+                this.jobs.forEach(j => {
+                    const opt = document.createElement('option');
+                    opt.value = j.id;
+                    opt.textContent = `${j.job_no} - ${j.description}`;
+                    select.appendChild(opt);
+                    if (ddMenu) {
+                        const item = document.createElement('div');
+                        item.className = 'custom-select-option';
+                        item.dataset.value = j.id;
+                        item.textContent = `${j.job_no} - ${j.description}`;
+                        ddMenu.appendChild(item);
+                    }
+                });
+                this.syncCustomDropdownTexts();
             }
         } catch (e) {}
     },
@@ -193,9 +220,24 @@ window.GJVModule = {
             const res = await fetch(`api/maintain.php?action=get_employees&company_id=${session.company_id || 1}`);
             this.employees = await res.json();
             const select = document.getElementById('gj_employee_id');
+            const ddMenu = document.querySelector('#gjEmployeeDropdown .custom-select-menu');
             if (select) {
                 select.innerHTML = '<option value="">Select Employee</option>';
-                this.employees.forEach(e => select.innerHTML += `<option value="${e.id}">${e.name}</option>`);
+                if (ddMenu) ddMenu.innerHTML = '<div class="custom-select-option selected" data-value="">Select Employee</div>';
+                this.employees.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = e.name;
+                    select.appendChild(opt);
+                    if (ddMenu) {
+                        const item = document.createElement('div');
+                        item.className = 'custom-select-option';
+                        item.dataset.value = e.id;
+                        item.textContent = e.name;
+                        ddMenu.appendChild(item);
+                    }
+                });
+                this.syncCustomDropdownTexts();
             }
         } catch (e) {}
     },
@@ -233,10 +275,11 @@ window.GJVModule = {
             for (let i = 0; i < 40; i++) { this.addRow(); }
         }
         this.calculateTotals();
+        if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
 
         if (isNew) {
             const dateEl = document.getElementById('gj_date');
-            if (dateEl) { dateEl.value = new Date().toISOString().split('T')[0]; dateEl.focus(); }
+            if (dateEl) { dateEl.value = this.getLocalDateStr(); dateEl.focus(); }
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             fetch(`api/general_journal_voucher.php?action=get_next_serial&company_id=${session.company_id || 1}`)
                 .then(r => r.json()).then(d => { document.getElementById('gj_sn').value = d.next_sn; })
@@ -254,15 +297,15 @@ window.GJVModule = {
 
             tr.innerHTML = `
                 <td class="gj-row-selector" style="width: 30px; text-align:center; font-size:10px; color:#64748b; border: 1px solid #cbd5e0; height: 20px; font-weight: bold; cursor: pointer;">${idx + 1}</td>
-                <td class="gj-grid-cell" style="width: 100px; position:relative;">
+                <td class="gj-grid-cell" style="width: 120px; position:relative;">
                     <input type="text" class="gj-grid-input acc-code" value="${data.coa_code || ''}" onfocus="this.select()" onclick="this.select()">
                     <div class="gj-suggest row-suggest" style="width:500px; top:24px;"></div>
                 </td>
-                <td class="gj-grid-cell" style="width: 220px;">
+                <td class="gj-grid-cell" style="width: 250px;">
                     <input type="text" class="gj-grid-input acc-name" value="${data.coa_name || ''}" onfocus="this.select()" onclick="this.select()">
                     <input type="hidden" class="row-coa-id" value="${data.coa_id || ''}">
                 </td>
-                <td class="gj-grid-cell" style="width: 1fr;"><input type="text" class="gj-grid-input desc" value="${data.description || ''}" onfocus="this.select()" onclick="this.select()"></td>
+                <td class="gj-grid-cell"><input type="text" class="gj-grid-input desc" value="${data.description || ''}" onfocus="this.select()" onclick="this.select()"></td>
                 <td class="gj-grid-cell" style="width: 110px;"><input type="text" class="gj-grid-input num debit-input" value="${data.debit || ''}" onfocus="this.select()" onclick="this.select()"></td>
                 <td class="gj-grid-cell" style="width: 110px;"><input type="text" class="gj-grid-input num credit-input" value="${data.credit || ''}" onfocus="this.select()" onclick="this.select()"></td>
             `;
@@ -464,6 +507,7 @@ window.GJVModule = {
     },
 
     save: async function() {
+        if (this._isSaving) return;
         const totalDebit = parseFloat(document.getElementById('gj_total_debit').value) || 0;
         const totalCredit = parseFloat(document.getElementById('gj_total_credit').value) || 0;
         
@@ -472,7 +516,7 @@ window.GJVModule = {
             return;
         }
 
-        if (totalDebit !== totalCredit) {
+        if (Math.abs(totalDebit - totalCredit) > 0.005) {
             alert("Warning: Total Debit and Total Credit must balance (be equal) before saving!");
             return;
         }
@@ -512,10 +556,20 @@ window.GJVModule = {
             description: document.getElementById('gj_description').value, 
             remarks: document.getElementById('gj_remarks').value, 
             is_cancelled: document.getElementById('gj_is_cancelled').checked ? 1 : 0,
-            is_posted: 1,
             total_amount: totalDebit,
             items: items 
         };
+        if (this.currentId) {
+            payload.is_posted = this.is_posted ? 1 : 0;
+        }
+
+        this._isSaving = true;
+        const btnSave = document.getElementById('gj_btn_save');
+        const origSaveHtml = btnSave ? btnSave.innerHTML : 'Save (Ctrl+S)';
+        if (btnSave) {
+            btnSave.disabled = true;
+            btnSave.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        }
 
         try {
             const res = await fetch(`api/general_journal_voucher.php?action=save&company_id=${session.company_id || 1}`, { 
@@ -533,6 +587,12 @@ window.GJVModule = {
         } catch (e) { 
             console.error("Save Error:", e);
             alert("Save Failed! Check console for details."); 
+        } finally {
+            this._isSaving = false;
+            if (btnSave) {
+                btnSave.disabled = false;
+                btnSave.innerHTML = origSaveHtml;
+            }
         }
     },
 
@@ -561,6 +621,7 @@ window.GJVModule = {
         data.items.forEach(item => this.addRow(item));
         while (tbody.children.length < 40) { this.addRow(); }
         this.calculateTotals();
+        if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
         if (window.applyVoucherDateLockUI) {
             window.applyVoucherDateLockUI(document.getElementById('generalJournalContainer') || document);
         }
@@ -571,7 +632,7 @@ window.GJVModule = {
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'gj_toast';
-            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--theme-primary, #1F4E79);color:#fff;padding:8px 24px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;pointer-events:none;opacity:0;transition:opacity 0.3s;';
             document.body.appendChild(toast);
         }
         toast.innerText = msg;
@@ -882,6 +943,7 @@ window.GJVModule = {
             }
         });
 
+        const themePrimary = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79';
         const printWindow = window.open('', '_blank');
         printWindow.document.write(`
             <!DOCTYPE html>
@@ -893,19 +955,19 @@ window.GJVModule = {
                     @page { margin: 0; size: auto; }
                     body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #333; line-height: 1.4; margin: 2mm 5mm; padding: 5px; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     
-                    .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 10px; margin-bottom: 15px; }
+                    .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid ${themePrimary}; padding-bottom: 10px; margin-bottom: 15px; }
                     .logo-box { width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
                     .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
                     
                     .company-info { flex: 1; padding-left: 20px; display: flex; flex-direction: column; justify-content: center; }
-                    .company-name { color: #1F4E79; font-size: 22px; font-weight: bold; margin: 0 0 10px 0; text-transform: uppercase; }
+                    .company-name { color: ${themePrimary}; font-size: 22px; font-weight: bold; margin: 0 0 10px 0; text-transform: uppercase; }
                     .company-contacts { font-size: 9px; line-height: 1.6; }
-                    .company-contacts i { color: #1F4E79; width: 12px; text-align: center; margin-right: 3px; }
+                    .company-contacts i { color: ${themePrimary}; width: 12px; text-align: center; margin-right: 3px; }
                     .contact-row { display: flex; align-items: center; gap: 15px; margin-bottom: 4px; }
                     
                     .invoice-badge-area { text-align: right; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-                    .invoice-title { color: #1F4E79; font-size: 14px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; width: 100%; }
-                    .invoice-type-badge { background: #1F4E79; color: white; padding: 4px 10px; font-size: 10px; font-weight: bold; border-radius: 4px; display: inline-block; text-transform: uppercase; }
+                    .invoice-title { color: ${themePrimary}; font-size: 14px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; width: 100%; }
+                    .invoice-type-badge { background: ${themePrimary}; color: white; padding: 4px 10px; font-size: 10px; font-weight: bold; border-radius: 4px; display: inline-block; text-transform: uppercase; }
 
                     .title-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px; }
 
@@ -947,14 +1009,14 @@ window.GJVModule = {
 
                 <div class="title-row">
                     <div>
-                        <div><b>Serial No.</b> &nbsp; <span style="font-size:14px; font-weight:bold; color:blue;">${sn}</span></div>
+                        <div><b>Serial No.</b> &nbsp; <span style="font-size:14px; font-weight:bold; color:${themePrimary};">${sn}</span></div>
                         <div style="margin-top:4px;"><b>Date</b> &nbsp; ${date}</div>
                     </div>
                 </div>
 
                 <div class="info-boxes">
                     <div class="info-box">
-                        <span style="position: absolute; top: -8px; left: 10px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: bold; color: #1F4E79;">VOUCHER DETAILS</span>
+                        <span style="position: absolute; top: -8px; left: 10px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: bold; color: ${themePrimary};">VOUCHER DETAILS</span>
                         <div style="margin-top: 5px;"><span class="box-label">Description:</span> ${description}</div>
                     </div>
                 </div>
@@ -1041,6 +1103,92 @@ window.GJVModule = {
             label.style.color = isCancelled ? '#dc3545' : '#475569';
             label.style.fontWeight = isCancelled ? '700' : '500';
         }
+    },
+
+    setupCustomDropdowns: function() {
+        const container = document.getElementById('gjvContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    this.syncCustomDropdownTexts();
+                });
+            }
+        });
+    },
+
+    syncCustomDropdownTexts: function() {
+        const container = document.getElementById('gjvContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
     }
 };
 

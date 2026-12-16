@@ -15,8 +15,8 @@
     <div style="background: #e2e8f0; padding: 4px; display: flex; gap: 2px; border-bottom: 1px solid #cbd5e0; align-items: center; overflow-x: auto;">
         <button class="gj-tool-btn gj-btn-info" onclick="window.GJVModule.openCOA()">New<br>Account</button>
         <button class="gj-tool-btn gj-btn-add" onclick="window.GJVModule.resetForm(true)">Add</button>
-        <button class="gj-tool-btn gj-btn-save" onclick="window.GJVModule.save()">Save (Ctrl+S)</button>
-        <button class="gj-tool-btn gj-btn-cancel" onclick="window.GJVModule.resetForm()">Cancel</button>
+        <button id="gj_btn_save" class="gj-tool-btn gj-btn-save" onclick="window.GJVModule.save()">Save (Ctrl+S)</button>
+        <button class="gj-tool-btn gj-btn-cancel" onclick="window.GJVModule.resetForm(true)">Cancel</button>
         <button class="gj-tool-btn gj-btn-delete" onclick="window.GJVModule.delete()">Delete</button>
         <button id="gj_btn_post" class="gj-tool-btn gj-btn-info" onclick="window.GJVModule.postVoucher()">Post</button>
         <button class="gj-tool-btn gj-btn-info" onclick="window.GJVModule.findVoucher()">Find</button>
@@ -33,7 +33,7 @@
             <label class="gj-label">Serial No</label>
             <div style="position: relative; width: 130px; display: flex; align-items: center;">
                 <button class="gj-nav-btn" onclick="window.GJVModule.navigate('prev')" style="font-weight: 900; width: 30px; height: 22px; position: absolute; left: -34px;">&lt;&lt;</button>
-                <input type="text" id="gj_sn" class="gj-input" style="width: 100%; text-align: center; color: blue; font-weight: 800; font-size: 14px; box-sizing: border-box;" onkeydown="if(event.key === 'Enter') window.GJVModule.navigate('this')">
+                <input type="text" id="gj_sn" class="gj-input" style="width: 100%; text-align: center; color: var(--theme-primary, #1F4E79); font-weight: 800; font-size: 14px; box-sizing: border-box;" onkeydown="if(event.key === 'Enter') window.GJVModule.navigate('this')">
                 <button class="gj-nav-btn" onclick="window.GJVModule.navigate('next')" style="font-weight: 900; width: 30px; height: 22px; position: absolute; right: -34px;">&gt;&gt;</button>
                 <div style="position: absolute; left: 100%; margin-left: 55px; white-space: nowrap; display: flex; align-items: center; gap: 8px;">
                     <label id="gj_cancel_label" style="display:flex;align-items:center;gap:2px;font-weight:bold;color:#c00;margin-bottom:0;cursor:pointer;">
@@ -47,10 +47,28 @@
             <input type="date" id="gj_date" class="gj-input" style="width: 130px; box-sizing: border-box;">
 
             <label class="gj-label">Job No &amp; Description</label>
-            <select id="gj_job_id" class="gj-input"><option value="">Select Job</option></select>
+            <div class="custom-select-dropdown" id="gjJobDropdown" data-select-id="gj_job_id">
+                <div class="custom-select-trigger" tabindex="0">
+                    <span class="custom-select-text">Select Job</span>
+                    <i class="fas fa-chevron-down custom-select-arrow"></i>
+                </div>
+                <div class="custom-select-menu">
+                    <div class="custom-select-option selected" data-value="">Select Job</div>
+                </div>
+            </div>
+            <select id="gj_job_id" style="display: none;"><option value="">Select Job</option></select>
 
             <label class="gj-label">Employee Reference</label>
-            <select id="gj_employee_id" class="gj-input"><option value="">Select Employee</option></select>
+            <div class="custom-select-dropdown" id="gjEmployeeDropdown" data-select-id="gj_employee_id">
+                <div class="custom-select-trigger" tabindex="0">
+                    <span class="custom-select-text">Select Employee</span>
+                    <i class="fas fa-chevron-down custom-select-arrow"></i>
+                </div>
+                <div class="custom-select-menu">
+                    <div class="custom-select-option selected" data-value="">Select Employee</div>
+                </div>
+            </div>
+            <select id="gj_employee_id" style="display: none;"><option value="">Select Employee</option></select>
             
             <label class="gj-label">Description</label>
             <input type="text" id="gj_description" class="gj-input" style="width: 100%;">
@@ -74,12 +92,12 @@
                 </tbody>
                 <tfoot style="position: sticky; bottom: 0; background: #f1f5f9; z-index: 10;">
                     <tr style="height: 24px;">
-                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: #1e3a8a; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
+                        <td colspan="4" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="gj_total_debit" class="gj-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" readonly tabindex="-1">
+                            <input type="text" id="gj_total_debit" class="gj-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" readonly tabindex="-1">
                         </td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="gj_total_credit" class="gj-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" readonly tabindex="-1">
+                            <input type="text" id="gj_total_credit" class="gj-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" readonly tabindex="-1">
                         </td>
                     </tr>
                 </tfoot>
@@ -92,7 +110,7 @@
         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; flex-shrink: 0;">
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <span style="font-size: 11px; color: #475569; font-weight: bold; text-transform: uppercase;">Amount in Words:</span>
-                <span id="gj_amt_words" style="font-size: 11px; font-weight: 800; color: #1F4E79; font-style: italic;">Rupees zero and 00/100 only.</span>
+                <span id="gj_amt_words" style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); font-style: italic;">Rupees zero and 00/100 only.</span>
             </div>
             
             <div style="display: flex; align-items: start; gap: 8px; flex-shrink: 0;">
@@ -106,13 +124,13 @@
         /* ===== Toolbar Buttons ===== */
         .gj-tool-btn {
             background: #ffffff;
-            border: 1px solid #4a789c;
+            border: 1px solid var(--theme-primary, #1F4E79);
             padding: 2px 4px;
             font-size: 11px;
             font-weight: 700;
             cursor: pointer;
             border-radius: 4px;
-            color: #4a789c;
+            color: var(--theme-primary, #1F4E79);
             transition: all 0.2s;
             height: 38px;
             display: inline-flex;
@@ -124,57 +142,79 @@
             flex: 1;
         }
         .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-add    { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-add:hover    { background: #3b6998 !important; }
-        .gj-btn-save   { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-save:hover   { background: #3b6998 !important; }
-        .gj-btn-cancel { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-cancel:hover { background: #3b6998 !important; }
+        .gj-btn-add, .gj-btn-save, .gj-btn-cancel, .gj-btn-info { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
+        .gj-btn-add:hover, .gj-btn-save:hover, .gj-btn-cancel:hover, .gj-btn-info:hover { filter: brightness(0.92); }
         .gj-btn-delete { background: #dc3545 !important; color: white !important; border-color: #dc3545 !important; }
         .gj-btn-delete:hover { background: #c82333 !important; }
-        .gj-btn-info   { background: #4a789c !important; color: white !important; border-color: #4a789c !important; width: auto; }
-        .gj-btn-info:hover   { background: #3b6998 !important; }
 
         /* ===== Labels & Inputs ===== */
         .gj-label { font-size: 11px; font-style: italic; font-weight: 600; color: #000000; text-transform: none; display: block; }
         .gj-input { height: 22px; border: 1px solid #000000; border-radius: 2px; padding: 0 4px; font-size: 13px; font-weight: normal; color: #000000; outline: none; width: 100%; transition: border-color 0.2s; box-sizing: border-box; }
-        .gj-input:focus { border-color: #4a789c; box-shadow: 0 0 0 1px rgba(74,120,156,0.2); }
+        .gj-input:focus { border-color: var(--theme-primary, #1F4E79); box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.2); }
         .gj-input:disabled, .gj-input[readonly] { background: #ffffff; color: #000000; border-color: #000000; }
         select.gj-input { color: #000000; font-weight: normal; background: #ffffff; }
         textarea.gj-input { font-family: inherit; }
+
+        /* ===== Custom Dropdown Styling ===== */
+        .custom-select-dropdown { position: relative; width: 100%; font-family: inherit; user-select: none; }
+        .custom-select-trigger {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            height: 22px; padding: 0 6px; border: 1px solid #000000; border-radius: 2px;
+            background: #ffffff; color: #000000; font-size: 12px; cursor: pointer; outline: none; box-sizing: border-box;
+        }
+        .custom-select-trigger:focus, .custom-select-dropdown.open .custom-select-trigger {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.2);
+        }
+        .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-arrow { font-size: 10px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+        .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+        .custom-select-menu {
+            position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 9999;
+            background: #ffffff; border: 1px solid #cbd5e0; border-radius: 3px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); max-height: 210px; overflow-y: auto; display: none;
+        }
+        .custom-select-dropdown.open .custom-select-menu { display: block; }
+        .custom-select-option {
+            padding: 5px 8px; font-size: 12px; color: #1e293b; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .custom-select-option:hover, .custom-select-option.highlighted { background: #f1f5f9; }
+        .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
 
         /* ===== Nav Buttons ===== */
         .gj-nav-btn { height: 22px; padding: 0 6px; background: white; border: 1px solid #000000; cursor: pointer; font-size: 11px; font-weight: 900; color: #000000; border-radius: 2px; }
         .gj-nav-btn:hover { background: #f1f5f9; }
 
         /* ===== Suggest / Autocomplete Box ===== */
-        .gj-suggest { position: absolute; top: 100%; left: 0; width: 500px; background: white; border: 1px solid #1F4E79; max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .gj-suggest { position: absolute; top: 100%; left: 0; width: 500px; background: white; border: 1px solid var(--theme-primary, #1F4E79); max-height: 250px; overflow-y: auto; z-index: 10000; display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
         .gj-suggest div { padding: 4px 8px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #f1f5f9; white-space: normal; overflow: hidden; text-overflow: ellipsis; color: #333; }
-        .gj-suggest div:hover, .gj-suggest div.active { background: #1F4E79; color: white; }
+        .gj-suggest div:hover, .gj-suggest div.active { background: var(--theme-primary, #1F4E79); color: white; }
         .gj-suggest div b { color: inherit; }
 
         /* ===== Grid Table ===== */
         #gjGridHeader th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; }
         .gj-grid-cell { border: 1px solid #94a3b8; padding: 0; position: relative; height: 22px; }
         .gj-grid-input { width: 100%; height: 100%; border: none; padding: 0 4px; font-size: 12px; outline: none; background: transparent; display: block; box-sizing: border-box; color: #000000; font-weight: bold; }
-        .gj-grid-input:focus { background: #eff6ff; }
+        .gj-grid-input:focus { background: rgba(31, 78, 121, 0.08); }
         .gj-grid-input.num { text-align: right; }
         .gj-row-selector { cursor: pointer; user-select: none; }
-        .gj-row-selected { background-color: #000000 !important; }
+        .gj-row-selected { background-color: var(--theme-primary, #1F4E79) !important; }
         .gj-row-selected .gj-grid-input { color: #ffffff !important; background: transparent !important; }
+        .gj-row-selected .gj-row-selector { color: #ffffff !important; }
 
         /* ===== Find Modal ===== */
         #gj_find_modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
         #gj_find_modal .modal-content { background: white; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Arial, sans-serif; }
         #gj_find_table_body tr { cursor: pointer; }
-        #gj_find_table_body tr:hover td { background-color: #e0f0ff; }
-        #gj_find_table_body tr.selected td { background-color: #000000 !important; color: white !important; }
+        #gj_find_table_body tr:hover td { background-color: #f1f5f9; }
+        #gj_find_table_body tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
     </style>
 
     <!-- Find Modal -->
     <div id="gj_find_modal">
         <div class="modal-content">
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
                 <span>Find General Journal Vouchers</span>
                 <button onclick="window.GJVModule.closeFindModal()" style="background: none; border: none; color: white; cursor: pointer; font-size: 16px; font-weight: bold;">&times;</button>
             </div>
@@ -191,8 +231,8 @@
                     <input type="text" id="gj_find_search" oninput="window.GJVModule.filterFindTable()" style="width: 200px; font-size: 12px; padding: 4px 8px; border: 1px solid #cbd5e0; border-radius: 2px; outline: none;">
                 </div>
                 <div style="display: flex; gap: 5px; margin-left: auto;">
-                    <button onclick="window.GJVModule.filterFindTable()" style="background: #4a789c; color: white; border: none; border-radius: 2px; padding: 2px 10px; font-size: 11px; cursor: pointer;">Find</button>
-                    <button onclick="window.GJVModule.renderFindTable()" style="background: #4a789c; color: white; border: none; border-radius: 2px; padding: 2px 10px; font-size: 11px; cursor: pointer;">Refresh</button>
+                    <button onclick="window.GJVModule.filterFindTable()" style="background: var(--theme-primary, #1F4E79); color: white; border: none; border-radius: 2px; padding: 2px 10px; font-size: 11px; cursor: pointer;">Find</button>
+                    <button onclick="window.GJVModule.renderFindTable()" style="background: var(--theme-primary, #1F4E79); color: white; border: none; border-radius: 2px; padding: 2px 10px; font-size: 11px; cursor: pointer;">Refresh</button>
                 </div>
             </div>
             <div style="padding: 5px 15px; font-size: 11px; font-style: italic; color: #555; background: #f8f9fa;">Double-click a row to load the record.</div>
