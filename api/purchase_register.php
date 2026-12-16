@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_purchase_register')
             pi.id,
             pi.serial_no as invoice_no,
             DATE_FORMAT(pi.invoice_date, '%d-%b-%y') as invoice_date,
-            cl.name as vendor_name,
+            COALESCE(NULLIF(pi.vendor_name, ''), cl.name, '') as vendor_name,
             itm.code as item_code,
             COALESCE(pii.description, itm.name) as item_name,
             COALESCE(pii.quantity, 0) as quantity,
