@@ -2022,58 +2022,79 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
         // Global Keyboard Navigation for Tables in Modals
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const globalNavKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+            if (globalNavKeys.includes(e.key)) {
                 const modals = Array.from(document.querySelectorAll('.modal-container')).filter(m => m.style.display !== 'none');
                 if (modals.length === 0) return;
                 const activeModal = modals[modals.length - 1]; // topmost modal
                 
-                // If focus is in an input or select, don't interfere with their native arrow key behavior
+                // If focus is in an input, select, textarea, or custom dropdown trigger, don't interfere
                 const activeEl = document.activeElement;
-                if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA')) {
-                    // Only interfere if it's a disabled or readonly input (which shouldn't have focus, but just in case)
+                if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA' || activeEl.closest('[class*="-dd-trigger"]'))) {
                     if (!activeEl.readOnly && !activeEl.disabled) {
-                        // Exception: if it's a checkbox, maybe we still want it? No, just return.
                         return;
                     }
                 }
 
                 // Modules with their own dedicated row-selected keyboard navigation
-                if (activeModal.querySelector('#itemCostMethodContainer, #itemPriceSettingsContainer, #itemTaxRatesContainer, #itemReorderLevelsContainer, #micItemsTbody, #jobListBody')) {
+                if (activeModal.querySelector('#itemCostMethodContainer, #itemPriceSettingsContainer, #itemTaxRatesContainer, #itemReorderLevelsContainer, #micItemsTbody, #jobListBody, #rrr_root')) {
                     return;
                 }
 
                 const selectedRow = activeModal.querySelector('tbody tr.selected');
+                const tbody = selectedRow ? selectedRow.parentElement : activeModal.querySelector('tbody');
+                if (!tbody) return;
+                const rows = Array.from(tbody.querySelectorAll('tr'));
+                if (rows.length === 0) return;
+
+                const scrollBox = tbody.closest('div[style*="overflow"]') || tbody.parentElement;
+                const rowH = rows[0] ? (rows[0].offsetHeight || 22) : 22;
+                const pageStep = (scrollBox && scrollBox.clientHeight > 0)
+                    ? Math.max(10, Math.floor(scrollBox.clientHeight / rowH) - 1)
+                    : 12;
+
                 if (selectedRow) {
                     e.preventDefault();
                     e.stopPropagation();
                     e.stopImmediatePropagation();
                     
-                    if (window._lastGlobalModalKeyDownTimeV128 && Date.now() - window._lastGlobalModalKeyDownTimeV128 < 50) return;
+                    if (window._lastGlobalModalKeyDownTimeV128 && Date.now() - window._lastGlobalModalKeyDownTimeV128 < 40) return;
                     window._lastGlobalModalKeyDownTimeV128 = Date.now();
 
-                    const tbody = selectedRow.parentElement;
-                    const rows = Array.from(tbody.querySelectorAll('tr'));
                     const selectedIdx = rows.indexOf(selectedRow);
-                    
-                    let nextIdx = e.key === 'ArrowDown' ? selectedIdx + 1 : selectedIdx - 1;
-                    if (nextIdx >= 0 && nextIdx < rows.length) {
+                    let nextIdx = selectedIdx;
+                    if (e.key === 'ArrowDown') {
+                        nextIdx = Math.min(rows.length - 1, selectedIdx + 1);
+                    } else if (e.key === 'ArrowUp') {
+                        nextIdx = Math.max(0, selectedIdx - 1);
+                    } else if (e.key === 'PageDown') {
+                        nextIdx = Math.min(rows.length - 1, selectedIdx + pageStep);
+                    } else if (e.key === 'PageUp') {
+                        nextIdx = Math.max(0, selectedIdx - pageStep);
+                    } else if (e.key === 'Home') {
+                        nextIdx = 0;
+                    } else if (e.key === 'End') {
+                        nextIdx = rows.length - 1;
+                    }
+
+                    if (nextIdx >= 0 && nextIdx < rows.length && nextIdx !== selectedIdx) {
                         rows[nextIdx].click();
                         rows[nextIdx].scrollIntoView({block: 'nearest'});
                     }
-                } else if (e.key === 'ArrowDown') {
-                    // If no row is selected, select the first one
+                } else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End') {
                     e.preventDefault();
                     e.stopPropagation();
                     e.stopImmediatePropagation();
                     
-                    if (window._lastGlobalModalKeyDownTimeV128 && Date.now() - window._lastGlobalModalKeyDownTimeV128 < 50) return;
+                    if (window._lastGlobalModalKeyDownTimeV128 && Date.now() - window._lastGlobalModalKeyDownTimeV128 < 40) return;
                     window._lastGlobalModalKeyDownTimeV128 = Date.now();
 
-                    const tbody = activeModal.querySelector('tbody');
-                    if (tbody && tbody.children.length > 0) {
-                        tbody.children[0].click();
-                        tbody.children[0].scrollIntoView({block: 'nearest'});
-                    }
+                    let targetIdx = 0;
+                    if (e.key === 'PageDown') targetIdx = Math.min(rows.length - 1, pageStep);
+                    else if (e.key === 'End') targetIdx = rows.length - 1;
+
+                    rows[targetIdx].click();
+                    rows[targetIdx].scrollIntoView({block: 'nearest'});
                 }
             }
         });
