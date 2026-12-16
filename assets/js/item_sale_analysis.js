@@ -573,8 +573,8 @@ window.ItemSaleAnalysisModule = {
     applyGridLayout: function (mode) {
         const isThreeQty = (mode === 'fitting' || mode === 'mixed');
         const colHtml = isThreeQty
-            ? `<col style="width: 22px;"><col style="width: 52px;"><col style="width: 68px;"><col><col style="width: 58px;"><col style="width: 64px;"><col style="width: 68px;"><col style="width: 40px;"><col style="width: 56px;"><col style="width: 90px;"><col style="width: 74px;"><col style="width: 90px;"><col style="width: 78px;"><col style="width: 56px;"><col style="width: 90px;">`
-            : `<col style="width: 22px;"><col style="width: 54px;"><col style="width: 68px;"><col><col style="width: 64px;"><col style="width: 70px;"><col style="width: 42px;"><col style="width: 58px;"><col style="width: 92px;"><col style="width: 76px;"><col style="width: 92px;"><col style="width: 80px;"><col style="width: 58px;"><col style="width: 92px;">`;
+            ? `<col style="width: 22px;"><col style="width: 52px;"><col style="width: 68px;"><col><col style="width: 62px;"><col style="width: 68px;"><col style="width: 72px;"><col style="width: 40px;"><col style="width: 56px;"><col style="width: 104px;"><col style="width: 84px;"><col style="width: 104px;"><col style="width: 88px;"><col style="width: 56px;"><col style="width: 100px;">`
+            : `<col style="width: 22px;"><col style="width: 54px;"><col style="width: 68px;"><col><col style="width: 68px;"><col style="width: 74px;"><col style="width: 42px;"><col style="width: 58px;"><col style="width: 106px;"><col style="width: 86px;"><col style="width: 106px;"><col style="width: 90px;"><col style="width: 58px;"><col style="width: 102px;">`;
 
         ['isa_hdr_colgroup', 'isa_body_colgroup', 'isa_foot_colgroup'].forEach(id => {
             const cg = document.getElementById(id);
