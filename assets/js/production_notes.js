@@ -46,22 +46,145 @@
         },
 
         populateSelects: function() {
-            const jobSelect = document.getElementById('pn_job_id');
-            const locSelect = document.getElementById('pn_location_id');
-            const empSelect = document.getElementById('pn_employee_id');
+            const jobDropdown = document.getElementById('pn_job_dropdown');
+            const locDropdown = document.getElementById('pn_location_dropdown');
+            const empDropdown = document.getElementById('pn_employee_dropdown');
 
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDropdown) {
+                jobDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.jobs.map(j => `<div class="custom-select-option" data-value="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
-            if (empSelect) {
-                empSelect.innerHTML = '<option value="">Select Option</option>' + 
-                    this.data.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+            if (empDropdown) {
+                empDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.employees.map(e => `<div class="custom-select-option" data-value="${e.id}">${e.name}</div>`).join('');
             }
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
+        },
+
+        setupCustomDropdowns: function() {
+            const configs = [
+                { inputId: 'pn_location_id', triggerId: 'pn_location_trigger', textId: 'pn_location_text', dropdownId: 'pn_location_dropdown', defaultText: 'Select Option' },
+                { inputId: 'pn_job_id', triggerId: 'pn_job_trigger', textId: 'pn_job_text', dropdownId: 'pn_job_dropdown', defaultText: 'Select Option' },
+                { inputId: 'pn_employee_id', triggerId: 'pn_employee_trigger', textId: 'pn_employee_text', dropdownId: 'pn_employee_dropdown', defaultText: 'Select Option' }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || '';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._pnCustomSelectDocClickBound) {
+                window._pnCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#productionNotesContainer .custom-select-wrapper')) {
+                        document.querySelectorAll('#productionNotesContainer .custom-select-dropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdownTexts: function() {
+            const syncOne = (inputId, textId, dropdownId, defaultText) => {
+                const val = document.getElementById(inputId)?.value || '';
+                const textEl = document.getElementById(textId);
+                const dropdown = document.getElementById(dropdownId);
+                if (!textEl || !dropdown) return;
+                let matchedText = defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                    const isMatch = (opt.dataset.value || '') === String(val);
+                    opt.classList.toggle('selected', isMatch);
+                    if (isMatch) matchedText = opt.textContent;
+                });
+                textEl.textContent = matchedText;
+            };
+            syncOne('pn_location_id', 'pn_location_text', 'pn_location_dropdown', 'Select Option');
+            syncOne('pn_job_id', 'pn_job_text', 'pn_job_dropdown', 'Select Option');
+            syncOne('pn_employee_id', 'pn_employee_text', 'pn_employee_dropdown', 'Select Option');
         },
 
         setupDragAndDrop: function() {
@@ -313,26 +436,31 @@
                 }
             }
 
-            // Keyboard delete logic for selected row
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                    const selectedRow = document.querySelector('#pn_grid tbody tr.pn-row-selected');
-                    if (selectedRow) {
-                        e.preventDefault();
-                        const inputs = selectedRow.querySelectorAll('input');
-                        inputs.forEach(i => i.value = '');
-                        
-                        // Clear datasets
-                        const codeInput = selectedRow.querySelector('.pn-item-code');
-                        if (codeInput) {
-                            codeInput.dataset.id = '';
+            // Keyboard delete logic for selected row (bind once)
+            if (!window._pnGlobalKeydownBound) {
+                window._pnGlobalKeydownBound = true;
+                document.addEventListener('keydown', (e) => {
+                    const cont = document.getElementById('productionNotesContainer');
+                    if (!cont || cont.offsetParent === null) return;
+                    if (e.key === 'Delete' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                        const selectedRow = document.querySelector('#pn_grid tbody tr.pn-row-selected');
+                        if (selectedRow) {
+                            e.preventDefault();
+                            const inputs = selectedRow.querySelectorAll('input');
+                            inputs.forEach(i => i.value = '');
+                            
+                            // Clear datasets
+                            const codeInput = selectedRow.querySelector('.pn-item-code');
+                            if (codeInput) {
+                                codeInput.dataset.id = '';
+                            }
+                            
+                            selectedRow.classList.remove('pn-row-selected');
+                            this.calculateTotals();
                         }
-                        
-                        selectedRow.classList.remove('pn-row-selected');
-                        this.calculateTotals();
                     }
-                }
-            });
+                });
+            }
 
             container.addEventListener('keydown', (e) => {
                 if (e.ctrlKey && e.key.toLowerCase() === 's') {
@@ -372,7 +500,7 @@
             this.data.activeSuggestType = type;
             results.innerHTML = matches.map((a, idx) => `
                 <div class="so-suggest-item" data-index="${idx}" onmousedown="window.PNModule.selectAccount(${JSON.stringify(a).replace(/"/g, '&quot;')}, '${type}')">
-                    <span class="code" style="color: #1F4E79; font-weight: 800;">${a.code}</span>
+                    <span class="code" style="color: var(--theme-primary, #1F4E79); font-weight: 800;">${a.code}</span>
                     <span class="name" style="margin-left: 10px;">${a.name}</span>
                 </div>
             `).join('');
@@ -707,6 +835,7 @@
             document.getElementById('pn_location_id').value = '';
             document.getElementById('pn_job_id').value = '';
             document.getElementById('pn_employee_id').value = '';
+            this.syncCustomDropdownTexts();
 
             this.setDefaultAccounts();
 
@@ -904,6 +1033,7 @@
             document.getElementById('pn_location_id').value = data.inventory_location_id || '';
             document.getElementById('pn_job_id').value = data.job_id || '';
             document.getElementById('pn_employee_id').value = data.employee_id || '';
+            this.syncCustomDropdownTexts();
             
             document.getElementById('pn_dr_code').value = data.debit_account_code || '';
             document.getElementById('pn_dr_code').dataset.id = data.debit_account_id || '';
@@ -1078,9 +1208,9 @@
             const sn = document.getElementById('pn_sn').value;
             const date = document.getElementById('pn_date').value;
             const reqNo = document.getElementById('pn_reference_no').value;
-            const location = document.getElementById('pn_location_id').options[document.getElementById('pn_location_id').selectedIndex]?.text || '';
-            const job = document.getElementById('pn_job_id').options[document.getElementById('pn_job_id').selectedIndex]?.text || '';
-            const employee = document.getElementById('pn_employee_id').options[document.getElementById('pn_employee_id').selectedIndex]?.text || '';
+            const location = (document.getElementById('pn_location_id')?.value ? document.getElementById('pn_location_text')?.textContent : '') || '';
+            const job = (document.getElementById('pn_job_id')?.value ? document.getElementById('pn_job_text')?.textContent : '') || '';
+            const employee = (document.getElementById('pn_employee_id')?.value ? document.getElementById('pn_employee_text')?.textContent : '') || '';
             const drCode = document.getElementById('pn_dr_code').value;
             const drName = document.getElementById('pn_dr_name').value;
             const crCode = document.getElementById('pn_cr_code').value;
