@@ -181,7 +181,7 @@
 
 <div class="ledger-container" style="display: flex; flex-direction: column; height: 100%; background-color: #f4f6f9; padding: 10px 12px; box-sizing: border-box; gap: 8px;">
     <!-- Filter Section -->
-    <div class="filter-section" style="background-color: #ffffff; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
+    <div class="filter-section" style="background-color: #ffffff; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px;">
         
         <div style="flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 420px;">
             <!-- Select Account Row: Code Box + Name Box -->
@@ -254,12 +254,11 @@
         </div>
 
         <!-- Action Buttons -->
-        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 1px;">
             <button class="al-btn" onclick="window.AccountLedgerModule.fetchLedger()"><i class="fas fa-search"></i> Display</button>
-            <button class="al-btn" onclick="window.AccountLedgerModule.printLedger()"><i class="fas fa-print"></i> Print</button>
             <button class="al-btn" style="background: #22c55e; border-color: #22c55e; color: #fff;" onclick="window.AccountLedgerModule.shareWhatsApp()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
             <button class="al-btn" onclick="window.AccountLedgerModule.exportExcel()"><i class="fas fa-file-excel"></i> Excel</button>
-            <button class="al-btn" onclick="window.AccountLedgerModule.showMultipleLedgersModal()"><i class="fas fa-layer-group"></i> Print Multiple Ledgers</button>
+            <button class="al-btn" onclick="window.AccountLedgerModule.printLedger()"><i class="fas fa-print"></i> Print</button>
         </div>
     </div>
 
