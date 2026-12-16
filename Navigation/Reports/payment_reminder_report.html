@@ -630,15 +630,27 @@
 
     <!-- Reminder Action Bottom Toolbar -->
     <div class="prr-bottom-panel">
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <div style="font-size: 11.5px; font-weight: 800; color: var(--theme-primary, #1F4E79); display: flex; align-items: center; gap: 6px;">
-                <i class="fas fa-paper-plane" style="color: #0284c7;"></i> Reminder Action
+                <i class="fas fa-paper-plane" style="color: var(--theme-primary, #1F4E79);"></i> Reminder Action
             </div>
             <span id="prr_selected_count" style="font-size: 10.5px; color: #64748b; font-weight: 600;">(0 selected)</span>
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; color: #334155;">
+                <span>WA Mode:</span>
+                <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                    <input type="radio" name="prr_wa_mode" value="api" checked onchange="window.PaymentReminderModule.setWhatsAppMode('api')"> API
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                    <input type="radio" name="prr_wa_mode" value="manual" onchange="window.PaymentReminderModule.setWhatsAppMode('manual')"> Manual
+                </label>
+            </div>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-            <button type="button" class="prr-action-btn prr-btn-whatsapp" onclick="window.PaymentReminderModule.sendWhatsApp()">
-                <i class="fab fa-whatsapp" style="font-size: 14px;"></i> Send WhatsApp
+        <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+            <button type="button" class="prr-action-btn prr-btn-whatsapp" onclick="window.PaymentReminderModule.sendWhatsApp('api')" title="Send via WhatsApp API">
+                <i class="fab fa-whatsapp" style="font-size: 14px;"></i> WhatsApp (API)
+            </button>
+            <button type="button" class="prr-action-btn prr-btn-whatsapp" style="background: #128C7E !important; border-color: #075E54 !important;" onclick="window.PaymentReminderModule.sendWhatsApp('manual')" title="Open System WhatsApp App / Web">
+                <i class="fab fa-whatsapp" style="font-size: 14px;"></i> WhatsApp (Manual)
             </button>
             <button type="button" class="prr-action-btn prr-btn-sms" onclick="window.PaymentReminderModule.sendSMS()">
                 <i class="fas fa-comment-dots"></i> Send SMS
@@ -652,6 +664,35 @@
             <button type="button" class="prr-action-btn prr-btn-action-light" onclick="window.PaymentReminderModule.openFollowUpModal()">
                 <i class="fas fa-phone-alt"></i> Record Follow-up
             </button>
+        </div>
+    </div>
+
+    <!-- Manual WhatsApp Queue Modal -->
+    <div id="prr_wa_manual_dialog" class="prr-dialog-overlay">
+        <div class="prr-dialog" style="width: 620px;">
+            <div class="prr-dialog-head">
+                <span><i class="fab fa-whatsapp"></i> Manual WhatsApp Dispatch (System App / Web)</span>
+                <span style="cursor: pointer; font-size: 16px;" onclick="window.PaymentReminderModule.closeManualWhatsAppModal()">&times;</span>
+            </div>
+            <div class="prr-dialog-body" style="max-height: 60vh; overflow-y: auto; padding: 10px;">
+                <div style="font-size: 11px; color: #475569; margin-bottom: 6px;">
+                    Har customer ke samne <b>Open WhatsApp</b> par click karen — aapke system ka WhatsApp App / Web message ke sath open ho jayega.
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                    <thead>
+                        <tr style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1;">
+                            <th style="padding: 5px; text-align: left;">Customer</th>
+                            <th style="padding: 5px; text-align: center;">Contact</th>
+                            <th style="padding: 5px; text-align: right;">Outstanding</th>
+                            <th style="padding: 5px; text-align: center;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="prr_wa_manual_tbody"></tbody>
+                </table>
+            </div>
+            <div class="prr-dialog-foot">
+                <button type="button" class="prr-top-btn" onclick="window.PaymentReminderModule.closeManualWhatsAppModal()">Close</button>
+            </div>
         </div>
     </div>
 

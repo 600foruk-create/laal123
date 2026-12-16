@@ -12,6 +12,9 @@ window.PaymentReminderModule = {
 
         self.enforceWindowSize();
         self.setupCustomDropdowns();
+        const savedWaMode = localStorage.getItem('prr_whatsapp_mode') || 'api';
+        const modeRadio = document.querySelector(`input[name="prr_wa_mode"][value="${savedWaMode}"]`);
+        if (modeRadio) modeRadio.checked = true;
 
         // Fetch lookups and initial records in parallel for fast startup
         await Promise.all([
@@ -276,6 +279,9 @@ window.PaymentReminderModule = {
         const self = this;
         self.enforceWindowSize();
         self.setupCustomDropdowns();
+        const savedWaMode = localStorage.getItem('prr_whatsapp_mode') || 'api';
+        const modeRadio = document.querySelector(`input[name="prr_wa_mode"][value="${savedWaMode}"]`);
+        if (modeRadio) modeRadio.checked = true;
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
@@ -503,9 +509,24 @@ window.PaymentReminderModule = {
         this.renderTable();
     },
 
-    sendWhatsAppSingle: async function(id) {
+    setWhatsAppMode: function(mode) {
+        try { localStorage.setItem('prr_whatsapp_mode', mode); } catch (e) {}
+    },
+
+    getWhatsAppMode: function() {
+        const checked = document.querySelector('input[name="prr_wa_mode"]:checked');
+        return checked ? checked.value : (localStorage.getItem('prr_whatsapp_mode') || 'api');
+    },
+
+    sendWhatsAppSingle: async function(id, forcedMode = null) {
         const rec = (this.reportData.records || []).find(r => r.customer_id == id);
         if (!rec) return;
+
+        const mode = forcedMode || this.getWhatsAppMode();
+        if (mode === 'manual') {
+            this.openWhatsAppForRecord(rec);
+            return;
+        }
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
@@ -544,15 +565,25 @@ window.PaymentReminderModule = {
         }
     },
 
-    sendWhatsApp: async function() {
+    sendWhatsApp: async function(forcedMode = null) {
         const selected = this.getSelectedList();
         if (selected.length === 0) return alert('No customer selected. Please select at least one customer.');
+
+        const mode = forcedMode || this.getWhatsAppMode();
+        if (mode === 'manual') {
+            if (selected.length === 1) {
+                this.openWhatsAppForRecord(selected[0]);
+            } else {
+                this.openManualWhatsAppModal(selected);
+            }
+            return;
+        }
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
 
         if (selected.length === 1) {
-            return this.sendWhatsAppSingle(selected[0].customer_id);
+            return this.sendWhatsAppSingle(selected[0].customer_id, 'api');
         }
 
         const confirmed = confirm(`You have selected ${selected.length} customers.\nSend automated WhatsApp reminders to all ${selected.length} customers via API?`);
@@ -594,13 +625,52 @@ window.PaymentReminderModule = {
     openWhatsAppForRecord: function(rec) {
         const msg = this.buildReminderMessage(rec);
         let phone = (rec.contact_no || '').replace(/[^0-9]/g, '');
+        if (!phone) {
+            const entered = prompt(`Enter WhatsApp number for ${rec.customer_name} (e.g. 03001234567):`, '');
+            if (!entered) return;
+            phone = entered.replace(/[^0-9]/g, '');
+        }
         if (phone.startsWith('0')) phone = '92' + phone.substring(1);
         if (!phone.startsWith('92') && phone.length === 10) phone = '92' + phone;
 
         const text = encodeURIComponent(msg);
-        const url = phone ? `https://api.whatsapp.com/send?phone=${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`;
+        const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
         window.open(url, '_blank');
         this.markRecordsAsSent([rec.customer_id]);
+    },
+
+    openManualWhatsAppModal: function(selected) {
+        const dlg = document.getElementById('prr_wa_manual_dialog');
+        const tbody = document.getElementById('prr_wa_manual_tbody');
+        if (!dlg || !tbody) return;
+        tbody.innerHTML = selected.map(rec => `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="padding: 5px; font-weight: 700;">${rec.customer_name}</td>
+                <td style="padding: 5px; text-align: center; font-family: monospace;">${rec.contact_no || '-'}</td>
+                <td style="padding: 5px; text-align: right; font-weight: 700;">${this.formatCurrency(rec.outstanding)}</td>
+                <td style="padding: 5px; text-align: center;">
+                    <button type="button" class="prr-action-btn prr-btn-whatsapp" style="height: 22px; padding: 0 8px; font-size: 10px;" onclick="window.PaymentReminderModule.sendManualQueueItem(${rec.customer_id}, this)">
+                        <i class="fab fa-whatsapp"></i> Open WhatsApp
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+        dlg.style.display = 'flex';
+    },
+
+    sendManualQueueItem: function(id, btn) {
+        const rec = (this.reportData.records || []).find(r => r.customer_id == id);
+        if (!rec) return;
+        this.openWhatsAppForRecord(rec);
+        if (btn) {
+            btn.innerHTML = '<i class="fas fa-check"></i> Opened';
+            btn.style.background = '#64748b';
+        }
+    },
+
+    closeManualWhatsAppModal: function() {
+        const dlg = document.getElementById('prr_wa_manual_dialog');
+        if (dlg) dlg.style.display = 'none';
     },
 
     sendSMS: async function() {
