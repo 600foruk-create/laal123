@@ -39,6 +39,7 @@ if ($action === 'get_data') {
         LEFT JOIN inv_sub_categories sub ON itm.sub_id = sub.id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON emp.id = si.employee_ref
         WHERE si.company_id = ? AND si.is_cancelled = 0
     ";
     
@@ -61,7 +62,8 @@ if ($action === 'get_data') {
     }
 
     if ($customer_coa_id) {
-        $sql .= " AND si.customer_coa_id = ?";
+        $sql .= " AND (c.id = ? OR si.customer_coa_id = ?)";
+        $params[] = $customer_coa_id;
         $params[] = $customer_coa_id;
     }
 
@@ -83,6 +85,11 @@ if ($action === 'get_data') {
     if ($business_sector_id) {
         $sql .= " AND c.business_sector_id = ?";
         $params[] = $business_sector_id;
+    }
+
+    if ($department_id) {
+        $sql .= " AND emp.department_id = ?";
+        $params[] = $department_id;
     }
 
     if ($employee_id) {

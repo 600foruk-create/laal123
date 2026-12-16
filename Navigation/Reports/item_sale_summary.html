@@ -1,227 +1,303 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fff;">
+﻿<div id="iss_root" tabindex="-1" style="padding: 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100%; display: flex; flex-direction: column; gap: 10px; background: #f4f6f9; box-sizing: border-box; outline: none;">
     <style>
-        .gj-tool-btn {
+        #iss_root * { box-sizing: border-box; }
+        #iss_root input[type="checkbox"],
+        #iss_root input[type="radio"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .iss-filter-card {
             background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
-            min-width: 75px;
-            word-wrap: break-word;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-    </style>
-
-    <!-- Filter Section -->
-    <div style="padding: 10px; background-color: #EBEBEB; border-bottom: 2px solid #999; display: flex; flex-direction: column; gap: 5px; font-size: 11px;">
-        <!-- Radio Buttons for Invoice Types -->
-        <div style="display: flex; align-items: center; justify-content: center; gap: 20px; padding: 5px; margin-bottom: 5px; background-color: #d1d1d1; border: 1px solid #aaa; border-radius: 2px; width: fit-content; margin: 0 auto 5px auto;">
-            <label style="font-weight: bold; cursor: pointer;"><input type="radio" name="iss_inv_type" value="all" checked> All Sales</label>
-            <label style="font-weight: bold; cursor: pointer;"><input type="radio" name="iss_inv_type" value="tax"> Sales Tax Invoices</label>
-            <label style="font-weight: bold; cursor: pointer;"><input type="radio" name="iss_inv_type" value="non_tax"> Sale Invoices (Non Tax)</label>
-        </div>
-
-        <table style="border-spacing: 5px; border-collapse: separate; flex: 1;">
-            <tr>
-                <td style="width: 20px;"><input type="checkbox" id="iss_use_item_cat"></td>
-                <td style="width: 100px; font-weight: bold; font-style: italic;">Item Category</td>
-                <td colspan="2">
-                    <select id="iss_item_cat" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Item Category...</option>
-                    </select>
-                </td>
-                <td rowspan="9" style="vertical-align: top; text-align: right;">
-                    <div style="display: flex; gap: 5px; justify-content: flex-end; flex-direction: row; margin-top: 10px;">
-                        <button type="button" class="gj-tool-btn gj-btn-info" onclick="window.ItemSaleSummaryModule.fetchReport()" style="width: 80px;">Display</button>
-                        <button type="button" class="gj-tool-btn gj-btn-info" onclick="window.ItemSaleSummaryModule.printReport()" style="width: 80px;">Print</button>
-                        <button type="button" class="gj-tool-btn gj-btn-info" onclick="window.ItemSaleSummaryModule.exportExcel()" style="width: 80px;">Excel</button>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_item_sub_cat"></td>
-                <td style="font-weight: bold; font-style: italic;">Sub Category</td>
-                <td colspan="2">
-                    <select id="iss_item_sub_cat" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Sub Category...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_cust_type"></td>
-                <td style="font-weight: bold; font-style: italic;">Customer Type</td>
-                <td colspan="2">
-                    <select id="iss_cust_type" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Customer Type...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_customer"></td>
-                <td style="font-weight: bold; font-style: italic;">Customer</td>
-                <td colspan="2" style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="iss_customer_code" style="width: 120px; border: 1px solid #999; padding: 1px; border-right: none;" disabled placeholder="Code">
-                        <input type="text" id="iss_customer_name" style="flex: 1; border: 1px solid #999; padding: 1px;" disabled placeholder="Customer Name">
-                    </div>
-                    <input type="hidden" id="iss_customer_id">
-                    <div id="iss_customer_suggest" class="sr-suggest-box"></div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_region"></td>
-                <td style="font-weight: bold; font-style: italic;">Main Region</td>
-                <td colspan="2">
-                    <select id="iss_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Main Region...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_sub_region"></td>
-                <td style="font-weight: bold; font-style: italic; color: #999;">Sub Region</td>
-                <td colspan="2">
-                    <select id="iss_sub_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Sub Region...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_business"></td>
-                <td style="font-weight: bold; font-style: italic;">Business Sector</td>
-                <td colspan="2">
-                    <select id="iss_business" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Business Sector...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_dept"></td>
-                <td style="font-weight: bold; font-style: italic;">Department</td>
-                <td colspan="2">
-                    <select id="iss_dept" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Department...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_emp"></td>
-                <td style="font-weight: bold; font-style: italic;">Employee</td>
-                <td colspan="2">
-                    <select id="iss_emp" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="iss_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td style="width: 120px;">
-                    <input type="date" id="iss_date_from" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                </td>
-                <td style="font-weight: bold; font-style: italic;">
-                    <span style="margin: 0 5px;">To</span>
-                    <input type="date" id="iss_date_to" style="width: 120px; border: 1px solid #999; padding: 1px;" disabled>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Main Data Grid -->
-    <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <thead>
-                    <tr>
-                        <th style="width: 20px; border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Item Code</th>
-                        <th style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">HS Code</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: left; font-style: italic; font-weight: normal;">Item Name</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Pieces</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Quantity</th>
-                        <th style="width: 50px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Unit</th>
-                        <th style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Amount</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Min Rate</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Max Rate</th>
-                        <th style="width: 70px; padding: 2px; text-align: center; font-style: italic; font-weight: normal;">Avg Rate</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="iss_tbody_table">
-                <tbody id="iss_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <tfoot>
-                    <tr>
-                        <td style="width: 20px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 80px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 80px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="iss_tot_pcs">0.00</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="iss_tot_qty">0.00</td>
-                        <td style="width: 50px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="iss_tot_amt">0.00</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 70px; padding: 2px; background: transparent;">&nbsp;</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-
-    <style>
-        .sr-btn {
-            background-color: #1F4E79;
-            color: #fff;
-            border: 1px solid #000;
-            padding: 5px 15px;
-            cursor: pointer;
-            font-size: 11px;
-            font-weight: bold;
-            border-radius: 3px;
+        .iss-top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
         }
-        .sr-btn:hover { background-color: #153859; }
-        
-        #iss_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #iss_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #iss_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #iss_tbody td:last-child { border-right: none; }
+        .iss-radio-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 4px 12px;
+        }
+        .iss-radio-group label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+        .iss-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .iss-btn {
+            height: 29px;
+            padding: 0 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 5px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: filter 0.15s, transform 0.1s;
+        }
+        .iss-btn:hover { filter: brightness(0.92); }
+        .iss-btn:active { transform: translateY(1px); }
 
-        .sr-suggest-box {
+        .iss-filter-cols {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+        .iss-filter-col {
+            flex: 1;
+            min-width: 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .iss-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 27px;
+        }
+        .iss-lbl {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 112px;
+            flex-shrink: 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+        .iss-lbl.sub {
+            padding-left: 14px;
+            font-style: italic;
+            font-weight: 500;
+            color: #475569;
+        }
+        .iss-ctrl {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+        .iss-input {
+            height: 27px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .iss-input:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+        .iss-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Custom Searchable Dropdown */
+        .iss-dd {
+            position: relative;
+            width: 100%;
+        }
+        .iss-dd-trigger {
+            width: 100%;
+            height: 27px;
+            padding: 3px 26px 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            user-select: none;
+            position: relative;
+        }
+        .iss-dd.disabled .iss-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .iss-dd-trigger::after {
+            content: '\f078';
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 9px;
+            color: #64748b;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .iss-dd-menu {
             display: none;
             position: absolute;
-            top: 100%;
+            top: calc(100% + 2px);
             left: 0;
-            min-width: 100%;
-            max-height: 150px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #ccc;
-            z-index: 1000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
-            font-size: 11px;
+            width: 100%;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1200;
+            overflow: hidden;
         }
-        .sr-suggest-box div { padding: 4px; cursor: pointer; }
-        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: #1F4E79; color: white; }
-        
-        .sr-row-pointer {
+        .iss-dd.open .iss-dd-menu { display: block; }
+        .iss-dd-search {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            outline: none;
+            background: #f8fafc;
+        }
+        .iss-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        .iss-dd-item {
+            padding: 5px 9px;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .iss-dd-item:hover,
+        .iss-dd-item.active,
+        .iss-dd-item.selected {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Customer Suggest Box */
+        .iss-suggest-box {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            width: 100%;
+            min-width: 240px;
+            max-height: 180px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1200;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 11.5px;
+        }
+        .iss-suggest-box div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+        }
+        .iss-suggest-box div:hover,
+        .iss-suggest-box div.active {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Data Grid Card */
+        .iss-grid-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+        .iss-grid-header {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            scrollbar-color: transparent transparent;
+        }
+        .iss-grid-header th {
+            padding: 6px 5px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .iss-grid-header th:last-child { border-right: none; }
+        #iss_tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+        }
+        #iss_tbody tr:hover td {
+            background-color: #f8fafc;
+        }
+        #iss_tbody tr.selected td {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff;
+        }
+        #iss_tbody td {
+            padding: 3px 5px;
+            font-size: 11px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            border-right: 1px solid #e2e8f0;
+        }
+        #iss_tbody td:last-child { border-right: none; }
+        .iss-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
@@ -230,9 +306,295 @@
             border-left: 6px solid transparent;
             margin-left: 2px;
         }
-        
-        #iss_tbody tr.selected .sr-row-pointer {
-            border-left-color: white;
+        #iss_tbody tr.selected .iss-row-pointer {
+            border-left-color: #ffffff;
         }
+        .iss-grid-footer {
+            background: #f1f5f9;
+            font-size: 11px;
+            font-weight: 700;
+            color: #1e293b;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            border-top: 1px solid #cbd5e1;
+        }
+        .iss-grid-footer td {
+            padding: 5px 5px;
+            border-right: 1px solid #cbd5e1;
+        }
+        .iss-grid-footer td:last-child { border-right: none; }
     </style>
+
+    <!-- Modern 3-Column Filter Card -->
+    <div class="iss-filter-card">
+        <div class="iss-top-bar">
+            <div class="iss-radio-group">
+                <label><input type="radio" name="iss_inv_type" value="all" checked><span>All Sales</span></label>
+                <label><input type="radio" name="iss_inv_type" value="tax"><span>Sales Tax Invoices</span></label>
+                <label><input type="radio" name="iss_inv_type" value="non_tax"><span>Sale Invoices (Non Tax)</span></label>
+            </div>
+            <div class="iss-actions">
+                <button type="button" id="iss_btn_display" class="iss-btn" onclick="window.ItemSaleSummaryModule.fetchReport()">
+                    <i class="fas fa-search"></i><span>Display</span>
+                </button>
+                <button type="button" id="iss_btn_excel" class="iss-btn" onclick="window.ItemSaleSummaryModule.exportExcel()">
+                    <i class="fas fa-file-excel"></i><span>Excel</span>
+                </button>
+                <button type="button" id="iss_btn_print" class="iss-btn" onclick="window.ItemSaleSummaryModule.printReport()">
+                    <i class="fas fa-print"></i><span>Print</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="iss-filter-cols">
+            <!-- Column 1: Item Category, Sub Category, Customer Type, Customer -->
+            <div class="iss-filter-col">
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_item_cat">
+                        <input type="checkbox" id="iss_use_item_cat">
+                        <span>Item Category</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_item_cat_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Item Category...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Item Category...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_item_cat" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl sub" for="iss_use_item_sub_cat">
+                        <input type="checkbox" id="iss_use_item_sub_cat">
+                        <span>Sub Category</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_item_sub_cat_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Sub Category...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Sub Category...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_item_sub_cat" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_cust_type">
+                        <input type="checkbox" id="iss_use_cust_type">
+                        <span>Customer Type</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_cust_type_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Customer Type...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Customer Type...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_cust_type" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_customer">
+                        <input type="checkbox" id="iss_use_customer">
+                        <span>Customer</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <input type="text" id="iss_customer_code" class="iss-input" placeholder="Code" style="width: 76px;" disabled>
+                        <input type="text" id="iss_customer_name" class="iss-input" placeholder="Customer Name..." style="flex: 1; min-width: 0;" disabled>
+                        <input type="hidden" id="iss_customer_id" value="">
+                        <div id="iss_customer_suggest" class="iss-suggest-box"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Main Region, Sub Region, Business Sector -->
+            <div class="iss-filter-col">
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_region">
+                        <input type="checkbox" id="iss_use_region">
+                        <span>Main Region</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_region_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Main Region...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Main Region...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_region" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl sub" for="iss_use_sub_region">
+                        <input type="checkbox" id="iss_use_sub_region">
+                        <span>Sub Region</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_sub_region_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Sub Region...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Sub Region...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_sub_region" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_business">
+                        <input type="checkbox" id="iss_use_business">
+                        <span>Business Sector</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_business_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Business Sector...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Business Sector...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_business" value="">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 3: Department, Employee, Period From/To -->
+            <div class="iss-filter-col">
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_dept">
+                        <input type="checkbox" id="iss_use_dept">
+                        <span>Department</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_dept_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Department...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Department...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_dept" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_emp">
+                        <input type="checkbox" id="iss_use_emp">
+                        <span>Employee</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <div class="iss-dd disabled" id="iss_emp_dd">
+                            <div class="iss-dd-trigger" tabindex="0">Select Employee...</div>
+                            <div class="iss-dd-menu">
+                                <input type="text" class="iss-dd-search" placeholder="Search Employee...">
+                                <div class="iss-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="iss_emp" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="iss-row">
+                    <label class="iss-lbl" for="iss_use_date">
+                        <input type="checkbox" id="iss_use_date">
+                        <span>Period From</span>
+                    </label>
+                    <div class="iss-ctrl">
+                        <input type="date" id="iss_date_from" class="iss-input" style="flex: 1; min-width: 112px;" disabled>
+                        <span style="font-size: 11px; font-weight: 600; color: #475569;">To</span>
+                        <input type="date" id="iss_date_to" class="iss-input" style="flex: 1; min-width: 112px;" disabled>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Data Grid -->
+    <div class="iss-grid-card">
+        <div class="iss-grid-header">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col>
+                    <col style="width: 72px;">
+                    <col style="width: 78px;">
+                    <col style="width: 52px;">
+                    <col style="width: 92px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>&nbsp;</th>
+                        <th>Item Code</th>
+                        <th>HS Code</th>
+                        <th style="text-align: left;">Item Name</th>
+                        <th style="text-align: right;">Pieces</th>
+                        <th style="text-align: right;">Quantity</th>
+                        <th>Unit</th>
+                        <th style="text-align: right;">Amount</th>
+                        <th style="text-align: right;">Min Rate</th>
+                        <th style="text-align: right;">Max Rate</th>
+                        <th style="text-align: right;">Avg Rate</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+        <div id="iss_table_container" style="flex: 1; overflow-y: scroll;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="iss_tbody_table">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col>
+                    <col style="width: 72px;">
+                    <col style="width: 78px;">
+                    <col style="width: 52px;">
+                    <col style="width: 92px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                </colgroup>
+                <tbody id="iss_tbody"></tbody>
+            </table>
+        </div>
+        <div class="iss-grid-footer">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col>
+                    <col style="width: 72px;">
+                    <col style="width: 78px;">
+                    <col style="width: 52px;">
+                    <col style="width: 92px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                    <col style="width: 72px;">
+                </colgroup>
+                <tfoot>
+                    <tr>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td style="text-align: right; font-style: italic;">Totals</td>
+                        <td style="text-align: right; background: #ffffff;" id="iss_tot_pcs">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="iss_tot_qty">0.00</td>
+                        <td>&nbsp;</td>
+                        <td style="text-align: right; background: #ffffff;" id="iss_tot_amt">0.00</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
 </div>

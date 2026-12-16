@@ -3,128 +3,351 @@ window.ItemSaleSummaryModule = {
     reportData: [],
     customers: [],
     selectedIndex: -1,
+    ddState: {},
+
+    getLocalDateStr: function(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    },
+
+    escapeHtml: function(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
 
     init: async function() {
         const marker = document.getElementById('iss_use_date');
         if (marker && marker.dataset.issBound === '1') return;
         if (marker) marker.dataset.issBound = '1';
+
+        this.initCustomDropdowns();
         this.bindEvents();
-        await this.loadLookups();
         this.setupCustomerSearch();
         this.setupCheckboxToggles();
+
+        const today = this.getLocalDateStr();
+        const df = document.getElementById('iss_date_from');
+        const dt = document.getElementById('iss_date_to');
+        if (df) df.value = today;
+        if (dt) dt.value = today;
+
+        await this.loadLookups();
         this.isInitialized = true;
     },
 
-    bindEvents: function() {
-        const self = window.ItemSaleSummaryModule;
-        if (self._docEventsBound) return;
-        self._docEventsBound = true;
-        document.addEventListener('keydown', self.handleKeydown);
-
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('#iss_use_customer') && e.target.id !== 'iss_customer_code' && e.target.id !== 'iss_customer_name' && !e.target.closest('#iss_customer_suggest')) {
-                const sugg = document.getElementById('iss_customer_suggest');
-                if(sugg) sugg.style.display = 'none';
-            }
-        });
-        document.querySelectorAll('input[name="iss_inv_type"]').forEach(r => {
-            r.addEventListener('change', () => this.fetchReport());
-        });
-    },
-
-    setupCheckboxToggles: function() {
-        const toggles = [
-            { chk: 'iss_use_item_cat', target: 'iss_item_cat' },
-            { chk: 'iss_use_item_sub_cat', target: 'iss_item_sub_cat' },
-            { chk: 'iss_use_cust_type', target: 'iss_cust_type' },
-            { chk: 'iss_use_customer', target: ['iss_customer_code', 'iss_customer_name'] },
-            { chk: 'iss_use_region', target: 'iss_region' },
-            { chk: 'iss_use_sub_region', target: 'iss_sub_region' },
-            { chk: 'iss_use_business', target: 'iss_business' },
-            { chk: 'iss_use_dept', target: 'iss_dept' },
-            { chk: 'iss_use_emp', target: 'iss_emp' },
-            { chk: 'iss_use_date', target: ['iss_date_from', 'iss_date_to'] }
+    initCustomDropdowns: function() {
+        const configs = [
+            { ddId: 'iss_item_cat_dd', hiddenId: 'iss_item_cat', placeholder: 'Select Item Category...' },
+            { ddId: 'iss_item_sub_cat_dd', hiddenId: 'iss_item_sub_cat', placeholder: 'Select Sub Category...' },
+            { ddId: 'iss_cust_type_dd', hiddenId: 'iss_cust_type', placeholder: 'Select Customer Type...' },
+            { ddId: 'iss_region_dd', hiddenId: 'iss_region', placeholder: 'Select Main Region...', onChange: (val) => this.loadSubRegions(val) },
+            { ddId: 'iss_sub_region_dd', hiddenId: 'iss_sub_region', placeholder: 'Select Sub Region...' },
+            { ddId: 'iss_business_dd', hiddenId: 'iss_business', placeholder: 'Select Business Sector...' },
+            { ddId: 'iss_dept_dd', hiddenId: 'iss_dept', placeholder: 'Select Department...' },
+            { ddId: 'iss_emp_dd', hiddenId: 'iss_emp', placeholder: 'Select Employee...' }
         ];
 
-        toggles.forEach(t => {
-            const chk = document.getElementById(t.chk);
-            if (!chk) return;
-            chk.addEventListener('change', function() {
-                if (Array.isArray(t.target)) {
-                    t.target.forEach(id => {
-                        const el = document.getElementById(id);
-                        if(el) {
-                            el.disabled = !this.checked;
-                            if(this.checked && id === t.target[0]) el.focus();
-                        }
-                    });
-                } else {
-                    const el = document.getElementById(t.target);
-                    if(el) {
-                        el.disabled = !this.checked;
-                        if(this.checked) el.focus();
+        configs.forEach(cfg => {
+            const root = document.getElementById(cfg.ddId);
+            if (!root) return;
+            const trigger = root.querySelector('.iss-dd-trigger');
+            const search = root.querySelector('.iss-dd-search');
+            const list = root.querySelector('.iss-dd-list');
+            const hidden = document.getElementById(cfg.hiddenId);
+
+            this.ddState[cfg.hiddenId] = {
+                root,
+                trigger,
+                search,
+                list,
+                hidden,
+                placeholder: cfg.placeholder,
+                items: [],
+                onChange: cfg.onChange || null
+            };
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (root.classList.contains('disabled')) return;
+                const wasOpen = root.classList.contains('open');
+                this.closeAllDropdowns();
+                if (!wasOpen) {
+                    root.classList.add('open');
+                    search.value = '';
+                    this.renderDropdownList(cfg.hiddenId, '');
+                    setTimeout(() => search.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (root.classList.contains('disabled')) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!root.classList.contains('open')) {
+                        trigger.click();
                     }
                 }
             });
+
+            search.addEventListener('input', () => {
+                this.renderDropdownList(cfg.hiddenId, search.value);
+            });
+
+            search.addEventListener('keydown', (e) => {
+                const visibleItems = Array.from(list.querySelectorAll('.iss-dd-item'));
+                if (!visibleItems.length) return;
+                let idx = visibleItems.findIndex(el => el.classList.contains('active'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % visibleItems.length;
+                    visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                    visibleItems[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = (idx - 1 + visibleItems.length) % visibleItems.length;
+                    visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                    visibleItems[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = visibleItems[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                } else if (e.key === 'Escape') {
+                    root.classList.remove('open');
+                    trigger.focus();
+                }
+            });
+
+            list.addEventListener('click', (e) => {
+                const itemEl = e.target.closest('.iss-dd-item');
+                if (!itemEl) return;
+                const val = itemEl.dataset.value || '';
+                const label = itemEl.dataset.label || cfg.placeholder;
+                hidden.value = val;
+                trigger.textContent = label;
+                root.classList.remove('open');
+                this.renderDropdownList(cfg.hiddenId, '');
+                if (cfg.onChange) cfg.onChange(val);
+            });
         });
+
+        if (!window._issDdGlobalClick) {
+            window._issDdGlobalClick = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.iss-dd')) {
+                    document.querySelectorAll('.iss-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+    },
+
+    closeAllDropdowns: function() {
+        document.querySelectorAll('#iss_root .iss-dd.open').forEach(dd => dd.classList.remove('open'));
+    },
+
+    setDropdownDisabled: function(hiddenId, disabled) {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        st.root.classList.toggle('disabled', !!disabled);
+        if (disabled) st.root.classList.remove('open');
+    },
+
+    populateCustomDropdown: function(hiddenId, items, defaultText) {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        st.placeholder = defaultText || st.placeholder;
+        st.items = Array.isArray(items) ? items.map(item => ({
+            value: String(item.id ?? ''),
+            label: String(item.name || item.code || item.description || item.sub_id || '')
+        })) : [];
+        st.hidden.value = '';
+        st.trigger.textContent = st.placeholder;
+        this.renderDropdownList(hiddenId, '');
+    },
+
+    renderDropdownList: function(hiddenId, query) {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        const q = (query || '').trim().toLowerCase();
+        const curVal = st.hidden.value;
+        const filtered = q
+            ? st.items.filter(it => it.label.toLowerCase().includes(q))
+            : st.items;
+
+        let html = `<div class="iss-dd-item${curVal === '' ? ' selected' : ''}" data-value="" data-label="${this.escapeHtml(st.placeholder)}">${this.escapeHtml(st.placeholder)}</div>`;
+        for (let i = 0; i < filtered.length; i++) {
+            const it = filtered[i];
+            const sel = it.value === curVal ? ' selected' : '';
+            html += `<div class="iss-dd-item${sel}" data-value="${this.escapeHtml(it.value)}" data-label="${this.escapeHtml(it.label)}">${this.escapeHtml(it.label)}</div>`;
+        }
+        st.list.innerHTML = html;
+    },
+
+    bindEvents: function() {
+        if (!window._issDocClickBound) {
+            window._issDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#iss_use_customer') && e.target.id !== 'iss_customer_code' && e.target.id !== 'iss_customer_name' && !e.target.closest('#iss_customer_suggest')) {
+                    const sugg = document.getElementById('iss_customer_suggest');
+                    if (sugg) sugg.style.display = 'none';
+                }
+            });
+        }
+
+        document.querySelectorAll('#iss_root input[name="iss_inv_type"]').forEach(r => {
+            r.addEventListener('change', () => this.fetchReport());
+        });
+
+        const tbody = document.getElementById('iss_tbody');
+        if (tbody) {
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                const idx = parseInt(tr.dataset.idx, 10);
+                if (!isNaN(idx)) this.selectRow(idx);
+            });
+        }
+
+        const rootEl = document.getElementById('iss_root');
+        if (rootEl) {
+            rootEl.addEventListener('keydown', (e) => {
+                if (e.target.closest('input, select, textarea, .iss-dd-trigger')) return;
+                const navKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+                if (!navKeys.includes(e.key)) return;
+                if (!this.reportData || this.reportData.length === 0) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const container = document.getElementById('iss_table_container');
+                const firstRow = tbody ? tbody.querySelector('tr[data-idx]') : null;
+                const rowH = firstRow ? (firstRow.offsetHeight || 22) : 22;
+                const pageStep = container ? Math.max(10, Math.floor(container.clientHeight / rowH) - 1) : 12;
+
+                let targetIdx = this.selectedIndex;
+                if (e.key === 'ArrowDown') {
+                    targetIdx = this.selectedIndex < 0 ? 0 : Math.min(this.reportData.length - 1, this.selectedIndex + 1);
+                } else if (e.key === 'ArrowUp') {
+                    targetIdx = this.selectedIndex < 0 ? 0 : Math.max(0, this.selectedIndex - 1);
+                } else if (e.key === 'PageDown') {
+                    targetIdx = this.selectedIndex < 0 ? Math.min(this.reportData.length - 1, pageStep) : Math.min(this.reportData.length - 1, this.selectedIndex + pageStep);
+                } else if (e.key === 'PageUp') {
+                    targetIdx = this.selectedIndex < 0 ? 0 : Math.max(0, this.selectedIndex - pageStep);
+                } else if (e.key === 'Home') {
+                    targetIdx = 0;
+                } else if (e.key === 'End') {
+                    targetIdx = this.reportData.length - 1;
+                }
+
+                this.selectRow(targetIdx);
+            });
+        }
+    },
+
+    setupCheckboxToggles: function() {
+        const ddToggles = [
+            { chk: 'iss_use_item_cat', hidden: 'iss_item_cat' },
+            { chk: 'iss_use_item_sub_cat', hidden: 'iss_item_sub_cat' },
+            { chk: 'iss_use_cust_type', hidden: 'iss_cust_type' },
+            { chk: 'iss_use_region', hidden: 'iss_region' },
+            { chk: 'iss_use_sub_region', hidden: 'iss_sub_region' },
+            { chk: 'iss_use_business', hidden: 'iss_business' },
+            { chk: 'iss_use_dept', hidden: 'iss_dept' },
+            { chk: 'iss_use_emp', hidden: 'iss_emp' }
+        ];
+
+        ddToggles.forEach(t => {
+            const chk = document.getElementById(t.chk);
+            if (!chk) return;
+            chk.addEventListener('change', (e) => {
+                this.setDropdownDisabled(t.hidden, !e.target.checked);
+            });
+        });
+
+        const custChk = document.getElementById('iss_use_customer');
+        if (custChk) {
+            custChk.addEventListener('change', (e) => {
+                const c = document.getElementById('iss_customer_code');
+                const n = document.getElementById('iss_customer_name');
+                if (c) c.disabled = !e.target.checked;
+                if (n) n.disabled = !e.target.checked;
+                if (!e.target.checked) {
+                    if (c) c.value = '';
+                    if (n) n.value = '';
+                    const h = document.getElementById('iss_customer_id');
+                    if (h) h.value = '';
+                } else if (c) {
+                    c.focus();
+                }
+            });
+        }
+
+        const dateChk = document.getElementById('iss_use_date');
+        if (dateChk) {
+            dateChk.addEventListener('change', (e) => {
+                const df = document.getElementById('iss_date_from');
+                const dt = document.getElementById('iss_date_to');
+                if (df) df.disabled = !e.target.checked;
+                if (dt) dt.disabled = !e.target.checked;
+            });
+        }
     },
 
     loadLookups: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
 
-        const loadOptions = async (url, elId, valField, textField) => {
+        const safeJson = async (url) => {
             try {
                 const r = await fetch(url);
-                if (r.ok) {
-                    const data = await r.json();
-                    const sel = document.getElementById(elId);
-                    if (sel && !data.error) {
-                        data.forEach(item => {
-                            sel.insertAdjacentHTML('beforeend', `<option value="${item[valField]}">${item[textField]}</option>`);
-                        });
-                    }
-                }
+                if (!r.ok) return [];
+                const d = await r.json();
+                return Array.isArray(d) ? d : [];
             } catch (e) {
-                console.error('Error loading ' + elId, e);
+                console.error('Lookup error:', url, e);
+                return [];
             }
         };
 
-        try {
-            const res = await fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    window.ItemSaleSummaryModule.customers = data;
-                }
-            }
-        } catch (e) {
-            console.error('Error fetching customers:', e);
-        }
+        const [customers, cats, subCats, custTypes, regions, sectors, depts, emps] = await Promise.all([
+            safeJson(`api/maintain.php?action=get_all_customers&company_id=${companyId}`),
+            safeJson(`api/item_purchase_summary.php?action=get_item_categories&company_id=${companyId}`),
+            safeJson(`api/item_purchase_summary.php?action=get_item_sub_categories&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_customer_types&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_regions&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_sectors&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_departments&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_employees&company_id=${companyId}`)
+        ]);
 
-        await loadOptions(`api/item_purchase_summary.php?action=get_item_categories&company_id=${companyId}`, 'iss_item_cat', 'id', 'name');
-        await loadOptions(`api/item_purchase_summary.php?action=get_item_sub_categories&company_id=${companyId}`, 'iss_item_sub_cat', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'iss_cust_type', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'iss_region', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'iss_business', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'iss_dept', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'iss_emp', 'id', 'name');
-
-        const regionSelect = document.getElementById('iss_region');
-        if (regionSelect) {
-            regionSelect.addEventListener('change', async () => {
-                const subRegionSelect = document.getElementById('iss_sub_region');
-                if (subRegionSelect) {
-                    subRegionSelect.innerHTML = '<option value="">Select Sub Region...</option>';
-                    if (regionSelect.value) {
-                        await loadOptions(`api/maintain.php?action=get_sub_regions&region_id=${regionSelect.value}`, 'iss_sub_region', 'id', 'name');
-                    }
-                }
-            });
-        }
+        this.customers = customers;
+        this.populateCustomDropdown('iss_item_cat', cats, 'Select Item Category...');
+        this.populateCustomDropdown('iss_item_sub_cat', subCats, 'Select Sub Category...');
+        this.populateCustomDropdown('iss_cust_type', custTypes, 'Select Customer Type...');
+        this.populateCustomDropdown('iss_region', regions, 'Select Main Region...');
+        this.populateCustomDropdown('iss_sub_region', [], 'Select Sub Region...');
+        this.populateCustomDropdown('iss_business', sectors, 'Select Business Sector...');
+        this.populateCustomDropdown('iss_dept', depts, 'Select Department...');
+        this.populateCustomDropdown('iss_emp', emps, 'Select Employee...');
     },
 
-
+    loadSubRegions: async function(regionId) {
+        this.populateCustomDropdown('iss_sub_region', [], 'Select Sub Region...');
+        if (!regionId) return;
+        try {
+            const r = await fetch(`api/maintain.php?action=get_sub_regions&region_id=${regionId}`);
+            if (!r.ok) return;
+            const d = await r.json();
+            this.populateCustomDropdown('iss_sub_region', Array.isArray(d) ? d : [], 'Select Sub Region...');
+        } catch (e) {
+            console.error('Failed to load sub regions:', e);
+        }
+    },
 
     selectCustomer: function(id, code, name) {
         document.getElementById('iss_customer_id').value = id;
@@ -139,36 +362,31 @@ window.ItemSaleSummaryModule = {
         const nameInput = document.getElementById('iss_customer_name');
         const suggest = document.getElementById('iss_customer_suggest');
         const hiddenInput = document.getElementById('iss_customer_id');
-        
-        if (!codeInput || !nameInput || !suggest || !hiddenInput) return;
 
+        if (!codeInput || !nameInput || !suggest || !hiddenInput) return;
         let suggestIndex = -1;
 
         const handleSearch = (val) => {
             if (!val || val.length < 1) { suggest.style.display = 'none'; return; }
-            val = val.toLowerCase();
-            
+            const q = val.toLowerCase();
+
             const filtered = self.customers.filter(item => {
                 const code = String(item.code || '').toLowerCase();
                 const name = String(item.name || '').toLowerCase();
-                return code.includes(val) || name.includes(val);
-            }).slice(0, 20); // limit to 20
+                return code.includes(q) || name.includes(q);
+            }).slice(0, 25);
 
             if (filtered.length > 0) {
                 suggestIndex = -1;
-                suggest.innerHTML = filtered.map((item, idx) => {
-                    const code = item.code || '';
-                    const name = item.name || '';
-                    const safeCode = String(code).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    return `
-                    <div style="padding: 6px 10px; cursor: pointer; font-size: 11px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
-                         onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
-                         onclick="window.ItemSaleSummaryModule.selectCustomer(${item.id}, '${safeCode}', '${safeName}')">
-                         <b>${code}</b> &nbsp; ${name}
-                    </div>`;
-                }).join('');
+                suggest.innerHTML = filtered.map((item, idx) =>
+                    `<div data-idx="${idx}">${this.escapeHtml(item.code || '')} &nbsp; ${this.escapeHtml(item.name || '')}</div>`
+                ).join('');
+                suggest.querySelectorAll('div').forEach((div, idx) => {
+                    div.addEventListener('click', () => {
+                        const it = filtered[idx];
+                        self.selectCustomer(it.id, it.code || '', it.name || '');
+                    });
+                });
                 suggest.style.display = 'block';
             } else {
                 suggest.style.display = 'none';
@@ -176,7 +394,7 @@ window.ItemSaleSummaryModule = {
         };
 
         const onInput = (e) => {
-            hiddenInput.value = ''; // clear selection when typing
+            hiddenInput.value = '';
             handleSearch(e.target.value.trim());
         };
         codeInput.addEventListener('input', onInput);
@@ -187,34 +405,30 @@ window.ItemSaleSummaryModule = {
 
         const updateHighlight = (items) => {
             items.forEach((item, idx) => {
-                if (idx === suggestIndex) {
-                    item.classList.add('active');
-                    item.style.background = 'var(--theme-primary, #1F4E79)';
-                    item.style.color = '#fff';
-                    item.scrollIntoView({ block: 'nearest' });
-                } else {
-                    item.classList.remove('active');
-                    item.style.background = '#fff';
-                    item.style.color = '#333';
-                }
+                item.classList.toggle('active', idx === suggestIndex);
+                if (idx === suggestIndex) item.scrollIntoView({ block: 'nearest' });
             });
         };
 
         const onKeydown = (e) => {
-            if (suggest.style.display === 'block') {
-                const items = suggest.querySelectorAll('div');
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    suggestIndex = Math.min(suggestIndex + 1, items.length - 1);
-                    updateHighlight(items);
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    suggestIndex = Math.max(suggestIndex - 1, 0);
-                    updateHighlight(items);
-                } else if (e.key === 'Enter' && suggestIndex >= 0) {
-                    e.preventDefault();
-                    items[suggestIndex].click();
-                }
+            if (suggest.style.display === 'none' || suggest.style.display === '') return;
+            const items = suggest.querySelectorAll('div');
+            if (!items.length) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                suggestIndex = (suggestIndex + 1) % items.length;
+                updateHighlight(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                suggestIndex = (suggestIndex - 1 + items.length) % items.length;
+                updateHighlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = items[suggestIndex >= 0 ? suggestIndex : 0];
+                if (target) target.click();
+            } else if (e.key === 'Escape') {
+                suggest.style.display = 'none';
             }
         };
 
@@ -231,21 +445,48 @@ window.ItemSaleSummaryModule = {
         const companyId = window.selectedCompanyId || session.company_id || 1;
 
         let query = `api/item_sale_summary.php?action=get_data&company_id=${companyId}`;
-        
-        const invType = document.querySelector('input[name="iss_inv_type"]:checked');
-        if (invType) query += `&invoice_type_filter=${invType.value}`;
 
-        if (document.getElementById('iss_use_item_cat').checked) query += `&item_category_id=${document.getElementById('iss_item_cat').value}`;
-        if (document.getElementById('iss_use_item_sub_cat').checked) query += `&item_sub_category_id=${document.getElementById('iss_item_sub_cat').value}`;
-        if (document.getElementById('iss_use_cust_type').checked) query += `&customer_type_id=${document.getElementById('iss_cust_type').value}`;
-        if (document.getElementById('iss_use_customer').checked) query += `&customer_coa_id=${document.getElementById('iss_customer_id').value}`;
-        if (document.getElementById('iss_use_region').checked) query += `&region_id=${document.getElementById('iss_region').value}`;
-        if (document.getElementById('iss_use_sub_region').checked) query += `&sub_region_id=${document.getElementById('iss_sub_region').value}`;
-        if (document.getElementById('iss_use_business').checked) query += `&business_sector_id=${document.getElementById('iss_business').value}`;
-        if (document.getElementById('iss_use_dept').checked) query += `&department_id=${document.getElementById('iss_dept').value}`;
-        if (document.getElementById('iss_use_emp').checked) query += `&employee_id=${document.getElementById('iss_emp').value}`;
+        const invType = document.querySelector('#iss_root input[name="iss_inv_type"]:checked');
+        if (invType) query += `&invoice_type_filter=${encodeURIComponent(invType.value)}`;
+
+        if (document.getElementById('iss_use_item_cat').checked) {
+            const v = document.getElementById('iss_item_cat').value;
+            if (v) query += `&item_category_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_item_sub_cat').checked) {
+            const v = document.getElementById('iss_item_sub_cat').value;
+            if (v) query += `&item_sub_category_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_cust_type').checked) {
+            const v = document.getElementById('iss_cust_type').value;
+            if (v) query += `&customer_type_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_customer').checked) {
+            const v = document.getElementById('iss_customer_id').value;
+            if (v) query += `&customer_coa_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_region').checked) {
+            const v = document.getElementById('iss_region').value;
+            if (v) query += `&region_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_sub_region').checked) {
+            const v = document.getElementById('iss_sub_region').value;
+            if (v) query += `&sub_region_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_business').checked) {
+            const v = document.getElementById('iss_business').value;
+            if (v) query += `&business_sector_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_dept').checked) {
+            const v = document.getElementById('iss_dept').value;
+            if (v) query += `&department_id=${encodeURIComponent(v)}`;
+        }
+        if (document.getElementById('iss_use_emp').checked) {
+            const v = document.getElementById('iss_emp').value;
+            if (v) query += `&employee_id=${encodeURIComponent(v)}`;
+        }
         if (document.getElementById('iss_use_date').checked) {
-            query += `&from_date=${document.getElementById('iss_date_from').value}&to_date=${document.getElementById('iss_date_to').value}`;
+            query += `&from_date=${encodeURIComponent(document.getElementById('iss_date_from').value)}&to_date=${encodeURIComponent(document.getElementById('iss_date_to').value)}`;
         }
 
         try {
@@ -261,19 +502,28 @@ window.ItemSaleSummaryModule = {
             }
         } catch (e) {
             console.error(e);
-            alert("Error fetching data");
+            alert('Error fetching data');
         }
     },
 
     renderTable: function() {
         const tbody = document.getElementById('iss_tbody');
-        if(!tbody) return;
-        tbody.innerHTML = '';
+        if (!tbody) return;
         this.selectedIndex = -1;
 
         let t_pcs = 0, t_qty = 0, t_amt = 0;
 
-        this.reportData.forEach((row, idx) => {
+        if (!this.reportData || this.reportData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 12px; color: #64748b;">No records found</td></tr>';
+            document.getElementById('iss_tot_pcs').textContent = '0.00';
+            document.getElementById('iss_tot_qty').textContent = '0.00';
+            document.getElementById('iss_tot_amt').textContent = '0.00';
+            return;
+        }
+
+        const rowsHtml = new Array(this.reportData.length);
+        for (let idx = 0; idx < this.reportData.length; idx++) {
+            const row = this.reportData[idx];
             const pcs = parseFloat(row.total_pieces) || 0;
             const qty = parseFloat(row.total_quantity) || 0;
             const amt = parseFloat(row.total_amount) || 0;
@@ -285,73 +535,58 @@ window.ItemSaleSummaryModule = {
             t_qty += qty;
             t_amt += amt;
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td style="width: 20px; text-align: center;"><span class="sr-row-pointer"></span></td>
-                <td style="width: 80px; text-align: center;">${row.item_code || ''}</td>
-                <td style="width: 80px; text-align: center;">${row.hs_code || ''}</td>
-                <td style="text-align: left;">${row.item_name || ''}</td>
-                <td style="width: 70px; text-align: right;">${this.formatNumber(pcs)}</td>
-                <td style="width: 70px; text-align: right;">${this.formatNumber(qty)}</td>
-                <td style="width: 50px; text-align: center;">${row.unit || ''}</td>
-                <td style="width: 80px; text-align: right;">${this.formatNumber(amt)}</td>
-                <td style="width: 70px; text-align: right;">${this.formatNumber(min)}</td>
-                <td style="width: 70px; text-align: right;">${this.formatNumber(max)}</td>
-                <td style="width: 70px; text-align: right;">${this.formatNumber(avg)}</td>
+            rowsHtml[idx] = `
+                <tr data-idx="${idx}">
+                    <td style="text-align: center;"><span class="iss-row-pointer"></span></td>
+                    <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
+                    <td style="text-align: center;">${this.escapeHtml(row.hs_code || '')}</td>
+                    <td style="text-align: left;" title="${this.escapeHtml(row.item_name || '')}">${this.escapeHtml(row.item_name || '')}</td>
+                    <td style="text-align: right;">${this.formatNumber(pcs)}</td>
+                    <td style="text-align: right;">${this.formatNumber(qty)}</td>
+                    <td style="text-align: center;">${this.escapeHtml(row.unit || '')}</td>
+                    <td style="text-align: right;">${this.formatNumber(amt)}</td>
+                    <td style="text-align: right;">${this.formatNumber(min)}</td>
+                    <td style="text-align: right;">${this.formatNumber(max)}</td>
+                    <td style="text-align: right;">${this.formatNumber(avg)}</td>
+                </tr>
             `;
+        }
 
-            tr.onclick = () => {
-                this.selectRow(idx);
-            };
-
-            tbody.appendChild(tr);
-        });
-
+        tbody.innerHTML = rowsHtml.join('');
         document.getElementById('iss_tot_pcs').textContent = this.formatNumber(t_pcs);
         document.getElementById('iss_tot_qty').textContent = this.formatNumber(t_qty);
         document.getElementById('iss_tot_amt').textContent = this.formatNumber(t_amt);
     },
 
-    handleKeydown: function(e) {
-        const activeModal = document.querySelector('.modal-container[style*="display: block"]');
-        if (!activeModal || !activeModal.querySelector('#iss_tbody_table')) return;
-
-        const self = window.ItemSaleSummaryModule;
-        if (self.reportData.length === 0) return;
-
-        if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            self.selectRow(Math.min(self.selectedIndex + 1, self.reportData.length - 1));
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            self.selectRow(Math.max(self.selectedIndex - 1, 0));
-        }
-    },
-
     selectRow: function(index) {
         const tbody = document.getElementById('iss_tbody');
-        if(!tbody) return;
-        
-        for (let i = 0; i < tbody.children.length; i++) {
-            tbody.children[i].classList.remove('selected');
-        }
-        
-        if (index >= 0 && index < tbody.children.length) {
-            tbody.children[index].classList.add('selected');
+        if (!tbody) return;
+
+        const prev = tbody.querySelector('tr.selected');
+        if (prev) prev.classList.remove('selected');
+
+        const target = tbody.querySelector(`tr[data-idx="${index}"]`);
+        if (target) {
+            target.classList.add('selected');
             this.selectedIndex = index;
-            tbody.children[index].scrollIntoView({block: 'nearest'});
+            target.scrollIntoView({ block: 'nearest' });
+            const rootEl = document.getElementById('iss_root');
+            if (rootEl && document.activeElement !== rootEl) {
+                rootEl.focus({ preventScroll: true });
+            }
         }
     },
 
-    async printReport() {
+    printReport: async function() {
         if (!this.reportData || this.reportData.length === 0) {
-            alert('No data to print');
+            alert('No data to print.');
             return;
         }
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
         const userName = session.name || session.username || 'User';
+        const themePrimary = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#1F4E79';
 
         let companyInfo = { name: '', address: '', phone: '', email: '' };
         try {
@@ -367,7 +602,7 @@ window.ItemSaleSummaryModule = {
                     };
                 }
             }
-        } catch(e) { console.error('Could not fetch company info:', e); }
+        } catch (e) { console.error('Could not fetch company info:', e); }
 
         const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
         const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
@@ -378,147 +613,142 @@ window.ItemSaleSummaryModule = {
         if (companyInfo.phone)   contactParts.push('Phone: ' + companyInfo.phone);
         if (companyInfo.email)   contactParts.push('Email: ' + companyInfo.email);
         const contactLine = contactParts.length > 0
-            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${contactParts.join(' | ')}</div>`
+            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${this.escapeHtml(contactParts.join(' | '))}</div>`
             : '';
 
-        let html = `
+        let periodStr = 'All Dates';
+        if (document.getElementById('iss_use_date').checked) {
+            const f = document.getElementById('iss_date_from').value;
+            const t = document.getElementById('iss_date_to').value;
+            if (f || t) periodStr = `${f || 'Start'} to ${t || 'End'}`;
+        }
+
+        const invType = document.querySelector('#iss_root input[name="iss_inv_type"]:checked');
+        const invLabel = invType ? (invType.value === 'tax' ? 'Sales Tax Invoices' : invType.value === 'non_tax' ? 'Sale Invoices (Non Tax)' : 'All Sales') : 'All Sales';
+
+        let t_pcs = 0, t_qty = 0, t_amt = 0;
+        const rowsHtml = this.reportData.map(row => {
+            const pcs = parseFloat(row.total_pieces) || 0;
+            const qty = parseFloat(row.total_quantity) || 0;
+            const amt = parseFloat(row.total_amount) || 0;
+            t_pcs += pcs; t_qty += qty; t_amt += amt;
+
+            return `
+                <tr>
+                    <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
+                    <td style="text-align: center;">${this.escapeHtml(row.hs_code || '')}</td>
+                    <td style="text-align: left;">${this.escapeHtml(row.item_name || '')}</td>
+                    <td style="text-align: right;">${this.formatNumber(pcs)}</td>
+                    <td style="text-align: right;">${this.formatNumber(qty)}</td>
+                    <td style="text-align: center;">${this.escapeHtml(row.unit || '')}</td>
+                    <td style="text-align: right;">${this.formatNumber(amt)}</td>
+                    <td style="text-align: right;">${this.formatNumber(row.min_rate)}</td>
+                    <td style="text-align: right;">${this.formatNumber(row.max_rate)}</td>
+                    <td style="text-align: right;">${this.formatNumber(row.avg_rate)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const printWin = window.open('', '_blank');
+        printWin.document.write(`
+            <!DOCTYPE html>
             <html>
             <head>
                 <title>Item Sale Summary</title>
                 <style>
-                    body { font-family: Arial, sans-serif; font-size: 10px; margin: 20px; }
+                    body { font-family: Arial, sans-serif; font-size: 10px; margin: 16px; }
                     @page { size: landscape; margin: 10mm; }
-                    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid #000; }
-                    .hdr-left { width: 100px; text-align: left; }
+                    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid ${themePrimary}; }
+                    .hdr-left { width: 110px; text-align: left; }
                     .hdr-center { flex: 1; text-align: center; }
-                    .hdr-right { width: 100px; text-align: right; }
-                    .hdr h1 { margin: 0; font-size: 16px; }
-                    .hdr h2 { margin: 4px 0 0; font-size: 13px; color: #555; }
-                    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-                    th, td { border: 1px solid #000; padding: 2px 4px; text-align: center; white-space: nowrap; }
-                    th { background-color: #f0f0f0; font-size: 9px; font-weight: bold; }
-                    .text-left { text-align: left; }
-                    .text-center { text-align: center; }
-                    .text-right { text-align: right; }
-                    .tot-row { font-weight: bold; background-color: #f9f9f9; }
+                    .hdr-right { width: 110px; text-align: right; }
+                    .hdr h1 { margin: 0; font-size: 16px; color: ${themePrimary}; }
+                    .hdr h2 { margin: 4px 0 0; font-size: 13px; color: #444; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 3px 4px; }
+                    th { background-color: ${themePrimary}; color: #ffffff; text-align: center; font-size: 9.5px; }
+                    .tot-row { font-weight: bold; background-color: #f1f5f9; }
                 </style>
             </head>
             <body>
                 <div class="hdr">
                     <div class="hdr-left">${logoImg}</div>
                     <div class="hdr-center">
-                        <h1>${companyName}</h1>
+                        <h1>${this.escapeHtml(companyName)}</h1>
                         ${contactLine}
-                        <h2>Item Sale Summary</h2>
+                        <h2>Item Sale Summary (${this.escapeHtml(invLabel)})</h2>
+                        <div style="font-size:11px; color:#555; margin-top:2px;">Period: ${this.escapeHtml(periodStr)}</div>
                     </div>
                     <div class="hdr-right"></div>
                 </div>
                 <table>
                     <thead>
                         <tr>
-                            <th class="text-left">Item Code</th>
-                            <th class="text-left">HS Code</th>
-                            <th class="text-left">Item Name</th>
-                            <th>Pieces</th>
-                            <th>Quantity</th>
+                            <th>Item Code</th>
+                            <th>HS Code</th>
+                            <th style="text-align: left;">Item Name</th>
+                            <th style="text-align: right;">Pieces</th>
+                            <th style="text-align: right;">Quantity</th>
                             <th>Unit</th>
-                            <th>Amount</th>
-                            <th>Minimum Rate</th>
-                            <th>Maximum Rate</th>
-                            <th>Average Rate</th>
+                            <th style="text-align: right;">Amount</th>
+                            <th style="text-align: right;">Min Rate</th>
+                            <th style="text-align: right;">Max Rate</th>
+                            <th style="text-align: right;">Avg Rate</th>
                         </tr>
                     </thead>
                     <tbody>
-        `;
-
-        let t_pcs = 0, t_qty = 0, t_amt = 0;
-
-        this.reportData.forEach(row => {
-            const pcs = parseFloat(row.total_pieces) || 0;
-            const qty = parseFloat(row.total_quantity) || 0;
-            const amt = parseFloat(row.total_amount) || 0;
-            const min = parseFloat(row.min_rate) || 0;
-            const max = parseFloat(row.max_rate) || 0;
-            const avg = parseFloat(row.avg_rate) || 0;
-
-            t_pcs += pcs; t_qty += qty; t_amt += amt;
-
-            html += `
-                <tr>
-                    <td class="text-left">${row.item_code || ''}</td>
-                    <td class="text-left">${row.hs_code || ''}</td>
-                    <td class="text-left">${row.item_name || ''}</td>
-                    <td class="text-right">${this.formatNumber(pcs)}</td>
-                    <td class="text-right">${this.formatNumber(qty)}</td>
-                    <td class="text-center">${row.unit || ''}</td>
-                    <td class="text-right">${this.formatNumber(amt)}</td>
-                    <td class="text-right">${this.formatNumber(min)}</td>
-                    <td class="text-right">${this.formatNumber(max)}</td>
-                    <td class="text-right">${this.formatNumber(avg)}</td>
-                </tr>
-            `;
-        });
-
-        html += `
+                        ${rowsHtml}
                     </tbody>
                     <tfoot>
                         <tr class="tot-row">
-                            <td colspan="3" class="text-right">Totals Rs.</td>
-                            <td class="text-right">${this.formatNumber(t_pcs)}</td>
-                            <td class="text-right">${this.formatNumber(t_qty)}</td>
+                            <td colspan="3" style="text-align: right;">Totals</td>
+                            <td style="text-align: right;">${this.formatNumber(t_pcs)}</td>
+                            <td style="text-align: right;">${this.formatNumber(t_qty)}</td>
                             <td></td>
-                            <td class="text-right">${this.formatNumber(t_amt)}</td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
+                            <td style="text-align: right;">${this.formatNumber(t_amt)}</td>
+                            <td colspan="3"></td>
                         </tr>
                     </tfoot>
                 </table>
                 <div style="display:flex; justify-content:space-between; color:#777; font-size:9px; margin-top:15px; font-style:italic;">
-                    <span>Printed by: ${userName}</span>
+                    <span>Printed by: ${this.escapeHtml(userName)}</span>
                     <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
                 </div>
+                <script>
+                    window.onload = function() { window.print(); window.close(); }
+                </script>
             </body>
             </html>
-        `;
-
-        const win = window.open('', '_blank');
-        win.document.write(html);
-        win.document.close();
-        win.focus();
-        setTimeout(() => { win.print(); win.close(); }, 500);
+        `);
+        printWin.document.close();
     },
 
     exportExcel: function() {
         if (!this.reportData || this.reportData.length === 0) {
-            alert('No data to export');
+            alert('No data to export.');
             return;
         }
 
-        let csv = 'Item Code,HS Code,Item Name,Pieces,Quantity,Unit,Amount,Minimum Rate,Maximum Rate,Average Rate\n';
+        let csv = 'Item Code,HS Code,Item Name,Pieces,Quantity,Unit,Amount,Min Rate,Max Rate,Avg Rate\n';
         let t_pcs = 0, t_qty = 0, t_amt = 0;
 
         this.reportData.forEach(row => {
             const pcs = parseFloat(row.total_pieces) || 0;
             const qty = parseFloat(row.total_quantity) || 0;
             const amt = parseFloat(row.total_amount) || 0;
-            const min = parseFloat(row.min_rate) || 0;
-            const max = parseFloat(row.max_rate) || 0;
-            const avg = parseFloat(row.avg_rate) || 0;
-
             t_pcs += pcs; t_qty += qty; t_amt += amt;
 
-            csv += `"${row.item_code || ''}","${row.hs_code || ''}","${row.item_name || ''}","${pcs}","${qty}","${row.unit || ''}","${amt}","${min}","${max}","${avg}"\n`;
+            const safeName = String(row.item_name || '').replace(/"/g, '""');
+            csv += `"${row.item_code || ''}","${row.hs_code || ''}","${safeName}",${pcs.toFixed(2)},${qty.toFixed(2)},"${row.unit || ''}",${amt.toFixed(2)},${parseFloat(row.min_rate || 0).toFixed(2)},${parseFloat(row.max_rate || 0).toFixed(2)},${parseFloat(row.avg_rate || 0).toFixed(2)}\n`;
         });
 
-        csv += `Totals,,,${t_pcs},${t_qty},,${t_amt},,,\n`;
+        csv += `,,"Totals",${t_pcs.toFixed(2)},${t_qty.toFixed(2)},,${t_amt.toFixed(2)},,,\n`;
 
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.setAttribute('hidden', '');
-        a.setAttribute('href', url);
-        a.setAttribute('download', 'Item_Sale_Summary.csv');
+        a.href = url;
+        a.download = `Item_Sale_Summary_${this.getLocalDateStr()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
