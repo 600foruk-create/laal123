@@ -1,29 +1,58 @@
-<div id="bulkSMSContainer" data-module="Bulk Messages" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
+<div id="bulkSMSContainer" data-module="Bulk Messages" style="width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
     
     <!-- Top Filter Row -->
     <div style="display: flex; gap: 12px; border: 1px solid #e2e8f0; padding: 10px 12px; border-radius: 4px; background: #f8fafc; align-items: flex-end; flex-wrap: wrap;">
         <!-- Campaign Mode Selector -->
-        <div style="display: flex; flex-direction: column; gap: 4px; width: 175px;">
-            <label class="sms-label" style="font-weight: 700; color: #1e3a8a;"><i class="fas fa-bullhorn"></i> Campaign Mode</label>
-            <select id="bmCampaignMode" class="sms-input" onchange="window.BulkMessagesModule.handleCampaignModeChange()" style="font-weight: 700; border-color: #1F4E79; color: #1e3a8a; height: 26px;">
+        <div style="display: flex; flex-direction: column; gap: 4px; width: 245px;">
+            <label class="sms-label" style="font-weight: 700; color: var(--theme-primary, #1F4E79);"><i class="fas fa-bullhorn"></i> Campaign Mode</label>
+            <div class="custom-select-dropdown" id="bmCampaignModeDropdown" data-select-id="bmCampaignMode">
+                <div class="custom-select-trigger" tabindex="0" style="font-weight: 700; border-color: var(--theme-primary, #1F4E79); color: var(--theme-primary, #1F4E79); height: 26px;">
+                    <span class="custom-select-text">✉️ Ledger / Account SMS</span>
+                    <i class="fas fa-chevron-down custom-select-arrow"></i>
+                </div>
+                <div class="custom-select-menu">
+                    <div class="custom-select-option selected" data-value="standard">✉️ Ledger / Account SMS</div>
+                    <div class="custom-select-option" data-value="price_list">🏷️ Customer Price List (WhatsApp)</div>
+                </div>
+            </div>
+            <select id="bmCampaignMode" style="display: none;" onchange="window.BulkMessagesModule.handleCampaignModeChange()">
                 <option value="standard">✉️ Ledger / Account SMS</option>
                 <option value="price_list">🏷️ Customer Price List (WhatsApp)</option>
             </select>
         </div>
 
         <!-- Standard Mode Filters -->
-        <div id="bmStandardFilterContainer" style="display: flex; gap: 12px; align-items: flex-end;">
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 130px;" id="bmGroupTypeContainer">
+        <div id="bmStandardFilterContainer" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; gap: 4px; width: 140px;" id="bmGroupTypeContainer">
                 <label class="sms-label">Target Group</label>
-                <select id="bmGroupType" class="sms-input" onchange="window.BulkMessagesModule.handleFiltersChange()">
+                <div class="custom-select-dropdown" id="bmGroupTypeDropdown" data-select-id="bmGroupType">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">All Customers</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="customer">All Customers</div>
+                        <div class="custom-select-option" data-value="vendor">All Vendors</div>
+                    </div>
+                </div>
+                <select id="bmGroupType" style="display: none;" onchange="window.BulkMessagesModule.handleFiltersChange()">
                     <option value="customer">All Customers</option>
                     <option value="vendor">All Vendors</option>
                 </select>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 140px;" id="bmRegionFilterContainer">
+            <div style="display: flex; flex-direction: column; gap: 4px; width: 155px;" id="bmRegionFilterContainer">
                 <label class="sms-label">Filter by Region</label>
-                <select id="bmRegionSelect" class="sms-input" onchange="window.BulkMessagesModule.handleFiltersChange()">
+                <div class="custom-select-dropdown" id="bmRegionDropdown" data-select-id="bmRegionSelect">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">-- All Regions --</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="ALL">-- All Regions --</div>
+                    </div>
+                </div>
+                <select id="bmRegionSelect" style="display: none;" onchange="window.BulkMessagesModule.handleFiltersChange()">
                     <option value="ALL">-- All Regions --</option>
                 </select>
             </div>
@@ -35,25 +64,54 @@
         </div>
 
         <!-- Price List Mode Filters (Visible when Campaign Mode = price_list) -->
-        <div id="bmPriceListFilterContainer" style="display: none; gap: 12px; align-items: flex-end;">
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 165px;">
+        <div id="bmPriceListFilterContainer" style="display: none; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; gap: 4px; width: 175px;">
                 <label class="sms-label">Target Customers</label>
-                <select id="bmPriceAudience" class="sms-input" onchange="window.BulkMessagesModule.handlePriceListFiltersChange()">
+                <div class="custom-select-dropdown" id="bmPriceAudienceDropdown" data-select-id="bmPriceAudience">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">Customized Rates Only</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="custom_only">Customized Rates Only</div>
+                        <div class="custom-select-option" data-value="all_customers">All Active Customers</div>
+                    </div>
+                </div>
+                <select id="bmPriceAudience" style="display: none;" onchange="window.BulkMessagesModule.handlePriceListFiltersChange()">
                     <option value="custom_only">Customized Rates Only</option>
                     <option value="all_customers">All Active Customers</option>
                 </select>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 135px;">
+            <div style="display: flex; flex-direction: column; gap: 4px; width: 145px;">
                 <label class="sms-label">Filter Brand</label>
-                <select id="bmPriceBrandFilter" class="sms-input" onchange="window.BulkMessagesModule.handlePriceListFiltersChange()">
+                <div class="custom-select-dropdown" id="bmPriceBrandDropdown" data-select-id="bmPriceBrandFilter">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">-- All Brands --</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="ALL">-- All Brands --</div>
+                    </div>
+                </div>
+                <select id="bmPriceBrandFilter" style="display: none;" onchange="window.BulkMessagesModule.handlePriceListFiltersChange()">
                     <option value="ALL">-- All Brands --</option>
                 </select>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 145px;">
+            <div style="display: flex; flex-direction: column; gap: 4px; width: 160px;">
                 <label class="sms-label">Rate Format in Msg</label>
-                <select id="bmPriceRateFormat" class="sms-input" onchange="window.BulkMessagesModule.handleRateFormatChange()">
+                <div class="custom-select-dropdown" id="bmPriceRateFormatDropdown" data-select-id="bmPriceRateFormat">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">Brand-wise Summary</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="brand_wise">Brand-wise Summary</div>
+                        <div class="custom-select-option" data-value="item_wise">Item-wise Detail</div>
+                    </div>
+                </div>
+                <select id="bmPriceRateFormat" style="display: none;" onchange="window.BulkMessagesModule.handleRateFormatChange()">
                     <option value="brand_wise">Brand-wise Summary</option>
                     <option value="item_wise">Item-wise Detail</option>
                 </select>
@@ -71,7 +129,7 @@
     <div style="display: flex; gap: 15px; flex: 1; min-height: 220px;">
         <!-- Left Side: Table of matched parties with checkboxes -->
         <div style="flex: 1.3; border: 1px solid #cbd5e0; border-radius: 4px; padding: 8px; background: white; display: flex; flex-direction: column; gap: 6px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #1F4E79; border-bottom: 2px solid #1F4E79; padding-bottom: 3px; text-transform: uppercase;">
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 3px; text-transform: uppercase;">
                 <span id="bmRecipientListTitle">Recipient Selection (<span id="bmMatchedCount">0</span> selected)</span>
                 <div>
                     <button class="sms-btn" onclick="window.BulkMessagesModule.toggleSelectAll(true)" style="height: 20px; min-width: 50px; font-size: 9px; padding: 0 4px;">Select All</button>
@@ -81,14 +139,14 @@
             
             <div style="flex: 1; overflow-y: auto; border: 1px solid #e2e8f0; background: #fff;">
                 <table style="width: 100%; border-collapse: collapse; font-size: 10.5px;">
-                    <thead style="position: sticky; top: 0; background: #1F4E79; color: white;">
+                    <thead style="position: sticky; top: 0; background: var(--theme-primary, #1F4E79); color: white;">
                         <tr>
                             <th style="padding: 4px; text-align: center; border: 1px solid #cbd5e0; width: 30px;">Send</th>
                             <th style="padding: 4px; text-align: left; border: 1px solid #cbd5e0; width: 70px;">Code</th>
                             <th style="padding: 4px; text-align: left; border: 1px solid #cbd5e0;">Name</th>
                             <th style="padding: 4px; text-align: left; border: 1px solid #cbd5e0; width: 95px;">Mobile</th>
                             <th id="bmColBalanceOrPricing" style="padding: 4px; text-align: right; border: 1px solid #cbd5e0; width: 110px;">Balance</th>
-                            <th id="bmColPreview" style="padding: 4px; text-align: center; border: 1px solid #cbd5e0; width: 45px; display: none;">Preview</th>
+                            <th id="bmColPreview" style="padding: 4px; text-align: center; border: 1px solid #cbd5e0; width: 64px;">Action</th>
                         </tr>
                     </thead>
                     <tbody id="bmRecipientsBody">
@@ -100,14 +158,23 @@
 
         <!-- Right Side: Template & Bulk Composer -->
         <div style="flex: 1; border: 1px solid #cbd5e0; border-radius: 4px; padding: 12px; background: white; display: flex; flex-direction: column; gap: 8px;">
-            <div style="font-size: 12px; font-weight: 700; color: #1F4E79; border-bottom: 2px solid #1F4E79; padding-bottom: 3px; text-transform: uppercase;" id="bmComposerHeaderTitle">
+            <div style="font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 3px; text-transform: uppercase;" id="bmComposerHeaderTitle">
                 Bulk Composer
             </div>
 
             <!-- Standard Template Dropdown (shown in standard mode) -->
             <div style="display: flex; flex-direction: column; gap: 4px;" id="bmStandardTemplateContainer">
                 <label class="sms-label">Choose SMS Template</label>
-                <select id="bmTemplateSelect" class="sms-input" onchange="window.BulkMessagesModule.applyTemplate()">
+                <div class="custom-select-dropdown" id="bmTemplateDropdown" data-select-id="bmTemplateSelect">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">-- Custom Message (No Template) --</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="">-- Custom Message (No Template) --</div>
+                    </div>
+                </div>
+                <select id="bmTemplateSelect" style="display: none;" onchange="window.BulkMessagesModule.applyTemplate()">
                     <option value="">-- Custom Message (No Template) --</option>
                 </select>
             </div>
@@ -138,7 +205,7 @@
 
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b; margin-top: 4px;">
                     <span id="bmCharCounter">0 characters / 0 SMS Parts</span>
-                    <button id="bmSendBtn" class="sms-btn sms-save" onclick="window.BulkMessagesModule.sendBulkSMS()" style="height: 28px; min-width: 130px; color: white; background: #1F4E79; border: none; font-weight: 700;">
+                    <button id="bmSendBtn" class="sms-btn sms-save" onclick="window.BulkMessagesModule.sendBulkSMS()" style="height: 28px; min-width: 130px; color: white; background: var(--theme-primary, #1F4E79); border: none; font-weight: 700;">
                         <i class="fas fa-paper-plane"></i> Send Bulk SMS
                     </button>
                 </div>
@@ -148,15 +215,15 @@
 
     <!-- Bottom Row: Recent SMS Logs -->
     <div style="height: 140px; display: flex; flex-direction: column; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px; background: #f8fafc; margin-top: 5px;">
-        <div style="font-size: 11px; font-weight: 700; color: #1F4E79; margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid #1F4E79; padding-bottom: 2px; display: flex; justify-content: space-between; align-items: center;">
+        <div style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 2px; display: flex; justify-content: space-between; align-items: center;">
             <span>Recent Send Logs (Bulk Messages)</span>
-            <button onclick="window.BulkMessagesModule.loadLogs()" style="border: none; background: none; color: #1e3a8a; font-size: 10px; font-weight: 600; cursor: pointer;">
+            <button onclick="window.BulkMessagesModule.loadLogs()" style="border: none; background: none; color: var(--theme-primary, #1F4E79); font-size: 10px; font-weight: 600; cursor: pointer;">
                 <i class="fas fa-sync"></i> Refresh Logs
             </button>
         </div>
         <div style="flex: 1; background: white; border: 1px solid #cbd5e0; overflow-y: auto;">
             <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-                <thead style="position: sticky; top: 0; background: #1F4E79; color: white;">
+                <thead style="position: sticky; top: 0; background: var(--theme-primary, #1F4E79); color: white;">
                     <tr>
                         <th style="padding: 3px 6px; text-align: left; border: 1px solid #cbd5e0; width: 130px;">Sent Time</th>
                         <th style="padding: 3px 6px; text-align: left; border: 1px solid #cbd5e0; width: 130px;">Recipient</th>
@@ -175,13 +242,13 @@
     <!-- Price List Message Preview Modal -->
     <div id="bmPreviewModal" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9998; justify-content: center; align-items: center; border-radius: 4px;">
         <div style="width: 440px; background: white; padding: 15px; border-radius: 6px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); border: 1px solid #cbd5e0; display: flex; flex-direction: column; gap: 10px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1F4E79; padding-bottom: 5px;">
-                <div style="font-size: 13px; font-weight: 700; color: #1F4E79;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 5px;">
+                <div style="font-size: 13px; font-weight: 700; color: var(--theme-primary, #1F4E79);">
                     <i class="fab fa-whatsapp" style="color: #16a34a;"></i> WhatsApp Message Preview
                 </div>
                 <button onclick="document.getElementById('bmPreviewModal').style.display='none'" style="background: none; border: none; font-size: 18px; font-weight: bold; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
             </div>
-            <div style="font-size: 11.5px; color: #1e3a8a; font-weight: 700;" id="bmPreviewRecipientInfo"></div>
+            <div style="font-size: 11.5px; color: var(--theme-primary, #1F4E79); font-weight: 700;" id="bmPreviewRecipientInfo"></div>
             <div style="background: #eef2f6; border: 1px solid #cbd5e0; border-radius: 4px; padding: 10px; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11.5px; white-space: pre-wrap; max-height: 250px; overflow-y: auto; line-height: 1.4; color: #1e293b;" id="bmPreviewMessageText"></div>
             <div style="display: flex; justify-content: flex-end; gap: 8px;">
                 <button class="sms-btn" onclick="document.getElementById('bmPreviewModal').style.display='none'">Close</button>
@@ -192,7 +259,7 @@
     <!-- Bulk Sending Progress Modal -->
     <div id="simulatedBulkModal" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; justify-content: center; align-items: center; border-radius: 4px;">
         <div style="width: 400px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); border: 1px solid #cbd5e0; display: flex; flex-direction: column; gap: 15px; text-align: center;">
-            <div style="font-size: 14px; font-weight: 700; color: #1e3a8a;" id="bmProgressTitle">Sending Bulk Messages...</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--theme-primary, #1F4E79);" id="bmProgressTitle">Sending Bulk Messages...</div>
             
             <div style="width: 100%; background: #e2e8f0; height: 16px; border-radius: 10px; overflow: hidden; position: relative;">
                 <div id="bmProgressBar" style="width: 0%; background: #16a34a; height: 100%; transition: width 0.15s ease;"></div>
@@ -229,8 +296,9 @@
             font-size: 12px;
             outline: none;
             width: 100%;
+            box-sizing: border-box;
         }
-        .sms-input:focus { border-color: #1e3a8a; }
+        .sms-input:focus { border-color: var(--theme-primary, #1F4E79); }
 
         .sms-tag-btn {
             height: 20px;
@@ -238,16 +306,43 @@
             font-size: 10px;
             font-weight: 600;
             border-radius: 3px;
-            border: 1px solid #93c5fd;
-            background: #eff6ff;
-            color: #1e40af;
+            border: 1px solid var(--theme-primary, #1F4E79);
+            background: #f1f5f9;
+            color: var(--theme-primary, #1F4E79);
             cursor: pointer;
             transition: all 0.15s;
         }
         .sms-tag-btn:hover {
-            background: #dbeafe;
-            border-color: #3b82f6;
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
         }
+
+        /* Custom Dropdown Styling */
+        .custom-select-dropdown { position: relative; width: 100%; font-family: 'Segoe UI', Arial, sans-serif; user-select: none; }
+        .custom-select-trigger {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            height: 24px; padding: 0 8px; border: 1px solid #cbd5e0; border-radius: 4px;
+            background: #ffffff; color: #1e293b; font-size: 12px; cursor: pointer; outline: none; box-sizing: border-box;
+        }
+        .custom-select-trigger:focus, .custom-select-dropdown.open .custom-select-trigger {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.15);
+        }
+        .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-arrow { font-size: 10px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+        .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+        .custom-select-menu {
+            position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 9999;
+            background: #ffffff; border: 1px solid #cbd5e0; border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); max-height: 220px; overflow-y: auto; display: none;
+        }
+        .custom-select-dropdown.open .custom-select-menu { display: block; }
+        .custom-select-option {
+            padding: 6px 8px; font-size: 12px; color: #1e293b; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .custom-select-option:hover, .custom-select-option.highlighted { background: #f1f5f9; }
+        .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
         
         #bmRecipientsBody tr { border-bottom: 1px solid #f1f5f9; }
         #bmRecipientsBody tr:hover { background: #f8fafc; }

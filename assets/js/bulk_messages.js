@@ -27,11 +27,27 @@
 
             this.data.selectedIds.clear();
 
-            // Load all filters, templates, recipients
-            await this.loadRegions();
-            await this.loadTemplates();
-            await this.loadRecipientsList();
-            await this.loadLogs();
+            // Load all filters, templates, recipients, logs in parallel
+            await Promise.all([
+                this.loadRegions(),
+                this.loadTemplates(),
+                this.loadRecipientsList(),
+                this.loadLogs()
+            ]);
+
+            this.setupCustomDropdowns();
+
+            // Close custom dropdowns on outside click (guarded against duplicate bindings)
+            if (!window._bmGlobalDocClickBound) {
+                window._bmGlobalDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.custom-select-dropdown')) {
+                        document.querySelectorAll('#bulkSMSContainer .custom-select-dropdown.open').forEach(dd => {
+                            dd.classList.remove('open');
+                        });
+                    }
+                });
+            }
 
             // Bind char counter
             const msgArea = document.getElementById('bmMessageText');
@@ -45,6 +61,7 @@
                 modeSel.value = 'standard';
                 this.updateUIMode();
             }
+            this.syncCustomDropdownTexts();
         },
 
         refreshCurrentList: async function() {
@@ -109,7 +126,8 @@
                 colBal.style.width = isPrice ? '145px' : '90px';
             }
             if (colPrev) {
-                colPrev.style.display = isPrice ? '' : 'none';
+                colPrev.style.display = '';
+                colPrev.textContent = isPrice ? 'Actions' : 'WA';
             }
 
             if (sendBtn) {
@@ -135,14 +153,26 @@
                 if (res.ok) {
                     this.data.regions = await res.json();
                     const select = document.getElementById('bmRegionSelect');
+                    const ddMenu = document.querySelector('#bmRegionDropdown .custom-select-menu');
                     if (select) {
                         select.innerHTML = '<option value="ALL">-- All Regions --</option>';
+                        if (ddMenu) {
+                            ddMenu.innerHTML = '<div class="custom-select-option selected" data-value="ALL">-- All Regions --</div>';
+                        }
                         this.data.regions.forEach(r => {
                             const opt = document.createElement('option');
                             opt.value = r.id;
                             opt.textContent = r.name;
                             select.appendChild(opt);
+                            if (ddMenu) {
+                                const item = document.createElement('div');
+                                item.className = 'custom-select-option';
+                                item.dataset.value = r.id;
+                                item.textContent = r.name;
+                                ddMenu.appendChild(item);
+                            }
                         });
+                        this.syncCustomDropdownTexts();
                     }
                 }
             } catch (err) {
@@ -156,16 +186,28 @@
                 if (res.ok) {
                     this.data.templates = await res.json();
                     const select = document.getElementById('bmTemplateSelect');
+                    const ddMenu = document.querySelector('#bmTemplateDropdown .custom-select-menu');
                     if (select) {
                         select.innerHTML = '<option value="">-- Custom Message (No Template) --</option>';
+                        if (ddMenu) {
+                            ddMenu.innerHTML = '<div class="custom-select-option selected" data-value="">-- Custom Message (No Template) --</div>';
+                        }
                         this.data.templates.forEach(t => {
                             if (t.is_active == 1) {
                                 const opt = document.createElement('option');
                                 opt.value = t.id;
                                 opt.textContent = t.template_name;
                                 select.appendChild(opt);
+                                if (ddMenu) {
+                                    const item = document.createElement('div');
+                                    item.className = 'custom-select-option';
+                                    item.dataset.value = t.id;
+                                    item.textContent = t.template_name;
+                                    ddMenu.appendChild(item);
+                                }
                             }
                         });
+                        this.syncCustomDropdownTexts();
                     }
                 }
             } catch (err) {
@@ -226,26 +268,34 @@
                 this.data.selectedIds.clear();
 
                 if (filtered.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 10px; color: #94a3b8;">No matching parties found.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 10px; color: #94a3b8;">No matching parties found.</td></tr>';
                     this.updateCountBadge();
                     return;
                 }
 
                 filtered.forEach(r => {
-                    // Auto-select by default
-                    this.data.selectedIds.add(r.id);
+                    const mobileStr = (r.mobile || r.telephone || '').trim();
+                    const hasMobile = mobileStr.length >= 7;
+                    if (hasMobile) {
+                        this.data.selectedIds.add(r.id);
+                    }
 
                     const tr = document.createElement('tr');
                     const bal = parseFloat(r.balance || 0).toFixed(2);
                     const symbol = window.globalCurrencySymbol || 'Rs.';
                     tr.innerHTML = `
                         <td style="padding: 4px; text-align: center; border: 1px solid #cbd5e0;">
-                            <input type="checkbox" checked class="bm-recipient-check" data-id="${r.id}" onchange="window.BulkMessagesModule.handleCheckboxChange(this, ${r.id})">
+                            <input type="checkbox" ${hasMobile ? 'checked' : ''} class="bm-recipient-check" data-id="${r.id}" onchange="window.BulkMessagesModule.handleCheckboxChange(this, ${r.id})">
                         </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0;">${r.code || ''}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: #1e3a8a;">${this.escapeHTML(r.name || '')}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0;">${r.mobile || r.telephone || '-'}</td>
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(r.name || '')}</td>
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; ${!hasMobile ? 'color: #94a3b8;' : ''}">${mobileStr || '-'}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: right; font-weight: bold; color: ${parseFloat(r.balance || 0) > 0 ? '#b91c1c' : '#475569'};">${symbol} ${bal}</td>
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: center;">
+                            <button type="button" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${r.id})" title="${hasMobile ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMobile ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
+                                <i class="fab fa-whatsapp"></i>
+                            </button>
+                        </td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -283,16 +333,28 @@
 
                 // Populate Brand Filter
                 const brandSelect = document.getElementById('bmPriceBrandFilter');
+                const brandMenu = document.querySelector('#bmPriceBrandDropdown .custom-select-menu');
                 if (brandSelect) {
                     const currentVal = brandSelect.value || 'ALL';
                     brandSelect.innerHTML = '<option value="ALL">-- All Brands --</option>';
+                    if (brandMenu) {
+                        brandMenu.innerHTML = '<div class="custom-select-option" data-value="ALL">-- All Brands --</div>';
+                    }
                     this.data.brandsList.forEach(b => {
                         const opt = document.createElement('option');
                         opt.value = b;
                         opt.textContent = b;
                         brandSelect.appendChild(opt);
+                        if (brandMenu) {
+                            const item = document.createElement('div');
+                            item.className = 'custom-select-option';
+                            item.dataset.value = b;
+                            item.textContent = b;
+                            brandMenu.appendChild(item);
+                        }
                     });
                     brandSelect.value = this.data.brandsList.includes(currentVal) ? currentVal : 'ALL';
+                    this.syncCustomDropdownTexts();
                 }
 
                 this.buildCustomerPriceGroups();
@@ -410,17 +472,22 @@
                     }
 
                     const tr = document.createElement('tr');
+                    const mobStr = (cust.mobile || '').trim();
+                    const hasMob = mobStr.length >= 7;
                     tr.innerHTML = `
                         <td style="padding: 4px; text-align: center; border: 1px solid #cbd5e0;">
                             <input type="checkbox" checked class="bm-recipient-check" data-id="${cust.id}" onchange="window.BulkMessagesModule.handleCheckboxChange(this, ${cust.id})">
                         </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0;">${cust.code || ''}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: #1e3a8a;">${this.escapeHTML(cust.name || '')}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0;">${cust.mobile || '-'}</td>
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(cust.name || '')}</td>
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; ${!hasMob ? 'color: #94a3b8;' : ''}">${mobStr || '-'}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; font-size: 10px;">${ratesSummary}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: center;">
-                            <button type="button" onclick="window.BulkMessagesModule.previewPriceMessage(${cust.id})" title="Preview WhatsApp message for this customer" style="background: none; border: 1px solid #cbd5e0; border-radius: 3px; cursor: pointer; padding: 2px 5px; color: #1F4E79;">
+                        <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: center; white-space: nowrap;">
+                            <button type="button" onclick="window.BulkMessagesModule.previewPriceMessage(${cust.id})" title="Preview WhatsApp message for this customer" style="background: none; border: 1px solid #cbd5e0; border-radius: 3px; cursor: pointer; padding: 2px 5px; color: var(--theme-primary, #1F4E79); margin-right: 2px;">
                                 <i class="fas fa-eye"></i>
+                            </button>
+                            <button type="button" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${cust.id})" title="${hasMob ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMob ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
+                                <i class="fab fa-whatsapp"></i>
                             </button>
                         </td>
                     `;
@@ -639,8 +706,11 @@
                 return;
             }
 
-            const targets = this.data.recipients.filter(r => this.data.selectedIds.has(r.id));
-            if (targets.length === 0) return;
+            const targets = this.data.recipients.filter(r => this.data.selectedIds.has(r.id) && (r.mobile || r.telephone || '').trim() !== '');
+            if (targets.length === 0) {
+                alert("Selected parties have no valid mobile numbers.");
+                return;
+            }
 
             if (!confirm(`Are you sure you want to send bulk SMS to ${targets.length} recipients?`)) {
                 return;
@@ -835,7 +905,7 @@
                             const tr = document.createElement('tr');
                             tr.innerHTML = `
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0;">${l.sent_at}</td>
-                                <td style="padding: 4px 6px; border: 1px solid #e2e8f0; font-weight: 600; color: #1e3a8a;">${this.escapeHTML(l.recipient_name)} (${l.recipient_type})</td>
+                                <td style="padding: 4px 6px; border: 1px solid #e2e8f0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(l.recipient_name)} (${l.recipient_type})</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0;">${l.mobile_no}</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${this.escapeHTML(l.message)}">${this.escapeHTML(l.message)}</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0; text-align: center;">
@@ -875,6 +945,166 @@
             const m = months[d.getMonth()];
             const y = d.getFullYear();
             return `${day}-${m}-${y}`;
+        },
+
+        sendRowManualWhatsApp: async function(id) {
+            const msgInput = document.getElementById('bmMessageText');
+            const rawMessage = msgInput ? msgInput.value.trim() : '';
+            if (!rawMessage) {
+                alert('Please write a message or select a template first.');
+                if (msgInput) msgInput.focus();
+                return;
+            }
+
+            let rec = this.data.recipients.find(r => r.id == id);
+            if (!rec && this.data.customerPriceGroups && this.data.customerPriceGroups[id]) {
+                rec = this.data.customerPriceGroups[id];
+            }
+            if (!rec) return;
+
+            const rawMobile = (rec.mobile || rec.telephone || '').trim();
+            let digits = rawMobile.replace(/[^0-9]/g, '');
+            if (digits.startsWith('0092')) digits = digits.substring(2);
+            else if (digits.startsWith('0') && digits.length >= 10) digits = '92' + digits.substring(1);
+            else if (digits.length === 10 && digits.startsWith('3')) digits = '92' + digits;
+
+            if (!digits || digits.length < 10) {
+                alert(`No valid mobile number found for ${rec.name || 'this party'}.`);
+                return;
+            }
+
+            let compiledMsg = '';
+            const isPrice = this.data.campaignMode === 'price_list';
+            if (isPrice) {
+                const dateStr = this.formatDisplayDate(this.data.priceListDate || new Date());
+                const priceDetails = this.formatCustomerPriceDetails(rec.id);
+                compiledMsg = this.compilePriceListMessage(rawMessage, rec.name || '', dateStr, priceDetails);
+                window.open(`https://wa.me/${digits}?text=${encodeURIComponent(compiledMsg)}`, '_blank');
+                return;
+            }
+
+            const op = parseFloat(rec.opening_balance || 0).toFixed(2);
+            const db = parseFloat(rec.total_debit || 0).toFixed(2);
+            const cr = parseFloat(rec.total_credit || 0).toFixed(2);
+            const net = parseFloat(rec.balance || 0).toFixed(2);
+            const symbol = window.globalCurrencySymbol || 'Rs.';
+            const payloadType = (document.getElementById('bmGroupType') && document.getElementById('bmGroupType').value === 'vendor') ? 'vendor' : 'customer';
+
+            compiledMsg = rawMessage
+                .replace(/{customer_name}/gi, rec.name || '')
+                .replace(/{opening_balance}/gi, symbol + ' ' + op)
+                .replace(/{receipts}/gi, symbol + ' ' + cr)
+                .replace(/{payments}/gi, symbol + ' ' + db)
+                .replace(/{net_balance}/gi, symbol + ' ' + net)
+                .replace(/{company_name}/gi, this.data.companyName)
+                .replace(/{ledger_link}/gi, `http://naimat-erp.com/print_ledger.php?coa_id=${rec.id}&type=${payloadType}`);
+
+            const attachPdfChk = document.getElementById('bmAttachPDF');
+            if (attachPdfChk && attachPdfChk.checked) {
+                const waWin = window.open('about:blank', '_blank');
+                try {
+                    const pdfEndpoint = `api/sms_logs.php?action=download_ledger_pdf&company_id=${this.data.company_id}&coa_id=${encodeURIComponent(rec.id)}&type=${encodeURIComponent(payloadType)}`;
+                    const res = await fetch(pdfEndpoint);
+                    const pdfRes = await res.json();
+                    if (res.ok && pdfRes.file_url) {
+                        compiledMsg += `\n\n📄 Ledger Statement PDF:\n${pdfRes.file_url}`;
+                    }
+                    const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(compiledMsg)}`;
+                    if (waWin) waWin.location.href = waUrl;
+                    else window.open(waUrl, '_blank');
+                } catch (err) {
+                    if (waWin) waWin.close();
+                    alert('Error generating Ledger PDF link: ' + (err.message || err));
+                }
+            } else {
+                window.open(`https://wa.me/${digits}?text=${encodeURIComponent(compiledMsg)}`, '_blank');
+            }
+        },
+
+        setupCustomDropdowns: function() {
+            const container = document.getElementById('bulkSMSContainer');
+            if (!container) return;
+
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                if (dd.dataset.bound === '1') return;
+                dd.dataset.bound = '1';
+
+                const trigger = dd.querySelector('.custom-select-trigger');
+                const menu = dd.querySelector('.custom-select-menu');
+                const selectId = dd.dataset.selectId;
+
+                if (trigger) {
+                    trigger.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const wasOpen = dd.classList.contains('open');
+                        container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                        if (!wasOpen) dd.classList.add('open');
+                    });
+
+                    trigger.addEventListener('keydown', (e) => {
+                        const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                        if (!opts.length) return;
+                        let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = (idx + 1) % opts.length;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (!dd.classList.contains('open')) {
+                                dd.classList.add('open');
+                            } else {
+                                const targetOpt = opts[idx >= 0 ? idx : 0];
+                                if (targetOpt) targetOpt.click();
+                            }
+                        } else if (e.key === 'Escape') {
+                            dd.classList.remove('open');
+                        }
+                    });
+                }
+
+                if (menu) {
+                    menu.addEventListener('click', (e) => {
+                        const opt = e.target.closest('.custom-select-option');
+                        if (!opt) return;
+                        const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                        const selectEl = document.getElementById(selectId);
+                        if (selectEl) {
+                            selectEl.value = val;
+                            selectEl.dispatchEvent(new Event('change'));
+                        }
+                        dd.classList.remove('open');
+                        this.syncCustomDropdownTexts();
+                    });
+                }
+            });
+        },
+
+        syncCustomDropdownTexts: function() {
+            const container = document.getElementById('bulkSMSContainer');
+            if (!container) return;
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                const selectEl = document.getElementById(dd.dataset.selectId);
+                const textEl = dd.querySelector('.custom-select-text');
+                if (!selectEl || !textEl) return;
+                const val = selectEl.value;
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+                dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                    opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                    opt.classList.remove('highlighted');
+                });
+            });
         },
 
         escapeHTML: function(str) {
