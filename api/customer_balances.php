@@ -14,13 +14,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     $region_id = $_GET['region_id'] ?? null;
     $sub_region_id = $_GET['sub_region_id'] ?? null;
     $business_sector_id = $_GET['business_sector_id'] ?? null;
+    $department_id = $_GET['department_id'] ?? null;
     $employee_id = $_GET['employee_id'] ?? null;
 
     $sql = "
-        SELECT cl.id, cl.code, cl.name, COALESCE(cs.name, 'Other Customers') as group_name 
+        SELECT cl.id, cl.code, cl.name, COALESCE(cs.name, 'Other Customers') as group_name,
+               COALESCE(NULLIF(TRIM(c.mobile), ''), NULLIF(TRIM(c.telephone), ''), '') as mobile
         FROM coa_list cl
         LEFT JOIN coa_sub cs ON cl.sub_id = cs.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON c.acc_manager_id = emp.id
         WHERE cl.company_id = ? 
         AND cl.sub_id IN (
             SELECT id FROM coa_sub WHERE 
@@ -46,6 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
     if ($business_sector_id) {
         $sql .= " AND c.business_sector_id = ?";
         $params[] = $business_sector_id;
+    }
+    if ($department_id) {
+        $sql .= " AND emp.department_id = ?";
+        $params[] = $department_id;
     }
     if ($employee_id) {
         $sql .= " AND c.acc_manager_id = ?";
@@ -78,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_balances') {
                     'account_code' => $acc['code'],
                     'account_name' => $acc['name'],
                     'group_name' => $acc['group_name'],
+                    'mobile' => $acc['mobile'] ?? '',
                     'opening_balance' => abs($opening_balance),
                     'ob_status' => $ob_status,
                     'debit' => $debit,

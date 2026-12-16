@@ -1,10 +1,22 @@
 window.CustomerBalancesModule = {
     currentData: [],
-    
+    allGroupsExpanded: false,
+    _ddRebuildMap: {},
+
     getEl: function(id) {
         return document.getElementById(id);
     },
-    
+
+    escapeHtml: function(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
     init: async function() {
         const self = window.CustomerBalancesModule;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
@@ -12,11 +24,13 @@ window.CustomerBalancesModule = {
 
         const fromD = self.getEl('cub_from_date');
         const toD = self.getEl('cub_to_date');
-        // Do not auto-select dates
-        if(fromD) fromD.value = '';
-        if(toD) toD.value = '';
-        
-        // Load Dropdowns
+        if (fromD) fromD.value = '';
+        if (toD) toD.value = '';
+
+        // Enhance all 6 native selects into searchable custom dropdowns
+        self.enhanceAllSelects();
+
+        // Helper to load dropdown options
         const loadOptions = async (url, elId, valField, textField) => {
             try {
                 const r = await fetch(url);
@@ -25,12 +39,17 @@ window.CustomerBalancesModule = {
                     const sel = self.getEl(elId);
                     if (sel) {
                         sel.innerHTML = '<option value="">--Select--</option>';
-                        d.forEach(item => {
-                            let opt = document.createElement('option');
-                            opt.value = item[valField];
-                            opt.textContent = item[textField];
-                            sel.appendChild(opt);
-                        });
+                        if (Array.isArray(d)) {
+                            d.forEach(item => {
+                                const opt = document.createElement('option');
+                                opt.value = item[valField];
+                                opt.textContent = item[textField];
+                                sel.appendChild(opt);
+                            });
+                        }
+                        if (typeof self._ddRebuildMap[elId] === 'function') {
+                            self._ddRebuildMap[elId]();
+                        }
                     }
                 }
             } catch (e) {
@@ -38,32 +57,45 @@ window.CustomerBalancesModule = {
             }
         };
 
-        await loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'cub_sel_cust_type', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'cub_sel_main_region', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'cub_sel_sector', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'cub_sel_department', 'id', 'name');
-        await loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'cub_sel_employee', 'id', 'name');
+        // Load all 5 independent dropdowns in parallel
+        await Promise.all([
+            loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'cub_sel_cust_type', 'id', 'name'),
+            loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'cub_sel_main_region', 'id', 'name'),
+            loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'cub_sel_sector', 'id', 'name'),
+            loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'cub_sel_department', 'id', 'name'),
+            loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'cub_sel_employee', 'id', 'name')
+        ]);
 
         // Sub region dependency
         const regionSelect = self.getEl('cub_sel_main_region');
-        if (regionSelect) {
+        if (regionSelect && !regionSelect.dataset.subBound) {
+            regionSelect.dataset.subBound = '1';
             regionSelect.addEventListener('change', async () => {
                 const subSel = self.getEl('cub_sel_sub_region');
-                if (subSel) subSel.innerHTML = '<option value="">--Select--</option>';
+                if (subSel) {
+                    subSel.innerHTML = '<option value="">--Select--</option>';
+                    if (typeof self._ddRebuildMap['cub_sel_sub_region'] === 'function') {
+                        self._ddRebuildMap['cub_sel_sub_region']();
+                    }
+                }
                 if (regionSelect.value) {
                     await loadOptions(`api/maintain.php?action=get_sub_regions&region_id=${regionSelect.value}`, 'cub_sel_sub_region', 'id', 'name');
                 }
             });
         }
 
-        // Checkbox logic for enabling/disabling selects
+        // Checkbox logic for enabling/disabling selects + syncing custom dropdowns
         const setupCheckbox = (chkId, selId) => {
             const chk = self.getEl(chkId);
             const sel = self.getEl(selId);
-            if (chk && sel) {
+            if (chk && sel && !chk.dataset.bound) {
+                chk.dataset.bound = '1';
                 chk.addEventListener('change', () => {
                     sel.disabled = !chk.checked;
-                    if(!chk.checked) sel.value = '';
+                    if (!chk.checked) sel.value = '';
+                    if (typeof self._ddRebuildMap[selId] === 'function') {
+                        self._ddRebuildMap[selId](true);
+                    }
                 });
             }
         };
@@ -74,40 +106,204 @@ window.CustomerBalancesModule = {
         setupCheckbox('cub_chk_sector', 'cub_sel_sector');
         setupCheckbox('cub_chk_department', 'cub_sel_department');
         setupCheckbox('cub_chk_employee', 'cub_sel_employee');
-        
+
         const btnDisplay = self.getEl('cub_btn_display');
-        if (btnDisplay) {
-            btnDisplay.onclick = self.fetchBalances;
-        }
+        if (btnDisplay) btnDisplay.onclick = self.fetchBalances;
 
         const btnPrint = self.getEl('cub_btn_print');
-        if (btnPrint) {
-            btnPrint.onclick = self.printReport;
-        }
+        if (btnPrint) btnPrint.onclick = self.printReport;
 
         const btnExcel = self.getEl('cub_btn_excel');
-        if (btnExcel) {
-            btnExcel.onclick = self.exportToExcel;
-        }
+        if (btnExcel) btnExcel.onclick = self.exportToExcel;
 
         const chkZero = self.getEl('cub_chk_zero_balance');
-        if (chkZero) {
+        if (chkZero && !chkZero.dataset.bound) {
+            chkZero.dataset.bound = '1';
             chkZero.addEventListener('change', self.fetchBalances);
         }
     },
-    
+
+    enhanceAllSelects: function() {
+        const self = this;
+        const root = self.getEl('cub_root');
+        if (!root) return;
+
+        if (!document.body.dataset.cubDdDocBound) {
+            document.body.dataset.cubDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.cub-dd')) {
+                    document.querySelectorAll('#cub_root .cub-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        const selectIds = [
+            'cub_sel_cust_type',
+            'cub_sel_main_region',
+            'cub_sel_sub_region',
+            'cub_sel_sector',
+            'cub_sel_department',
+            'cub_sel_employee'
+        ];
+
+        selectIds.forEach(selId => {
+            const selectEl = self.getEl(selId);
+            if (!selectEl || selectEl.dataset.cubEnhanced === '1') return;
+            selectEl.dataset.cubEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'cub-dd' + (selectEl.disabled ? ' disabled' : '');
+            dd.dataset.selectId = selId;
+
+            const trigger = document.createElement('div');
+            trigger.className = 'cub-dd-trigger';
+            trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'cub-dd-text';
+            textSpan.textContent = '--Select--';
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down cub-dd-arrow';
+
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'cub-dd-menu';
+
+            const searchWrap = document.createElement('div');
+            searchWrap.className = 'cub-dd-search-wrap';
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'cub-dd-search';
+            searchInput.placeholder = 'Search...';
+            searchWrap.appendChild(searchInput);
+
+            const list = document.createElement('div');
+            list.className = 'cub-dd-list';
+
+            menu.appendChild(searchWrap);
+            menu.appendChild(list);
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const syncUI = (syncOnly) => {
+                dd.classList.toggle('disabled', !!selectEl.disabled);
+                trigger.tabIndex = selectEl.disabled ? -1 : 0;
+                if (selectEl.disabled) dd.classList.remove('open');
+
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textSpan.textContent = selectedOpt ? selectedOpt.textContent : '--Select--';
+
+                if (!syncOnly) {
+                    renderList(searchInput.value);
+                } else {
+                    list.querySelectorAll('.cub-dd-option').forEach(o => {
+                        o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                    });
+                }
+            };
+
+            const renderList = (query = '') => {
+                const q = query.trim().toLowerCase();
+                list.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    if (q && opt.value !== '' && !opt.textContent.toLowerCase().includes(q)) return;
+                    const item = document.createElement('div');
+                    item.className = 'cub-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        selectEl.value = opt.value;
+                        dd.classList.remove('open');
+                        syncUI(true);
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    list.appendChild(item);
+                });
+            };
+
+            self._ddRebuildMap[selId] = syncUI;
+
+            selectEl.addEventListener('change', () => syncUI(true));
+
+            searchInput.addEventListener('click', e => e.stopPropagation());
+            searchInput.addEventListener('input', () => renderList(searchInput.value));
+            searchInput.addEventListener('keydown', (e) => {
+                const opts = Array.from(list.querySelectorAll('.cub-dd-option'));
+                if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                    trigger.focus();
+                    return;
+                }
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = opts[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                }
+            });
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (selectEl.disabled) return;
+                const wasOpen = dd.classList.contains('open');
+                root.querySelectorAll('.cub-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    searchInput.value = '';
+                    renderList('');
+                    dd.classList.add('open');
+                    setTimeout(() => searchInput.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (selectEl.disabled) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) {
+                        trigger.click();
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            syncUI(false);
+        });
+    },
+
     fetchBalances: async function() {
         const self = window.CustomerBalancesModule;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
-        
+
         const fromD = self.getEl('cub_from_date').value;
         const toD = self.getEl('cub_to_date').value;
-        
+
         let url = `api/customer_balances.php?action=get_balances&company_id=${companyId}&_cb=${Date.now()}`;
-        if(fromD) url += `&from_date=${fromD}`;
-        if(toD) url += `&to_date=${toD}`;
-        
+        if (fromD) url += `&from_date=${fromD}`;
+        if (toD) url += `&to_date=${toD}`;
+
         if (self.getEl('cub_chk_cust_type').checked && self.getEl('cub_sel_cust_type').value) {
             url += `&customer_type_id=${self.getEl('cub_sel_cust_type').value}`;
         }
@@ -126,7 +322,7 @@ window.CustomerBalancesModule = {
         if (self.getEl('cub_chk_employee').checked && self.getEl('cub_sel_employee').value) {
             url += `&employee_id=${self.getEl('cub_sel_employee').value}`;
         }
-        
+
         const chkZero = self.getEl('cub_chk_zero_balance');
         if (chkZero) {
             url += `&show_zero_balance=${chkZero.checked}`;
@@ -134,9 +330,9 @@ window.CustomerBalancesModule = {
 
         try {
             const res = await fetch(url);
-            if(res.ok) {
+            if (res.ok) {
                 const data = await res.json();
-                if(data.error) {
+                if (data.error) {
                     alert(data.error);
                 } else {
                     self.currentData = data.balances || [];
@@ -150,23 +346,41 @@ window.CustomerBalancesModule = {
             alert('Failed to connect to server.');
         }
     },
-    
+
     formatAmt: function(amt) {
         if (!amt || isNaN(amt) || amt === 0) return '0.00';
         return parseFloat(amt).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
-    
+
+    openLedgerForRow: function(row) {
+        if (!row) return;
+        if (window.hideAllDropdowns) window.hideAllDropdowns();
+        openModularPopup('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Account Ledger', () => {
+            if (window.AccountLedgerModule) {
+                window.AccountLedgerModule.init();
+                setTimeout(() => {
+                    if (typeof window.AccountLedgerModule.selectAccount === 'function') {
+                        window.AccountLedgerModule.selectAccount(row.account_id, row.account_code, row.account_name);
+                    }
+                    if (typeof window.AccountLedgerModule.fetchLedger === 'function') {
+                        window.AccountLedgerModule.fetchLedger();
+                    }
+                }, 500);
+            }
+        }, 'View Account Ledger', true, true);
+    },
+
     renderTable: function() {
         const self = window.CustomerBalancesModule;
         const tbody = self.getEl('cub_tbody');
-        if(!tbody) return;
-        
+        if (!tbody) return;
+
         tbody.innerHTML = '';
-        
+
         let totOb = 0, totDr = 0, totCr = 0, totCb = 0;
-        
+
         if (self.currentData.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="padding:20px; color:#999; font-style:italic;">No customer balances found for selected filters.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="padding:24px; color:#64748b; font-style:italic;">No customer balances found for selected filters.</td></tr>';
         } else {
             const grpChk = self.getEl('cub_chk_group');
             const toggleBtn = self.getEl('cub_btn_toggle_all');
@@ -186,98 +400,106 @@ window.CustomerBalancesModule = {
                 });
             }
 
-            const buildRow = (row, index) => {
+            const buildRowHtml = (row, index) => {
                 const ob = parseFloat(row.opening_balance || 0);
                 const dr = parseFloat(row.debit || 0);
                 const cr = parseFloat(row.credit || 0);
                 const cb = parseFloat(row.closing_balance || 0);
-                
+
                 const signedOb = row.ob_status === 'Credit' ? -ob : ob;
                 totOb += signedOb;
                 totDr += dr;
                 totCr += cr;
-                
+
                 const signedCb = row.cb_status === 'Credit' ? -cb : cb;
                 totCb += signedCb;
-                
-                let tr = document.createElement('tr');
-                tr.style.cursor = 'pointer';
-                tr.innerHTML = `
-                    <td style="text-align:center;"><i class="fas fa-caret-right" style="color:#aaa;"></i></td>
-                    <td>${row.account_code || ''}</td>
-                    <td>${row.account_name || ''}</td>
+
+                const accCode = self.escapeHtml(row.account_code || '');
+                const accName = self.escapeHtml(row.account_name || 'Customer');
+                const obStatus = self.escapeHtml(row.ob_status || '');
+                const cbStatus = self.escapeHtml(row.cb_status || '');
+
+                return `<tr data-idx="${index}" style="cursor:pointer;">
+                    <td style="text-align:center;"><i class="fas fa-caret-right" style="color:#94a3b8;"></i></td>
+                    <td>${accCode}</td>
+                    <td>${accName}</td>
                     <td class="text-right">${self.formatAmt(ob)}</td>
-                    <td class="text-center">${row.ob_status || ''}</td>
+                    <td class="text-center">${obStatus}</td>
                     <td class="text-right">${self.formatAmt(dr)}</td>
                     <td class="text-right">${self.formatAmt(cr)}</td>
                     <td class="text-right">${self.formatAmt(cb)}</td>
-                    <td class="text-center">${row.cb_status || ''}</td>
+                    <td class="text-center">${cbStatus}</td>
                     <td style="text-align:center;">
-                        <button type="button" class="cub-wa-btn" style="background: none; border: none; cursor: pointer; color: #25D366; font-size: 13px; padding: 2px 4px; line-height: 1;" title="Send WhatsApp Reminder to ${row.account_name || 'Customer'}"><i class="fab fa-whatsapp"></i></button>
+                        <button type="button" class="cub-wa-btn" data-idx="${index}" style="background: none; border: none; cursor: pointer; color: #22c55e; font-size: 14px; padding: 2px 4px; line-height: 1;" title="Send WhatsApp Reminder to ${accName}"><i class="fab fa-whatsapp"></i></button>
                     </td>
-                `;
-                
-                const waBtn = tr.querySelector('.cub-wa-btn');
-                if (waBtn) {
-                    waBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        self.sendWhatsAppReminder(row);
-                    });
-                }
-                
-                tr.addEventListener('click', () => {
-                    const allRows = tbody.querySelectorAll('tr');
-                    allRows.forEach(r => r.classList.remove('selected'));
-                    tr.classList.add('selected');
-                });
-                
-                tr.addEventListener('dblclick', () => {
-                    if(window.hideAllDropdowns) window.hideAllDropdowns();
-                    openModularPopup('Navigation/Reports/view_account_ledger.html', 'fa-book', 'Account Ledger', () => {
-                        if(window.AccountLedgerModule) {
-                            window.AccountLedgerModule.init();
-                            setTimeout(() => {
-                                // select account
-                                if (typeof window.AccountLedgerModule.selectAccount === 'function') {
-                                    window.AccountLedgerModule.selectAccount(row.account_id, row.account_code, row.account_name);
-                                }
-                                
-                                if (typeof window.AccountLedgerModule.fetchLedger === 'function') {
-                                    window.AccountLedgerModule.fetchLedger();
-                                }
-                            }, 500);
-                        }
-                    }, 'View Account Ledger', true, true);
-                });
-                return tr;
+                </tr>`;
             };
 
-            if (typeof window.renderGroupedBalanceTable === 'function') {
+            if (grpChk && grpChk.checked && typeof window.renderGroupedBalanceTable === 'function') {
+                const buildRow = (row, index) => {
+                    const tpl = document.createElement('tbody');
+                    tpl.innerHTML = buildRowHtml(row, index);
+                    return tpl.firstElementChild;
+                };
                 window.renderGroupedBalanceTable({
                     tbody,
                     data: self.currentData,
-                    isGrouped: !!(grpChk && grpChk.checked),
+                    isGrouped: true,
                     allExpanded: !!self.allGroupsExpanded,
                     formatAmt: self.formatAmt,
                     buildRowFn: buildRow,
                     defaultGroup: 'Other Customers'
                 });
             } else {
-                self.currentData.forEach((row, index) => tbody.appendChild(buildRow(row, index)));
+                const rowsHtml = new Array(self.currentData.length);
+                for (let i = 0; i < self.currentData.length; i++) {
+                    rowsHtml[i] = buildRowHtml(self.currentData[i], i);
+                }
+                tbody.innerHTML = rowsHtml.join('');
             }
         }
-        
+
         self.getEl('cub_tot_ob').textContent = self.formatAmt(Math.abs(totOb));
         self.getEl('cub_tot_dr').textContent = self.formatAmt(totDr);
         self.getEl('cub_tot_cr').textContent = self.formatAmt(totCr);
         self.getEl('cub_tot_cb').textContent = self.formatAmt(Math.abs(totCb));
-        
-        // Add Debit/Credit text to empty divs next to totals if needed, or update wrapper divs directly
+
         self.getEl('cub_tot_obs_wrap').textContent = totOb < 0 ? 'Credit' : 'Debit';
         self.getEl('cub_tot_cbs_wrap').textContent = totCb < 0 ? 'Credit' : 'Debit';
 
         setTimeout(() => self.alignTotals(), 50);
+
+        // Delegated click & dblclick on tbody
+        if (!tbody.dataset.delegatedBound) {
+            tbody.dataset.delegatedBound = '1';
+
+            tbody.addEventListener('click', (e) => {
+                const waBtn = e.target.closest('.cub-wa-btn');
+                if (waBtn) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const idx = parseInt(waBtn.dataset.idx, 10);
+                    if (!isNaN(idx) && self.currentData[idx]) {
+                        self.sendWhatsAppReminder(self.currentData[idx]);
+                    }
+                    return;
+                }
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                tbody.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
+                tr.classList.add('selected');
+            });
+
+            tbody.addEventListener('dblclick', (e) => {
+                if (e.target.closest('.cub-wa-btn')) return;
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                const idx = parseInt(tr.dataset.idx, 10);
+                if (!isNaN(idx) && self.currentData[idx]) {
+                    self.openLedgerForRow(self.currentData[idx]);
+                }
+            });
+        }
 
         const container = self.getEl('cub_table_container');
         if (container && !container.hasAttribute('data-key-bound')) {
@@ -288,57 +510,61 @@ window.CustomerBalancesModule = {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     const now = Date.now();
-                    if (now - lastKeyTime < 50) return;
+                    if (now - lastKeyTime < 45) return;
                     lastKeyTime = now;
+                } else {
+                    return;
                 }
-                
-                const rows = Array.from(tbody.querySelectorAll('tr'));
+
+                const rows = Array.from(tbody.querySelectorAll('tr[data-idx]'));
                 if (rows.length === 0) return;
                 let activeIdx = rows.findIndex(r => r.classList.contains('selected'));
-                
+
                 if (e.key === 'ArrowDown') {
-                    if (activeIdx < rows.length - 1) {
-                        if(activeIdx >= 0) rows[activeIdx].classList.remove('selected');
-                        rows[activeIdx + 1].classList.add('selected');
-                        rows[activeIdx + 1].scrollIntoView({block: 'nearest'});
-                    }
+                    const nextIdx = activeIdx < 0 ? 0 : Math.min(activeIdx + 1, rows.length - 1);
+                    if (activeIdx >= 0) rows[activeIdx].classList.remove('selected');
+                    rows[nextIdx].classList.add('selected');
+                    rows[nextIdx].scrollIntoView({ block: 'nearest' });
                 } else if (e.key === 'ArrowUp') {
                     if (activeIdx > 0) {
                         rows[activeIdx].classList.remove('selected');
                         rows[activeIdx - 1].classList.add('selected');
-                        rows[activeIdx - 1].scrollIntoView({block: 'nearest'});
+                        rows[activeIdx - 1].scrollIntoView({ block: 'nearest' });
                     }
                 } else if (e.key === 'Enter') {
                     if (activeIdx >= 0) {
-                        const dblclickEvent = new MouseEvent('dblclick', {
-                            bubbles: true,
-                            cancelable: true,
-                            view: window
-                        });
-                        rows[activeIdx].dispatchEvent(dblclickEvent);
+                        const idx = parseInt(rows[activeIdx].dataset.idx, 10);
+                        if (!isNaN(idx) && self.currentData[idx]) {
+                            self.openLedgerForRow(self.currentData[idx]);
+                        }
                     }
                 }
             });
-            window.addEventListener('resize', self.alignTotals);
+
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(self.alignTotals, 60);
+            });
         }
     },
-    
+
     alignTotals: function() {
         const table = document.getElementById('cub_table');
         if (!table) return;
         const ths = table.querySelectorAll('thead th');
-        if(ths.length < 10) return;
-        
+        if (ths.length < 10) return;
+
         const setWidth = (id, width) => {
             const el = document.getElementById(id);
-            if(el) {
+            if (el) {
                 el.style.width = width + 'px';
                 el.style.minWidth = width + 'px';
                 el.style.maxWidth = width + 'px';
                 el.style.flexShrink = '0';
             }
         };
-        
+
         setWidth('cub_tot_label', ths[0].offsetWidth + ths[1].offsetWidth + ths[2].offsetWidth);
         setWidth('cub_tot_ob_wrap', ths[3].offsetWidth);
         setWidth('cub_tot_obs_wrap', ths[4].offsetWidth);
@@ -348,7 +574,7 @@ window.CustomerBalancesModule = {
         setWidth('cub_tot_cbs_wrap', ths[8].offsetWidth);
         setWidth('cub_tot_end_wrap', ths[9].offsetWidth);
     },
-    
+
     exportToExcel: function() {
         const self = window.CustomerBalancesModule;
         if (!self.currentData || self.currentData.length === 0) {
@@ -358,14 +584,14 @@ window.CustomerBalancesModule = {
 
         let csvContent = "data:text/csv;charset=utf-8,";
         csvContent += "Account Code,Account Name,Opening Balance,Status,Debit,Credit,Closing Balance,Status\r\n";
-        
+
         self.currentData.forEach(row => {
             const ob = parseFloat(row.opening_balance || 0);
             const dr = parseFloat(row.debit || 0);
             const cr = parseFloat(row.credit || 0);
             const cb = parseFloat(row.closing_balance || 0);
-            
-            let rowData = [
+
+            const rowData = [
                 `"${row.account_code || ''}"`,
                 `"${(row.account_name || '').replace(/"/g, '""')}"`,
                 ob.toFixed(2),
@@ -377,7 +603,7 @@ window.CustomerBalancesModule = {
             ];
             csvContent += rowData.join(",") + "\r\n";
         });
-        
+
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement("a");
         link.setAttribute("href", encodedUri);
@@ -389,7 +615,7 @@ window.CustomerBalancesModule = {
 
     printReport: function() {
         const self = window.CustomerBalancesModule;
-        if(self.currentData.length === 0) {
+        if (self.currentData.length === 0) {
             alert('No data to print. Please display the report first.');
             return;
         }
@@ -398,79 +624,85 @@ window.CustomerBalancesModule = {
         const companyName = session.company_name || 'SOFTIFYX TECHNOLOGIES';
         const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
         const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
-        
+        const themePrimary = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79';
+
         const fDate = self.getEl('cub_from_date').value;
         const tDate = self.getEl('cub_to_date').value;
-        const periodStr = `Period: ${fDate} to ${tDate}`;
+        let periodStr = 'All Dates (As of Today)';
+        if (fDate && tDate) periodStr = `Period: ${fDate} to ${tDate}`;
+        else if (fDate) periodStr = `From: ${fDate}`;
+        else if (tDate) periodStr = `Up to: ${tDate}`;
 
         let html = `<!DOCTYPE html><html><head><title>Customer Balances</title><base href="${baseUrl}">
         <style>
             @page { margin: 0.5cm; }
-            body { font-family:Arial,sans-serif; font-size:11px; padding:20px; margin:0; }
-            .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px; padding-bottom:10px; border-bottom:2px solid #000; }
-            .hdr-left { width:120px; }
-            .hdr-center { flex:1; text-align:center; }
-            .hdr-right { width:120px; text-align:right; }
-            .hdr h1 { margin:0; font-size:18px; }
-            .hdr h2 { margin:4px 0 0; font-size:14px; color:#555; }
-            table { width:100%; border-collapse:collapse; margin-bottom:20px; }
-            th, td { border:1px solid #000; padding:5px 6px; }
-            th { background:#fff; font-weight:bold; text-align:center; }
+            body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; padding: 16px; margin: 0; color: #1e293b; }
+            .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid ${themePrimary}; }
+            .hdr-left { width: 120px; }
+            .hdr-center { flex: 1; text-align: center; }
+            .hdr-right { width: 120px; text-align: right; font-size: 10px; color: #64748b; }
+            .hdr h1 { margin: 0; font-size: 18px; color: ${themePrimary}; }
+            .hdr h2 { margin: 3px 0; font-size: 14px; color: #334155; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+            th, td { border: 1px solid #cbd5e1; padding: 5px 6px; }
+            th { background: ${themePrimary}; color: #ffffff; font-weight: 600; text-align: center; }
             .text-right { text-align: right; }
             .text-center { text-align: center; }
-            .tot-row { background:#fff; font-weight:bold; }
+            .tot-row { background: #f1f5f9; font-weight: bold; }
         </style></head><body>`;
 
         html += `
         <div class="hdr">
             <div class="hdr-left"><img src="${actualLogo}" style="max-height:60px;"></div>
-            <div class="hdr-center"><h1>${companyName}</h1><h2>Customer Balances</h2><div>${periodStr}</div></div>
-            <div class="hdr-right"></div>
+            <div class="hdr-center"><h1>${self.escapeHtml(companyName)}</h1><h2>Customer Balances</h2><div>${self.escapeHtml(periodStr)}</div></div>
+            <div class="hdr-right">Printed: ${new Date().toLocaleDateString('en-GB')}</div>
         </div>`;
 
         html += `
         <table>
             <thead>
                 <tr>
-                    <th style="width:100px;">Account Code</th>
-                    <th>Account Name</th>
-                    <th class="text-right" style="width:90px;">Opening Balance</th>
+                    <th style="width:100px; text-align:left;">Account Code</th>
+                    <th style="text-align:left;">Account Name</th>
+                    <th class="text-right" style="width:95px;">Opening Balance</th>
                     <th class="text-center" style="width:50px;">Status</th>
-                    <th class="text-right" style="width:90px;">Debit</th>
-                    <th class="text-right" style="width:90px;">Credit</th>
-                    <th class="text-right" style="width:90px;">Closing Balance</th>
+                    <th class="text-right" style="width:95px;">Debit</th>
+                    <th class="text-right" style="width:95px;">Credit</th>
+                    <th class="text-right" style="width:95px;">Closing Balance</th>
                     <th class="text-center" style="width:50px;">Status</th>
                 </tr>
             </thead>
             <tbody>`;
 
         let totOb = 0, totDr = 0, totCr = 0, totCb = 0;
+        const bodyRows = [];
         self.currentData.forEach(row => {
             const ob = parseFloat(row.opening_balance || 0);
             const dr = parseFloat(row.debit || 0);
             const cr = parseFloat(row.credit || 0);
             const cb = parseFloat(row.closing_balance || 0);
-            
+
             const signedOb = row.ob_status === 'Credit' ? -ob : ob;
             totOb += signedOb;
             totDr += dr;
             totCr += cr;
-            
+
             const signedCb = row.cb_status === 'Credit' ? -cb : cb;
             totCb += signedCb;
-            
-            html += `<tr>
-                <td>${row.account_code || ''}</td>
-                <td>${row.account_name || ''}</td>
+
+            bodyRows.push(`<tr>
+                <td>${self.escapeHtml(row.account_code || '')}</td>
+                <td>${self.escapeHtml(row.account_name || '')}</td>
                 <td class="text-right">${self.formatAmt(ob)}</td>
-                <td class="text-center">${row.ob_status || ''}</td>
+                <td class="text-center">${self.escapeHtml(row.ob_status || '')}</td>
                 <td class="text-right">${self.formatAmt(dr)}</td>
                 <td class="text-right">${self.formatAmt(cr)}</td>
                 <td class="text-right">${self.formatAmt(cb)}</td>
-                <td class="text-center">${row.cb_status || ''}</td>
-            </tr>`;
+                <td class="text-center">${self.escapeHtml(row.cb_status || '')}</td>
+            </tr>`);
         });
-        
+
+        html += bodyRows.join('');
         html += `
             </tbody>
             <tfoot>
@@ -486,7 +718,7 @@ window.CustomerBalancesModule = {
             </tfoot>
         </table>
         </body></html>`;
-        
+
         const printWindow = window.open('', '_blank', 'width=1000,height=700');
         printWindow.document.write(html);
         printWindow.document.close();
@@ -509,13 +741,13 @@ window.CustomerBalancesModule = {
         const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
         const viewUrl = `${baseUrl}view.php?type=ledger&acc=${encodeURIComponent(accCode)}&co=${companyId}`;
 
-        const entered = prompt(`Customer "${accName}" (${accCode}) ka WhatsApp number enter karein (e.g. 03001234567):`, '');
-        let phone = '';
-        if (entered) {
-            phone = entered.replace(/[^0-9]/g, '');
-            if (phone.startsWith('03')) phone = '92' + phone.substring(1);
-            else if (phone.length === 10 && phone.startsWith('3')) phone = '92' + phone;
-        }
+        const defaultMobile = (row.mobile || '').trim();
+        const entered = prompt(`Customer "${accName}" (${accCode}) ka WhatsApp number enter karein (e.g. 03001234567):`, defaultMobile);
+        if (entered === null) return;
+
+        let phone = entered.replace(/[^0-9]/g, '');
+        if (phone.startsWith('03')) phone = '92' + phone.substring(1);
+        else if (phone.length === 10 && phone.startsWith('3')) phone = '92' + phone;
 
         const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -531,9 +763,9 @@ window.CustomerBalancesModule = {
                     `--------------------------------\n` +
                     `Baraye meharbani baqiya raqam ki adaigi jald az jald yaqini banayein. Shukriya!`;
 
-        const waUrl = phone 
-            ? `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`
-            : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+        const waUrl = phone
+            ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+            : `https://wa.me/?text=${encodeURIComponent(msg)}`;
 
         window.open(waUrl, '_blank');
     }

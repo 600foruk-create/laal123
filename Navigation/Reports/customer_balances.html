@@ -5,95 +5,327 @@
     <title>Customer Balances</title>
     <style>
         .cub-container {
-            padding: 10px;
-            background: #f0f0f0;
+            padding: 10px 12px;
+            background: #f4f6f9;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             font-size: 12px;
             height: 100%;
             display: flex;
             flex-direction: column;
             box-sizing: border-box;
+            gap: 8px;
         }
 
         .cub-top-bar {
-            background: #EFEFEF;
-            border: 1px solid #777;
-            padding: 5px 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            padding: 10px 14px;
             display: flex;
-            justify-content: flex-end;
-            align-items: flex-end;
-            margin-bottom: 5px;
-            gap: 15px;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
         }
 
         .cub-filters {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(220px, 1fr));
+            gap: 6px 14px;
             flex: 1;
-            max-width: 400px;
+            min-width: 0;
         }
 
         .cub-filter-row {
             display: flex;
             align-items: center;
+            gap: 6px;
+            min-width: 0;
         }
 
         .cub-filter-row label {
-            width: 120px;
-            font-weight: normal;
-            color: #333;
+            width: 108px;
+            flex-shrink: 0;
+            font-weight: 600;
+            font-size: 11.5px;
+            color: #334155;
             display: flex;
             align-items: center;
             gap: 5px;
+            cursor: pointer;
+            user-select: none;
         }
 
-        .cub-filter-row select, .cub-filter-row input[type="date"] {
+        .cub-filter-row input[type="checkbox"],
+        .cub-options-row input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .cub-filter-row select,
+        .cub-filter-row input[type="date"] {
             flex: 1;
-            border: 1px solid #000;
-            border-radius: 0;
-            padding: 0 5px;
-            height: 22px;
-            font-size: 13px;
+            min-width: 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 8px;
+            height: 28px;
+            font-size: 12px;
             box-sizing: border-box;
-            background: #fff;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .cub-filter-row input[type="date"]:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+
+        .cub-period-row {
+            grid-column: span 3;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-top: 2px;
+        }
+
+        .cub-period-row label {
+            width: 108px;
+            flex-shrink: 0;
+            font-weight: 600;
+            font-size: 11.5px;
+            color: #334155;
+        }
+
+        .cub-period-inputs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 340px;
+            flex: 1;
+        }
+
+        .cub-period-inputs input[type="date"] {
+            flex: 1;
+            min-width: 120px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 8px;
+            height: 28px;
+            font-size: 12px;
+            box-sizing: border-box;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+        }
+
+        .cub-period-inputs input[type="date"]:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+
+        .cub-actions-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            flex-shrink: 0;
         }
 
         .cub-controls {
             display: flex;
             align-items: center;
-            gap: 5px;
-            margin-bottom: 2px;
+            gap: 6px;
         }
 
         .cub-btn {
-            background: #4a789c;
-            border: 1px solid #4a789c;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: 6px;
             color: #ffffff;
-            transition: all 0.2s;
-            height: 38px;
+            transition: all 0.15s ease;
+            height: 34px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1.1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 6px;
+            white-space: nowrap;
+            min-width: 84px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
         }
-        
-        .cub-btn:hover { background: #3b6998; border-color: #3b6998; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+        .cub-btn:hover {
+            background: var(--theme-hover, #163a5a);
+            border-color: var(--theme-hover, #163a5a);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+        }
+
+        .cub-btn:active {
+            transform: translateY(0);
+        }
+
+        .cub-options-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .cub-options-row label {
+            font-size: 11.5px;
+            cursor: pointer;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            user-select: none;
+        }
+
+        /* Custom Searchable Dropdown */
+        .cub-dd {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+        }
+
+        .cub-dd.disabled .cub-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+            border-color: #e2e8f0;
+        }
+
+        .cub-dd-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 28px;
+            padding: 0 8px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            cursor: pointer;
+            color: #1e293b;
+            box-sizing: border-box;
+            user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .cub-dd-trigger:focus,
+        .cub-dd.open .cub-dd-trigger {
+            outline: none;
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+
+        .cub-dd-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        .cub-dd-arrow {
+            font-size: 10px;
+            color: #64748b;
+            margin-left: 6px;
+            transition: transform 0.15s;
+        }
+
+        .cub-dd.open .cub-dd-arrow {
+            transform: rotate(180deg);
+        }
+
+        .cub-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 200;
+            overflow: hidden;
+        }
+
+        .cub-dd.open .cub-dd-menu {
+            display: block;
+        }
+
+        .cub-dd-search-wrap {
+            padding: 5px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .cub-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            height: 25px;
+            padding: 0 7px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 11.5px;
+            outline: none;
+        }
+
+        .cub-dd-search:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+
+        .cub-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        .cub-dd-option {
+            padding: 5px 9px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #1e293b;
+        }
+
+        .cub-dd-option:hover,
+        .cub-dd-option.highlighted {
+            background: #f1f5f9;
+        }
+
+        .cub-dd-option.selected {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        /* Table Wrapper */
+        .cub-main-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
 
         .cub-table-container {
             flex: 1;
-            background: #fff;
-            border: 1px solid #999;
+            background: #ffffff;
             overflow: auto;
             position: relative;
         }
@@ -104,62 +336,86 @@
         }
 
         .cub-table th {
-            background: #F0F0F0;
-            border: 1px solid #ccc;
-            padding: 4px 6px;
-            font-weight: bold;
-            font-style: italic;
-            color: #333;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 6px 8px;
+            font-weight: 600;
+            color: #ffffff;
             text-align: left;
             position: sticky;
             top: 0;
             z-index: 10;
+            font-size: 11.5px;
         }
 
         .cub-table td {
-            border: 1px solid #ccc;
-            padding: 2px 4px;
+            border: 1px solid #e2e8f0;
+            padding: 4px 7px;
             white-space: nowrap;
+            color: #1e293b;
+            font-variant-numeric: tabular-nums;
         }
-        
+
         .cub-table tbody tr:hover {
-            background: #f9f9f9;
+            background: #f8fafc;
         }
-        
+
         .cub-table tbody tr:focus {
             outline: none;
         }
-        
+
         .cub-table tbody tr.selected {
             background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
             outline: none;
         }
+
         .cub-table tbody tr.selected td {
             color: #ffffff !important;
         }
-        
+
         .text-right { text-align: right !important; }
         .text-center { text-align: center !important; }
 
         .cub-bottom-bar {
-            background: #EFEFEF;
-            border: 1px solid #777;
-            padding: 5px;
-            margin-top: 5px;
+            background: #f8fafc;
+            border-top: 2px solid var(--theme-primary, #1F4E79);
+            padding: 6px 0;
             display: flex;
             justify-content: flex-start;
             align-items: center;
-            font-weight: bold;
-            padding: 4px 0; border: none; border-top: 1px solid #000; background: #E0E0E0; font-size: 11px; gap: 0;
+            font-weight: 700;
+            font-size: 11.5px;
+            gap: 0;
+            color: #0f172a;
+            font-variant-numeric: tabular-nums;
         }
-        
+
+        .cub-tot-box {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 3px 6px;
+            display: inline-block;
+            width: 100%;
+            box-sizing: border-box;
+            color: #0f172a;
+        }
+
+        @media (max-width: 1050px) {
+            .cub-filters {
+                grid-template-columns: repeat(2, minmax(200px, 1fr));
+            }
+            .cub-period-row {
+                grid-column: span 2;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="cub-container">
-        
-        <div class="cub-top-bar" style="justify-content: flex-start; align-items: flex-start; position: relative;">
+    <div class="cub-container" id="cub_root">
+
+        <div class="cub-top-bar">
             <div class="cub-filters">
                 <div class="cub-filter-row">
                     <label><input type="checkbox" id="cub_chk_cust_type"> Customer Type</label>
@@ -185,68 +441,69 @@
                     <label><input type="checkbox" id="cub_chk_employee"> Employee</label>
                     <select id="cub_sel_employee" disabled></select>
                 </div>
-                <div class="cub-filter-row" style="margin-top: 3px;">
-                    <label style="justify-content: flex-end; padding-right: 5px;">For Period From</label>
-                    <div style="display: flex; flex: 1; align-items: center; gap: 5px;">
-                        <input type="date" id="cub_from_date" style="flex: 1;">
-                        <span style="font-weight: normal; color: #333;">To</span>
-                        <input type="date" id="cub_to_date" style="flex: 1;">
+                <div class="cub-period-row">
+                    <label>For Period From</label>
+                    <div class="cub-period-inputs">
+                        <input type="date" id="cub_from_date">
+                        <span style="font-weight: 600; color: #475569; font-size: 11.5px;">To</span>
+                        <input type="date" id="cub_to_date">
                     </div>
                 </div>
-
             </div>
-            
-            <div style="position: absolute; right: 15px; top: 15px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                <div class="cub-controls" style="display: flex; flex-direction: row; gap: 5px; margin: 0;">
-                    <button class="cub-btn" id="cub_btn_display">Display</button>
-                    <button class="cub-btn" id="cub_btn_print">Print</button>
-                    <button class="cub-btn" id="cub_btn_excel">Excel</button>
+
+            <div class="cub-actions-panel">
+                <div class="cub-controls">
+                    <button class="cub-btn" id="cub_btn_display"><i class="fas fa-search"></i> Display</button>
+                    <button class="cub-btn" id="cub_btn_print"><i class="fas fa-print"></i> Print</button>
+                    <button class="cub-btn" id="cub_btn_excel"><i class="fas fa-file-excel"></i> Excel</button>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <label style="font-size: 11px; cursor: pointer; color: #333;"><input type="checkbox" id="cub_chk_zero_balance" checked> Show 0 Balance Accounts</label>
-                    <label style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); cursor: pointer;"><input type="checkbox" id="cub_chk_group" style="accent-color: var(--theme-primary, #1F4E79);"> Group / Collapse</label>
-                    <button type="button" id="cub_btn_toggle_all" style="display: none; background: #f8fafc; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer;">Expand All</button>
+                <div class="cub-options-row">
+                    <label><input type="checkbox" id="cub_chk_zero_balance" checked> Show 0 Balance Accounts</label>
+                    <label style="font-weight: 700; color: var(--theme-primary, #1F4E79);"><input type="checkbox" id="cub_chk_group"> Group / Collapse</label>
+                    <button type="button" id="cub_btn_toggle_all" style="display: none; background: #f8fafc; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; border-radius: 5px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Expand All</button>
                 </div>
             </div>
         </div>
 
-        <div class="cub-table-container" id="cub_table_container" tabindex="0">
-            <table class="cub-table" id="cub_table">
-                <thead>
-                    <tr>
-                        <th style="width: 25px;"></th>
-                        <th style="width: 100px;">Account Code</th>
-                        <th>Account Name</th>
-                        <th class="text-right" style="width: 120px;">Opening Balance</th>
-                        <th class="text-center" style="width: 70px;">Status</th>
-                        <th class="text-right" style="width: 120px;">Debit</th>
-                        <th class="text-right" style="width: 120px;">Credit</th>
-                        <th class="text-right" style="width: 120px;">Closing Balance</th>
-                        <th class="text-center" style="width: 70px;">Status</th>
-                        <th style="width: 35px; text-align: center;" title="Send WhatsApp Reminder"><i class="fab fa-whatsapp" style="color:#25D366; font-size: 13px;"></i></th>
-                    </tr>
-                </thead>
-                <tbody id="cub_tbody">
-                    <!-- Rows rendered here -->
-                </tbody>
-            </table>
-        </div>
+        <div class="cub-main-card">
+            <div class="cub-table-container" id="cub_table_container" tabindex="0">
+                <table class="cub-table" id="cub_table">
+                    <thead>
+                        <tr>
+                            <th style="width: 26px;"></th>
+                            <th style="width: 100px;">Account Code</th>
+                            <th>Account Name</th>
+                            <th class="text-right" style="width: 120px;">Opening Balance</th>
+                            <th class="text-center" style="width: 70px;">Status</th>
+                            <th class="text-right" style="width: 120px;">Debit</th>
+                            <th class="text-right" style="width: 120px;">Credit</th>
+                            <th class="text-right" style="width: 120px;">Closing Balance</th>
+                            <th class="text-center" style="width: 70px;">Status</th>
+                            <th style="width: 38px; text-align: center;" title="Send WhatsApp Reminder"><i class="fab fa-whatsapp" style="color:#4ade80; font-size: 14px;"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cub_tbody">
+                        <!-- Rows rendered here -->
+                    </tbody>
+                </table>
+            </div>
 
-        <div class="cub-bottom-bar" style="justify-content: flex-start; padding: 4px 0; border: none; border-top: 1px solid #000; background: #E0E0E0; font-size: 11px; gap: 0;">
-            <div id="cub_tot_label" style="text-align: right; padding-right: 5px; box-sizing: border-box;">Totals Rs.</div>
-            <div id="cub_tot_ob_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="cub_tot_ob" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="cub_tot_obs_wrap" style="box-sizing: border-box; padding: 0 1px;"></div>
-            <div id="cub_tot_dr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="cub_tot_dr" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="cub_tot_cr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="cub_tot_cr" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="cub_tot_cb_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="cub_tot_cb" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="cub_tot_cbs_wrap" style="box-sizing: border-box; padding: 0 1px;"></div>
-            <div id="cub_tot_end_wrap" style="box-sizing: border-box;"></div>
+            <div class="cub-bottom-bar">
+                <div id="cub_tot_label" style="text-align: right; padding-right: 8px; box-sizing: border-box;">Totals Rs.</div>
+                <div id="cub_tot_ob_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="cub_tot_ob" class="cub-tot-box">0.00</div></div>
+                <div id="cub_tot_obs_wrap" style="box-sizing: border-box; padding: 0 4px; text-align: center;"></div>
+                <div id="cub_tot_dr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="cub_tot_dr" class="cub-tot-box">0.00</div></div>
+                <div id="cub_tot_cr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="cub_tot_cr" class="cub-tot-box">0.00</div></div>
+                <div id="cub_tot_cb_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="cub_tot_cb" class="cub-tot-box">0.00</div></div>
+                <div id="cub_tot_cbs_wrap" style="box-sizing: border-box; padding: 0 4px; text-align: center;"></div>
+                <div id="cub_tot_end_wrap" style="box-sizing: border-box;"></div>
+            </div>
         </div>
 
     </div>
 
     <!-- Ensure module gets initialized -->
-    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
+    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1" height="1" style="position:absolute;opacity:0;pointer-events:none;" onload="
         if(!window.CustomerBalancesModule) {
             let s = document.createElement('script');
             s.src = 'assets/js/customer_balances.js?v=' + Date.now();
