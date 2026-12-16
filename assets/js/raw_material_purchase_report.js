@@ -22,8 +22,11 @@ window.RawMaterialPurchaseReport = {
 
     init: async function() {
         this.bindOutsideClick();
+        this.enhanceAllSelects();
+        this.bindTableSelectionAndKeys();
         await this.loadMeta();
         this.applyPreset('this_month', false);
+        this.syncAllCustomSelects();
         await this.loadReport();
     },
 
@@ -37,6 +40,9 @@ window.RawMaterialPurchaseReport = {
                     this.closeCombo(key, true);
                 }
             });
+            if (!e.target.closest('.custom-select-dropdown')) {
+                document.querySelectorAll('#rmpr_root .custom-select-dropdown.open').forEach(dd => dd.classList.remove('open'));
+            }
         });
     },
 
@@ -415,23 +421,23 @@ window.RawMaterialPurchaseReport = {
         let html = '';
         rows.forEach((r, idx) => {
             const taxBadge = r.is_tax_invoice
-                ? `<span style="background:#dbeafe; color:#1d4ed8; padding:1px 4px; border-radius:3px; font-size:9px; font-weight:700; margin-left:3px;">TAX</span>`
+                ? `<span style="background:rgba(31, 78, 121, 0.12); color:var(--theme-primary, #1F4E79); padding:1px 4px; border-radius:3px; font-size:9px; font-weight:700; margin-left:3px;">TAX</span>`
                 : '';
             const prevKgHtml = r.prev_rate_kg !== null
                 ? `<span title="Prev Bill: ${r.prev_bill || '-'} (${r.prev_date || '-'})">${this.fmtNum(r.prev_rate_kg, 2)}</span>`
                 : `<span style="color:#94a3b8;">-</span>`;
 
             html += `
-                <tr>
+                <tr tabindex="0">
                     <td style="text-align:center; color:#64748b;">${idx + 1}</td>
                     <td style="font-weight:600; white-space:nowrap;">${r.invoice_date}</td>
-                    <td style="font-weight:700; color:#1e3a8a; white-space:nowrap;">${r.bill_no}${taxBadge}</td>
+                    <td style="font-weight:700; color:var(--theme-primary, #1F4E79); white-space:nowrap;">${r.bill_no}${taxBadge}</td>
                     <td style="font-weight:700; color:#0f172a;">${r.item_name} <span style="color:#64748b; font-size:9.5px; font-weight:600;">(${r.kg_per_bag}kg/bag)</span></td>
                     <td>${r.vendor_name}</td>
                     <td class="rmpr-num" style="font-weight:600;">${this.fmtNum(r.bags, 2)}</td>
                     <td class="rmpr-num" style="font-weight:600;">${this.fmtNum(r.total_kg, 2)}</td>
                     <td class="rmpr-num" style="font-weight:700;">${this.fmtNum(r.rate_bag, 2)}</td>
-                    <td class="rmpr-num" style="font-weight:800; color:#1e3a8a; background:#eff6ff;">${this.fmtNum(r.rate_kg, 2)}</td>
+                    <td class="rmpr-num" style="font-weight:800; color:var(--theme-primary, #1F4E79); background:rgba(31, 78, 121, 0.06);">${this.fmtNum(r.rate_kg, 2)}</td>
                     <td class="rmpr-num" style="color:#475569;">${prevKgHtml}</td>
                     ${this.renderDiffCell(r.diff_kg, r.diff_pct)}
                     <td class="rmpr-num" style="font-weight:700;">${this.fmtNum(r.amount, 2)}</td>
@@ -516,10 +522,10 @@ window.RawMaterialPurchaseReport = {
                 <style>
                     @page { size: A4 landscape; margin: 10mm; }
                     body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; font-size: 10.5px; }
-                    .hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #1F4E79; padding-bottom:6px; margin-bottom:10px; }
-                    .title { font-size: 16px; font-weight: 800; color: #1F4E79; }
+                    .hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; padding-bottom:6px; margin-bottom:10px; }
+                    .title { font-size: 16px; font-weight: 800; color: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; }
                     table { width: 100%; border-collapse: collapse; }
-                    th { background: #1F4E79; color: #fff; padding: 5px 6px; border: 1px solid #0f172a; font-size: 10px; }
+                    th { background: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; color: #fff; padding: 5px 6px; border: 1px solid #0f172a; font-size: 10px; }
                     td { padding: 4px 6px; border: 1px solid #cbd5e1; font-size: 10px; }
                     .rmpr-num { text-align: right; }
                     .rmpr-diff-up { color: #dc2626; font-weight: 700; }
@@ -543,5 +549,187 @@ window.RawMaterialPurchaseReport = {
         win.document.close();
         win.focus();
         setTimeout(() => win.print(), 450);
+    },
+
+    bindTableSelectionAndKeys: function() {
+        const root = document.getElementById('rmpr_root');
+        if (!root) return;
+
+        ['rmpr_history_tbody', 'rmpr_summary_tbody'].forEach(tbId => {
+            const tb = document.getElementById(tbId);
+            if (!tb || tb.dataset.rmprSelBound === '1') return;
+            tb.dataset.rmprSelBound = '1';
+            tb.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr');
+                if (!tr || !tr.parentElement || tr.parentElement.id !== tbId) return;
+                if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+                    document.activeElement.blur();
+                }
+                const wasSel = tr.classList.contains('rmpr-row-selected');
+                tb.querySelectorAll('tr.rmpr-row-selected').forEach(r => r.classList.remove('rmpr-row-selected'));
+                if (!wasSel) {
+                    tr.classList.add('rmpr-row-selected');
+                    tr.focus();
+                }
+            });
+        });
+
+        if (!window._rmprArrowKeyBound) {
+            window._rmprArrowKeyBound = true;
+            window.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                const r = document.getElementById('rmpr_root');
+                if (!r || r.offsetParent === null) return;
+                const active = document.activeElement;
+                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.custom-select-dropdown'))) return;
+
+                const sumTb = document.getElementById('rmpr_summary_tbody');
+                const histTb = document.getElementById('rmpr_history_tbody');
+                const activeTb = (sumTb && sumTb.offsetParent !== null) ? sumTb : histTb;
+                if (!activeTb) return;
+
+                const rows = Array.from(activeTb.querySelectorAll('tr')).filter(tr => tr.querySelectorAll('td').length > 1);
+                if (!rows.length) return;
+
+                e.preventDefault();
+                const curIdx = rows.findIndex(tr => tr.classList.contains('rmpr-row-selected'));
+                let nextIdx = 0;
+                if (e.key === 'ArrowDown') {
+                    nextIdx = curIdx === -1 ? 0 : Math.min(curIdx + 1, rows.length - 1);
+                } else {
+                    nextIdx = curIdx === -1 ? rows.length - 1 : Math.max(curIdx - 1, 0);
+                }
+
+                rows.forEach(tr => tr.classList.remove('rmpr-row-selected'));
+                const target = rows[nextIdx];
+                if (target) {
+                    target.classList.add('rmpr-row-selected');
+                    target.focus({ preventScroll: true });
+                    target.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+    },
+
+    enhanceAllSelects: function() {
+        const root = document.getElementById('rmpr_root');
+        if (!root) return;
+
+        root.querySelectorAll('select.rmpr-select').forEach(selectEl => {
+            if (selectEl.dataset.rmprEnhanced === '1') return;
+            selectEl.dataset.rmprEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'custom-select-dropdown';
+            dd.dataset.selectId = selectEl.id;
+            if (selectEl.style.width) dd.style.width = selectEl.style.width;
+            else dd.style.width = '140px';
+
+            const trigger = document.createElement('div');
+            trigger.className = 'custom-select-trigger';
+            trigger.tabIndex = 0;
+            if (selectEl.style.fontWeight) trigger.style.fontWeight = selectEl.style.fontWeight;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'custom-select-text';
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down custom-select-arrow';
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'custom-select-menu';
+
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const rebuild = () => {
+                menu.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    const item = document.createElement('div');
+                    item.className = 'custom-select-option';
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    menu.appendChild(item);
+                });
+                this.syncCustomSelect(dd, selectEl);
+            };
+
+            selectEl.addEventListener('change', () => this.syncCustomSelect(dd, selectEl));
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                root.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) dd.classList.add('open');
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) {
+                        dd.classList.add('open');
+                    } else {
+                        const targetOpt = opts[idx >= 0 ? idx : 0];
+                        if (targetOpt) targetOpt.click();
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            menu.addEventListener('click', (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (!opt) return;
+                const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                selectEl.value = val;
+                selectEl.dispatchEvent(new Event('change'));
+                dd.classList.remove('open');
+                this.syncCustomSelect(dd, selectEl);
+            });
+
+            rebuild();
+        });
+    },
+
+    syncCustomSelect: function(dd, selectEl) {
+        if (!dd || !selectEl) return;
+        const textEl = dd.querySelector('.custom-select-text');
+        const val = selectEl.value;
+        const selectedOpt = selectEl.options[selectEl.selectedIndex];
+        if (textEl) textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+        dd.querySelectorAll('.custom-select-option').forEach(opt => {
+            opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+            opt.classList.remove('highlighted');
+        });
+    },
+
+    syncAllCustomSelects: function() {
+        const root = document.getElementById('rmpr_root');
+        if (!root) return;
+        root.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            this.syncCustomSelect(dd, selectEl);
+        });
     }
 };

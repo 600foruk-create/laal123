@@ -37,8 +37,12 @@
             position:sticky; top:0; z-index:5; white-space:nowrap; text-align:left;
         }
         .rmpr-table td { padding:5px 8px; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; vertical-align:middle; color:#1e293b; }
+        .rmpr-table tbody tr { cursor:pointer; outline:none; }
         .rmpr-table tbody tr:nth-child(even) { background:#f8fafc; }
-        .rmpr-table tbody tr:hover { background:#eff6ff !important; }
+        .rmpr-table tbody tr:hover { background:rgba(31, 78, 121, 0.06) !important; }
+        .rmpr-table tbody tr.rmpr-row-selected { background:var(--theme-primary, #1F4E79) !important; color:#ffffff !important; }
+        .rmpr-table tbody tr.rmpr-row-selected td { color:#ffffff !important; background:transparent !important; }
+        .rmpr-table tbody tr.rmpr-row-selected span { color:#ffffff !important; }
         .rmpr-num { text-align:right !important; font-variant-numeric:tabular-nums; }
         .rmpr-table td.rmpr-diff-up,   .rmpr-diff-up   { color:#dc2626 !important; font-weight:800; background:#fef2f2 !important; }
         .rmpr-table td.rmpr-diff-down, .rmpr-diff-down { color:#15803d !important; font-weight:800; background:#f0fdf4 !important; }
@@ -54,8 +58,37 @@
             box-shadow:0 10px 25px rgba(15,23,42,0.18); z-index:9999;
         }
         .rmpr-combo-opt { padding:6px 10px; font-size:11px; color:#0f172a; cursor:pointer; border-bottom:1px solid #f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .rmpr-combo-opt:hover, .rmpr-combo-opt.active { background:#eff6ff; color:#1e3a8a; }
-        .rmpr-combo-opt-all { font-weight:800; color:#1e40af; background:#f8fafc; }
+        .rmpr-combo-opt:hover, .rmpr-combo-opt.active { background:rgba(31, 78, 121, 0.08); color:var(--theme-primary, #1F4E79); }
+        .rmpr-combo-opt-all { font-weight:800; color:var(--theme-primary, #1F4E79); background:#f8fafc; }
+
+        /* Custom Dropdown Styling */
+        #rmpr_root .custom-select-dropdown { position:relative; display:inline-block; font-family:inherit; user-select:none; min-width:0; }
+        #rmpr_root .custom-select-trigger {
+            display:flex; align-items:center; justify-content:space-between; gap:6px;
+            height:28px; padding:0 8px; border:1px solid #cbd5e1; border-radius:4px;
+            background:#ffffff; color:#0f172a; font-size:11px; font-weight:600; cursor:pointer; outline:none; box-sizing:border-box;
+        }
+        #rmpr_root .custom-select-trigger:focus,
+        #rmpr_root .custom-select-dropdown.open .custom-select-trigger {
+            border-color:var(--theme-primary, #1F4E79);
+            box-shadow:0 0 0 1px rgba(31, 78, 121, 0.2);
+        }
+        #rmpr_root .custom-select-text { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #rmpr_root .custom-select-arrow { font-size:9px; color:#64748b; transition:transform 0.15s ease; flex-shrink:0; }
+        #rmpr_root .custom-select-dropdown.open .custom-select-arrow { transform:rotate(180deg); }
+        #rmpr_root .custom-select-menu {
+            position:absolute; top:calc(100% + 2px); left:0; right:0; z-index:9999;
+            background:#ffffff; border:1px solid #cbd5e1; border-radius:4px;
+            box-shadow:0 6px 16px rgba(0,0,0,0.14); max-height:220px; overflow-y:auto; display:none;
+        }
+        #rmpr_root .custom-select-dropdown.open .custom-select-menu { display:block; }
+        #rmpr_root .custom-select-option {
+            padding:5px 8px; font-size:11px; color:#1e293b; cursor:pointer;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        }
+        #rmpr_root .custom-select-option:hover,
+        #rmpr_root .custom-select-option.highlighted { background:#f1f5f9; }
+        #rmpr_root .custom-select-option.selected { background:var(--theme-primary, #1F4E79); color:#ffffff; font-weight:700; }
     </style>
 
     <!-- Header Banner -->
@@ -161,12 +194,12 @@
 
     <!-- Summary KPI Cards -->
     <div class="rmpr-kpi-grid">
-        <div class="rmpr-kpi" style="border-left:3px solid #2563eb;">
+        <div class="rmpr-kpi" style="border-left:3px solid var(--theme-primary, #1F4E79);">
             <span class="rmpr-kpi-lbl">Total Purchases</span>
             <span class="rmpr-kpi-val" id="rmpr_kpi_bills">0 Bills</span>
             <span class="rmpr-kpi-sub" id="rmpr_kpi_materials">0 Materials</span>
         </div>
-        <div class="rmpr-kpi" style="border-left:3px solid #0284c7;">
+        <div class="rmpr-kpi" style="border-left:3px solid var(--theme-primary, #1F4E79);">
             <span class="rmpr-kpi-lbl">Total Quantity</span>
             <span class="rmpr-kpi-val" id="rmpr_kpi_kg">0.00 Kg</span>
             <span class="rmpr-kpi-sub" id="rmpr_kpi_bags">0.00 Bags</span>
@@ -222,7 +255,7 @@
                     <th class="rmpr-num" style="width:76px;">Bags</th>
                     <th class="rmpr-num" style="width:86px;">Total KG</th>
                     <th class="rmpr-num" style="width:98px;">Rate / Bag</th>
-                    <th class="rmpr-num" style="width:96px; background:#1e3a8a;">Rate / KG</th>
+                    <th class="rmpr-num" style="width:96px; filter:brightness(0.92);">Rate / KG</th>
                     <th class="rmpr-num" style="width:96px;">Prev / KG</th>
                     <th class="rmpr-num" style="width:125px;">Diff (Rs/Kg &amp; %)</th>
                     <th class="rmpr-num" style="width:110px;">Amount (Rs)</th>
