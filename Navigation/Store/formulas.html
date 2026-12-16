@@ -22,7 +22,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;">
+    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overflow-x: auto;">
         
         <!-- Header Info Section -->
         <div style="display: grid; grid-template-columns: 160px 400px; gap: 4px 4px; align-content: start; align-items: center; flex-shrink: 0;">
@@ -53,7 +53,7 @@
                     <span id="frm_cat_multi_label" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #475569;">Select Brand(s) / Category...</span>
                     <span style="font-size: 11px; color: #334155; margin-left: 6px; flex-shrink: 0;">&#9662;</span>
                 </button>
-                <div id="frm_cat_multi_dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #ffffff; border: 1.5px solid #1F4E79; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.18); z-index: 2000; margin-top: 2px;">
+                <div id="frm_cat_multi_dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #ffffff; border: 1.5px solid var(--theme-primary, #1F4E79); border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.18); z-index: 2000; margin-top: 2px;">
                     <div style="display: flex; align-items: center; gap: 6px; padding: 5px 6px; background: #f1f5f9; border-bottom: 1px solid #cbd5e0;">
                         <input type="text" id="frm_cat_search" placeholder="Search brand / category..." oninput="window.FRMModule.filterCategoryOptions(this.value)"
                             style="flex: 1; height: 22px; font-size: 11.5px; padding: 2px 6px; border: 1px solid #94a3b8; border-radius: 3px; outline: none;">
@@ -94,16 +94,16 @@
                 </tbody>
                 <tfoot style="position: sticky; bottom: 0; background: #f1f5f9; z-index: 10;">
                     <tr style="height: 24px;">
-                        <td colspan="3" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: #1e3a8a; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
+                        <td colspan="3" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="frm_total_pieces" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="frm_total_pieces" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="frm_total_qty" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="frm_total_qty" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td colspan="2" style="border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;"></td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="frm_total_amount" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="frm_total_amount" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                     </tr>
                 </tfoot>
@@ -115,7 +115,7 @@
         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; flex-shrink: 0;">
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <span style="font-size: 11px; color: #475569; font-weight: bold; text-transform: uppercase;">Amount in Words:</span>
-                <span id="frm_amount_words" style="font-size: 11px; font-weight: 800; color: #1F4E79; font-style: italic;">Rupees zero and 00/100 only.</span>
+                <span id="frm_amount_words" style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); font-style: italic;">Rupees zero and 00/100 only.</span>
             </div>
             
             <div style="display: flex; align-items: start; gap: 8px; flex-shrink: 0;">
@@ -177,7 +177,7 @@
             top: 100%;
             left: 0;
             background: #fff;
-            border: 1px solid #1F4E79;
+            border: 1px solid var(--theme-primary, #1F4E79);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             z-index: 1000;
             max-height: 250px;
@@ -194,7 +194,7 @@
             border-bottom: 1px solid #f1f5f9;
             white-space: nowrap;
         }
-        .ria-suggest-item:hover, .ria-suggest-item.active { background: #1F4E79; color: #fff !important; }
+        .ria-suggest-item:hover, .ria-suggest-item.active { background: var(--theme-primary, #1F4E79); color: #fff !important; }
         .ria-suggest-item .code { font-weight: 800; color: #000 !important; }
         .ria-suggest-item:hover .code, .ria-suggest-item.active .code { color: #fff !important; }
 
@@ -205,7 +205,7 @@
         .ria-grid-input:focus { background: #eff6ff; }
         .ria-grid-input.num { text-align: right; }
         .ria-row-selector { cursor: pointer; user-select: none; }
-        .ria-row-selected { background-color: #000000 !important; }
+        .ria-row-selected { background-color: var(--theme-primary, #1F4E79) !important; }
         .ria-row-selected .ria-grid-input { color: #ffffff !important; background: transparent !important; }
 
         /* ===== Find Modal ===== */
@@ -213,13 +213,13 @@
         #frm_find_modal .modal-content { background: white; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Arial, sans-serif; }
         #frm_find_table_body tr { cursor: pointer; }
         #frm_find_table_body tr:hover td { background-color: #e0f0ff; }
-        #frm_find_table_body tr.selected td { background-color: #000000 !important; color: white !important; }
+        #frm_find_table_body tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
     </style>
 
     <!-- Find Modal -->
     <div id="frm_find_modal">
         <div class="modal-content">
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
                 <span>Find Formulas</span>
                 <button onclick="window.FRMModule.closeFindModal()" style="background: none; border: none; color: white; cursor: pointer; font-size: 16px; font-weight: bold;">&times;</button>
             </div>

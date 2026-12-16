@@ -211,27 +211,30 @@
                 });
             }
 
-            // Close suggestions, category dropdown, and deselect row on outside click
-            document.addEventListener('click', (e) => {
-                const results = document.getElementById('frm_item_results');
-                if (results && !results.contains(e.target) && !e.target.classList.contains('ria-item-code')) {
-                    results.style.display = 'none';
-                }
+            // Close suggestions, category dropdown, and deselect row on outside click (bind once)
+            if (!window._frmGlobalDocClickBound) {
+                window._frmGlobalDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    const results = document.getElementById('frm_item_results');
+                    if (results && !results.contains(e.target) && !e.target.classList.contains('ria-item-code')) {
+                        results.style.display = 'none';
+                    }
 
-                const catWrap = document.getElementById('frm_cat_multi_wrap');
-                const catDd = document.getElementById('frm_cat_multi_dropdown');
-                if (catDd && catWrap && !catWrap.contains(e.target)) {
-                    catDd.style.display = 'none';
-                }
+                    const catWrap = document.getElementById('frm_cat_multi_wrap');
+                    const catDd = document.getElementById('frm_cat_multi_dropdown');
+                    if (catDd && catWrap && !catWrap.contains(e.target)) {
+                        catDd.style.display = 'none';
+                    }
 
-                if (!e.target.closest('.ria-row-selector')) {
-                    const allRows = document.querySelectorAll('#frm_grid tbody tr');
-                    allRows.forEach((r, idx) => {
-                        r.classList.remove('ria-row-selected');
-                        if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
-                    });
-                }
-            });
+                    if (!e.target.closest('.ria-row-selector')) {
+                        const allRows = document.querySelectorAll('#frm_grid tbody tr');
+                        allRows.forEach((r, idx) => {
+                            r.classList.remove('ria-row-selected');
+                            if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
+                        });
+                    }
+                });
+            }
         },
 
         handleItemSearch: function(input) {
@@ -266,7 +269,7 @@
             this.data.suggestIndex = -1;
             results.innerHTML = matches.map((item, idx) => `
                 <div class="ria-suggest-item" data-index="${idx}" onmousedown="window.FRMModule.selectItem(${JSON.stringify(item).replace(/"/g, '&quot;')})" style="padding: 5px 8px; cursor: pointer; font-size: 11.5px; border-bottom: 1px solid #f1f5f9;">
-                    <strong class="code" style="color: #1F4E79; font-weight: 800;">${item.item_code}</strong> - ${item.item_name} (${item.unit})
+                    <strong class="code" style="color: var(--theme-primary, #1F4E79); font-weight: 800;">${item.item_code}</strong> - ${item.item_name} (${item.unit})
                 </div>
             `).join('');
 
