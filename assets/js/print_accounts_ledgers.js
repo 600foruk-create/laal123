@@ -22,7 +22,8 @@ window.PrintAccountsLedgersModule = {
     },
 
     setDefaultDates: function() {
-        const today = new Date().toISOString().split('T')[0];
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const fd = this.getEl('pal_from_date');
         const td = this.getEl('pal_to_date');
         if(fd) fd.value = today;
@@ -34,32 +35,29 @@ window.PrintAccountsLedgersModule = {
         const cId = window.currentCompanyId;
         
         try {
-            // Fetch Accounts
+            const tasks = [];
             if (self.accounts.length === 0) {
-                const res = await fetch(`api/account_ledger.php?action=get_accounts&company_id=${cId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if(Array.isArray(data)) self.accounts = data;
-                }
+                tasks.push(
+                    fetch(`api/account_ledger.php?action=get_accounts&company_id=${cId}`)
+                        .then(r => r.ok ? r.json() : [])
+                        .then(data => { if (Array.isArray(data)) self.accounts = data; })
+                );
             }
-            
-            // Fetch Main Accounts
             if (self.mainAccs.length === 0) {
-                const res = await fetch(`api/maintain.php?action=get_coa_main&company_id=${cId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if(Array.isArray(data)) self.mainAccs = data;
-                }
+                tasks.push(
+                    fetch(`api/maintain.php?action=get_coa_main&company_id=${cId}`)
+                        .then(r => r.ok ? r.json() : [])
+                        .then(data => { if (Array.isArray(data)) self.mainAccs = data; })
+                );
             }
-
-            // Fetch Sub Accounts
             if (self.subAccs.length === 0) {
-                const res = await fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${cId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if(Array.isArray(data)) self.subAccs = data;
-                }
+                tasks.push(
+                    fetch(`api/maintain.php?action=get_coa_sub&main_id=ALL&company_id=${cId}`)
+                        .then(r => r.ok ? r.json() : [])
+                        .then(data => { if (Array.isArray(data)) self.subAccs = data; })
+                );
             }
+            if (tasks.length) await Promise.all(tasks);
             
             self.populateDropdowns();
         } catch(e) {
@@ -85,7 +83,7 @@ window.PrintAccountsLedgersModule = {
         const suggest = this.getEl(suggestId);
         if(!inp || !suggest) return;
 
-        inp.addEventListener('click', () => {
+        const openList = () => {
             if(inp.disabled) return;
             suggest.innerHTML = '';
             const list = getList();
@@ -106,6 +104,35 @@ window.PrintAccountsLedgersModule = {
                 suggest.appendChild(div);
             });
             suggest.style.display = 'block';
+        };
+
+        inp.addEventListener('click', openList);
+        inp.addEventListener('keydown', (e) => {
+            if (inp.disabled) return;
+            const items = Array.from(suggest.querySelectorAll('div'));
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (suggest.style.display !== 'block') {
+                    openList();
+                    return;
+                }
+                if (!items.length) return;
+                let idx = items.findIndex(d => d.classList.contains('active'));
+                idx = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx <= 0 ? items.length - 1 : idx - 1);
+                items.forEach(d => d.classList.remove('active'));
+                items[idx].classList.add('active');
+                items[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (suggest.style.display !== 'block') {
+                    openList();
+                } else {
+                    const active = suggest.querySelector('div.active') || items[0];
+                    if (active) active.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                }
+            } else if (e.key === 'Escape') {
+                suggest.style.display = 'none';
+            }
         });
     },
 
@@ -408,12 +435,12 @@ window.PrintAccountsLedgersModule = {
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <!-- Print Button -->
-                <button type="button" onclick="window.print()" style="background: #2563eb; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <button type="button" onclick="window.print()" style="background: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-print"></i> Print
                 </button>
 
                 <!-- Download PDF Button -->
-                <button type="button" onclick="downloadLedgerPdf()" style="background: #0284c7; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <button type="button" onclick="downloadLedgerPdf()" style="background: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-file-pdf"></i> Download PDF
                 </button>
 
@@ -552,13 +579,9 @@ window.PrintAccountsLedgersModule = {
                               "📎 *Account Ledger PDF file is attached below.*\\n" +
                               "Thank you for your business!";
 
-                    var appUrl = phone ? "whatsapp://send?phone=" + phone + "&text=" + encodeURIComponent(msg) : "whatsapp://send?text=" + encodeURIComponent(msg);
+                    var appUrl = phone ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(msg) : "https://api.whatsapp.com/send?text=" + encodeURIComponent(msg);
                     
-                    var a = document.createElement('a');
-                    a.href = appUrl;
-                    document.body.appendChild(a);
-                    a.click();
-                    setTimeout(function() { if (document.body.contains(a)) document.body.removeChild(a); }, 500);
+                    window.open(appUrl, '_blank');
 
                     var banner = document.getElementById('wa-banner-tip');
                     if (banner) banner.style.display = 'block';
