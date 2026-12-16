@@ -4573,6 +4573,11 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         }
                     }
 
+                    if (url.includes('print_accounts_ledgers.html')) {
+                        if (window.PrintAccountsLedgersModule && typeof window.PrintAccountsLedgersModule.init === 'function') {
+                            window.PrintAccountsLedgersModule.init();
+                        }
+                    }
                     if (url.includes('factory_brochure.html')) {
                         setTimeout(() => { if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo(); }, 10);
                     }

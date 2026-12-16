@@ -159,23 +159,4 @@
         }
     </style>
     
-    <!-- Force load script reliably -->
-    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
-        if(!window.PrintAccountsLedgersModule) {
-            let s = document.createElement('script');
-            s.src = 'assets/js/print_accounts_ledgers.js?v=' + Date.now();
-            s.onload = () => { 
-                setTimeout(() => {
-                    if(window.PrintAccountsLedgersModule) window.PrintAccountsLedgersModule.init(); 
-                }, 50);
-            };
-            document.head.appendChild(s);
-        } else {
-            setTimeout(() => {
-                if(window.PrintAccountsLedgersModule.init) {
-                    window.PrintAccountsLedgersModule.init();
-                }
-            }, 50);
-        }
-    ">
 </div>
