@@ -14,6 +14,8 @@ window.TrialBalanceModule = (function() {
     }
 
     const self = {
+        _ver: 'v2-modern',
+        _ddRebuildMap: {},
         getEl: id => document.getElementById(id),
         formatAmt: amt => parseFloat(amt || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}),
         formatStatus: function(balance, status) {
@@ -31,12 +33,161 @@ window.TrialBalanceModule = (function() {
         accounts: [],
 
         init: function() {
+            self.enhanceSelects();
             self.bindEvents();
             self.setDefaultDates();
             self.loadMainTypes();
             self.fetchAccounts();
             self.setupSmartSearch();
             self.renderHeaders();
+        },
+
+        enhanceSelects: function() {
+            if (!document.body.dataset.tbDdDocBound) {
+                document.body.dataset.tbDdDocBound = '1';
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.tb-dd')) {
+                        document.querySelectorAll('.tb-container .tb-dd.open').forEach(dd => dd.classList.remove('open'));
+                    }
+                });
+            }
+
+            ['tb_main_type', 'tb_sub_type'].forEach(selId => {
+                const selectEl = self.getEl(selId);
+                if (!selectEl || selectEl.dataset.tbEnhanced === '1') return;
+                selectEl.dataset.tbEnhanced = '1';
+
+                const dd = document.createElement('div');
+                dd.className = 'tb-dd' + (selectEl.disabled ? ' disabled' : '');
+
+                const trigger = document.createElement('div');
+                trigger.className = 'tb-dd-trigger';
+                trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'tb-dd-text';
+                textSpan.textContent = '--Select--';
+
+                const arrow = document.createElement('i');
+                arrow.className = 'fas fa-chevron-down tb-dd-arrow';
+
+                trigger.appendChild(textSpan);
+                trigger.appendChild(arrow);
+
+                const menu = document.createElement('div');
+                menu.className = 'tb-dd-menu';
+
+                const searchWrap = document.createElement('div');
+                searchWrap.className = 'tb-dd-search-wrap';
+                const searchInput = document.createElement('input');
+                searchInput.type = 'text';
+                searchInput.className = 'tb-dd-search';
+                searchInput.placeholder = 'Search...';
+                searchWrap.appendChild(searchInput);
+
+                const list = document.createElement('div');
+                list.className = 'tb-dd-list';
+
+                menu.appendChild(searchWrap);
+                menu.appendChild(list);
+                dd.appendChild(trigger);
+                dd.appendChild(menu);
+
+                selectEl.style.display = 'none';
+                selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+                const renderList = (query = '') => {
+                    const q = query.trim().toLowerCase();
+                    list.innerHTML = '';
+                    Array.from(selectEl.options).forEach(opt => {
+                        if (q && opt.value !== '' && !opt.textContent.toLowerCase().includes(q)) return;
+                        const item = document.createElement('div');
+                        item.className = 'tb-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                        item.dataset.value = opt.value;
+                        item.textContent = opt.textContent;
+                        item.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            selectEl.value = opt.value;
+                            dd.classList.remove('open');
+                            syncUI(true);
+                            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                        });
+                        list.appendChild(item);
+                    });
+                };
+
+                const syncUI = (syncOnly) => {
+                    dd.classList.toggle('disabled', !!selectEl.disabled);
+                    trigger.tabIndex = selectEl.disabled ? -1 : 0;
+                    if (selectEl.disabled) dd.classList.remove('open');
+
+                    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                    textSpan.textContent = selectedOpt ? selectedOpt.textContent : '--Select--';
+
+                    if (!syncOnly) {
+                        renderList(searchInput.value);
+                    } else {
+                        list.querySelectorAll('.tb-dd-option').forEach(o => {
+                            o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                        });
+                    }
+                };
+
+                self._ddRebuildMap[selId] = syncUI;
+                selectEl.addEventListener('change', () => syncUI(true));
+
+                searchInput.addEventListener('click', e => e.stopPropagation());
+                searchInput.addEventListener('input', () => renderList(searchInput.value));
+                searchInput.addEventListener('keydown', (e) => {
+                    const opts = Array.from(list.querySelectorAll('.tb-dd-option'));
+                    if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                    if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const target = opts[idx >= 0 ? idx : 0];
+                        if (target) target.click();
+                    }
+                });
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (selectEl.disabled) return;
+                    const wasOpen = dd.classList.contains('open');
+                    document.querySelectorAll('.tb-container .tb-dd.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) {
+                        searchInput.value = '';
+                        renderList('');
+                        dd.classList.add('open');
+                        setTimeout(() => searchInput.focus(), 10);
+                    }
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    if (selectEl.disabled) return;
+                    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) trigger.click();
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+
+                syncUI(false);
+            });
         },
 
         setDefaultDates: function() {
@@ -63,6 +214,7 @@ window.TrialBalanceModule = (function() {
                 subTypeCheck.addEventListener('change', () => {
                     const subSel = self.getEl('tb_sub_type');
                     if(subSel) subSel.disabled = !subTypeCheck.checked;
+                    if (typeof self._ddRebuildMap['tb_sub_type'] === 'function') self._ddRebuildMap['tb_sub_type'](true);
                 });
             }
             
@@ -130,6 +282,8 @@ window.TrialBalanceModule = (function() {
             self.getEl('tb_sub_type_check').disabled = (val !== 'main');
             const check = self.getEl('tb_sub_type_check').checked;
             self.getEl('tb_sub_type').disabled = (val !== 'main' || !check);
+            if (typeof self._ddRebuildMap['tb_main_type'] === 'function') self._ddRebuildMap['tb_main_type'](true);
+            if (typeof self._ddRebuildMap['tb_sub_type'] === 'function') self._ddRebuildMap['tb_sub_type'](true);
             
             const rf = self.getEl('tb_range_from');
             const rfn = self.getEl('tb_range_from_name');
@@ -272,6 +426,7 @@ window.TrialBalanceModule = (function() {
                                 sel.appendChild(opt);
                             });
                         }
+                        if (typeof self._ddRebuildMap[elId] === 'function') self._ddRebuildMap[elId](false);
                     }
                 }
             } catch(e) { console.error(e); }
@@ -285,6 +440,7 @@ window.TrialBalanceModule = (function() {
             const sel = self.getEl('tb_sub_type');
             if(!sel) return;
             sel.innerHTML = '<option value="">--Select--</option>';
+            if (typeof self._ddRebuildMap['tb_sub_type'] === 'function') self._ddRebuildMap['tb_sub_type'](false);
             if(!mainId) return;
             
             self.loadOptions(`api/maintain.php?action=get_coa_sub&main_id=${mainId}&company_id=${companyId}`, 'tb_sub_type');
@@ -574,43 +730,47 @@ window.TrialBalanceModule = (function() {
         },
 
         setupKeyboardNav: function() {
-            const container = self.getEl('tb_table_container');
-            if (container && !container.hasAttribute('data-key-bound')) {
-                container.setAttribute('data-key-bound', 'true');
+            const wrapper = document.querySelector('.tb-container');
+            if (wrapper && !wrapper.hasAttribute('data-key-bound')) {
+                wrapper.setAttribute('data-key-bound', 'true');
                 let lastKeyTime = 0;
-                container.addEventListener('keydown', (e) => {
-                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        const now = Date.now();
-                        if (now - lastKeyTime < 50) return;
-                        lastKeyTime = now;
-                    }
-                    
+                wrapper.addEventListener('keydown', (e) => {
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                    const active = document.activeElement;
+                    if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.tb-dd.open'))) return;
+                    if (document.querySelector('.tb-container .tb-dd.open')) return;
+                    if (e.key === 'Enter' && active && active.tagName === 'BUTTON') return;
+
                     const tbody = self.getEl('tb_tbody');
-                    if(!tbody) return;
-                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    if (!tbody) return;
+                    const rows = Array.from(tbody.querySelectorAll('tr:not(.tb-group-header)'));
                     if (rows.length === 0) return;
+
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    const now = Date.now();
+                    if (now - lastKeyTime < 45) return;
+                    lastKeyTime = now;
+
                     let activeIdx = rows.findIndex(r => r.classList.contains('selected'));
-                    
+
                     if (e.key === 'ArrowDown') {
-                        if (activeIdx < rows.length - 1) {
-                            if(activeIdx >= 0) rows[activeIdx].classList.remove('selected');
-                            rows[activeIdx + 1].classList.add('selected');
-                            rows[activeIdx + 1].scrollIntoView({block: 'nearest'});
-                        }
+                        const nextIdx = activeIdx < 0 ? 0 : Math.min(activeIdx + 1, rows.length - 1);
+                        if (activeIdx >= 0) rows[activeIdx].classList.remove('selected');
+                        rows[nextIdx].classList.add('selected');
+                        rows[nextIdx].scrollIntoView({ block: 'nearest' });
                     } else if (e.key === 'ArrowUp') {
                         if (activeIdx > 0) {
                             rows[activeIdx].classList.remove('selected');
                             rows[activeIdx - 1].classList.add('selected');
-                            rows[activeIdx - 1].scrollIntoView({block: 'nearest'});
+                            rows[activeIdx - 1].scrollIntoView({ block: 'nearest' });
                         }
                     } else if (e.key === 'Enter') {
                         if (activeIdx >= 0) {
                             rows[activeIdx].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
                         }
                     }
-                });
+                }, true);
                 window.addEventListener('resize', self.alignTotals);
             }
         },
@@ -930,7 +1090,9 @@ window.TrialBalanceModule = (function() {
             
             const link = document.createElement('a');
             link.href = 'data:text/csv;charset=utf-8,' + encodeURI(csv);
-            link.download = `Trial_Balance_${new Date().toISOString().slice(0,10)}.csv`;
+            const nowDt = new Date();
+            const localDate = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
+            link.download = `Trial_Balance_${localDate}.csv`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);

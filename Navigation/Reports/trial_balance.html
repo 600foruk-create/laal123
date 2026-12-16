@@ -108,9 +108,9 @@
         .tb-btn {
             background: var(--theme-primary, #1F4E79);
             border: 1px solid var(--theme-primary, #1F4E79);
-            padding: 4px 8px;
-            font-size: 11.5px;
-            font-weight: 700;
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
             border-radius: 6px;
             color: #ffffff;
@@ -119,12 +119,53 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            gap: 5px;
             white-space: nowrap;
-            min-width: 78px;
-            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.12);
+            min-width: 82px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
         }
         
-        .tb-btn:hover { background: var(--theme-btn-hover, #3b6998); border-color: var(--theme-btn-hover, #3b6998); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .tb-btn:hover { filter: brightness(0.92); transform: translateY(-1px); box-shadow: 0 2px 5px rgba(0,0,0,0.12); }
+        .tb-btn:active { transform: translateY(0); }
+
+        .tb-container input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+        }
+
+        /* Custom Searchable Dropdown */
+        .tb-dd { position: relative; flex: 1; min-width: 0; font-size: 12px; }
+        .tb-dd.disabled .tb-dd-trigger { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; border-color: #e2e8f0; }
+        .tb-dd-trigger {
+            display: flex; align-items: center; justify-content: space-between;
+            height: 26px; padding: 0 8px; background: #ffffff;
+            border: 1px solid #cbd5e1; border-radius: 5px; cursor: pointer;
+            color: #0f172a; box-sizing: border-box; user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .tb-dd-trigger:focus, .tb-dd.open .tb-dd-trigger {
+            outline: none; border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+        .tb-dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .tb-dd-arrow { font-size: 10px; color: #64748b; margin-left: 6px; transition: transform 0.15s; }
+        .tb-dd.open .tb-dd-arrow { transform: rotate(180deg); }
+        .tb-dd-menu {
+            display: none; position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12); z-index: 500; overflow: hidden;
+        }
+        .tb-dd.open .tb-dd-menu { display: block; }
+        .tb-dd-search-wrap { padding: 5px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+        .tb-dd-search {
+            width: 100%; box-sizing: border-box; height: 24px; padding: 0 7px;
+            border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11.5px; outline: none;
+        }
+        .tb-dd-search:focus { border-color: var(--theme-primary, #1F4E79); }
+        .tb-dd-list { max-height: 190px; overflow-y: auto; }
+        .tb-dd-option { padding: 5px 9px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+        .tb-dd-option.selected { background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff); color: var(--theme-primary, #1F4E79); font-weight: 600; }
+        .tb-dd-option:hover, .tb-dd-option.highlighted { background: var(--theme-primary, #1F4E79); color: #ffffff; }
 
         .tb-suggest {
             display: none;
@@ -151,7 +192,9 @@
         .tb-table-container {
             flex: 1;
             background: #fff;
-            border: 1px solid #999;
+            border: 1px solid #cbd5e1;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
             overflow: auto;
             position: relative;
         }
@@ -169,25 +212,26 @@
         }
 
         .tb-table th {
-            background: #F0F0F0;
-            border: 1px solid #ccc;
-            padding: 4px 6px;
-            font-weight: bold;
-            font-style: italic;
-            color: #333;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid rgba(255,255,255,0.18);
+            padding: 5px 7px;
+            font-weight: 600;
+            color: #ffffff;
             text-align: center;
+            font-size: 11.5px;
         }
 
         .tb-table td {
-            border: 1px solid #ccc;
-            padding: 2px 4px;
+            border: 1px solid #e2e8f0;
+            padding: 2px 6px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums;
         }
 
         .tb-table tbody tr:hover {
-            background: #f9f9f9;
+            background: #f8fafc;
         }
         
         .tb-table tbody tr.selected {
@@ -197,14 +241,18 @@
         .tb-table tbody tr.selected td { color: #ffffff !important; }
 
         .tb-footer {
-            background: #E0E0E0;
-            border-top: 1px solid #000;
-            padding: 4px 0;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-top: 2px solid var(--theme-primary, #1F4E79);
+            border-radius: 0 0 8px 8px;
+            padding: 6px 0;
             display: flex;
             align-items: center;
-            font-weight: bold;
-            font-size: 11px;
+            font-weight: 700;
+            font-size: 11.5px;
             gap: 0;
+            color: #0f172a;
+            font-variant-numeric: tabular-nums;
         }
         .tb-footer > div {
             box-sizing: border-box;
@@ -262,9 +310,9 @@
                 <div class="tb-filter-row">
                     <label style="justify-content: flex-end; padding-right: 5px;">For Period From</label>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <input type="date" id="tb_from_date" style="width: 110px; flex: none;">
-                        <span style="font-weight:normal; color:#333;">To</span>
-                        <input type="date" id="tb_to_date" style="width: 110px; flex: none;">
+                        <input type="date" id="tb_from_date" style="width: 130px; flex: none;">
+                        <span style="font-weight:600; color:#475569;">To</span>
+                        <input type="date" id="tb_to_date" style="width: 130px; flex: none;">
                         <label style="margin-left: 15px; font-weight: normal; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                             <input type="checkbox" id="tb_show_zero_balance"> Show 0 balance accounts
                         </label>
@@ -283,9 +331,9 @@
                     <label><input type="radio" name="tb_mode" value="6"> 6 Column</label>
                 </div>
                 <div class="tb-btn-group">
-                    <button class="tb-btn" id="tb_btn_display">Display</button>
-                    <button class="tb-btn" id="tb_btn_print">Print</button>
-                    <button class="tb-btn" id="tb_btn_excel">Excel</button>
+                    <button class="tb-btn" id="tb_btn_display"><i class="fas fa-search"></i> Display</button>
+                    <button class="tb-btn" id="tb_btn_excel"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button class="tb-btn" id="tb_btn_print"><i class="fas fa-print"></i> Print</button>
                 </div>
             </div>
         </div>
@@ -306,11 +354,11 @@
         </div>
     </div>
 
-    <!-- Ensure module gets initialized via img onload hack -->
-    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
-        if(!window.TrialBalanceModule) {
+    <!-- Ensure module gets initialized via img onload hack (version-checked) -->
+    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1" height="1" style="position:absolute;opacity:0;pointer-events:none;" onload="
+        if(!window.TrialBalanceModule || window.TrialBalanceModule._ver !== 'v2-modern') {
             let s = document.createElement('script');
-            s.src = 'assets/js/trial_balance.js?v=' + Date.now();
+            s.src = 'assets/js/trial_balance.js?v=2-modern-' + Date.now();
             s.onload = () => {
                 const checkDOM = setInterval(() => {
                     if (document.getElementById('tb_btn_display')) {
