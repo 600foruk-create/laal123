@@ -458,7 +458,7 @@ window.RawMaterialPurchaseReport = {
         let html = '';
         list.forEach((m, idx) => {
             html += `
-                <tr>
+                <tr tabindex="0">
                     <td style="text-align:center; color:#64748b;">${idx + 1}</td>
                     <td style="font-weight:700;">${m.item_code || '-'}</td>
                     <td style="font-weight:700; color:#0f172a;">${m.item_name}</td>
@@ -576,22 +576,23 @@ window.RawMaterialPurchaseReport = {
 
         if (!window._rmprArrowKeyBound) {
             window._rmprArrowKeyBound = true;
-            window.addEventListener('keydown', (e) => {
+            document.addEventListener('keydown', (e) => {
                 if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
                 const r = document.getElementById('rmpr_root');
-                if (!r || r.offsetParent === null) return;
+                if (!r || r.getBoundingClientRect().height === 0) return;
                 const active = document.activeElement;
-                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.custom-select-dropdown'))) return;
+                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.custom-select-dropdown.open'))) return;
 
                 const sumTb = document.getElementById('rmpr_summary_tbody');
                 const histTb = document.getElementById('rmpr_history_tbody');
-                const activeTb = (sumTb && sumTb.offsetParent !== null) ? sumTb : histTb;
+                const activeTb = (sumTb && sumTb.getBoundingClientRect().height > 0) ? sumTb : histTb;
                 if (!activeTb) return;
 
                 const rows = Array.from(activeTb.querySelectorAll('tr')).filter(tr => tr.querySelectorAll('td').length > 1);
                 if (!rows.length) return;
 
                 e.preventDefault();
+                e.stopPropagation();
                 const curIdx = rows.findIndex(tr => tr.classList.contains('rmpr-row-selected'));
                 let nextIdx = 0;
                 if (e.key === 'ArrowDown') {
@@ -607,7 +608,7 @@ window.RawMaterialPurchaseReport = {
                     target.focus({ preventScroll: true });
                     target.scrollIntoView({ block: 'nearest' });
                 }
-            });
+            }, true);
         }
     },
 
