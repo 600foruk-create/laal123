@@ -234,34 +234,52 @@ window.RecoveryReceiptsReport = {
             }
         });
 
-        // Wrapper-scoped keyboard navigation
+        // Wrapper-scoped keyboard navigation (ArrowUp/Down, PageUp/Down, Home/End, Enter)
         const rootEl = document.getElementById('rrr_root');
         if (rootEl) {
             rootEl.addEventListener('keydown', (e) => {
                 if (e.target.closest('input, select, textarea, .rrr-dd-trigger')) return;
-                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                const navKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', 'Enter'];
+                if (!navKeys.includes(e.key)) return;
 
                 const rows = Array.from(tbody.querySelectorAll('tr'));
                 if (!rows.length) return;
+                e.preventDefault();
+                e.stopPropagation();
+
                 let curIdx = rows.findIndex(r => r.classList.contains('selected'));
 
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    const nextIdx = curIdx < rows.length - 1 ? curIdx + 1 : 0;
-                    this.selectRow(rows[nextIdx]);
-                    rows[nextIdx].scrollIntoView({ block: 'nearest' });
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    const prevIdx = curIdx > 0 ? curIdx - 1 : rows.length - 1;
-                    this.selectRow(rows[prevIdx]);
-                    rows[prevIdx].scrollIntoView({ block: 'nearest' });
-                } else if (e.key === 'Enter' && curIdx >= 0) {
-                    e.preventDefault();
-                    const idx = parseInt(rows[curIdx].dataset.idx, 10);
-                    if (!isNaN(idx) && this.reportData[idx]) {
-                        this.drillDown(this.reportData[idx]);
+                if (e.key === 'Enter') {
+                    if (curIdx >= 0) {
+                        const idx = parseInt(rows[curIdx].dataset.idx, 10);
+                        if (!isNaN(idx) && this.reportData[idx]) {
+                            this.drillDown(this.reportData[idx]);
+                        }
                     }
+                    return;
                 }
+
+                const container = document.getElementById('rrr_table_container');
+                const rowH = rows[0] ? (rows[0].offsetHeight || 22) : 22;
+                const pageStep = container ? Math.max(10, Math.floor(container.clientHeight / rowH) - 1) : 12;
+
+                let targetIdx = curIdx;
+                if (e.key === 'ArrowDown') {
+                    targetIdx = curIdx < 0 ? 0 : Math.min(rows.length - 1, curIdx + 1);
+                } else if (e.key === 'ArrowUp') {
+                    targetIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - 1);
+                } else if (e.key === 'PageDown') {
+                    targetIdx = curIdx < 0 ? Math.min(rows.length - 1, pageStep) : Math.min(rows.length - 1, curIdx + pageStep);
+                } else if (e.key === 'PageUp') {
+                    targetIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - pageStep);
+                } else if (e.key === 'Home') {
+                    targetIdx = 0;
+                } else if (e.key === 'End') {
+                    targetIdx = rows.length - 1;
+                }
+
+                this.selectRow(rows[targetIdx]);
+                rows[targetIdx].scrollIntoView({ block: 'nearest' });
             });
         }
     },
@@ -271,6 +289,10 @@ window.RecoveryReceiptsReport = {
         const prev = tbody.querySelector('tr.selected');
         if (prev) prev.classList.remove('selected');
         tr.classList.add('selected');
+        const rootEl = document.getElementById('rrr_root');
+        if (rootEl && document.activeElement !== rootEl) {
+            rootEl.focus({ preventScroll: true });
+        }
     },
 
     async loadDropdowns() {
