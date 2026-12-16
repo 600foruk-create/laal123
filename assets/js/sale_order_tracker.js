@@ -5,10 +5,18 @@ window.SaleOrderTracker = {
     customersLoaded: false,
     itemsLoaded: false,
     masterData: [],
+    _ddRebuild: null,
+
+    formatSafeDate: function(val) {
+        if (!val || val === '0000-00-00' || val === '0000-00-00 00:00:00') return '-';
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return '-';
+        return d.toLocaleDateString('en-GB');
+    },
 
     init: function() {
         const self = window.SaleOrderTracker;
-        
+
         // Reset state
         self.recordsCount = 0;
         self.selectedIndex = -1;
@@ -20,11 +28,14 @@ window.SaleOrderTracker = {
         const badges = document.getElementById('sot_summary_badges');
         if (badges) badges.innerHTML = '';
 
-        // Bind keyboard navigation
-        if (!self.isKeydownBound) {
-            document.addEventListener('keydown', self.handleKeydown);
-            self.isKeydownBound = true;
+        // Bind scoped keyboard navigation on #sot_root
+        const root = document.getElementById('sot_root');
+        if (root && !root.dataset.keyNavBound) {
+            root.dataset.keyNavBound = '1';
+            root.addEventListener('keydown', self.handleKeydown, true);
         }
+
+        self.enhanceSelect();
 
         // Initialize Smart Searches locally
         self.allCustomers = [];
@@ -32,45 +43,187 @@ window.SaleOrderTracker = {
         self.loadData();
     },
 
+    enhanceSelect: function() {
+        const self = window.SaleOrderTracker;
+        const selectEl = document.getElementById('sot_order_no');
+        if (!selectEl || selectEl.dataset.sotEnhanced === '1') return;
+        selectEl.dataset.sotEnhanced = '1';
+
+        if (!document.body.dataset.sotDdDocBound) {
+            document.body.dataset.sotDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.sot-dd')) {
+                    document.querySelectorAll('#sot_root .sot-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        const dd = document.createElement('div');
+        dd.className = 'sot-dd' + (selectEl.disabled ? ' disabled' : '');
+
+        const trigger = document.createElement('div');
+        trigger.className = 'sot-dd-trigger';
+        trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'sot-dd-text';
+
+        const arrow = document.createElement('i');
+        arrow.className = 'fas fa-chevron-down sot-dd-arrow';
+
+        trigger.appendChild(textSpan);
+        trigger.appendChild(arrow);
+
+        const menu = document.createElement('div');
+        menu.className = 'sot-dd-menu';
+
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'sot-dd-search-wrap';
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'sot-dd-search';
+        searchInput.placeholder = 'Search order...';
+        searchWrap.appendChild(searchInput);
+
+        const list = document.createElement('div');
+        list.className = 'sot-dd-list';
+
+        menu.appendChild(searchWrap);
+        menu.appendChild(list);
+        dd.appendChild(trigger);
+        dd.appendChild(menu);
+
+        selectEl.style.display = 'none';
+        selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+        const renderList = (query = '') => {
+            const q = query.trim().toLowerCase();
+            list.innerHTML = '';
+            Array.from(selectEl.options).forEach(opt => {
+                if (q && opt.value !== 'ALL' && !opt.textContent.toLowerCase().includes(q)) return;
+                const item = document.createElement('div');
+                item.className = 'sot-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                item.dataset.value = opt.value;
+                item.textContent = opt.textContent;
+                item.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectEl.value = opt.value;
+                    dd.classList.remove('open');
+                    syncUI(true);
+                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                list.appendChild(item);
+            });
+        };
+
+        const syncUI = (syncOnly) => {
+            dd.classList.toggle('disabled', !!selectEl.disabled);
+            trigger.tabIndex = selectEl.disabled ? -1 : 0;
+            if (selectEl.disabled) dd.classList.remove('open');
+
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textSpan.textContent = selectedOpt ? selectedOpt.textContent : 'ALL (All Orders / Items)';
+
+            if (!syncOnly) {
+                renderList(searchInput.value);
+            } else {
+                list.querySelectorAll('.sot-dd-option').forEach(o => {
+                    o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                });
+            }
+        };
+
+        self._ddRebuild = syncUI;
+        selectEl.addEventListener('change', () => syncUI(true));
+
+        searchInput.addEventListener('click', e => e.stopPropagation());
+        searchInput.addEventListener('input', () => renderList(searchInput.value));
+        searchInput.addEventListener('keydown', (e) => {
+            const opts = Array.from(list.querySelectorAll('.sot-dd-option'));
+            if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+            if (!opts.length) return;
+            let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+            if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                idx = (idx + 1) % opts.length;
+                opts.forEach(o => o.classList.remove('highlighted'));
+                opts[idx].classList.add('highlighted');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                opts.forEach(o => o.classList.remove('highlighted'));
+                opts[idx].classList.add('highlighted');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = opts[idx >= 0 ? idx : 0];
+                if (target) target.click();
+            }
+        });
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (selectEl.disabled) return;
+            const wasOpen = dd.classList.contains('open');
+            dd.classList.remove('open');
+            if (!wasOpen) {
+                searchInput.value = '';
+                renderList('');
+                dd.classList.add('open');
+                setTimeout(() => searchInput.focus(), 10);
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (selectEl.disabled) return;
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!dd.classList.contains('open')) trigger.click();
+            } else if (e.key === 'Escape') {
+                dd.classList.remove('open');
+            }
+        });
+
+        syncUI(false);
+    },
+
     loadData: async function() {
         const self = window.SaleOrderTracker;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
 
-        try {
-            const res = await fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`);
-            if(res.ok) {
-                const data = await res.json();
-                self.allCustomers = Array.isArray(data) ? data : [];
-            }
-        } catch (e) { console.error('[SOT] Customer fetch error:', e); }
-
-        try {
-            const res = await fetch(`api/sale_order.php?action=get_all_items&company_id=${companyId}`);
-            if(res.ok) {
-                const data = await res.json();
-                self.allItems = Array.isArray(data) ? data : [];
-            }
-        } catch (e) { console.error('[SOT] Items fetch error:', e); }
-
-        try {
-            const res = await fetch(`api/sale_order_tracker.php?action=get_orders&company_id=${companyId}`);
-            if(res.ok) {
-                const data = await res.json();
-                if (data.status === 'success' && data.records) {
-                    const select = document.getElementById('sot_order_no');
-                    if (select) {
-                        select.innerHTML = '<option value="ALL">ALL (All Orders / Items)</option>';
-                        data.records.forEach(order => {
-                            const dateStr = order.date ? new Date(order.date).toLocaleDateString('en-GB') : '';
-                            const customer = order.customer_name || '';
-                            const optionText = `${order.order_no} (Dated ${dateStr}) ${customer}`.trim();
-                            select.innerHTML += `<option value="${order.order_no}">${optionText}</option>`;
-                        });
+        await Promise.all([
+            fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : [])
+                .then(data => { self.allCustomers = Array.isArray(data) ? data : []; })
+                .catch(e => console.error('[SOT] Customer fetch error:', e)),
+            fetch(`api/sale_order.php?action=get_all_items&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : [])
+                .then(data => { self.allItems = Array.isArray(data) ? data : []; })
+                .catch(e => console.error('[SOT] Items fetch error:', e)),
+            fetch(`api/sale_order_tracker.php?action=get_orders&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data && data.status === 'success' && data.records) {
+                        const select = document.getElementById('sot_order_no');
+                        if (select) {
+                            let optsHtml = '<option value="ALL">ALL (All Orders / Items)</option>';
+                            data.records.forEach(order => {
+                                const dateStr = self.formatSafeDate(order.date);
+                                const customer = order.customer_name || '';
+                                const datePart = dateStr !== '-' ? ` (Dated ${dateStr})` : '';
+                                const optionText = `${order.order_no}${datePart} ${customer}`.trim();
+                                optsHtml += `<option value="${order.order_no}">${optionText}</option>`;
+                            });
+                            select.innerHTML = optsHtml;
+                            if (typeof self._ddRebuild === 'function') self._ddRebuild(false);
+                        }
                     }
-                }
-            }
-        } catch (e) { console.error('[SOT] Orders fetch error:', e); }
+                })
+                .catch(e => console.error('[SOT] Orders fetch error:', e))
+        ]);
 
         self.setupSmartSearch('sot_customer_code', 'sot_customer_name', 'sot_customer_suggest', 'sot_customer_id', 'customer');
         self.setupSmartSearch('sot_item_code', 'sot_item_name', 'sot_item_suggest', 'sot_item_id', 'item');
@@ -189,10 +342,12 @@ window.SaleOrderTracker = {
     },
 
     toggleFilters: function() {
+        const self = window.SaleOrderTracker;
         const chkOrder = document.getElementById('chk_sot_order').checked;
         document.getElementById('sot_order_no').disabled = !chkOrder;
         document.getElementById('sot_from_date').disabled = !chkOrder;
         document.getElementById('sot_to_date').disabled = !chkOrder;
+        if (typeof self._ddRebuild === 'function') self._ddRebuild(true);
 
         const chkcustomer = document.getElementById('chk_sot_customer').checked;
         document.getElementById('sot_customer_code').disabled = !chkcustomer;
@@ -274,7 +429,7 @@ window.SaleOrderTracker = {
                 };
 
                 self.masterData.forEach((row, index) => {
-                    const dateStr = row.date ? new Date(row.date).toLocaleDateString('en-GB') : '';
+                    const dateStr = self.formatSafeDate(row.date);
                     const totalStock = parseFloat(row.total_stock) || 0;
                     const inOrder = parseFloat(row.in_order) || 0;
                     const resultVal = parseFloat(row.result) || 0;
@@ -314,8 +469,8 @@ window.SaleOrderTracker = {
                             <td colspan="7" style="text-align: right; color: #334155;">TOTAL ITEMS: ${self.recordsCount}</td>
                             <td style="text-align: right; color: #0369a1;">-</td>
                             <td style="text-align: right; color: #d97706;">${formatNum(totalInOrder)}</td>
-                            <td style="text-align: center; font-size: 11px;">
-                                ${shortageCount > 0 ? `<span style="color: #b91c1c; font-weight: bold;"><i class="fas fa-exclamation-triangle"></i> ${shortageCount} Short</span>` : `<span style="color: #15803d; font-weight: bold;"><i class="fas fa-check-circle"></i> In Stock</span>`}
+                            <td style="text-align: center; font-size: 11px; white-space: nowrap;">
+                                ${shortageCount > 0 ? `<span style="color: #b91c1c; font-weight: bold; white-space: nowrap;"><i class="fas fa-exclamation-triangle"></i> ${shortageCount} Short</span>` : `<span style="color: #15803d; font-weight: bold; white-space: nowrap;"><i class="fas fa-check-circle"></i> In Stock</span>`}
                             </td>
                         </tr>
                     `;
@@ -361,10 +516,12 @@ window.SaleOrderTracker = {
         const rows = tbody.querySelectorAll('tr');
         rows.forEach((row, idx) => {
             if (idx === index) {
-                row.style.outline = '2px solid #1F4E79';
+                row.style.outline = '2px solid var(--theme-primary, #1F4E79)';
+                row.style.outlineOffset = '-2px';
                 row.scrollIntoView({ block: 'nearest' });
             } else {
                 row.style.outline = '';
+                row.style.outlineOffset = '';
             }
         });
     },
@@ -385,17 +542,29 @@ window.SaleOrderTracker = {
 
     handleKeydown: function(e) {
         const self = window.SaleOrderTracker;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+        const active = document.activeElement;
+        if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.sot-dd.open'))) return;
+        if (document.querySelector('#sot_root .sot-dd.open')) return;
+        if (e.key === 'Enter' && active && active.tagName === 'BUTTON') return;
+
         const tbody = document.getElementById('sot_master_tbody');
-        if (!tbody) return;
-        
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-        
+        if (!tbody || self.recordsCount <= 0) return;
+
         if (e.key === 'ArrowDown' || e.keyCode === 40) {
             e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) + 1);
+            e.stopImmediatePropagation();
+            const next = self.selectedIndex < 0 ? 0 : Math.min(Number(self.selectedIndex) + 1, self.recordsCount - 1);
+            self.selectRow(next);
         } else if (e.key === 'ArrowUp' || e.keyCode === 38) {
             e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) - 1);
+            e.stopImmediatePropagation();
+            if (self.selectedIndex > 0) self.selectRow(Number(self.selectedIndex) - 1);
+        } else if (e.key === 'Enter' && self.selectedIndex >= 0) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const row = self.masterData[self.selectedIndex];
+            if (row && row.order_no) self.openOrder(row.order_no);
         }
     },
 
@@ -422,13 +591,14 @@ window.SaleOrderTracker = {
             return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
 
+        const themePrimary = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79';
         let rowsHtml = '';
         let totalInOrder = 0;
         let shortageCount = 0;
         let inStockCount = 0;
 
         self.masterData.forEach((row, idx) => {
-            const trDate = row.date ? new Date(row.date).toLocaleDateString('en-GB') : '';
+            const trDate = self.formatSafeDate(row.date);
             const totalStock = parseFloat(row.total_stock) || 0;
             const inOrder = parseFloat(row.in_order) || 0;
             const resultVal = parseFloat(row.result) || 0;
@@ -466,13 +636,13 @@ window.SaleOrderTracker = {
         <style>
             @page { size: A4 landscape; margin: 8mm; }
             body { font-family: 'Segoe UI', Arial, Tahoma, sans-serif; font-size: 10px; margin: 0; padding: 10px; color: #000; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            .header-wrap { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 8px; margin-bottom: 10px; }
-            .co-title { font-size: 20px; font-weight: 800; color: #1F4E79; text-transform: uppercase; margin: 0 0 2px 0; }
-            .report-pill { background: #e0f2fe; color: #0369a1; padding: 6px 16px; border-radius: 6px; font-weight: 800; font-size: 13px; text-transform: uppercase; border: 1px solid #b8d5f8; }
+            .header-wrap { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid ${themePrimary}; padding-bottom: 8px; margin-bottom: 10px; }
+            .co-title { font-size: 20px; font-weight: 800; color: ${themePrimary}; text-transform: uppercase; margin: 0 0 2px 0; }
+            .report-pill { background: #f1f5f9; color: ${themePrimary}; padding: 6px 16px; border-radius: 6px; font-weight: 800; font-size: 13px; text-transform: uppercase; border: 1px solid #cbd5e1; }
             table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-            th { background: #1F4E79 !important; color: #ffffff !important; border: 1px solid #cbd5e1; padding: 5px 6px; font-size: 9.5px; text-transform: uppercase; }
+            th { background: ${themePrimary} !important; color: #ffffff !important; border: 1px solid #cbd5e1; padding: 5px 6px; font-size: 9.5px; text-transform: uppercase; }
             td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 10px; }
-            tfoot td { background: #f8fafc; font-weight: bold; border-top: 2px solid #1F4E79; padding: 6px; font-size: 10.5px; }
+            tfoot td { background: #f8fafc; font-weight: bold; border-top: 2px solid ${themePrimary}; padding: 6px; font-size: 10.5px; }
         </style></head><body>
         <div class="header-wrap">
             <div style="display:flex; align-items:center; gap: 15px;">
