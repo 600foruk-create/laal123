@@ -535,6 +535,19 @@
                     <option value="Manufacturer">Manufacturer</option>
                 </select>
             </div>
+
+            <!-- Action Buttons (Top-Right) -->
+            <div class="ttr-filter-group" style="flex-direction: row; align-items: flex-end; gap: 6px; margin-left: auto; align-self: flex-end;">
+                <button type="button" id="ttr_btn_display" class="ttr-act-btn ttr-btn-display" title="Fetch and display report data">
+                    <i class="fas fa-search"></i> Display
+                </button>
+                <button type="button" id="ttr_btn_excel" class="ttr-act-btn ttr-btn-excel" title="Export filtered records to Excel/CSV">
+                    <i class="fas fa-file-excel"></i> Excel
+                </button>
+                <button type="button" id="ttr_btn_print" class="ttr-act-btn ttr-btn-print" title="Print Tax Transaction Report">
+                    <i class="fas fa-print"></i> Print
+                </button>
+            </div>
         </div>
 
         <!-- Row 2: Search inputs, Dates & Action Buttons -->
@@ -578,19 +591,7 @@
                 <span class="ttr-label">Period To</span>
                 <input type="date" id="ttr_to_date" class="ttr-input" style="width: 100%;">
             </div>
-
-            <!-- Action Buttons -->
-            <div class="ttr-filter-group" style="flex-direction: row; align-items: flex-end; gap: 6px; margin-left: auto;">
-                <button type="button" id="ttr_btn_display" class="ttr-act-btn ttr-btn-display" title="Fetch and display report data">
-                    <i class="fas fa-search"></i> Display
-                </button>
-                <button type="button" id="ttr_btn_excel" class="ttr-act-btn ttr-btn-excel" title="Export filtered records to Excel/CSV">
-                    <i class="fas fa-file-excel"></i> Excel
-                </button>
-                <button type="button" id="ttr_btn_print" class="ttr-act-btn ttr-btn-print" title="Print Tax Transaction Report">
-                    <i class="fas fa-print"></i> Print
-                </button>
-            </div>
+        </div>
         </div>
     </div>
 

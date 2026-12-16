@@ -278,10 +278,17 @@
             }
         });
 
-        // 7. Table Keyboard Navigation
-        const container = document.getElementById('ttr_table_container');
-        if (container) {
-            container.addEventListener('keydown', function(e) {
+        // 7. Table Keyboard Navigation (works across wrapper when not typing in input/dropdown)
+        const wrapper = document.querySelector('.ttr-wrapper');
+        if (wrapper && !wrapper.dataset.keyNavBound) {
+            wrapper.dataset.keyNavBound = '1';
+            wrapper.addEventListener('keydown', function(e) {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                const active = document.activeElement;
+                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.ttr-dd.open'))) return;
+                if (document.querySelector('.ttr-wrapper .ttr-dd.open, #ttr_party_suggest.active')) return;
+                if (e.key === 'Enter' && active && active.tagName === 'BUTTON') return;
+
                 const rows = document.querySelectorAll('#ttr_table_body tr.ttr-data-row');
                 if (!rows.length) return;
 
@@ -292,25 +299,27 @@
 
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    if (selectedIdx < rows.length - 1) {
-                        if (selectedIdx >= 0) rows[selectedIdx].classList.remove('row-selected');
-                        rows[selectedIdx + 1].classList.add('row-selected');
-                        rows[selectedIdx + 1].scrollIntoView({ block: 'nearest' });
-                    }
+                    e.stopImmediatePropagation();
+                    const nextIdx = selectedIdx < 0 ? 0 : Math.min(selectedIdx + 1, rows.length - 1);
+                    if (selectedIdx >= 0) rows[selectedIdx].classList.remove('row-selected');
+                    rows[nextIdx].classList.add('row-selected');
+                    rows[nextIdx].scrollIntoView({ block: 'nearest' });
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
+                    e.stopImmediatePropagation();
                     if (selectedIdx > 0) {
                         rows[selectedIdx].classList.remove('row-selected');
                         rows[selectedIdx - 1].classList.add('row-selected');
                         rows[selectedIdx - 1].scrollIntoView({ block: 'nearest' });
                     }
                 } else if (e.key === 'Enter') {
-                    e.preventDefault();
                     if (selectedIdx >= 0) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
                         rows[selectedIdx].dispatchEvent(new Event('dblclick'));
                     }
                 }
-            });
+            }, true);
         }
     }
 
