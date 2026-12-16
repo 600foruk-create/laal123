@@ -17,6 +17,7 @@ window.PrintAccountsLedgersModule = {
 
         this.setDefaultDates();
         this.bindEvents();
+        this.toggleInputs();
         await this.fetchLookupData();
         this.setupSmartSearch();
     },
@@ -57,7 +58,7 @@ window.PrintAccountsLedgersModule = {
                         .then(data => { if (Array.isArray(data)) self.subAccs = data; })
                 );
             }
-            if (tasks.length) await Promise.all(tasks);
+            if (tasks.length) await Promise.allSettled(tasks);
             
             self.populateDropdowns();
         } catch(e) {
