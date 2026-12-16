@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // Get Orders for Dropdown
     if ($action === 'get_orders') {
         $show_completed = (($_GET['show_completed'] ?? '0') === '1');
-        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0";
+        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_dc, 0) = 0 AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0";
         $query = "SELECT so.serial_no as order_no, so.date, c.name as customer_name
                   FROM sale_orders so
                   LEFT JOIN coa_list c ON so.customer_coa_id = c.id
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $is_all_items = empty($order_no) || strtoupper($order_no) === 'ALL';
         $group_by_order = (($_GET['group_by_order'] ?? '0') === '1');
         $show_completed = (($_GET['show_completed'] ?? '0') === '1');
-        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0";
+        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_dc, 0) = 0 AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0";
 
         if (!$is_all_items) {
             // Specific Order Selected (e.g. Order #13)
