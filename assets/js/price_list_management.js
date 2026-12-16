@@ -24,9 +24,11 @@ window.PriceListManagementModule = {
 
     init: async function() {
         console.log("PriceListManagementModule: Initializing...");
+        this.enhanceAllSelects();
         await this.loadMeta();
         this.renderBrandAdjustmentGrid();
         this.resetRevisionForm();
+        this.syncAllCustomSelects();
         this.loadGeneralPrices();
         this.loadBrandPricingStats();
     },
@@ -1148,12 +1150,12 @@ ${data.message}`);
                                 <td colspan="8" style="padding: 7px 12px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:#1e3a8a; font-size:11px; width:12px;"></i>
-                                            <span style="font-size: 13px; font-weight: 800; color: #1e3a8a;">
-                                                <i class="fas fa-user-circle mr-1" style="color: #2563eb;"></i> ${cust.customer_name}
+                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:var(--theme-primary, #1F4E79); font-size:11px; width:12px;"></i>
+                                            <span style="font-size: 13px; font-weight: 800; color: var(--theme-primary, #1F4E79);">
+                                                <i class="fas fa-user-circle mr-1" style="color: var(--theme-primary, #1F4E79);"></i> ${cust.customer_name}
                                             </span>
                                             ${codeBadge}
-                                            <span style="background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 12px;">
+                                            <span style="background: #f1f5f9; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 12px;">
                                                 <i class="fas fa-layer-group mr-1"></i> ${brandList.length} ${brandList.length === 1 ? 'Brand' : 'Brands'} Configured (${cust.items.length} Items)
                                             </span>
                                         </div>
@@ -1217,13 +1219,13 @@ ${data.message}`);
                             html += `
                                 <tr data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-brand-row plm-cust-child" style="display: ${autoExpand ? '' : 'none'}; background: #ffffff; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'" onclick="window.PriceListManagementModule.toggleBrandCollapse('${cust.customer_id}', '${bIdx}')" title="Click to view items of this brand">
                                     <td style="text-align: center; color: #64748b; font-size: 11px;">
-                                        <i id="plm_brand_icon_${cust.customer_id}_${bIdx}" class="fas fa-chevron-right" style="transition: transform 0.2s; font-size: 10px; color:#0284c7; margin-right: 3px;"></i>${bIdx + 1}
+                                        <i id="plm_brand_icon_${cust.customer_id}_${bIdx}" class="fas fa-chevron-right" style="transition: transform 0.2s; font-size: 10px; color:var(--theme-primary, #1F4E79); margin-right: 3px;"></i>${bIdx + 1}
                                     </td>
                                     <td style="font-weight: 700; color: #0f172a; padding-left: 14px;">
-                                        <i class="fas fa-tag mr-1" style="color: #0284c7;"></i> ${grp.brand_name}
+                                        <i class="fas fa-tag mr-1" style="color: var(--theme-primary, #1F4E79);"></i> ${grp.brand_name}
                                     </td>
                                     <td style="text-align: center;">
-                                        <span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 12px; font-weight: 700; font-size: 10px;">
+                                        <span style="background: #f1f5f9; color: var(--theme-primary, #1F4E79); padding: 2px 8px; border-radius: 12px; font-weight: 700; font-size: 10px;">
                                             ${grp.items.length} ${grp.items.length === 1 ? 'Item' : 'Items'} <i class="fas fa-caret-down ml-1"></i>
                                         </span>
                                     </td>
@@ -1248,8 +1250,8 @@ ${data.message}`);
                                 <tr id="plm_brand_items_${cust.customer_id}_${bIdx}" data-cust-id="${cust.customer_id}" data-cust-name="${cust.customer_name}" class="plm-brand-detail-row" style="display: none; background: #f8fafc;">
                                     <td colspan="8" style="padding: 2px 14px 10px 32px; background: #f8fafc;">
                                         <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 5px; overflow: hidden; margin-top: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
-                                            <div style="background: #f1f5f9; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #1e3a8a; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-                                                <span><i class="fas fa-boxes mr-1" style="color: #0284c7;"></i> Items under <strong>${grp.brand_name}</strong> (${grp.items.length} Items)</span>
+                                            <div style="background: #f1f5f9; padding: 6px 12px; font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                                                <span><i class="fas fa-boxes mr-1" style="color: var(--theme-primary, #1F4E79);"></i> Items under <strong>${grp.brand_name}</strong> (${grp.items.length} Items)</span>
                                                 <span style="font-size: 10.5px; color: #64748b;">Customer: <strong>${cust.customer_name}</strong></span>
                                             </div>
                                             <table class="plm-table" style="font-size: 11px; margin: 0; width: 100%;">
@@ -1315,12 +1317,12 @@ ${data.message}`);
                                 <td colspan="9" style="padding: 7px 12px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:#1e3a8a; font-size:11px; width:12px;"></i>
-                                            <span style="font-size: 13px; font-weight: 800; color: #1e3a8a;">
-                                                <i class="fas fa-user-circle mr-1" style="color: #2563eb;"></i> ${cust.customer_name}
+                                            <i id="plm_cust_icon_${cust.customer_id}" class="fas ${autoExpand ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:var(--theme-primary, #1F4E79); font-size:11px; width:12px;"></i>
+                                            <span style="font-size: 13px; font-weight: 800; color: var(--theme-primary, #1F4E79);">
+                                                <i class="fas fa-user-circle mr-1" style="color: var(--theme-primary, #1F4E79);"></i> ${cust.customer_name}
                                             </span>
                                             ${codeBadge}
-                                            <span style="background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 12px;">
+                                            <span style="background: #f1f5f9; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 12px;">
                                                 ${cust.items.length} Items Configured
                                             </span>
                                         </div>
@@ -1342,7 +1344,7 @@ ${data.message}`);
                                     <td style="text-align: center; color: #64748b; font-size: 11px;">${iIdx + 1}</td>
                                     <td style="font-weight: 600; padding-left: 18px;">${row.item_code}</td>
                                     <td>${row.item_name}</td>
-                                    <td><span style="font-weight: 600; color: #1F4E79;">${row.brand_name || '-'}</span></td>
+                                    <td><span style="font-weight: 600; color: var(--theme-primary, #1F4E79);">${row.brand_name || '-'}</span></td>
                                     <td class="num-cell">${gen.toFixed(2)}</td>
                                     <td class="plm-highlight-cell" style="font-weight: 700; background: #f0fdf4; color: #15803d;">${custRate.toFixed(2)}</td>
                                     <td class="num-cell" style="font-weight: 700; color: ${diffColor};">${diffSign}</td>
@@ -3741,10 +3743,10 @@ ${data.message}`);
                     gap: 6px;
                     white-space: nowrap;
                 }
-                .plm-preview-bar .plm-btn-print { background: #2563eb; }
-                .plm-preview-bar .plm-btn-print:hover { background: #1d4ed8; }
-                .plm-preview-bar .plm-btn-pdf { background: #0284c7; }
-                .plm-preview-bar .plm-btn-pdf:hover { background: #0369a1; }
+                .plm-preview-bar .plm-btn-print { background: var(--theme-primary, #1F4E79); }
+                .plm-preview-bar .plm-btn-print:hover { filter: brightness(0.92); }
+                .plm-preview-bar .plm-btn-pdf { background: var(--theme-primary, #1F4E79); }
+                .plm-preview-bar .plm-btn-pdf:hover { filter: brightness(0.92); }
                 .plm-preview-bar .plm-btn-wa { background: #25D366; }
                 .plm-preview-bar .plm-btn-wa:hover { background: #16a34a; }
                 .plm-preview-bar .plm-fit-group {
@@ -4667,11 +4669,143 @@ ${data.message}`);
             console.error("shareFromPrintModal error:", e);
             alert("Price list image generate karny men error pesh aya: " + e.message);
         }
+    },
+
+    enhanceAllSelects: function() {
+        const container = document.getElementById('priceListMgmtContainer');
+        if (!container) return;
+
+        container.querySelectorAll('select').forEach(selectEl => {
+            if (selectEl.dataset.plmEnhanced === '1') return;
+            selectEl.dataset.plmEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'custom-select-dropdown';
+            dd.dataset.selectId = selectEl.id;
+            // Preserve width or flex from original select
+            if (selectEl.style.width) dd.style.width = selectEl.style.width;
+            else if (selectEl.style.flex) dd.style.flex = selectEl.style.flex;
+            else dd.style.width = '100%';
+
+            const trigger = document.createElement('div');
+            trigger.className = 'custom-select-trigger';
+            trigger.tabIndex = 0;
+            if (selectEl.style.fontWeight) trigger.style.fontWeight = selectEl.style.fontWeight;
+            if (selectEl.style.color) trigger.style.color = selectEl.style.color;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'custom-select-text';
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down custom-select-arrow';
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'custom-select-menu';
+
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const rebuild = () => {
+                menu.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    const item = document.createElement('div');
+                    item.className = 'custom-select-option';
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    menu.appendChild(item);
+                });
+                this.syncCustomSelect(dd, selectEl);
+            };
+
+            const obs = new MutationObserver(rebuild);
+            obs.observe(selectEl, { childList: true });
+            selectEl.addEventListener('change', () => this.syncCustomSelect(dd, selectEl));
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) dd.classList.add('open');
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) {
+                        dd.classList.add('open');
+                    } else {
+                        const targetOpt = opts[idx >= 0 ? idx : 0];
+                        if (targetOpt) targetOpt.click();
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            menu.addEventListener('click', (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (!opt) return;
+                const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                selectEl.value = val;
+                selectEl.dispatchEvent(new Event('change'));
+                dd.classList.remove('open');
+                this.syncCustomSelect(dd, selectEl);
+            });
+
+            rebuild();
+        });
+    },
+
+    syncCustomSelect: function(dd, selectEl) {
+        if (!dd || !selectEl) return;
+        const textEl = dd.querySelector('.custom-select-text');
+        const val = selectEl.value;
+        const selectedOpt = selectEl.options[selectEl.selectedIndex];
+        if (textEl) textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+        dd.querySelectorAll('.custom-select-option').forEach(opt => {
+            opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+            opt.classList.remove('highlighted');
+        });
+    },
+
+    syncAllCustomSelects: function() {
+        const container = document.getElementById('priceListMgmtContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            this.syncCustomSelect(dd, selectEl);
+        });
     }
 };
 
-// Global click-outside listener to close Customer Search Dropdowns
+// Global click-outside listener to close Customer Search & Custom Select Dropdowns
 document.addEventListener('click', function(e) {
+    if (!e.target.closest('.custom-select-dropdown')) {
+        document.querySelectorAll('#priceListMgmtContainer .custom-select-dropdown.open').forEach(dd => {
+            dd.classList.remove('open');
+        });
+    }
     if (!e.target.closest('#plm_cust_search_input') && !e.target.closest('#plm_cust_search_dropdown')) {
         const d1 = document.getElementById('plm_cust_search_dropdown');
         if (d1) d1.style.display = 'none';

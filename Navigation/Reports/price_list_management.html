@@ -258,9 +258,9 @@
             flex-shrink: 0;
         }
         .plm-info-badge {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1d4ed8;
+            background: rgba(31, 78, 121, 0.08);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            color: var(--theme-primary, #1F4E79);
             padding: 4px 10px;
             border-radius: 4px;
             font-size: 11px;
@@ -280,6 +280,35 @@
         .plm-tab-pane.active {
             display: flex;
         }
+
+        /* Custom Dropdown Styling */
+        #priceListMgmtContainer .custom-select-dropdown { position: relative; font-family: inherit; user-select: none; min-width: 0; }
+        #priceListMgmtContainer .custom-select-trigger {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            height: 28px; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 4px;
+            background: #ffffff; color: #0f172a; font-size: 11px; cursor: pointer; outline: none; box-sizing: border-box;
+        }
+        #priceListMgmtContainer .custom-select-trigger:focus,
+        #priceListMgmtContainer .custom-select-dropdown.open .custom-select-trigger {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.2);
+        }
+        #priceListMgmtContainer .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #priceListMgmtContainer .custom-select-arrow { font-size: 9px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+        #priceListMgmtContainer .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+        #priceListMgmtContainer .custom-select-menu {
+            position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 9999;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); max-height: 220px; overflow-y: auto; display: none;
+        }
+        #priceListMgmtContainer .custom-select-dropdown.open .custom-select-menu { display: block; }
+        #priceListMgmtContainer .custom-select-option {
+            padding: 5px 8px; font-size: 11px; color: #1e293b; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #priceListMgmtContainer .custom-select-option:hover,
+        #priceListMgmtContainer .custom-select-option.highlighted { background: #f1f5f9; }
+        #priceListMgmtContainer .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
     </style>
 
     <!-- Top Bar: Navigation Tabs & Toolbar -->
@@ -351,7 +380,7 @@
 
                         <div class="plm-form-row">
                             <span class="plm-form-label">Price Tier</span>
-                            <select id="plm_rev_tier" class="plm-select" style="font-weight:700; color:#1e3a8a;" onchange="window.PriceListManagementModule.calculatePreview()">
+                            <select id="plm_rev_tier" class="plm-select" style="font-weight:700; color:var(--theme-primary, #1F4E79);" onchange="window.PriceListManagementModule.calculatePreview()">
                                 <option value="General">General Price List</option>
                                 <option value="Retailer">Retailer Price List</option>
                                 <option value="Dealer / Wholesaler">Dealer / Wholesaler Price List</option>
@@ -570,7 +599,7 @@
             <div class="plm-card" style="padding: 6px 12px; flex-shrink: 0; background: #ffffff;">
                 <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between;">
                     <div style="display: flex; gap: 10px; align-items: center; flex: 1;">
-                        <select id="plm_gen_tier_filter" class="plm-select" style="width: 185px; font-weight:700; color:#1e3a8a; border-color:#93c5fd;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
+                        <select id="plm_gen_tier_filter" class="plm-select" style="width: 185px; font-weight:700; color:var(--theme-primary, #1F4E79); border-color:var(--theme-primary, #1F4E79);" onchange="window.PriceListManagementModule.loadGeneralPrices()">
                             <option value="General">General Rate List</option>
                             <option value="Retailer">Retailer Price List</option>
                             <option value="Dealer / Wholesaler">Dealer / Wholesaler Price List</option>
@@ -582,9 +611,9 @@
                         <select id="plm_gen_brand_filter" class="plm-select" style="width: 150px;" onchange="window.PriceListManagementModule.loadGeneralPrices()">
                             <option value="">All Brands</option>
                         </select>
-                        <div style="display:flex; align-items:center; gap:4px; background:#f0f9ff; border:1px solid #bae6fd; padding:2px 6px; border-radius:4px;">
-                            <input type="number" id="plm_gen_bulk_disc" step="0.01" min="0" max="100" class="plm-input" style="width:65px; height:24px; text-align:right; font-weight:700; color:#0369a1;" placeholder="Disc %">
-                            <button type="button" class="plm-btn" style="height:24px; padding:0 8px; font-size:10.5px; background:#0369a1; color:#fff; border:none;" onclick="window.PriceListManagementModule.applyBulkDiscountToVisible()" title="Apply Disc % to all visible rows">Apply Disc %</button>
+                        <div style="display:flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; padding:2px 6px; border-radius:4px;">
+                            <input type="number" id="plm_gen_bulk_disc" step="0.01" min="0" max="100" class="plm-input" style="width:65px; height:24px; text-align:right; font-weight:700; color:var(--theme-primary, #1F4E79);" placeholder="Disc %">
+                            <button type="button" class="plm-btn" style="height:24px; padding:0 8px; font-size:10.5px; background:var(--theme-primary, #1F4E79); color:#fff; border:none;" onclick="window.PriceListManagementModule.applyBulkDiscountToVisible()" title="Apply Disc % to all visible rows">Apply Disc %</button>
                         </div>
                         <button class="plm-btn plm-btn-success" style="height: 28px; padding: 0 12px;" onclick="window.PriceListManagementModule.saveAllItemRates()">
                             <i class="fas fa-save mr-1"></i> Save All Rates
@@ -595,7 +624,7 @@
                         <button class="plm-btn" style="background:#25D366; color:#ffffff; border:none; height:28px;" onclick="window.PriceListManagementModule.shareGeneralPriceList('whatsapp')" title="Share general price list via WhatsApp">
                             <i class="fab fa-whatsapp mr-1"></i> WhatsApp
                         </button>
-                        <button class="plm-btn" style="background:#0284c7; color:#ffffff; border:none; height:28px;" onclick="window.PriceListManagementModule.shareGeneralPriceList('email')" title="Share general price list via Email">
+                        <button class="plm-btn" style="background:var(--theme-primary, #1F4E79); color:#ffffff; border:none; height:28px;" onclick="window.PriceListManagementModule.shareGeneralPriceList('email')" title="Share general price list via Email">
                             <i class="fas fa-envelope mr-1"></i> Email
                         </button>
                     </div>
@@ -829,7 +858,7 @@
 
                 <!-- Multi-Brand Dynamic Add Bar & Table -->
                 <div id="plm_modal_add_brand_bar" style="display:flex; justify-content:flex-end; margin:8px 0;">
-                    <button type="button" class="plm-btn" style="background:#0284c7; color:#ffffff; font-weight:600; padding:5px 14px;" onclick="window.PriceListManagementModule.addBrandToModalList()">
+                    <button type="button" class="plm-btn" style="background:var(--theme-primary, #1F4E79); color:#ffffff; font-weight:600; padding:5px 14px;" onclick="window.PriceListManagementModule.addBrandToModalList()">
                         <i class="fas fa-plus-circle mr-1"></i> Add Brand to List
                     </button>
                 </div>
@@ -969,7 +998,7 @@
                             <option value="none">None</option>
                         </select>
                         <input type="file" id="plm_banner_file_input" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="window.PriceListManagementModule.handlePrintAssetUpload('banner', this)">
-                        <button type="button" id="plm_banner_upload_btn" class="plm-btn" style="height:28px; padding:0 9px; font-size:10.5px; background:#eff6ff; color:#1d4ed8; border-color:#93c5fd; white-space:nowrap;" onclick="document.getElementById('plm_banner_file_input').click()" title="Upload permanent image for selected banner option">
+                        <button type="button" id="plm_banner_upload_btn" class="plm-btn" style="height:28px; padding:0 9px; font-size:10.5px; background:#f8fafc; color:var(--theme-primary, #1F4E79); border-color:var(--theme-primary, #1F4E79); white-space:nowrap;" onclick="document.getElementById('plm_banner_file_input').click()" title="Upload permanent image for selected banner option">
                             <i class="fas fa-upload mr-1"></i> Upload
                         </button>
                         <button type="button" id="plm_banner_reset_btn" class="plm-btn" style="display:none; height:28px; padding:0 7px; font-size:10.5px; color:#dc2626; border-color:#fca5a5;" onclick="window.PriceListManagementModule.resetPrintAsset('banner')" title="Reset to default image">
@@ -1020,7 +1049,7 @@
                         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
                             <span style="font-weight:700; color:#1e293b; font-size:11px;"><i class="fas fa-check-square mr-1 text-primary"></i> Bottom Section: Select Brands to Print Below Matrix</span>
                             <span style="font-size:10.5px; display:flex; gap:8px;">
-                                <a href="javascript:void(0)" onclick="window.PriceListManagementModule.togglePrintMatrixBrands(true)" style="color:#0284c7; font-weight:700; text-decoration:none;">Select All</a>
+                                <a href="javascript:void(0)" onclick="window.PriceListManagementModule.togglePrintMatrixBrands(true)" style="color:var(--theme-primary, #1F4E79); font-weight:700; text-decoration:none;">Select All</a>
                                 <a href="javascript:void(0)" onclick="window.PriceListManagementModule.togglePrintMatrixBrands(false)" style="color:#64748b; font-weight:700; text-decoration:none;">Clear</a>
                             </span>
                         </div>
