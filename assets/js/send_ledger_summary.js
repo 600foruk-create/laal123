@@ -725,7 +725,7 @@
             }
         },
 
-        sendManualWhatsApp: function() {
+        sendManualWhatsApp: async function() {
             const mobileInput = document.getElementById('lsMobileNo');
             const msgInput = document.getElementById('lsMessageText');
             const rawMobile = mobileInput ? mobileInput.value.trim() : '';
@@ -748,12 +748,69 @@
                 return;
             }
 
-            const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-            window.open(waUrl, '_blank');
-
             const attachPdfChk = document.getElementById('lsAttachPDF');
-            if (attachPdfChk && attachPdfChk.checked && this.data.selectedRecipient) {
-                this.printLedger();
+            const shouldAttach = attachPdfChk && attachPdfChk.checked;
+
+            if (!shouldAttach) {
+                const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+                window.open(waUrl, '_blank');
+                return;
+            }
+
+            const rec = this.data.selectedRecipient;
+            if (!rec) {
+                alert('Please select a Customer or Vendor first to generate the Ledger PDF link.');
+                return;
+            }
+
+            let fromDate = '';
+            let toDate = '';
+            const customRadio = document.getElementById('lsDateCustom');
+            if (customRadio && customRadio.checked) {
+                fromDate = document.getElementById('lsFromDate').value;
+                toDate = document.getElementById('lsToDate').value;
+                if (!fromDate || !toDate) {
+                    alert('Please select both From Date and To Date for the PDF statement.');
+                    return;
+                }
+            }
+
+            // Open tab synchronously on click so browser popup blocker does not block WhatsApp after fetch
+            const waWin = window.open('about:blank', '_blank');
+            const btnWa = document.getElementById('btnManualWaLS');
+            const origHtml = btnWa ? btnWa.innerHTML : '';
+            if (btnWa) {
+                btnWa.disabled = true;
+                btnWa.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...';
+            }
+
+            try {
+                let pdfEndpoint = `api/sms_logs.php?action=download_ledger_pdf&company_id=${this.data.company_id}&coa_id=${encodeURIComponent(rec.id)}&type=${encodeURIComponent(this.data.partyType)}`;
+                if (fromDate) pdfEndpoint += `&from_date=${encodeURIComponent(fromDate)}`;
+                if (toDate) pdfEndpoint += `&to_date=${encodeURIComponent(toDate)}`;
+
+                const res = await fetch(pdfEndpoint);
+                const pdfRes = await res.json();
+                if (!res.ok || !pdfRes.file_url) {
+                    throw new Error(pdfRes.error || 'Failed to generate Ledger PDF');
+                }
+
+                const finalMsg = `${message}\n\n📄 Ledger Statement PDF:\n${pdfRes.file_url}`;
+                const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(finalMsg)}`;
+                if (waWin) {
+                    waWin.location.href = waUrl;
+                } else {
+                    window.open(waUrl, '_blank');
+                }
+            } catch (err) {
+                if (waWin) waWin.close();
+                console.error('Error generating Ledger PDF link for WhatsApp:', err);
+                alert('PDF link generate karne mein masla aaya: ' + (err.message || err));
+            } finally {
+                if (btnWa) {
+                    btnWa.disabled = false;
+                    btnWa.innerHTML = origHtml;
+                }
             }
         },
 
