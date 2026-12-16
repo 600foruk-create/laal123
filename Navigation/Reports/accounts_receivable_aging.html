@@ -12,13 +12,18 @@
             border: 1px solid #e2e8f0;
             border-radius: 8px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            padding: 10px 14px;
+            padding: 8px 14px;
             display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 16px;
-            flex-wrap: wrap;
+            flex-direction: column;
+            gap: 8px;
             flex-shrink: 0;
+        }
+        .ara-filter-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
         }
         .ara-input {
             height: 27px;
@@ -35,13 +40,15 @@
         .ara-input:focus { border-color: var(--theme-primary, #1F4E79); box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12); }
 
         .ara-gap-box {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
+            display: inline-flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
             background: #f8fafc;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
-            padding: 6px 10px;
+            padding: 5px 12px;
         }
         .ara-gap-box label {
             display: inline-flex;
@@ -157,45 +164,50 @@
 
     <!-- Filter Section -->
     <div class="ara-filter-card">
-        <div style="display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; flex: 1;">
-            <div style="display: flex; align-items: center; gap: 12px; padding-top: 4px;">
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: #1e293b; cursor: pointer;">
-                    <input type="radio" name="ara_customer_mode" id="ara_all_customers" value="all" checked> All Customers
-                </label>
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: #1e293b; cursor: pointer;">
-                    <input type="radio" name="ara_customer_mode" id="ara_select_customer" value="select"> Select Customer
-                </label>
-            </div>
+        <!-- Row 1: Customer mode, Customer Code/Name, Employee, Display/Print -->
+        <div class="ara-filter-row">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: #1e293b; cursor: pointer;">
+                        <input type="radio" name="ara_customer_mode" id="ara_all_customers" value="all" checked> All Customers
+                    </label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: #1e293b; cursor: pointer;">
+                        <input type="radio" name="ara_customer_mode" id="ara_select_customer" value="select"> Select Customer
+                    </label>
+                </div>
 
-            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 380px; flex: 1; max-width: 480px;">
-                <div style="display: flex; gap: 5px; position: relative;">
-                    <input type="text" id="ara_customer_code" class="ara-input" style="width: 105px; flex: none;" placeholder="Code" disabled autocomplete="off" onclick="this.select()">
+                <div style="display: flex; gap: 5px; position: relative; flex: 1.4; min-width: 240px; max-width: 370px;">
+                    <input type="text" id="ara_customer_code" class="ara-input" style="width: 90px; flex: none;" placeholder="Code" disabled autocomplete="off" onclick="this.select()">
                     <div id="ara_customer_suggest_code" class="apa-suggest-box"></div>
 
-                    <input type="text" id="ara_customer_name" class="ara-input" style="flex: 1;" placeholder="Customer Name" disabled autocomplete="off" onclick="this.select()">
+                    <input type="text" id="ara_customer_name" class="ara-input" style="flex: 1; min-width: 120px;" placeholder="Customer Name" disabled autocomplete="off" onclick="this.select()">
                     <div id="ara_customer_suggest_name" class="apa-suggest-box"></div>
                 </div>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11.5px; color: #334155; cursor: pointer; width: 105px; flex-shrink: 0;">
+
+                <div style="display: flex; gap: 6px; align-items: center; flex: 1; min-width: 220px; max-width: 310px;">
+                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11.5px; color: #334155; cursor: pointer; flex-shrink: 0;">
                         <input type="checkbox" id="ara_use_employee"> Employee
                     </label>
                     <select id="ara_employee_id" disabled>
                         <option value="">Select Employee...</option>
                     </select>
                 </div>
-                <div class="ara-gap-box">
-                    <label><input type="radio" name="ara_gap_mode" id="ara_gap_10" value="10" checked> Days Gap (0-10, 11-20, 21-30 and Above 30 Days)</label>
-                    <label><input type="radio" name="ara_gap_mode" id="ara_gap_30" value="30"> Days Gap (0-30, 31-60, 61-90 and Above 90 Days)</label>
-                </div>
             </div>
-        </div>
 
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0;">
-            <div style="display: flex; gap: 6px; align-items: center;">
+            <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
                 <button id="ara_btn_display" class="gj-tool-btn gj-btn-info"><i class="fas fa-search"></i> Display</button>
                 <button id="ara_btn_print" class="gj-tool-btn gj-btn-info"><i class="fas fa-print"></i> Print</button>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
+        </div>
+
+        <!-- Row 2: Days Gap horizontal + Group / Collapse -->
+        <div class="ara-filter-row">
+            <div class="ara-gap-box">
+                <label><input type="radio" name="ara_gap_mode" id="ara_gap_10" value="10" checked> Days Gap (0-10, 11-20, 21-30 and Above 30 Days)</label>
+                <label><input type="radio" name="ara_gap_mode" id="ara_gap_30" value="30"> Days Gap (0-30, 31-60, 61-90 and Above 90 Days)</label>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center; margin-left: auto;">
                 <label style="font-size: 11.5px; font-weight: 700; color: var(--theme-primary, #1F4E79); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; user-select: none;">
                     <input type="checkbox" id="ara_chk_group"> Group / Collapse
                 </label>
