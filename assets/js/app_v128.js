@@ -1712,19 +1712,19 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 const subtitle = opts.subtitle || 'Enter your 4-Digit Master Security PIN to continue';
 
                 overlay.innerHTML = `
-                    <div style="width:100%; max-width:390px; background:#ffffff; border-radius:12px; box-shadow:0 24px 60px rgba(15,23,42,0.45); overflow:hidden; border:1px solid #bfdbfe;">
-                        <div style="background:linear-gradient(135deg,#1e3a8a,#1d4ed8); color:#ffffff; padding:16px 18px; display:flex; align-items:center; gap:10px;">
-                            <i class="fas fa-shield-alt" style="font-size:20px; color:#93c5fd;"></i>
+                    <div style="width:100%; max-width:390px; background:#ffffff; border-radius:12px; box-shadow:0 24px 60px rgba(15,23,42,0.45); overflow:hidden; border:1px solid #cbd5e1;">
+                        <div style="background: var(--theme-primary, #1F4E79); color:#ffffff; padding:16px 18px; display:flex; align-items:center; gap:10px;">
+                            <i class="fas fa-shield-alt" style="font-size:20px; color:rgba(255,255,255,0.9);"></i>
                             <div>
                                 <div style="font-size:14.5px; font-weight:800; line-height:1.2;">${title}</div>
-                                <div style="font-size:11px; color:#dbeafe; margin-top:2px;">Main Administrator Authorization Required</div>
+                                <div style="font-size:11px; color:rgba(255,255,255,0.85); margin-top:2px;">Main Administrator Authorization Required</div>
                             </div>
                         </div>
                         <div style="padding:20px; text-align:center;">
                             <div style="font-size:13px; color:#334155; margin-bottom:14px; font-weight:600;">${subtitle}</div>
                             <div style="position:relative; width:100%; max-width:240px; margin:0 auto;">
                                 <input type="text" id="masterPinGateInput" name="master_pin_gate_code" class="erp-masked-secret" inputmode="numeric" maxlength="4" autocomplete="one-time-code" data-lpignore="true" value="" placeholder=""
-                                    style="width:100%; text-align:center; font-size:26px; letter-spacing:14px; font-weight:800; padding:10px 42px 10px 18px; border:2px solid #3b82f6; border-radius:8px; color:#0f172a; outline:none; box-sizing:border-box; background:#ffffff;">
+                                    style="width:100%; text-align:center; font-size:26px; letter-spacing:14px; font-weight:800; padding:10px 42px 10px 18px; border:2px solid var(--theme-primary, #1F4E79); border-radius:8px; color:#0f172a; outline:none; box-sizing:border-box; background:#ffffff;">
                                 <button type="button" id="masterPinToggleEyeBtn" title="Show / Hide PIN"
                                     style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:#64748b; font-size:16px; cursor:pointer; padding:6px; display:flex; align-items:center; justify-content:center;">
                                     <i class="fas fa-eye" id="masterPinEyeIcon"></i>
@@ -1740,7 +1740,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                             <div id="masterPinGateError" style="display:none; color:#dc2626; font-size:12px; font-weight:700; margin-top:10px;"></div>
                             <div style="display:flex; gap:10px; margin-top:18px;">
                                 <button type="button" id="masterPinGateCancelBtn" style="flex:1; padding:10px 12px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; font-size:12.5px; cursor:pointer;">Cancel</button>
-                                <button type="button" id="masterPinGateSubmitBtn" style="flex:1.4; padding:10px 12px; border-radius:7px; border:none; background:#1e40af; color:#ffffff; font-weight:800; font-size:12.5px; cursor:pointer;"><i class="fas fa-lock-open"></i> Verify &amp; Open</button>
+                                <button type="button" id="masterPinGateSubmitBtn" style="flex:1.4; padding:10px 12px; border-radius:7px; border:none; background: var(--theme-primary, #1F4E79); color:#ffffff; font-weight:800; font-size:12.5px; cursor:pointer;"><i class="fas fa-lock-open"></i> Verify &amp; Open</button>
                             </div>
                         </div>
                     </div>
