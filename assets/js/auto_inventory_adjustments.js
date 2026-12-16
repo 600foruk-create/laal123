@@ -28,17 +28,17 @@ window.AAModule = {
             // Arrow & Enter key navigation + active row highlight
             const gridBody = document.getElementById('aa_grid_body');
             if (gridBody) {
-                gridBody.addEventListener('focusin', function(e) {
-                    const tr = e.target.closest('tr[data-id]');
+                const setActiveRow = (tr) => {
                     gridBody.querySelectorAll('tr.aa-active-row').forEach(r => r.classList.remove('aa-active-row'));
                     if (tr) tr.classList.add('aa-active-row');
+                };
+                gridBody.addEventListener('click', function(e) {
+                    const tr = e.target.closest('tr[data-id]');
+                    if (tr) setActiveRow(tr);
                 });
-                gridBody.addEventListener('focusout', function() {
-                    setTimeout(() => {
-                        if (!gridBody.contains(document.activeElement)) {
-                            gridBody.querySelectorAll('tr.aa-active-row').forEach(r => r.classList.remove('aa-active-row'));
-                        }
-                    }, 50);
+                gridBody.addEventListener('focusin', function(e) {
+                    const tr = e.target.closest('tr[data-id]');
+                    if (tr) setActiveRow(tr);
                 });
                 gridBody.addEventListener('keydown', function(e) {
                     const input = e.target;
