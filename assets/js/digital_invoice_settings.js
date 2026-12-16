@@ -85,10 +85,22 @@ window.DigitalInvoiceSettings = (function() {
 
     async function init() {
         applyWindowHeaderStyles();
+        setupCustomDropdowns();
+        if (!window._fbrSetGlobalDocClickBound) {
+            window._fbrSetGlobalDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.custom-select-dropdown')) {
+                    document.querySelectorAll('#digitalInvoiceSettingsContainer .custom-select-dropdown.open').forEach(dd => {
+                        dd.classList.remove('open');
+                    });
+                }
+            });
+        }
         await Promise.all([
             loadSettings(),
             loadTaxpayerProfile()
         ]);
+        syncCustomDropdownTexts();
     }
 
     function switchTab(tabId) {
@@ -273,22 +285,452 @@ window.DigitalInvoiceSettings = (function() {
             case 'Passed':
             case 'Posted':
             case 'Configured':
-                return { bg: '#dcfce7', border: '#86efac', color: '#15803d', icon: 'fa-check-circle' };
+                function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
+    }
+
+    return { bg: '#dcfce7', border: '#86efac', color: '#15803d', icon: 'fa-check-circle' };
             case 'Failed':
             case 'Authentication Failed':
             case 'Server Unreachable':
             case 'Unreachable':
             case 'Endpoint Invalid':
             case 'Rejected':
-                return { bg: '#fee2e2', border: '#fca5a5', color: '#b91c1c', icon: 'fa-times-circle' };
+                function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
+    }
+
+    return { bg: '#fee2e2', border: '#fca5a5', color: '#b91c1c', icon: 'fa-times-circle' };
             case 'Unable to Verify':
             case 'Saved — Authentication Not Verified':
             case 'Unknown / Requires Reconciliation':
-                return { bg: '#fef3c7', border: '#fcd34d', color: '#b45309', icon: 'fa-exclamation-triangle' };
+                function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
+    }
+
+    return { bg: '#fef3c7', border: '#fcd34d', color: '#b45309', icon: 'fa-exclamation-triangle' };
             case 'Configured / Not Tested':
-                return { bg: '#e0f2fe', border: '#7dd3fc', color: '#0369a1', icon: 'fa-info-circle' };
+                function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
+    }
+
+    return { bg: '#e0f2fe', border: '#7dd3fc', color: '#0369a1', icon: 'fa-info-circle' };
             default: // Not Tested, Not Configured, Not Submitted
-                return { bg: '#f1f5f9', border: '#cbd5e1', color: '#64748b', icon: 'fa-minus-circle' };
+                function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
+    }
+
+    return { bg: '#f1f5f9', border: '#cbd5e1', color: '#64748b', icon: 'fa-minus-circle' };
         }
     }
 
@@ -341,9 +783,9 @@ window.DigitalInvoiceSettings = (function() {
                 topEnvBadge.style.borderColor = 'rgba(220, 38, 38, 0.5)';
                 topEnvBadge.style.color = '#dc2626';
             } else {
-                topEnvBadge.style.background = 'rgba(59, 130, 246, 0.2)';
-                topEnvBadge.style.borderColor = 'rgba(59, 130, 246, 0.4)';
-                topEnvBadge.style.color = '#2563eb';
+                topEnvBadge.style.background = 'rgba(31, 78, 121, 0.12)';
+                topEnvBadge.style.borderColor = 'var(--theme-primary, #1F4E79)';
+                topEnvBadge.style.color = 'var(--theme-primary, #1F4E79)';
             }
         }
 
@@ -366,7 +808,7 @@ window.DigitalInvoiceSettings = (function() {
         const diagEnv = document.getElementById('fbr_diag_env');
         if (diagEnv) {
             diagEnv.innerText = env === 'production' ? 'Production (Live)' : 'Sandbox';
-            diagEnv.style.color = env === 'production' ? '#dc2626' : '#2563eb';
+            diagEnv.style.color = env === 'production' ? '#dc2626' : 'var(--theme-primary, #1F4E79)';
         }
 
         const testTime = s.last_connection_test || s.last_test_time;
@@ -501,7 +943,7 @@ window.DigitalInvoiceSettings = (function() {
                 if (settings.has_token_sandbox || (settings.environment === 'sandbox' && settings.has_token)) {
                     hint.innerHTML = '<span style="color:#16a34a; font-weight:600;"><i class="fas fa-shield-alt"></i> Sandbox Token configured & securely masked.</span> Re-enter only if updating.';
                 } else {
-                    hint.innerHTML = '<span style="color:#2563eb; font-weight:600;"><i class="fas fa-info-circle"></i> Sandbox Token.</span> Enter sandbox Bearer token.';
+                    hint.innerHTML = '<span style="color:var(--theme-primary, #1F4E79); font-weight:600;"><i class="fas fa-info-circle"></i> Sandbox Token.</span> Enter sandbox Bearer token.';
                 }
             }
         }
@@ -555,8 +997,8 @@ window.DigitalInvoiceSettings = (function() {
             }
         } else {
             if (sandCard) {
-                sandCard.style.borderColor = '#3b82f6';
-                sandCard.style.background = '#eff6ff';
+                sandCard.style.borderColor = 'var(--theme-primary, #1F4E79)';
+                sandCard.style.background = 'rgba(31, 78, 121, 0.06)';
             }
             if (prodCard) {
                 prodCard.style.borderColor = '#cbd5e1';
@@ -944,7 +1386,7 @@ window.DigitalInvoiceSettings = (function() {
                     const isSuccess = l.status === 'SUCCESS';
                     const badgeBg = isSuccess ? '#dcfce7' : '#fee2e2';
                     const badgeColor = isSuccess ? '#166534' : '#991b1b';
-                    const envColor = (l.environment === 'production') ? '#dc2626' : '#2563eb';
+                    const envColor = (l.environment === 'production') ? '#dc2626' : 'var(--theme-primary, #1F4E79)';
 
                     html += `
                     <tr style="border-bottom: 1px solid #e2e8f0;">
@@ -1029,6 +1471,92 @@ window.DigitalInvoiceSettings = (function() {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
+    }
+
+    function setupCustomDropdowns() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            if (dd.dataset.bound === '1') return;
+            dd.dataset.bound = '1';
+
+            const trigger = dd.querySelector('.custom-select-trigger');
+            const menu = dd.querySelector('.custom-select-menu');
+            const selectId = dd.dataset.selectId;
+
+            if (trigger) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) dd.classList.add('open');
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = (idx + 1) % opts.length;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        dd.classList.add('open');
+                        idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        opts[idx].classList.add('highlighted');
+                        opts[idx].scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) {
+                            dd.classList.add('open');
+                        } else {
+                            const targetOpt = opts[idx >= 0 ? idx : 0];
+                            if (targetOpt) targetOpt.click();
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+            }
+
+            if (menu) {
+                menu.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (!opt) return;
+                    const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                    const selectEl = document.getElementById(selectId);
+                    if (selectEl) {
+                        selectEl.value = val;
+                        selectEl.dispatchEvent(new Event('change'));
+                    }
+                    dd.classList.remove('open');
+                    syncCustomDropdownTexts();
+                });
+            }
+        });
+    }
+
+    function syncCustomDropdownTexts() {
+        const container = document.getElementById('digitalInvoiceSettingsContainer');
+        if (!container) return;
+        container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            const textEl = dd.querySelector('.custom-select-text');
+            if (!selectEl || !textEl) return;
+            const val = selectEl.value;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+            dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+                opt.classList.remove('highlighted');
+            });
+        });
     }
 
     return {

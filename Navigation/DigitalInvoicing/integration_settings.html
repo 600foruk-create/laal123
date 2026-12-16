@@ -79,7 +79,7 @@
         <!-- Right: Real-time Badges -->
         <div style="display: flex; align-items: center; gap: 8px;">
             <!-- Environment Badge -->
-            <div id="fbr_top_env_badge" style="display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.35); color: #2563eb;">
+            <div id="fbr_top_env_badge" style="display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(31, 78, 121, 0.12); border: 1px solid var(--theme-primary, #1F4E79); color: var(--theme-primary, #1F4E79);">
                 <i class="fas fa-flask"></i> <span id="fbr_top_env_text">Sandbox Mode</span>
             </div>
 
@@ -119,7 +119,16 @@
                         <label class="fbr-label" for="fbr_provider">
                             Integration Provider & Protocol <span style="color: #ef4444;">*</span>
                         </label>
-                        <select id="fbr_provider" class="form-control fbr-input" style="background: #f8fafc; font-weight: 600;" onchange="window.DigitalInvoiceSettings.handleProviderChange()">
+                        <div class="custom-select-dropdown" id="fbrProviderDropdown" data-select-id="fbr_provider">
+                            <div class="custom-select-trigger" tabindex="0" style="background: #f8fafc; font-weight: 600;">
+                                <span class="custom-select-text">Pakistan Revenue Automation Limited (PRAL) / Iris 2.0 (Direct API)</span>
+                                <i class="fas fa-chevron-down custom-select-arrow"></i>
+                            </div>
+                            <div class="custom-select-menu">
+                                <div class="custom-select-option selected" data-value="PRAL">Pakistan Revenue Automation Limited (PRAL) / Iris 2.0 (Direct API)</div>
+                            </div>
+                        </div>
+                        <select id="fbr_provider" style="display: none;" onchange="window.DigitalInvoiceSettings.handleProviderChange()">
                             <option value="PRAL" selected>Pakistan Revenue Automation Limited (PRAL) / Iris 2.0 (Direct API)</option>
                         </select>
                         <p class="fbr-hint">Official FBR authorized gateway for Digital Sales Tax Invoicing (SRO 350 / Sales Tax Act).</p>
@@ -134,7 +143,7 @@
                             <label style="flex: 1; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 7px 12px; cursor: pointer; display: flex; align-items: center; gap: 9px; background: #f8fafc; transition: all 0.2s;" id="fbr_env_label_sandbox">
                                 <input type="radio" name="fbr_env" value="sandbox" checked onchange="window.DigitalInvoiceSettings.handleEnvChange('sandbox')">
                                 <div>
-                                    <div style="font-size: 12.5px; font-weight: 700; color: #1e293b;"><i class="fas fa-flask" style="color: #3b82f6;"></i> Sandbox (Testing)</div>
+                                    <div style="font-size: 12.5px; font-weight: 700; color: #1e293b;"><i class="fas fa-flask" style="color: var(--theme-primary, #1F4E79);"></i> Sandbox (Testing)</div>
                                     <div style="font-size: 11px; color: #64748b;">Recommended for format tests & validation</div>
                                 </div>
                             </label>
@@ -152,7 +161,7 @@
                     <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                             <span style="font-size: 11.5px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 5px;">
-                                <i class="fas fa-network-wired" style="color: #2563eb;"></i> Gateway API Endpoints (Customizable)
+                                <i class="fas fa-network-wired" style="color: var(--theme-primary, #1F4E79);"></i> Gateway API Endpoints (Customizable)
                             </span>
                             <div style="display: flex; gap: 6px;">
                                 <button type="button" onclick="window.DigitalInvoiceSettings.clearEndpoints()" style="border: 1px solid #cbd5e1; background: #ffffff; color: #64748b; font-size: 10.5px; cursor: pointer; font-weight: 600; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s;" title="Clear endpoint fields to use internal official defaults">
@@ -221,7 +230,7 @@
                 <div style="flex: 1; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px;">
                         <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-shield-alt" style="color: #3b82f6;"></i> Connection Diagnostics
+                            <i class="fas fa-shield-alt" style="color: var(--theme-primary, #1F4E79);"></i> Connection Diagnostics
                         </h4>
                         <span id="fbr_diag_status" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">Not Configured</span>
                     </div>
@@ -254,7 +263,7 @@
                     <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px;">
                         <div style="display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0;">
                             <span style="color: #64748b;">Active Mode:</span>
-                            <span id="fbr_diag_env" style="font-weight: 700; color: #2563eb;">Sandbox</span>
+                            <span id="fbr_diag_env" style="font-weight: 700; color: var(--theme-primary, #1F4E79);">Sandbox</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0;">
                             <span style="color: #64748b;">Last Test Date:</span>
@@ -273,8 +282,8 @@
                     <div id="fbr_diag_notice" style="display: none; margin-top: 8px; padding: 6px 10px; border-radius: 5px; font-size: 11px; line-height: 1.4;"></div>
 
                     <!-- Security Bulletins -->
-                    <div style="margin-top: 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #1e40af; line-height: 1.4;">
-                        <div style="font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
+                    <div style="margin-top: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid var(--theme-primary, #1F4E79); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #334155; line-height: 1.4;">
+                        <div style="font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; color: var(--theme-primary, #1F4E79);">
                             <i class="fas fa-lock"></i> Security & Credential Safeguards
                         </div>
                         Tokens are encrypted in database & never exposed. Connection test performs non-submitting verification without creating live invoices.
@@ -426,12 +435,12 @@
             </div>
 
             <!-- Testing Actions Banner -->
-            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid var(--theme-primary, #1F4E79); border-radius: 6px; padding: 10px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
                 <div>
-                    <h4 style="margin: 0; font-size: 12.5px; font-weight: 700; color: #1e40af;">
+                    <h4 style="margin: 0; font-size: 12.5px; font-weight: 700; color: var(--theme-primary, #1F4E79);">
                         <i class="fas fa-vial" style="margin-right: 6px;"></i> FBR Sandbox Validation Suite
                     </h4>
-                    <p style="margin: 2px 0 0; font-size: 11px; color: #3b82f6;">
+                    <p style="margin: 2px 0 0; font-size: 11px; color: #475569;">
                         Verify authentication credentials and test standard invoice format compliance in sandbox.
                     </p>
                 </div>
@@ -494,7 +503,18 @@
                         <label class="fbr-label" for="fbr_log_level">
                             Request / Response Logging Controls
                         </label>
-                        <select id="fbr_log_level" class="form-control fbr-input">
+                        <div class="custom-select-dropdown" id="fbrLogLevelDropdown" data-select-id="fbr_log_level">
+                            <div class="custom-select-trigger" tabindex="0">
+                                <span class="custom-select-text">Full Payload & Response (Sanitized, Recommended)</span>
+                                <i class="fas fa-chevron-down custom-select-arrow"></i>
+                            </div>
+                            <div class="custom-select-menu">
+                                <div class="custom-select-option selected" data-value="all">Full Payload & Response (Sanitized, Recommended)</div>
+                                <div class="custom-select-option" data-value="errors_only">Errors & Failures Only</div>
+                                <div class="custom-select-option" data-value="headers_only">Minimal (Headers & HTTP Status Only)</div>
+                            </div>
+                        </div>
+                        <select id="fbr_log_level" style="display: none;">
                             <option value="all">Full Payload & Response (Sanitized, Recommended)</option>
                             <option value="errors_only">Errors & Failures Only</option>
                             <option value="headers_only">Minimal (Headers & HTTP Status Only)</option>
@@ -624,7 +644,18 @@
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <label style="display: flex; align-items: center; gap: 5px; margin: 0; color: #475569;">
                         Status:
-                        <select id="fbr_log_filter_status" class="form-control" style="height: 26px; font-size: 11px; padding: 2px 6px;" onchange="window.DigitalInvoiceSettings.loadLogs()">
+                        <div class="custom-select-dropdown" id="fbrLogFilterStatusDropdown" data-select-id="fbr_log_filter_status" style="width: 145px;">
+                            <div class="custom-select-trigger" tabindex="0" style="height: 26px; font-size: 11px;">
+                                <span class="custom-select-text">All Statuses</span>
+                                <i class="fas fa-chevron-down custom-select-arrow"></i>
+                            </div>
+                            <div class="custom-select-menu">
+                                <div class="custom-select-option selected" data-value="all">All Statuses</div>
+                                <div class="custom-select-option" data-value="SUCCESS">Success Only</div>
+                                <div class="custom-select-option" data-value="FAILED">Failed / Errors Only</div>
+                            </div>
+                        </div>
+                        <select id="fbr_log_filter_status" style="display: none;" onchange="window.DigitalInvoiceSettings.loadLogs()">
                             <option value="all">All Statuses</option>
                             <option value="SUCCESS">Success Only</option>
                             <option value="FAILED">Failed / Errors Only</option>
@@ -632,7 +663,18 @@
                     </label>
                     <label style="display: flex; align-items: center; gap: 5px; margin: 0; color: #475569;">
                         Event:
-                        <select id="fbr_log_filter_event" class="form-control" style="height: 26px; font-size: 11px; padding: 2px 6px;" onchange="window.DigitalInvoiceSettings.loadLogs()">
+                        <div class="custom-select-dropdown" id="fbrLogFilterEventDropdown" data-select-id="fbr_log_filter_event" style="width: 145px;">
+                            <div class="custom-select-trigger" tabindex="0" style="height: 26px; font-size: 11px;">
+                                <span class="custom-select-text">All Events</span>
+                                <i class="fas fa-chevron-down custom-select-arrow"></i>
+                            </div>
+                            <div class="custom-select-menu">
+                                <div class="custom-select-option selected" data-value="all">All Events</div>
+                                <div class="custom-select-option" data-value="CONNECTION_TEST">Connection Test</div>
+                                <div class="custom-select-option" data-value="SAMPLE_VALIDATION">Sample Validation</div>
+                            </div>
+                        </div>
+                        <select id="fbr_log_filter_event" style="display: none;" onchange="window.DigitalInvoiceSettings.loadLogs()">
                             <option value="all">All Events</option>
                             <option value="CONNECTION_TEST">Connection Test</option>
                             <option value="SAMPLE_VALIDATION">Sample Validation</option>
@@ -703,9 +745,9 @@
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 .fbr-input:focus {
-    border-color: #2563eb;
+    border-color: var(--theme-primary, #1F4E79);
     outline: none;
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.15);
 }
 .fbr-hint {
     margin: 3px 0 0;
@@ -737,4 +779,33 @@
     background: #ffffff;
     font-weight: 700;
 }
+
+/* Custom Dropdown Styling */
+#digitalInvoiceSettingsContainer .custom-select-dropdown { position: relative; width: 100%; font-family: inherit; user-select: none; }
+#digitalInvoiceSettingsContainer .custom-select-trigger {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    height: 30px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 5px;
+    background: #ffffff; color: #1e293b; font-size: 12px; cursor: pointer; outline: none; box-sizing: border-box;
+}
+#digitalInvoiceSettingsContainer .custom-select-trigger:focus,
+#digitalInvoiceSettingsContainer .custom-select-dropdown.open .custom-select-trigger {
+    border-color: var(--theme-primary, #1F4E79);
+    box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.15);
+}
+#digitalInvoiceSettingsContainer .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#digitalInvoiceSettingsContainer .custom-select-arrow { font-size: 10px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+#digitalInvoiceSettingsContainer .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+#digitalInvoiceSettingsContainer .custom-select-menu {
+    position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 9999;
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 5px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); max-height: 210px; overflow-y: auto; display: none;
+}
+#digitalInvoiceSettingsContainer .custom-select-dropdown.open .custom-select-menu { display: block; }
+#digitalInvoiceSettingsContainer .custom-select-option {
+    padding: 6px 10px; font-size: 12px; color: #1e293b; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#digitalInvoiceSettingsContainer .custom-select-option:hover,
+#digitalInvoiceSettingsContainer .custom-select-option.highlighted { background: #f1f5f9; }
+#digitalInvoiceSettingsContainer .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
 </style>
