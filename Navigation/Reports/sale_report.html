@@ -1,155 +1,302 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px;">
-    
-    <!-- Filter Section -->
+﻿<div id="sr_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f6f9; padding: 10px 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; box-sizing: border-box; gap: 8px;">
+
     <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+        #sr_root input[type="checkbox"],
+        #sr_root input[type="radio"] {
+            accent-color: var(--theme-primary, #1F4E79);
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
+            margin: 0;
+        }
+        .sr-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .sr-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .sr-radio-bar {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 5px 12px;
+            flex-wrap: wrap;
+        }
+        .sr-radio-bar label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            user-select: none;
+        }
+        .sr-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .gj-tool-btn {
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 6px;
+            color: #ffffff;
+            transition: all 0.15s ease;
+            height: 34px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 5px;
+            white-space: nowrap;
+            min-width: 82px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
+        .gj-tool-btn:hover { filter: brightness(0.92); transform: translateY(-1px); box-shadow: 0 2px 5px rgba(0,0,0,0.12); }
+        .gj-tool-btn:active { transform: translateY(0); }
+        .gj-btn-info { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
+
+        .sr-filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(220px, 1fr));
+            gap: 6px 14px;
+            align-items: center;
+        }
+        .sr-filter-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .sr-filter-item label {
+            width: 108px;
+            flex-shrink: 0;
+            font-weight: 600;
+            font-size: 11.5px;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .sr-input {
+            flex: 1;
+            min-width: 0;
+            height: 27px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 7px;
+            font-size: 12px;
+            background: #ffffff;
+            color: #1e293b;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .sr-input:disabled { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
+        .sr-input:focus { border-color: var(--theme-primary, #1F4E79); box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12); }
+
+        /* Custom Searchable Dropdown */
+        .sr-dd { position: relative; flex: 1; min-width: 0; font-size: 12px; }
+        .sr-dd.disabled .sr-dd-trigger { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; border-color: #e2e8f0; }
+        .sr-dd-trigger {
+            display: flex; align-items: center; justify-content: space-between;
+            height: 27px; padding: 0 8px; background: #ffffff;
+            border: 1px solid #cbd5e1; border-radius: 5px; cursor: pointer;
+            color: #1e293b; box-sizing: border-box; user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .sr-dd-trigger:focus, .sr-dd.open .sr-dd-trigger {
+            outline: none; border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+        .sr-dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .sr-dd-arrow { font-size: 10px; color: #64748b; margin-left: 6px; transition: transform 0.15s; }
+        .sr-dd.open .sr-dd-arrow { transform: rotate(180deg); }
+        .sr-dd-menu {
+            display: none; position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12); z-index: 400; overflow: hidden;
+        }
+        .sr-dd.open .sr-dd-menu { display: block; }
+        .sr-dd-search-wrap { padding: 5px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+        .sr-dd-search {
+            width: 100%; box-sizing: border-box; height: 24px; padding: 0 7px;
+            border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11.5px; outline: none;
+        }
+        .sr-dd-search:focus { border-color: var(--theme-primary, #1F4E79); }
+        .sr-dd-list { max-height: 190px; overflow-y: auto; }
+        .sr-dd-option { padding: 5px 9px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+        .sr-dd-option.selected { background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff); color: var(--theme-primary, #1F4E79); font-weight: 600; }
+        .sr-dd-option:hover, .sr-dd-option.highlighted { background: var(--theme-primary, #1F4E79); color: #ffffff; }
+
+        #sr_table th {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            border-right: 1px solid rgba(255,255,255,0.18);
+            padding: 5px 4px;
+            font-weight: 600;
+            font-size: 11px;
+        }
+        #sr_tbody tr { border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+        #sr_tbody tr:hover { background: #f8fafc; }
+        #sr_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
+        #sr_tbody td { padding: 2px 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e2e8f0; font-variant-numeric: tabular-nums; }
+        #sr_tbody td:last-child { border-right: none; }
+
+        .sr-suggest-box {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            min-width: 100%;
+            max-height: 170px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 450;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+            font-size: 11.5px;
+        }
+        .sr-suggest-box div { padding: 5px 8px; cursor: pointer; }
+        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: var(--theme-primary, #1F4E79); color: white; }
+
+        .sr-row-pointer {
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            border-left: 6px solid transparent;
+            margin-left: 2px;
+        }
+        #sr_tbody tr.selected .sr-row-pointer { border-left-color: white; }
     </style>
-    <div style="background: #F9F9F9; padding: 10px; border: 1px solid #999; margin-bottom: 5px; position: relative;">
 
-        <!-- Action Buttons -->
-        <div style="position: absolute; right: 10px; top: 10px; display: flex; gap: 5px;">
-            <button id="sr_btn_display" class="gj-tool-btn gj-btn-info">Display</button>
-            <button id="sr_btn_print" class="gj-tool-btn gj-btn-info">Print</button>
-            <button id="sr_btn_excel" class="gj-tool-btn gj-btn-info">Excel</button>
+    <!-- Filter Section -->
+    <div class="sr-filter-card">
+        <div class="sr-top-row">
+            <div class="sr-radio-bar">
+                <label><input type="radio" name="sr_inv_type" value="all" checked> All Sales</label>
+                <label><input type="radio" name="sr_inv_type" value="tax"> Sales Tax Invoices</label>
+                <label><input type="radio" name="sr_inv_type" value="non_tax"> Sale Invoices (Non Tax)</label>
+                <label><input type="radio" name="sr_inv_type" value="pos"> POS Sales</label>
+                <label><input type="radio" name="sr_inv_type" value="service"> Service Invoices</label>
+            </div>
+
+            <div class="sr-actions">
+                <button id="sr_btn_display" class="gj-tool-btn gj-btn-info"><i class="fas fa-search"></i> Display</button>
+                <button id="sr_btn_excel" class="gj-tool-btn gj-btn-info"><i class="fas fa-file-excel"></i> Excel</button>
+                <button id="sr_btn_print" class="gj-tool-btn gj-btn-info"><i class="fas fa-print"></i> Print</button>
+            </div>
         </div>
 
-        <!-- Top Radios -->
-        <div style="margin-left: 120px; margin-bottom: 5px; background: #E0E0E0; display: inline-block; padding: 2px 10px; border: 1px solid #999;">
-            <label style="margin-right: 15px; font-weight: bold; font-style: italic;"><input type="radio" name="sr_inv_type" value="all" checked> All Sales</label>
-            <label style="margin-right: 15px; font-weight: bold; font-style: italic;"><input type="radio" name="sr_inv_type" value="tax"> Sales Tax Invoices</label>
-            <label style="margin-right: 15px; font-weight: bold; font-style: italic;"><input type="radio" name="sr_inv_type" value="non_tax"> Sale Invoices (Non Tax)</label>
-            <label style="margin-right: 15px; font-weight: bold; font-style: italic;"><input type="radio" name="sr_inv_type" value="pos"> POS Sales</label>
-            <label style="font-weight: bold; font-style: italic;"><input type="radio" name="sr_inv_type" value="service"> Service Invoices</label>
-        </div>
+        <div class="sr-filter-grid">
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_cust_type"> Customer Type</label>
+                <select id="sr_cust_type" disabled>
+                    <option value="">Select Customer Type...</option>
+                </select>
+            </div>
 
-        <table style="width: min(calc(100% - 60px), 720px); font-size: 11px; margin-left: 50px; border-collapse: separate; border-spacing: 0 2px;">
-            <tr>
-                <td style="width: 20px;"><input type="checkbox" id="sr_use_cust_type"></td>
-                <td style="width: 120px; font-weight: bold; font-style: italic;">Customer Type</td>
-                <td colspan="2">
-                    <select id="sr_cust_type" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Customer Type...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_customer"></td>
-                <td style="font-weight: bold; font-style: italic;">Customer</td>
-                <td colspan="2" style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="sr_customer_code" style="width: 30%; border: 1px solid #999; padding: 1px;" disabled>
-                        <input type="text" id="sr_customer_name" style="width: 70%; border: 1px solid #999; padding: 1px; border-left: none;" disabled>
-                    </div>
-                    <div id="sr_customer_suggest" class="sr-suggest-box" style="width: 100%;"></div>
+            <div class="sr-filter-item" style="position: relative;">
+                <label><input type="checkbox" id="sr_use_customer"> Customer</label>
+                <div style="display: flex; flex: 1; min-width: 0; gap: 4px; position: relative;">
+                    <input type="text" id="sr_customer_code" class="sr-input" style="width: 32%; flex: none;" placeholder="Code" disabled>
+                    <input type="text" id="sr_customer_name" class="sr-input" placeholder="Customer Name" disabled>
+                    <div id="sr_customer_suggest" class="sr-suggest-box"></div>
                     <input type="hidden" id="sr_customer_id">
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_main_region"></td>
-                <td style="font-weight: bold; font-style: italic;">Main Region</td>
-                <td colspan="2">
-                    <select id="sr_main_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Main Region...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_sub_region"></td>
-                <td style="font-style: italic; color: #666; padding-left: 15px;">Sub Region</td>
-                <td colspan="2">
-                    <select id="sr_sub_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Sub Region...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_sector"></td>
-                <td style="font-weight: bold; font-style: italic;">Business Sector</td>
-                <td colspan="2">
-                    <select id="sr_sector" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Business Sector...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_dept"></td>
-                <td style="font-weight: bold; font-style: italic;">Department</td>
-                <td colspan="2">
-                    <select id="sr_dept" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Department...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_emp"></td>
-                <td style="font-weight: bold; font-style: italic;">Employee</td>
-                <td colspan="2">
-                    <select id="sr_emp" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sr_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td colspan="2">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <input type="date" id="sr_date_from" style="width: 110px; border: 1px solid #999; padding: 1px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                        <span style="font-weight: bold;">To</span>
-                        <input type="date" id="sr_date_to" style="width: 110px; border: 1px solid #999; padding: 1px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                    </div>
-                </td>
-            </tr>
-        </table>
+                </div>
+            </div>
+
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_main_region"> Main Region</label>
+                <select id="sr_main_region" disabled>
+                    <option value="">Select Main Region...</option>
+                </select>
+            </div>
+
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_sub_region"> Sub Region</label>
+                <select id="sr_sub_region" disabled>
+                    <option value="">Select Sub Region...</option>
+                </select>
+            </div>
+
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_sector"> Business Sector</label>
+                <select id="sr_sector" disabled>
+                    <option value="">Select Business Sector...</option>
+                </select>
+            </div>
+
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_dept"> Department</label>
+                <select id="sr_dept" disabled>
+                    <option value="">Select Department...</option>
+                </select>
+            </div>
+
+            <div class="sr-filter-item">
+                <label><input type="checkbox" id="sr_use_emp"> Employee</label>
+                <select id="sr_emp" disabled>
+                    <option value="">Select Employee...</option>
+                </select>
+            </div>
+
+            <div class="sr-filter-item" style="grid-column: span 2;">
+                <label><input type="checkbox" id="sr_use_date"> Period From</label>
+                <div style="display: flex; align-items: center; gap: 8px; max-width: 330px; flex: 1;">
+                    <input type="date" id="sr_date_from" class="sr-input" disabled onclick="this.select()">
+                    <span style="font-weight: 600; color: #475569; font-size: 11.5px;">To</span>
+                    <input type="date" id="sr_date_to" class="sr-input" disabled onclick="this.select()">
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Data Grid -->
-    <div id="sr_table_container" style="flex: 1; border: 1px solid #999; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
+    <div id="sr_table_container" style="flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
+        <div style="background: var(--theme-primary, #1F4E79); flex-shrink: 0; overflow-y: scroll;">
             <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sr_table">
                 <thead>
                     <tr>
-                          <th style="width: 25px; border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                          <th style="width: 145px; border-right: 1px solid #999; padding: 2px; text-align: center;">Invoice No.</th>
-                          <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: center;">Date</th>
-                          <th style="border-right: 1px solid #999; padding: 2px; text-align: left;">Customer</th>
-                          <th style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: center;">Amount</th>
-                          <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center;">Discount</th>
-                          <th style="width: 95px; border-right: 1px solid #999; padding: 2px; text-align: center;">Amount Excl. Tax</th>
-                          <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: center;">Sales Tax</th>
-                          <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: center;">Further Tax</th>
-                          <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: center;">Carriage / Fr.</th>
-                          <th style="width: 95px; padding: 2px; text-align: center;">Amount Incl. Tax</th>
+                        <th style="width: 25px; text-align: center;"></th>
+                        <th style="width: 145px; text-align: center;">Invoice No.</th>
+                        <th style="width: 65px; text-align: center;">Date</th>
+                        <th style="text-align: left;">Customer</th>
+                        <th style="width: 80px; text-align: center;">Amount</th>
+                        <th style="width: 70px; text-align: center;">Discount</th>
+                        <th style="width: 95px; text-align: center;">Amount Excl. Tax</th>
+                        <th style="width: 75px; text-align: center;">Sales Tax</th>
+                        <th style="width: 75px; text-align: center;">Further Tax</th>
+                        <th style="width: 75px; text-align: center;">Carriage / Fr.</th>
+                        <th style="width: 95px; text-align: center; border-right: none;">Amount Incl. Tax</th>
                     </tr>
                 </thead>
             </table>
         </div>
         <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
+        <div style="flex: 1; overflow-y: scroll; font-size: 11.5px;">
             <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sr_tbody_table">
                 <colgroup>
                     <col style="width: 25px;">
@@ -170,74 +317,24 @@
             </table>
         </div>
         <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
+        <div style="background: #f8fafc; font-size: 11.5px; font-weight: 700; flex-shrink: 0; overflow-y: scroll; border-top: 2px solid var(--theme-primary, #1F4E79); color: #0f172a; font-variant-numeric: tabular-nums;">
             <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
                 <tfoot>
                     <tr>
-                          <td style="width: 25px; border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                          <td style="width: 145px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                          <td style="width: 65px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                          <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals</td>
-                          <td style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_amount">0.00</td>
-                          <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_discount">0.00</td>
-                          <td style="width: 95px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_excl">0.00</td>
-                          <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_stax">0.00</td>
-                          <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_ftax">0.00</td>
-                          <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_carr">0.00</td>
-                          <td style="width: 95px; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="sr_tot_incl">0.00</td>
+                        <td style="width: 25px; padding: 5px 2px;">&nbsp;</td>
+                        <td style="width: 145px; padding: 5px 2px;">&nbsp;</td>
+                        <td style="width: 65px; padding: 5px 2px;">&nbsp;</td>
+                        <td style="padding: 5px 8px; text-align: right; color: #0f172a;">Totals Rs.</td>
+                        <td style="width: 80px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_amount">0.00</td>
+                        <td style="width: 70px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_discount">0.00</td>
+                        <td style="width: 95px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_excl">0.00</td>
+                        <td style="width: 75px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_stax">0.00</td>
+                        <td style="width: 75px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_ftax">0.00</td>
+                        <td style="width: 75px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_carr">0.00</td>
+                        <td style="width: 95px; border-left: 1px solid #cbd5e1; padding: 5px 4px; text-align: right; background: #fff;" id="sr_tot_incl">0.00</td>
                     </tr>
                 </tfoot>
             </table>
         </div>
     </div>
-
-    <style>
-        .sr-btn {
-            background-color: #1F4E79;
-            color: #fff;
-            border: 1px solid #000;
-            padding: 5px 15px;
-            cursor: pointer;
-            font-size: 11px;
-            font-weight: bold;
-            border-radius: 3px;
-        }
-        .sr-btn:hover { background-color: #153859; }
-        
-        #sr_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #sr_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #sr_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #sr_tbody td:last-child { border-right: none; }
-
-        .sr-suggest-box {
-            display: none;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            min-width: 100%;
-            max-height: 150px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #ccc;
-            z-index: 1000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
-            font-size: 11px;
-        }
-        .sr-suggest-box div { padding: 4px; cursor: pointer; }
-        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: #1F4E79; color: white; }
-        
-        .sr-row-pointer {
-            display: inline-block;
-            width: 0;
-            height: 0;
-            border-top: 4px solid transparent;
-            border-bottom: 4px solid transparent;
-            border-left: 6px solid transparent;
-            margin-left: 2px;
-        }
-        
-        #sr_tbody tr.selected .sr-row-pointer {
-            border-left-color: white;
-        }
-    </style>
 </div>

@@ -2,24 +2,177 @@ window.SaleReportModule = {
     reportData: [],
     selectedIndex: -1,
     customers: [],
+    _ddRebuildMap: {},
+
+    escapeHtml: function(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
 
     init: async function() {
         const self = window.SaleReportModule;
-        
-        // Date initialization
-        const today = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
-        document.getElementById('sr_date_from').value = today;
-        document.getElementById('sr_date_to').value = today;
-        
-        // Datepicker setup if available
-        if (typeof $ !== 'undefined' && $.fn.datepicker) {
-            $('#sr_date_from').datepicker({ dateFormat: 'dd-M-y' });
-            $('#sr_date_to').datepicker({ dateFormat: 'dd-M-y' });
-        }
+        self.selectedIndex = -1;
 
+        // Date initialization (YYYY-MM-DD local)
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const df = document.getElementById('sr_date_from');
+        const dt = document.getElementById('sr_date_to');
+        if (df) df.value = today;
+        if (dt) dt.value = today;
+
+        self.enhanceSelects();
         self.setupFilters();
         self.bindEvents();
         await self.loadLookups();
+    },
+
+    enhanceSelects: function() {
+        const self = window.SaleReportModule;
+        if (!document.body.dataset.srDdDocBound) {
+            document.body.dataset.srDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.sr-dd')) {
+                    document.querySelectorAll('#sr_root .sr-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        ['sr_cust_type', 'sr_main_region', 'sr_sub_region', 'sr_sector', 'sr_dept', 'sr_emp'].forEach(selId => {
+            const selectEl = document.getElementById(selId);
+            if (!selectEl || selectEl.dataset.srEnhanced === '1') return;
+            selectEl.dataset.srEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'sr-dd' + (selectEl.disabled ? ' disabled' : '');
+
+            const trigger = document.createElement('div');
+            trigger.className = 'sr-dd-trigger';
+            trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'sr-dd-text';
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down sr-dd-arrow';
+
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'sr-dd-menu';
+
+            const searchWrap = document.createElement('div');
+            searchWrap.className = 'sr-dd-search-wrap';
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'sr-dd-search';
+            searchInput.placeholder = 'Search...';
+            searchWrap.appendChild(searchInput);
+
+            const list = document.createElement('div');
+            list.className = 'sr-dd-list';
+
+            menu.appendChild(searchWrap);
+            menu.appendChild(list);
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const renderList = (query = '') => {
+                const q = query.trim().toLowerCase();
+                list.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    if (q && opt.value !== '' && !opt.textContent.toLowerCase().includes(q)) return;
+                    const item = document.createElement('div');
+                    item.className = 'sr-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        selectEl.value = opt.value;
+                        dd.classList.remove('open');
+                        syncUI(true);
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    list.appendChild(item);
+                });
+            };
+
+            const syncUI = (syncOnly) => {
+                dd.classList.toggle('disabled', !!selectEl.disabled);
+                trigger.tabIndex = selectEl.disabled ? -1 : 0;
+                if (selectEl.disabled) dd.classList.remove('open');
+
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+
+                if (!syncOnly) {
+                    renderList(searchInput.value);
+                } else {
+                    list.querySelectorAll('.sr-dd-option').forEach(o => {
+                        o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                    });
+                }
+            };
+
+            self._ddRebuildMap[selId] = syncUI;
+            selectEl.addEventListener('change', () => syncUI(true));
+
+            searchInput.addEventListener('click', e => e.stopPropagation());
+            searchInput.addEventListener('input', () => renderList(searchInput.value));
+            searchInput.addEventListener('keydown', (e) => {
+                const opts = Array.from(list.querySelectorAll('.sr-dd-option'));
+                if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = opts[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                }
+            });
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (selectEl.disabled) return;
+                const wasOpen = dd.classList.contains('open');
+                document.querySelectorAll('#sr_root .sr-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    searchInput.value = '';
+                    renderList('');
+                    dd.classList.add('open');
+                    setTimeout(() => searchInput.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (selectEl.disabled) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) trigger.click();
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            syncUI(false);
+        });
     },
 
     setupFilters: function() {
@@ -32,6 +185,7 @@ window.SaleReportModule = {
                     if (el) {
                         el.disabled = !chk.checked;
                         if(!chk.checked) el.value = '';
+                        if (typeof self._ddRebuildMap[id] === 'function') self._ddRebuildMap[id](true);
                     }
                 });
             });
@@ -56,7 +210,46 @@ window.SaleReportModule = {
         document.querySelectorAll('input[name="sr_inv_type"]').forEach(r => {
             r.addEventListener('change', () => self.fetchReport());
         });
-        // Navigation is handled globally by app.js for all modal tables
+
+        // Keyboard navigation across #sr_root
+        const root = document.getElementById('sr_root');
+        if (root && !root.dataset.keyNavBound) {
+            root.dataset.keyNavBound = '1';
+            let lastKeyTime = 0;
+            root.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                const active = document.activeElement;
+                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.sr-dd.open'))) return;
+                if (document.querySelector('#sr_root .sr-dd.open')) return;
+                const suggest = document.getElementById('sr_customer_suggest');
+                if (suggest && suggest.style.display === 'block') return;
+                if (e.key === 'Enter' && active && active.tagName === 'BUTTON') return;
+
+                const tbody = document.getElementById('sr_tbody');
+                const rows = tbody ? Array.from(tbody.querySelectorAll('tr[data-idx]')) : [];
+                if (!rows.length) return;
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const now = Date.now();
+                if (now - lastKeyTime < 45) return;
+                lastKeyTime = now;
+
+                if (e.key === 'ArrowDown') {
+                    self.selectedIndex = self.selectedIndex < 0 ? 0 : Math.min(self.selectedIndex + 1, rows.length - 1);
+                    self.updateGridSelection();
+                    rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    if (self.selectedIndex > 0) {
+                        self.selectedIndex -= 1;
+                        self.updateGridSelection();
+                        rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'Enter' && self.selectedIndex >= 0) {
+                    rows[self.selectedIndex]?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+                }
+            }, true);
+        }
 
         // Suggest box events handled by setupCustomerSearch
         document.addEventListener('click', (e) => {
@@ -71,52 +264,47 @@ window.SaleReportModule = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
 
-        try {
-            const res = await fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    self.customers = data;
-                }
-            }
-        } catch (e) {
-            console.error('Error fetching customers:', e);
-        }
-
-        self.setupCustomerSearch();
-        
-        // Load dropdowns from maintain API
+        // Load customers + all dropdowns in parallel
         const loadOptions = async (url, elId, valField, textField) => {
             try {
                 const r = await fetch(url);
                 if (r.ok) {
                     const d = await r.json();
                     const el = document.getElementById(elId);
-                    if (el) {
-                        d.forEach(item => {
-                            const opt = document.createElement('option');
-                            opt.value = item[valField];
-                            opt.textContent = item[textField];
-                            el.appendChild(opt);
-                        });
+                    if (el && Array.isArray(d)) {
+                        const firstOpt = el.options[0] ? el.options[0].outerHTML : '<option value="">--Select--</option>';
+                        el.innerHTML = firstOpt + d.map(item => `<option value="${self.escapeHtml(item[valField])}">${self.escapeHtml(item[textField])}</option>`).join('');
+                        if (typeof self._ddRebuildMap[elId] === 'function') self._ddRebuildMap[elId](false);
                     }
                 }
             } catch(e){}
         };
 
         try {
-            await loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'sr_cust_type', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'sr_main_region', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'sr_sector', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'sr_dept', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'sr_emp', 'id', 'name');
+            const custPromise = fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : [])
+                .then(data => { if (Array.isArray(data)) self.customers = data; })
+                .catch(e => console.error('Error fetching customers:', e));
+
+            await Promise.all([
+                custPromise,
+                loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'sr_cust_type', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'sr_main_region', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'sr_sector', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'sr_dept', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'sr_emp', 'id', 'name')
+            ]);
+
+            self.setupCustomerSearch();
 
             // Handle sub-region loading when region changes
             const regionSelect = document.getElementById('sr_main_region');
             const subRegionSelect = document.getElementById('sr_sub_region');
-            if (regionSelect && subRegionSelect) {
+            if (regionSelect && subRegionSelect && !regionSelect.dataset.subBound) {
+                regionSelect.dataset.subBound = '1';
                 regionSelect.addEventListener('change', async () => {
                     subRegionSelect.innerHTML = '<option value="">Select Sub Region...</option>';
+                    if (typeof self._ddRebuildMap['sr_sub_region'] === 'function') self._ddRebuildMap['sr_sub_region'](false);
                     if (regionSelect.value) {
                         await loadOptions(`api/maintain.php?action=get_sub_regions&region_id=${regionSelect.value}`, 'sr_sub_region', 'id', 'name');
                     }
@@ -299,38 +487,10 @@ window.SaleReportModule = {
         tbody.innerHTML = '';
         
         let tAmt = 0, tDisc = 0, tExcl = 0, tStax = 0, tFtax = 0, tCarr = 0, tIncl = 0;
+        const rowsHtml = new Array(self.reportData.length);
 
-        self.reportData.forEach((row, idx) => {
-            const tr = document.createElement('tr');
-            
-            tr.onclick = () => {
-                self.selectedIndex = idx;
-                self.updateGridSelection();
-            };
-
-            tr.ondblclick = () => {
-                if(window.openModularPopup) {
-                    openModularPopup('Navigation/Sales/sale_invoice.html', 'fa-file-invoice-dollar', 'Sale Invoice', () => {
-                        if (window.SIModule) {
-                            window.SIModule.init(true).then(() => {
-                                window.SIModule.isTaxMode = (row.is_tax_invoice == 1);
-                                const taxCheck = document.getElementById('si_is_tax');
-                                if (taxCheck) taxCheck.checked = window.SIModule.isTaxMode;
-                                window.SIModule.toggleTaxMode(false);
-                                document.getElementById('si_sn').value = row.invoice_no;
-                                
-                                const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-                                const companyId = window.selectedCompanyId || session.company_id || 1;
-                                
-                                fetch(`api/sale_invoice.php?action=get_invoice&company_id=${companyId}&serial_no=${row.invoice_no}&is_tax=${row.is_tax_invoice}`)
-                                .then(r => r.json())
-                                .then(d => { if(d && d.id) window.SIModule.loadInvoiceData(d); });
-                            });
-                        }
-                    }, 'Sale Invoice', true, true);
-                }
-            };
-
+        for (let idx = 0; idx < self.reportData.length; idx++) {
+            const row = self.reportData[idx];
             const amt = parseFloat(row.amount || 0);
             const disc = parseFloat(row.discount || 0);
             const excl = parseFloat(row.amount_excl_tax || 0);
@@ -339,7 +499,6 @@ window.SaleReportModule = {
             const carr = parseFloat(row.carriage_fr || 0);
             const incl = parseFloat(row.amount_incl_tax || 0);
 
-            // Format date correctly YYYY-MM-DD -> DD-MM-YY
             let dispDate = row.date || '';
             if (dispDate) {
                 const parts = dispDate.split('-');
@@ -350,21 +509,21 @@ window.SaleReportModule = {
 
             const prefix = row.is_tax_invoice == 1 ? 'STI' : 'SV';
             const invNoDisp = `${prefix} ${row.invoice_no}`;
+            const custName = self.escapeHtml(row.customer_name || '');
 
-            tr.innerHTML = `
-                <td style="width: 25px; border-right: 1px solid #e0e0e0; padding: 2px; text-align:center;"></td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${invNoDisp}</td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${dispDate}</td>
-                <td style="border-right: 1px solid #e0e0e0; padding: 2px;" title="${row.customer_name || ''}">${row.customer_name || ''}</td>
-                <td style="width: 90px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 90px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${disc.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 110px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${excl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 90px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${stax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 90px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${ftax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 90px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${carr.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 110px; padding: 2px; text-align: right;">${incl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-            `;
-            tbody.appendChild(tr);
+            rowsHtml[idx] = `<tr data-idx="${idx}">
+                <td style="width: 25px; text-align:center;"></td>
+                <td style="width: 145px; text-align: center;">${self.escapeHtml(invNoDisp)}</td>
+                <td style="width: 65px; text-align: center;">${self.escapeHtml(dispDate)}</td>
+                <td title="${custName}">${custName}</td>
+                <td style="width: 80px; text-align: right;">${amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 70px; text-align: right;">${disc.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 95px; text-align: right;">${excl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 75px; text-align: right;">${stax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 75px; text-align: right;">${ftax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 75px; text-align: right;">${carr.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 95px; text-align: right;">${incl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            </tr>`;
 
             tAmt += amt;
             tDisc += disc;
@@ -373,7 +532,43 @@ window.SaleReportModule = {
             tFtax += ftax;
             tCarr += carr;
             tIncl += incl;
-        });
+        }
+        tbody.innerHTML = rowsHtml.join('');
+
+        if (!tbody.dataset.delegatedBound) {
+            tbody.dataset.delegatedBound = '1';
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                self.selectedIndex = parseInt(tr.dataset.idx, 10);
+                self.updateGridSelection();
+            });
+            tbody.addEventListener('dblclick', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                const idx = parseInt(tr.dataset.idx, 10);
+                const row = self.reportData[idx];
+                if (!row || !window.openModularPopup) return;
+                openModularPopup('Navigation/Sales/sale_invoice.html', 'fa-file-invoice-dollar', 'Sale Invoice', () => {
+                    if (window.SIModule) {
+                        window.SIModule.init(true).then(() => {
+                            window.SIModule.isTaxMode = (row.is_tax_invoice == 1);
+                            const taxCheck = document.getElementById('si_is_tax');
+                            if (taxCheck) taxCheck.checked = window.SIModule.isTaxMode;
+                            window.SIModule.toggleTaxMode(false);
+                            document.getElementById('si_sn').value = row.invoice_no;
+
+                            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                            const companyId = window.selectedCompanyId || session.company_id || 1;
+
+                            fetch(`api/sale_invoice.php?action=get_invoice&company_id=${companyId}&serial_no=${row.invoice_no}&is_tax=${row.is_tax_invoice}`)
+                            .then(r => r.json())
+                            .then(d => { if(d && d.id) window.SIModule.loadInvoiceData(d); });
+                        });
+                    }
+                }, 'Sale Invoice', true, true);
+            });
+        }
 
         const fmt = (v) => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         
