@@ -289,10 +289,12 @@
                         </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0;">${r.code || ''}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(r.name || '')}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0; ${!hasMobile ? 'color: #94a3b8;' : ''}">${mobileStr || '-'}</td>
+                        <td style="padding: 2px 4px; border: 1px solid #cbd5e0;">
+                            <input type="text" class="bm-inline-mobile" value="${this.escapeHTML(mobileStr)}" placeholder="0300..." onchange="window.BulkMessagesModule.saveInlineMobile(${r.id}, this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" style="width: 100%; height: 22px; padding: 0 5px; font-size: 10.5px; border: 1px solid #cbd5e0; border-radius: 3px; box-sizing: border-box; outline: none;">
+                        </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: right; font-weight: bold; color: ${parseFloat(r.balance || 0) > 0 ? '#b91c1c' : '#475569'};">${symbol} ${bal}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: center;">
-                            <button type="button" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${r.id})" title="${hasMobile ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMobile ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
+                            <button type="button" class="bm-row-wa-btn" data-id="${r.id}" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${r.id})" title="${hasMobile ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMobile ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
                                 <i class="fab fa-whatsapp"></i>
                             </button>
                         </td>
@@ -480,13 +482,15 @@
                         </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0;">${cust.code || ''}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(cust.name || '')}</td>
-                        <td style="padding: 4px; border: 1px solid #cbd5e0; ${!hasMob ? 'color: #94a3b8;' : ''}">${mobStr || '-'}</td>
+                        <td style="padding: 2px 4px; border: 1px solid #cbd5e0;">
+                            <input type="text" class="bm-inline-mobile" value="${this.escapeHTML(mobStr)}" placeholder="0300..." onchange="window.BulkMessagesModule.saveInlineMobile(${cust.id}, this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" style="width: 100%; height: 22px; padding: 0 5px; font-size: 10.5px; border: 1px solid #cbd5e0; border-radius: 3px; box-sizing: border-box; outline: none;">
+                        </td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; font-size: 10px;">${ratesSummary}</td>
                         <td style="padding: 4px; border: 1px solid #cbd5e0; text-align: center; white-space: nowrap;">
                             <button type="button" onclick="window.BulkMessagesModule.previewPriceMessage(${cust.id})" title="Preview WhatsApp message for this customer" style="background: none; border: 1px solid #cbd5e0; border-radius: 3px; cursor: pointer; padding: 2px 5px; color: var(--theme-primary, #1F4E79); margin-right: 2px;">
                                 <i class="fas fa-eye"></i>
                             </button>
-                            <button type="button" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${cust.id})" title="${hasMob ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMob ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
+                            <button type="button" class="bm-row-wa-btn" data-id="${cust.id}" onclick="window.BulkMessagesModule.sendRowManualWhatsApp(${cust.id})" title="${hasMob ? 'Send via Manual WhatsApp' : 'No Mobile Number'}" style="background: ${hasMob ? '#128c7e' : '#cbd5e1'}; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 6px; font-size: 11px;">
                                 <i class="fab fa-whatsapp"></i>
                             </button>
                         </td>
@@ -945,6 +949,62 @@
             const m = months[d.getMonth()];
             const y = d.getFullYear();
             return `${day}-${m}-${y}`;
+        },
+
+        saveInlineMobile: async function(id, inputEl) {
+            if (!inputEl) return;
+            const newMob = inputEl.value.trim();
+            const hasMob = newMob.replace(/[^0-9]/g, '').length >= 7;
+
+            // Update local cached records immediately
+            const rec = this.data.recipients.find(r => r.id == id);
+            if (rec) rec.mobile = newMob;
+            if (this.data.customerPriceGroups && this.data.customerPriceGroups[id]) {
+                this.data.customerPriceGroups[id].mobile = newMob;
+            }
+
+            // Update row checkbox & WA button UI immediately
+            const tr = inputEl.closest('tr');
+            if (tr) {
+                const chk = tr.querySelector('.bm-recipient-check');
+                if (chk) {
+                    chk.checked = hasMob;
+                    if (hasMob) this.data.selectedIds.add(id);
+                    else this.data.selectedIds.delete(id);
+                    this.updateCountBadge();
+                }
+                const waBtn = tr.querySelector('.bm-row-wa-btn');
+                if (waBtn) {
+                    waBtn.style.background = hasMob ? '#128c7e' : '#cbd5e1';
+                    waBtn.title = hasMob ? 'Send via Manual WhatsApp' : 'No Mobile Number';
+                }
+            }
+
+            // Persist to database
+            const partyType = (this.data.campaignMode === 'standard' && document.getElementById('bmGroupType') && document.getElementById('bmGroupType').value === 'vendor')
+                ? 'vendor'
+                : 'customer';
+
+            try {
+                const res = await fetch(`api/sms_logs.php?action=update_party_mobile&company_id=${this.data.company_id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        coa_id: id,
+                        party_type: partyType,
+                        mobile_no: newMob
+                    })
+                });
+                if (res.ok) {
+                    inputEl.style.borderColor = '#16a34a';
+                    setTimeout(() => { inputEl.style.borderColor = '#cbd5e0'; }, 1200);
+                } else {
+                    inputEl.style.borderColor = '#ef4444';
+                }
+            } catch (err) {
+                console.error('Error saving inline mobile:', err);
+                inputEl.style.borderColor = '#ef4444';
+            }
         },
 
         sendRowManualWhatsApp: async function(id) {

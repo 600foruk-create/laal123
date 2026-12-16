@@ -175,6 +175,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = json_decode(file_get_contents('php://input'), true);
 
+    if ($action === 'update_party_mobile') {
+        $coa_id = intval($data['coa_id'] ?? 0);
+        $party_type = strtolower($data['party_type'] ?? 'customer');
+        $mobile_no = trim($data['mobile_no'] ?? '');
+
+        if ($coa_id <= 0) {
+            sendResponse(['error' => 'Invalid party ID'], 400);
+        }
+
+        $table = ($party_type === 'vendor') ? 'vendors' : 'customers';
+        $stmt = $pdo->prepare("UPDATE {$table} SET mobile = ? WHERE coa_list_id = ?");
+        $stmt->execute([$mobile_no, $coa_id]);
+
+        sendResponse(['status' => 'success', 'mobile' => $mobile_no]);
+    }
+
     if ($action === 'send_sms') {
         $recipient_type = $data['recipient_type'] ?? 'Manual';
         $recipient_name = $data['recipient_name'] ?? 'Direct Number';
