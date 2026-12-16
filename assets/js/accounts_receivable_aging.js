@@ -2,13 +2,166 @@ window.AccountsReceivableAgingModule = {
     reportData: [],
     selectedIndex: -1,
     customerData: [],
+    _ddRebuild: null,
+
+    formatAmt: function(amt) {
+        return parseFloat(amt || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
 
     init: async function() {
         const self = window.AccountsReceivableAgingModule;
+        self.selectedIndex = -1;
+        self.enhanceSelect();
         self.bindEvents();
         await self.fetchInitialData();
         self.setupSmartSearch();
         self.updateHeaders();
+    },
+
+    enhanceSelect: function() {
+        const self = window.AccountsReceivableAgingModule;
+        const selectEl = document.getElementById('ara_employee_id');
+        if (!selectEl || selectEl.dataset.araEnhanced === '1') return;
+        selectEl.dataset.araEnhanced = '1';
+
+        if (!document.body.dataset.araDdDocBound) {
+            document.body.dataset.araDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.ara-dd')) {
+                    document.querySelectorAll('#ara_root .ara-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        const dd = document.createElement('div');
+        dd.className = 'ara-dd' + (selectEl.disabled ? ' disabled' : '');
+
+        const trigger = document.createElement('div');
+        trigger.className = 'ara-dd-trigger';
+        trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'ara-dd-text';
+
+        const arrow = document.createElement('i');
+        arrow.className = 'fas fa-chevron-down ara-dd-arrow';
+
+        trigger.appendChild(textSpan);
+        trigger.appendChild(arrow);
+
+        const menu = document.createElement('div');
+        menu.className = 'ara-dd-menu';
+
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'ara-dd-search-wrap';
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'ara-dd-search';
+        searchInput.placeholder = 'Search...';
+        searchWrap.appendChild(searchInput);
+
+        const list = document.createElement('div');
+        list.className = 'ara-dd-list';
+
+        menu.appendChild(searchWrap);
+        menu.appendChild(list);
+        dd.appendChild(trigger);
+        dd.appendChild(menu);
+
+        selectEl.style.display = 'none';
+        selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+        const renderList = (query = '') => {
+            const q = query.trim().toLowerCase();
+            list.innerHTML = '';
+            Array.from(selectEl.options).forEach(opt => {
+                if (q && opt.value !== '' && !opt.textContent.toLowerCase().includes(q)) return;
+                const item = document.createElement('div');
+                item.className = 'ara-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                item.dataset.value = opt.value;
+                item.textContent = opt.textContent;
+                item.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectEl.value = opt.value;
+                    dd.classList.remove('open');
+                    syncUI(true);
+                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                list.appendChild(item);
+            });
+        };
+
+        const syncUI = (syncOnly) => {
+            dd.classList.toggle('disabled', !!selectEl.disabled);
+            trigger.tabIndex = selectEl.disabled ? -1 : 0;
+            if (selectEl.disabled) dd.classList.remove('open');
+
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            textSpan.textContent = selectedOpt ? selectedOpt.textContent : 'Select Employee...';
+
+            if (!syncOnly) {
+                renderList(searchInput.value);
+            } else {
+                list.querySelectorAll('.ara-dd-option').forEach(o => {
+                    o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                });
+            }
+        };
+
+        self._ddRebuild = syncUI;
+        selectEl.addEventListener('change', () => syncUI(true));
+
+        searchInput.addEventListener('click', e => e.stopPropagation());
+        searchInput.addEventListener('input', () => renderList(searchInput.value));
+        searchInput.addEventListener('keydown', (e) => {
+            const opts = Array.from(list.querySelectorAll('.ara-dd-option'));
+            if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+            if (!opts.length) return;
+            let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+            if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                idx = (idx + 1) % opts.length;
+                opts.forEach(o => o.classList.remove('highlighted'));
+                opts[idx].classList.add('highlighted');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                opts.forEach(o => o.classList.remove('highlighted'));
+                opts[idx].classList.add('highlighted');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = opts[idx >= 0 ? idx : 0];
+                if (target) target.click();
+            }
+        });
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (selectEl.disabled) return;
+            const wasOpen = dd.classList.contains('open');
+            dd.classList.remove('open');
+            if (!wasOpen) {
+                searchInput.value = '';
+                renderList('');
+                dd.classList.add('open');
+                setTimeout(() => searchInput.focus(), 10);
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (selectEl.disabled) return;
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!dd.classList.contains('open')) trigger.click();
+            } else if (e.key === 'Escape') {
+                dd.classList.remove('open');
+            }
+        });
+
+        syncUI(false);
     },
 
     bindEvents: function() {
@@ -24,15 +177,22 @@ window.AccountsReceivableAgingModule = {
 
         // employee checkbox
         document.getElementById('ara_use_employee').onchange = function() {
-            document.getElementById('ara_employee_id').disabled = !this.checked;
+            const empSel = document.getElementById('ara_employee_id');
+            empSel.disabled = !this.checked;
+            if (!this.checked) empSel.value = '';
+            if (typeof self._ddRebuild === 'function') self._ddRebuild(true);
         };
 
         // Gap mode radio
         document.getElementById('ara_gap_10').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
         document.getElementById('ara_gap_30').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
-        
-        // Navigation
-        document.addEventListener('keydown', self.handleKeydown);
+
+        // Scoped Navigation on #ara_root (instead of global document leak)
+        const root = document.getElementById('ara_root');
+        if (root && !root.dataset.keyNavBound) {
+            root.dataset.keyNavBound = '1';
+            root.addEventListener('keydown', self.handleKeydown, true);
+        }
     },
 
     togglecustomerInputs: function() {
@@ -70,35 +230,26 @@ window.AccountsReceivableAgingModule = {
         const self = window.AccountsReceivableAgingModule;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
-        // Fetch customers for smart search
-        try {
-            const res = await fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if(!data.error) self.customerData = data;
-            }
-        } catch (e) {
-            console.error(e);
-        }
-        
-        // Fetch employees
-        try {
-            const res = await fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (!data.error) {
-                    const sel = document.getElementById('ara_employee_id');
-                    data.forEach(emp => {
-                        const opt = document.createElement('option');
-                        opt.value = emp.id;
-                        opt.text = emp.name;
-                        sel.appendChild(opt);
-                    });
-                }
-            }
-        } catch (e) {
-            console.error(e);
-        }
+
+        await Promise.all([
+            fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => { if (data && !data.error) self.customerData = data; })
+                .catch(e => console.error(e)),
+            fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data && !data.error && Array.isArray(data)) {
+                        const sel = document.getElementById('ara_employee_id');
+                        if (sel) {
+                            sel.innerHTML = '<option value="">Select Employee...</option>' +
+                                data.map(emp => `<option value="${emp.id}">${emp.name}</option>`).join('');
+                            if (typeof self._ddRebuild === 'function') self._ddRebuild(false);
+                        }
+                    }
+                })
+                .catch(e => console.error(e))
+        ]);
     },
 
     setupSmartSearch: function() {
@@ -264,18 +415,18 @@ window.AccountsReceivableAgingModule = {
             };
 
             tr.innerHTML = `
-                <td style="width: 25px; border-right: 1px solid #e0e0e0; padding: 2px; text-align:center;"></td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px;">${row.customer_code || ''}</td>
-                <td style="border-right: 1px solid #e0e0e0; padding: 2px;" title="${row.customer_name || ''}">${row.customer_name || ''}</td>
-                <td style="width: 60px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${row.invoice_no || ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${formatDate(row.invoice_date)}</td>
-                <td style="width: 40px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${row.days}</td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${parseFloat(row.invoice_amount||0).toFixed(2)}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap1 > 0 ? parseFloat(row.gap1).toFixed(2) : ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap2 > 0 ? parseFloat(row.gap2).toFixed(2) : ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap3 > 0 ? parseFloat(row.gap3).toFixed(2) : ''}</td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap4 > 0 ? parseFloat(row.gap4).toFixed(2) : ''}</td>
-                <td style="width: 80px; padding: 2px; text-align: right;">${parseFloat(row.balance_amt||0).toFixed(2)}</td>
+                <td style="width: 25px; text-align:center;"></td>
+                <td style="width: 75px;">${row.customer_code || ''}</td>
+                <td title="${row.customer_name || ''}">${row.customer_name || ''}</td>
+                <td style="width: 60px; text-align: center;">${row.invoice_no || ''}</td>
+                <td style="width: 75px; text-align: center;">${formatDate(row.invoice_date)}</td>
+                <td style="width: 45px; text-align: center;">${row.days}</td>
+                <td style="width: 90px; text-align: right;">${self.formatAmt(row.invoice_amount)}</td>
+                <td style="width: 80px; text-align: right;">${row.gap1 > 0 ? self.formatAmt(row.gap1) : ''}</td>
+                <td style="width: 80px; text-align: right;">${row.gap2 > 0 ? self.formatAmt(row.gap2) : ''}</td>
+                <td style="width: 80px; text-align: right;">${row.gap3 > 0 ? self.formatAmt(row.gap3) : ''}</td>
+                <td style="width: 90px; text-align: right;">${row.gap4 > 0 ? self.formatAmt(row.gap4) : ''}</td>
+                <td style="width: 95px; text-align: right;">${self.formatAmt(row.balance_amt)}</td>
             `;
             return tr;
         };
@@ -302,17 +453,17 @@ window.AccountsReceivableAgingModule = {
             self.reportData.forEach((row, idx) => tbody.appendChild(buildRow(row, idx)));
         }
 
-        document.getElementById('ara_tot_gap1').innerText = tGap1.toFixed(2);
-        document.getElementById('ara_tot_gap2').innerText = tGap2.toFixed(2);
-        document.getElementById('ara_tot_gap3').innerText = tGap3.toFixed(2);
-        document.getElementById('ara_tot_gap4').innerText = tGap4.toFixed(2);
-        document.getElementById('ara_tot_bal').innerText = tBal.toFixed(2);
+        document.getElementById('ara_tot_gap1').innerText = self.formatAmt(tGap1);
+        document.getElementById('ara_tot_gap2').innerText = self.formatAmt(tGap2);
+        document.getElementById('ara_tot_gap3').innerText = self.formatAmt(tGap3);
+        document.getElementById('ara_tot_gap4').innerText = self.formatAmt(tGap4);
+        document.getElementById('ara_tot_bal').innerText = self.formatAmt(tBal);
     },
 
     updateGridSelection: function() {
         const self = window.AccountsReceivableAgingModule;
         const tbody = document.getElementById('ara_tbody');
-        const rows = tbody.querySelectorAll('tr');
+        const rows = Array.from(tbody.querySelectorAll('tr:not(.group-header-row)'));
         rows.forEach((r, idx) => {
             if (idx === self.selectedIndex) {
                 r.classList.add('selected');
@@ -322,30 +473,30 @@ window.AccountsReceivableAgingModule = {
                 r.cells[0].innerHTML = '';
             }
         });
-        if (self.selectedIndex >= 0 && self.selectedIndex < rows.length) {
-            rows[self.selectedIndex].focus();
-        }
     },
 
     handleKeydown: function(e) {
         const self = window.AccountsReceivableAgingModule;
-        if (!document.getElementById('ara_table_container')) return; // Module not active
-        if (self.reportData.length === 0) return;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const active = document.activeElement;
+        if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.ara-dd.open'))) return;
+        if (document.querySelector('#ara_root .ara-dd.open')) return;
+        const tbody = document.getElementById('ara_tbody');
+        const rows = tbody ? Array.from(tbody.querySelectorAll('tr:not(.group-header-row)')) : [];
+        if (!rows.length) return;
 
-        if (e.key === 'ArrowDown' || e.key === 'Down') {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            self.selectedIndex = Math.min(Number(self.selectedIndex) + 1, self.reportData.length - 1);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.key === 'ArrowDown') {
+            self.selectedIndex = self.selectedIndex < 0 ? 0 : Math.min(self.selectedIndex + 1, rows.length - 1);
             self.updateGridSelection();
-            self.scrollToSelection();
-        } else if (e.key === 'ArrowUp' || e.key === 'Up') {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            self.selectedIndex = Math.max(Number(self.selectedIndex) - 1, 0);
-            self.updateGridSelection();
-            self.scrollToSelection();
+            rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+            if (self.selectedIndex > 0) {
+                self.selectedIndex -= 1;
+                self.updateGridSelection();
+                rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+            }
         }
     },
 
@@ -470,12 +621,12 @@ window.AccountsReceivableAgingModule = {
                     <td>${row.invoice_no || ''}</td>
                     <td>${formatDate(row.invoice_date)}</td>
                     <td>${row.days}</td>
-                    <td class="text-right">${parseFloat(row.invoice_amount||0).toFixed(2)}</td>
-                    <td class="text-right">${row.gap1 > 0 ? parseFloat(row.gap1).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap2 > 0 ? parseFloat(row.gap2).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap3 > 0 ? parseFloat(row.gap3).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap4 > 0 ? parseFloat(row.gap4).toFixed(2) : ''}</td>
-                    <td class="text-right">${parseFloat(row.balance_amt||0).toFixed(2)}</td>
+                    <td class="text-right">${self.formatAmt(row.invoice_amount)}</td>
+                    <td class="text-right">${row.gap1 > 0 ? self.formatAmt(row.gap1) : ''}</td>
+                    <td class="text-right">${row.gap2 > 0 ? self.formatAmt(row.gap2) : ''}</td>
+                    <td class="text-right">${row.gap3 > 0 ? self.formatAmt(row.gap3) : ''}</td>
+                    <td class="text-right">${row.gap4 > 0 ? self.formatAmt(row.gap4) : ''}</td>
+                    <td class="text-right">${self.formatAmt(row.balance_amt)}</td>
                 </tr>
             `;
             tGap1 += parseFloat(row.gap1 || 0);
@@ -490,11 +641,11 @@ window.AccountsReceivableAgingModule = {
                     <tfoot>
                         <tr class="tot-row">
                             <td colspan="6" class="text-right">Totals Rs.</td>
-                            <td class="text-right">${tGap1.toFixed(2)}</td>
-                            <td class="text-right">${tGap2.toFixed(2)}</td>
-                            <td class="text-right">${tGap3.toFixed(2)}</td>
-                            <td class="text-right">${tGap4.toFixed(2)}</td>
-                            <td class="text-right">${tBal.toFixed(2)}</td>
+                            <td class="text-right">${self.formatAmt(tGap1)}</td>
+                            <td class="text-right">${self.formatAmt(tGap2)}</td>
+                            <td class="text-right">${self.formatAmt(tGap3)}</td>
+                            <td class="text-right">${self.formatAmt(tGap4)}</td>
+                            <td class="text-right">${self.formatAmt(tBal)}</td>
                         </tr>
                     </tfoot>
                 </table>
