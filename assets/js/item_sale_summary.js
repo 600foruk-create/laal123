@@ -440,6 +440,80 @@ window.ItemSaleSummaryModule = {
         return parseFloat(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
 
+    isFittingRow: function(row) {
+        const ct = String(row.category_type || '').toLowerCase();
+        const cn = String(row.category_name || '').toLowerCase();
+        const code = String(row.item_code || '').toUpperCase();
+        return ct.includes('fitting') || cn.includes('fitting') || code.startsWith('LF-');
+    },
+
+    getActiveMode: function() {
+        const catChk = document.getElementById('iss_use_item_cat');
+        if (catChk && catChk.checked) {
+            const st = this.ddState['iss_item_cat'];
+            const lbl = st && st.trigger ? (st.trigger.textContent || '').toLowerCase() : '';
+            if (lbl.includes('fitting')) return 'fitting';
+            if (lbl.includes('pipe')) return 'pipe';
+        }
+        if (this.reportData && this.reportData.length > 0) {
+            let hasFitting = false;
+            let hasPipe = false;
+            for (let i = 0; i < this.reportData.length; i++) {
+                if (this.isFittingRow(this.reportData[i])) hasFitting = true;
+                else hasPipe = true;
+                if (hasFitting && hasPipe) return 'mixed';
+            }
+            if (hasFitting) return 'fitting';
+            if (hasPipe) return 'pipe';
+        }
+        return 'pipe';
+    },
+
+    calcRowMetrics: function(row) {
+        const isFit = this.isFittingRow(row);
+        const rawPcs = parseFloat(row.total_pieces) || 0;
+        const rawQty = parseFloat(row.total_quantity) || 0;
+        const pcsPerCtn = parseFloat(row.pcs_per_ctn) || 0;
+        const unitWt = parseFloat(row.unit_weight) || 0;
+        const unit = String(row.unit || '').trim().toLowerCase();
+
+        if (isFit) {
+            const ctn = rawPcs > 0 ? rawPcs : (pcsPerCtn > 0 ? rawQty / pcsPerCtn : 0);
+            const pcs = (unit === 'ctn' && pcsPerCtn > 0 && Math.abs(rawQty - rawPcs) < 0.01)
+                ? (rawQty * pcsPerCtn)
+                : rawQty;
+            const kg = unitWt > 0 ? (pcs * unitWt) : 0;
+            return { isFitting: true, ctn, pcs, kg };
+        }
+        return { isFitting: false, ctn: null, pcs: rawPcs, kg: rawQty };
+    },
+
+    applyGridLayout: function(mode) {
+        const isThreeQty = (mode === 'fitting' || mode === 'mixed');
+        const colHtml = isThreeQty
+            ? `<col style="width: 22px;"><col style="width: 82px;"><col style="width: 80px;"><col><col style="width: 68px;"><col style="width: 74px;"><col style="width: 74px;"><col style="width: 48px;"><col style="width: 90px;"><col style="width: 68px;"><col style="width: 68px;"><col style="width: 68px;">`
+            : `<col style="width: 22px;"><col style="width: 84px;"><col style="width: 84px;"><col><col style="width: 74px;"><col style="width: 78px;"><col style="width: 52px;"><col style="width: 92px;"><col style="width: 72px;"><col style="width: 72px;"><col style="width: 72px;">`;
+
+        ['iss_hdr_colgroup', 'iss_body_colgroup', 'iss_foot_colgroup'].forEach(id => {
+            const cg = document.getElementById(id);
+            if (cg) cg.innerHTML = colHtml;
+        });
+
+        const theadRow = document.getElementById('iss_thead_row');
+        if (theadRow) {
+            theadRow.innerHTML = isThreeQty
+                ? `<th>&nbsp;</th><th>Item Code</th><th>HS Code</th><th style="text-align: left;">Item Name</th><th style="text-align: right;">CTN</th><th style="text-align: right;">PCS</th><th style="text-align: right;">KG</th><th>Unit</th><th style="text-align: right;">Amount</th><th style="text-align: right;">Min Rate</th><th style="text-align: right;">Max Rate</th><th style="text-align: right;">Avg Rate</th>`
+                : `<th>&nbsp;</th><th>Item Code</th><th>HS Code</th><th style="text-align: left;">Item Name</th><th style="text-align: right;">PCS / CTN</th><th style="text-align: right;">KG</th><th>Unit</th><th style="text-align: right;">Amount</th><th style="text-align: right;">Min Rate</th><th style="text-align: right;">Max Rate</th><th style="text-align: right;">Avg Rate</th>`;
+        }
+
+        const tfootRow = document.getElementById('iss_tfoot_row');
+        if (tfootRow) {
+            tfootRow.innerHTML = isThreeQty
+                ? `<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td style="text-align: right; font-style: italic;">Totals</td><td style="text-align: right; background: #ffffff;" id="iss_tot_ctn">0.00</td><td style="text-align: right; background: #ffffff;" id="iss_tot_pcs">0.00</td><td style="text-align: right; background: #ffffff;" id="iss_tot_kg">0.00</td><td>&nbsp;</td><td style="text-align: right; background: #ffffff;" id="iss_tot_amt">0.00</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>`
+                : `<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td style="text-align: right; font-style: italic;">Totals</td><td style="text-align: right; background: #ffffff;" id="iss_tot_pcs">0.00</td><td style="text-align: right; background: #ffffff;" id="iss_tot_kg">0.00</td><td>&nbsp;</td><td style="text-align: right; background: #ffffff;" id="iss_tot_amt">0.00</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>`;
+        }
+    },
+
     fetchReport: async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
@@ -511,29 +585,37 @@ window.ItemSaleSummaryModule = {
         if (!tbody) return;
         this.selectedIndex = -1;
 
-        let t_pcs = 0, t_qty = 0, t_amt = 0;
+        const mode = this.getActiveMode();
+        const isThreeQty = (mode === 'fitting' || mode === 'mixed');
+        this.applyGridLayout(mode);
+
+        let t_ctn = 0, t_pcs = 0, t_kg = 0, t_amt = 0;
 
         if (!this.reportData || this.reportData.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 12px; color: #64748b;">No records found</td></tr>';
-            document.getElementById('iss_tot_pcs').textContent = '0.00';
-            document.getElementById('iss_tot_qty').textContent = '0.00';
-            document.getElementById('iss_tot_amt').textContent = '0.00';
+            tbody.innerHTML = `<tr><td colspan="${isThreeQty ? 12 : 11}" style="text-align: center; padding: 12px; color: #64748b;">No records found</td></tr>`;
             return;
         }
 
         const rowsHtml = new Array(this.reportData.length);
         for (let idx = 0; idx < this.reportData.length; idx++) {
             const row = this.reportData[idx];
-            const pcs = parseFloat(row.total_pieces) || 0;
-            const qty = parseFloat(row.total_quantity) || 0;
+            const m = this.calcRowMetrics(row);
             const amt = parseFloat(row.total_amount) || 0;
             const min = parseFloat(row.min_rate) || 0;
             const max = parseFloat(row.max_rate) || 0;
             const avg = parseFloat(row.avg_rate) || 0;
 
-            t_pcs += pcs;
-            t_qty += qty;
+            if (m.ctn !== null) t_ctn += m.ctn;
+            t_pcs += m.pcs;
+            t_kg += m.kg;
             t_amt += amt;
+
+            const qtyCols = isThreeQty
+                ? `<td style="text-align: right;">${m.ctn === null ? '-' : this.formatNumber(m.ctn)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.pcs)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.kg)}</td>`
+                : `<td style="text-align: right;">${this.formatNumber(m.pcs)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.kg)}</td>`;
 
             rowsHtml[idx] = `
                 <tr data-idx="${idx}">
@@ -541,8 +623,7 @@ window.ItemSaleSummaryModule = {
                     <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
                     <td style="text-align: center;">${this.escapeHtml(row.hs_code || '')}</td>
                     <td style="text-align: left;" title="${this.escapeHtml(row.item_name || '')}">${this.escapeHtml(row.item_name || '')}</td>
-                    <td style="text-align: right;">${this.formatNumber(pcs)}</td>
-                    <td style="text-align: right;">${this.formatNumber(qty)}</td>
+                    ${qtyCols}
                     <td style="text-align: center;">${this.escapeHtml(row.unit || '')}</td>
                     <td style="text-align: right;">${this.formatNumber(amt)}</td>
                     <td style="text-align: right;">${this.formatNumber(min)}</td>
@@ -553,9 +634,10 @@ window.ItemSaleSummaryModule = {
         }
 
         tbody.innerHTML = rowsHtml.join('');
-        document.getElementById('iss_tot_pcs').textContent = this.formatNumber(t_pcs);
-        document.getElementById('iss_tot_qty').textContent = this.formatNumber(t_qty);
-        document.getElementById('iss_tot_amt').textContent = this.formatNumber(t_amt);
+        if (document.getElementById('iss_tot_ctn')) document.getElementById('iss_tot_ctn').textContent = this.formatNumber(t_ctn);
+        if (document.getElementById('iss_tot_pcs')) document.getElementById('iss_tot_pcs').textContent = this.formatNumber(t_pcs);
+        if (document.getElementById('iss_tot_kg')) document.getElementById('iss_tot_kg').textContent = this.formatNumber(t_kg);
+        if (document.getElementById('iss_tot_amt')) document.getElementById('iss_tot_amt').textContent = this.formatNumber(t_amt);
     },
 
     selectRow: function(index) {
@@ -626,20 +708,29 @@ window.ItemSaleSummaryModule = {
         const invType = document.querySelector('#iss_root input[name="iss_inv_type"]:checked');
         const invLabel = invType ? (invType.value === 'tax' ? 'Sales Tax Invoices' : invType.value === 'non_tax' ? 'Sale Invoices (Non Tax)' : 'All Sales') : 'All Sales';
 
-        let t_pcs = 0, t_qty = 0, t_amt = 0;
+        const mode = this.getActiveMode();
+        const isThreeQty = (mode === 'fitting' || mode === 'mixed');
+
+        let t_ctn = 0, t_pcs = 0, t_kg = 0, t_amt = 0;
         const rowsHtml = this.reportData.map(row => {
-            const pcs = parseFloat(row.total_pieces) || 0;
-            const qty = parseFloat(row.total_quantity) || 0;
+            const m = this.calcRowMetrics(row);
             const amt = parseFloat(row.total_amount) || 0;
-            t_pcs += pcs; t_qty += qty; t_amt += amt;
+            if (m.ctn !== null) t_ctn += m.ctn;
+            t_pcs += m.pcs; t_kg += m.kg; t_amt += amt;
+
+            const qtyCols = isThreeQty
+                ? `<td style="text-align: right;">${m.ctn === null ? '-' : this.formatNumber(m.ctn)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.pcs)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.kg)}</td>`
+                : `<td style="text-align: right;">${this.formatNumber(m.pcs)}</td>
+                   <td style="text-align: right;">${this.formatNumber(m.kg)}</td>`;
 
             return `
                 <tr>
                     <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
                     <td style="text-align: center;">${this.escapeHtml(row.hs_code || '')}</td>
                     <td style="text-align: left;">${this.escapeHtml(row.item_name || '')}</td>
-                    <td style="text-align: right;">${this.formatNumber(pcs)}</td>
-                    <td style="text-align: right;">${this.formatNumber(qty)}</td>
+                    ${qtyCols}
                     <td style="text-align: center;">${this.escapeHtml(row.unit || '')}</td>
                     <td style="text-align: right;">${this.formatNumber(amt)}</td>
                     <td style="text-align: right;">${this.formatNumber(row.min_rate)}</td>
@@ -648,6 +739,13 @@ window.ItemSaleSummaryModule = {
                 </tr>
             `;
         }).join('');
+
+        const headQtyCols = isThreeQty
+            ? `<th style="text-align: right;">CTN</th><th style="text-align: right;">PCS</th><th style="text-align: right;">KG</th>`
+            : `<th style="text-align: right;">PCS / CTN</th><th style="text-align: right;">KG</th>`;
+        const footQtyCols = isThreeQty
+            ? `<td style="text-align: right;">${this.formatNumber(t_ctn)}</td><td style="text-align: right;">${this.formatNumber(t_pcs)}</td><td style="text-align: right;">${this.formatNumber(t_kg)}</td>`
+            : `<td style="text-align: right;">${this.formatNumber(t_pcs)}</td><td style="text-align: right;">${this.formatNumber(t_kg)}</td>`;
 
         const printWin = window.open('', '_blank');
         printWin.document.write(`
@@ -687,8 +785,7 @@ window.ItemSaleSummaryModule = {
                             <th>Item Code</th>
                             <th>HS Code</th>
                             <th style="text-align: left;">Item Name</th>
-                            <th style="text-align: right;">Pieces</th>
-                            <th style="text-align: right;">Quantity</th>
+                            ${headQtyCols}
                             <th>Unit</th>
                             <th style="text-align: right;">Amount</th>
                             <th style="text-align: right;">Min Rate</th>
@@ -702,8 +799,7 @@ window.ItemSaleSummaryModule = {
                     <tfoot>
                         <tr class="tot-row">
                             <td colspan="3" style="text-align: right;">Totals</td>
-                            <td style="text-align: right;">${this.formatNumber(t_pcs)}</td>
-                            <td style="text-align: right;">${this.formatNumber(t_qty)}</td>
+                            ${footQtyCols}
                             <td></td>
                             <td style="text-align: right;">${this.formatNumber(t_amt)}</td>
                             <td colspan="3"></td>
@@ -729,20 +825,30 @@ window.ItemSaleSummaryModule = {
             return;
         }
 
-        let csv = 'Item Code,HS Code,Item Name,Pieces,Quantity,Unit,Amount,Min Rate,Max Rate,Avg Rate\n';
-        let t_pcs = 0, t_qty = 0, t_amt = 0;
+        const mode = this.getActiveMode();
+        const isThreeQty = (mode === 'fitting' || mode === 'mixed');
+
+        let csv = isThreeQty
+            ? 'Item Code,HS Code,Item Name,CTN,PCS,KG,Unit,Amount,Min Rate,Max Rate,Avg Rate\n'
+            : 'Item Code,HS Code,Item Name,PCS / CTN,KG,Unit,Amount,Min Rate,Max Rate,Avg Rate\n';
+        let t_ctn = 0, t_pcs = 0, t_kg = 0, t_amt = 0;
 
         this.reportData.forEach(row => {
-            const pcs = parseFloat(row.total_pieces) || 0;
-            const qty = parseFloat(row.total_quantity) || 0;
+            const m = this.calcRowMetrics(row);
             const amt = parseFloat(row.total_amount) || 0;
-            t_pcs += pcs; t_qty += qty; t_amt += amt;
+            if (m.ctn !== null) t_ctn += m.ctn;
+            t_pcs += m.pcs; t_kg += m.kg; t_amt += amt;
 
             const safeName = String(row.item_name || '').replace(/"/g, '""');
-            csv += `"${row.item_code || ''}","${row.hs_code || ''}","${safeName}",${pcs.toFixed(2)},${qty.toFixed(2)},"${row.unit || ''}",${amt.toFixed(2)},${parseFloat(row.min_rate || 0).toFixed(2)},${parseFloat(row.max_rate || 0).toFixed(2)},${parseFloat(row.avg_rate || 0).toFixed(2)}\n`;
+            const qtyCsv = isThreeQty
+                ? `${m.ctn === null ? '0.00' : m.ctn.toFixed(2)},${m.pcs.toFixed(2)},${m.kg.toFixed(2)}`
+                : `${m.pcs.toFixed(2)},${m.kg.toFixed(2)}`;
+            csv += `"${row.item_code || ''}","${row.hs_code || ''}","${safeName}",${qtyCsv},"${row.unit || ''}",${amt.toFixed(2)},${parseFloat(row.min_rate || 0).toFixed(2)},${parseFloat(row.max_rate || 0).toFixed(2)},${parseFloat(row.avg_rate || 0).toFixed(2)}\n`;
         });
 
-        csv += `,,"Totals",${t_pcs.toFixed(2)},${t_qty.toFixed(2)},,${t_amt.toFixed(2)},,,\n`;
+        csv += isThreeQty
+            ? `,,"Totals",${t_ctn.toFixed(2)},${t_pcs.toFixed(2)},${t_kg.toFixed(2)},,${t_amt.toFixed(2)},,,\n`
+            : `,,"Totals",${t_pcs.toFixed(2)},${t_kg.toFixed(2)},,${t_amt.toFixed(2)},,,\n`;
 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);

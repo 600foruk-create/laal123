@@ -26,6 +26,10 @@ if ($action === 'get_data') {
             itm.code as item_code,
             itm.hs_code,
             COALESCE(sii.description, itm.name) as item_name,
+            COALESCE(itm.category_type, '') as category_type,
+            COALESCE(main_cat.name, '') as category_name,
+            CAST(COALESCE(NULLIF(itm.carton, ''), 0) AS DECIMAL(15,4)) as pcs_per_ctn,
+            CAST(COALESCE(NULLIF(itm.unit_weight, ''), 0) AS DECIMAL(15,4)) as unit_weight,
             MAX(sii.unit) as unit,
             SUM(COALESCE(sii.pieces, 0)) as total_pieces,
             SUM(COALESCE(sii.quantity, 0)) as total_quantity,
@@ -37,6 +41,7 @@ if ($action === 'get_data') {
         INNER JOIN sale_invoice_items sii ON si.id = sii.invoice_id
         INNER JOIN inv_items itm ON sii.item_coa_id = itm.id
         LEFT JOIN inv_sub_categories sub ON itm.sub_id = sub.id
+        LEFT JOIN inv_main_categories main_cat ON sub.main_id = main_cat.id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
         LEFT JOIN employees emp ON emp.id = si.employee_ref
@@ -107,7 +112,7 @@ if ($action === 'get_data') {
         $params[] = $to_date;
     }
 
-    $sql .= " GROUP BY itm.id, itm.code, itm.hs_code, COALESCE(sii.description, itm.name)";
+    $sql .= " GROUP BY itm.id, itm.code, itm.hs_code, COALESCE(sii.description, itm.name), itm.category_type, main_cat.name, itm.carton, itm.unit_weight";
     $sql .= " ORDER BY itm.code ASC";
 
     try {
