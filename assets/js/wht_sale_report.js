@@ -6,6 +6,147 @@
     let currentData = [];
     let activeTxnType = 'all';
     let activePartyType = 'all';
+    const _ddRebuildMap = {};
+
+    function enhanceSelects() {
+        if (!document.body.dataset.ttrDdDocBound) {
+            document.body.dataset.ttrDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.ttr-dd')) {
+                    document.querySelectorAll('.ttr-wrapper .ttr-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        ['ttr_tax_section', 'ttr_business_type', 'ttr_customer_type'].forEach(selId => {
+            const selectEl = document.getElementById(selId);
+            if (!selectEl || selectEl.dataset.ttrEnhanced === '1') return;
+            selectEl.dataset.ttrEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'ttr-dd';
+
+            const trigger = document.createElement('div');
+            trigger.className = 'ttr-dd-trigger';
+            trigger.tabIndex = 0;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'ttr-dd-text';
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down ttr-dd-arrow';
+
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'ttr-dd-menu';
+
+            const searchWrap = document.createElement('div');
+            searchWrap.className = 'ttr-dd-search-wrap';
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'ttr-dd-search';
+            searchInput.placeholder = 'Search...';
+            searchWrap.appendChild(searchInput);
+
+            const list = document.createElement('div');
+            list.className = 'ttr-dd-list';
+
+            menu.appendChild(searchWrap);
+            menu.appendChild(list);
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const renderList = (query = '') => {
+                const q = query.trim().toLowerCase();
+                list.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    if (q && opt.value !== '' && opt.value !== 'all' && !opt.textContent.toLowerCase().includes(q)) return;
+                    const item = document.createElement('div');
+                    item.className = 'ttr-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        selectEl.value = opt.value;
+                        dd.classList.remove('open');
+                        syncUI(true);
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    list.appendChild(item);
+                });
+            };
+
+            const syncUI = (syncOnly) => {
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+                if (!syncOnly) {
+                    renderList(searchInput.value);
+                } else {
+                    list.querySelectorAll('.ttr-dd-option').forEach(o => {
+                        o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                    });
+                }
+            };
+
+            _ddRebuildMap[selId] = syncUI;
+            selectEl.addEventListener('change', () => syncUI(true));
+
+            searchInput.addEventListener('click', e => e.stopPropagation());
+            searchInput.addEventListener('input', () => renderList(searchInput.value));
+            searchInput.addEventListener('keydown', (e) => {
+                const opts = Array.from(list.querySelectorAll('.ttr-dd-option'));
+                if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = opts[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                }
+            });
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                document.querySelectorAll('.ttr-wrapper .ttr-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    searchInput.value = '';
+                    renderList('');
+                    dd.classList.add('open');
+                    setTimeout(() => searchInput.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) trigger.click();
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            syncUI(false);
+        });
+    }
 
     async function init() {
         const sessionData = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
@@ -33,6 +174,7 @@
             }
         }
 
+        enhanceSelects();
         setupEventListeners();
         await loadFilters();
         await fetchData();
@@ -215,6 +357,8 @@
             if (data.parties) {
                 partiesList = data.parties;
             }
+            if (typeof _ddRebuildMap['ttr_customer_type'] === 'function') _ddRebuildMap['ttr_customer_type'](false);
+            if (typeof _ddRebuildMap['ttr_business_type'] === 'function') _ddRebuildMap['ttr_business_type'](false);
         } catch (err) {
             console.error('Error loading Tax Transaction filters:', err);
         }
@@ -594,7 +738,9 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Tax_Transaction_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+        const nowDt = new Date();
+        const localDate = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
+        a.download = `Tax_Transaction_Report_${localDate}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

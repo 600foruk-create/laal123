@@ -356,7 +356,7 @@
         /* Bottom Summary Section */
         .ttr-summary-bar {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             flex-shrink: 0;
             overflow-x: auto;
             padding: 2px 0;
@@ -364,22 +364,22 @@
 
         .ttr-card {
             flex: 1;
-            min-width: 125px;
+            min-width: 110px;
             background: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 7px;
-            padding: 6px 10px;
+            padding: 6px 8px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             box-shadow: 0 1px 2px rgba(0,0,0,0.04);
         }
 
         .ttr-card-main {
-            background: #0f2e5a;
+            background: var(--theme-primary, #0f2e5a);
             color: #ffffff;
-            border-color: #0f2e5a;
-            min-width: 140px;
+            border-color: var(--theme-primary, #0f2e5a);
+            min-width: 128px;
         }
 
         .ttr-card-sales {
@@ -393,10 +393,10 @@
         }
 
         .ttr-card-totaltax {
-            background: #0f2e5a;
+            background: var(--theme-primary, #0f2e5a);
             color: #ffffff;
-            border-color: #0f2e5a;
-            min-width: 145px;
+            border-color: var(--theme-primary, #0f2e5a);
+            min-width: 132px;
         }
 
         .ttr-card-icon {
@@ -432,7 +432,7 @@
 
         .ttr-card-main .ttr-card-title,
         .ttr-card-totaltax .ttr-card-title {
-            color: #94a3b8;
+            color: rgba(255, 255, 255, 0.85);
         }
 
         .ttr-card-value {
@@ -453,6 +453,39 @@
             font-weight: 600;
             color: #64748b;
         }
+
+        /* Custom Searchable Dropdown */
+        .ttr-dd { position: relative; width: 100%; font-size: 12px; }
+        .ttr-dd-trigger {
+            display: flex; align-items: center; justify-content: space-between;
+            height: 28px; padding: 0 8px; background: #ffffff;
+            border: 1px solid #cbd5e1; border-radius: 5px; cursor: pointer;
+            color: #1e293b; box-sizing: border-box; user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .ttr-dd-trigger:focus, .ttr-dd.open .ttr-dd-trigger {
+            outline: none; border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+        .ttr-dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .ttr-dd-arrow { font-size: 10px; color: #64748b; margin-left: 6px; transition: transform 0.15s; }
+        .ttr-dd.open .ttr-dd-arrow { transform: rotate(180deg); }
+        .ttr-dd-menu {
+            display: none; position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12); z-index: 500; overflow: hidden;
+        }
+        .ttr-dd.open .ttr-dd-menu { display: block; }
+        .ttr-dd-search-wrap { padding: 5px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+        .ttr-dd-search {
+            width: 100%; box-sizing: border-box; height: 25px; padding: 0 7px;
+            border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11.5px; outline: none;
+        }
+        .ttr-dd-search:focus { border-color: var(--theme-primary, #1F4E79); }
+        .ttr-dd-list { max-height: 190px; overflow-y: auto; }
+        .ttr-dd-option { padding: 5px 9px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+        .ttr-dd-option.selected { background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff); color: var(--theme-primary, #1F4E79); font-weight: 600; }
+        .ttr-dd-option:hover, .ttr-dd-option.highlighted { background: var(--theme-primary, #1F4E79); color: #ffffff; }
     </style>
 
     <!-- Top Filter Section -->
@@ -551,11 +584,11 @@
                 <button type="button" id="ttr_btn_display" class="ttr-act-btn ttr-btn-display" title="Fetch and display report data">
                     <i class="fas fa-search"></i> Display
                 </button>
-                <button type="button" id="ttr_btn_print" class="ttr-act-btn ttr-btn-print" title="Print Tax Transaction Report">
-                    <i class="fas fa-print"></i> Print
-                </button>
                 <button type="button" id="ttr_btn_excel" class="ttr-act-btn ttr-btn-excel" title="Export filtered records to Excel/CSV">
                     <i class="fas fa-file-excel"></i> Excel
+                </button>
+                <button type="button" id="ttr_btn_print" class="ttr-act-btn ttr-btn-print" title="Print Tax Transaction Report">
+                    <i class="fas fa-print"></i> Print
                 </button>
             </div>
         </div>
@@ -641,7 +674,7 @@
         <div class="ttr-card ttr-card-sales">
             <div class="ttr-card-icon icon-blue"><i class="fas fa-shopping-cart"></i></div>
             <div class="ttr-card-info">
-                <div class="ttr-card-title">Sales Transactions</div>
+                <div class="ttr-card-title">Sales Txns</div>
                 <div class="ttr-card-value" id="ttr_card_sales_count">0</div>
                 <div class="ttr-card-sub">Tax: <span id="ttr_card_sales_tax">Rs. 0.00</span></div>
             </div>
@@ -651,7 +684,7 @@
         <div class="ttr-card ttr-card-purchases">
             <div class="ttr-card-icon icon-blue" style="background: #ea580c;"><i class="fas fa-box"></i></div>
             <div class="ttr-card-info">
-                <div class="ttr-card-title">Purchase Transactions</div>
+                <div class="ttr-card-title">Purchase Txns</div>
                 <div class="ttr-card-value" id="ttr_card_purchases_count">0</div>
                 <div class="ttr-card-sub">Tax: <span id="ttr_card_purchases_tax">Rs. 0.00</span></div>
             </div>
