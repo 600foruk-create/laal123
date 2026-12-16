@@ -1,13 +1,13 @@
-<div id="smsTemplatesContainer" data-module="SMS Templates" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
+<div id="smsTemplatesContainer" data-module="SMS Templates" style="width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
 
     <!-- Section 1: Top List of Templates -->
     <div style="flex: 0.8; display: flex; flex-direction: column; min-height: 180px; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px; background: #f8fafc;">
-        <div style="font-size: 12px; font-weight: 700; color: #1F4E79; margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid #1F4E79; padding-bottom: 2px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 2px;">
             SMS Templates List
         </div>
         <div style="flex: 1; background: white; border: 1px solid #cbd5e0; overflow-y: auto;">
             <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-                <thead style="position: sticky; top: 0; background: #1F4E79; color: white;">
+                <thead style="position: sticky; top: 0; background: var(--theme-primary, #1F4E79); color: white;">
                     <tr>
                         <th style="padding: 4px 8px; text-align: left; border: 1px solid #cbd5e0; width: 80px;">Serial No</th>
                         <th style="padding: 4px 8px; text-align: left; border: 1px solid #cbd5e0; width: 200px;">Template Name</th>
@@ -26,9 +26,9 @@
     <div style="flex: 1.2; border: 1px solid #e2e8f0; padding: 12px; border-radius: 4px; background: white; display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; justify-content: flex-end; gap: 8px;">
             <button class="sms-btn sms-add" onclick="window.SMSTemplatesModule.resetForm(true)">Add</button>
-            <button class="sms-btn sms-save" onclick="window.SMSTemplatesModule.saveTemplate()">Save</button>
-            <button class="sms-btn sms-cancel" onclick="window.SMSTemplatesModule.resetForm(false)">Cancel</button>
-            <button class="sms-btn sms-delete" onclick="window.SMSTemplatesModule.deleteTemplate()" style="margin-left: 20px;">Delete</button>
+            <button class="sms-btn sms-save" id="btnSaveTmpl" onclick="window.SMSTemplatesModule.saveTemplate()">Save</button>
+            <button class="sms-btn sms-cancel" onclick="window.SMSTemplatesModule.resetForm(true)">Cancel</button>
+            <button class="sms-btn sms-delete" id="btnDeleteTmpl" onclick="window.SMSTemplatesModule.deleteTemplate()" style="margin-left: 20px;">Delete</button>
         </div>
 
         <div style="display: flex; gap: 20px;">
@@ -36,7 +36,7 @@
             <div style="flex: 1.2; display: flex; flex-direction: column; gap: 8px;">
                 <div style="display: grid; grid-template-columns: 100px 120px 80px 1fr; gap: 8px; align-items: center;">
                     <label class="sms-label">Serial No</label>
-                    <input type="text" id="tmplSerialNo" class="sms-input" readonly style="color: blue; font-weight: 700; background-color: #f1f5f9;">
+                    <input type="text" id="tmplSerialNo" class="sms-input" readonly style="color: var(--theme-primary, #1F4E79); font-weight: 700; background-color: #f1f5f9;">
 
                     <label class="sms-label" style="text-align: right;">Active</label>
                     <input type="checkbox" id="tmplIsActive" checked style="width: 16px; height: 16px; cursor: pointer;">
@@ -56,7 +56,7 @@
 
             <!-- Right Side: Placeholders Helper -->
             <div style="width: 320px; display: flex; flex-direction: column; gap: 8px; border: 1px dashed #cbd5e0; padding: 10px; border-radius: 4px; background: #fafafa;">
-                <div style="font-size: 11px; font-weight: 800; color: #1e3a8a; border-bottom: 1px solid #1e3a8a; padding-bottom: 2px; text-transform: uppercase;">
+                <div style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); border-bottom: 1px solid var(--theme-primary, #1F4E79); padding-bottom: 2px; text-transform: uppercase;">
                     Dynamic Placeholders
                 </div>
                 <div style="font-size: 10.5px; color: #334155; line-height: 1.4;">
@@ -69,7 +69,7 @@
                         <li><strong>{net_balance}</strong> - Current outstanding balance</li>
                         <li><strong>{company_name}</strong> - Your company name</li>
                     </ul>
-                    <p style="margin: 8px 0 0 0; font-style: italic; color: #64748b;">Double click a tag above to copy or insert it into the message box.</p>
+                    <p style="margin: 8px 0 0 0; font-style: italic; color: #64748b;">Click a tag above to insert it into the message box.</p>
                 </div>
             </div>
         </div>
@@ -90,8 +90,8 @@
         }
         .sms-add { color: #16a34a; }
         .sms-add:hover { background: #f0fdf4; border-color: #16a34a; }
-        .sms-save { color: #1F4E79; }
-        .sms-save:hover { background: #eff6ff; border-color: #1F4E79; }
+        .sms-save { color: var(--theme-primary, #1F4E79); }
+        .sms-save:hover { background: #f1f5f9; border-color: var(--theme-primary, #1F4E79); }
         .sms-cancel { color: #64748b; }
         .sms-cancel:hover { background: #f8fafc; border-color: #64748b; }
         .sms-delete { color: #ef4444; border-color: #ef4444; }
@@ -106,12 +106,13 @@
             font-size: 12px;
             outline: none;
             width: 100%;
+            box-sizing: border-box;
         }
-        .sms-input:focus { border-color: #1e3a8a; }
+        .sms-input:focus { border-color: var(--theme-primary, #1F4E79); }
         
-        #tmplListBody tr { cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+        #tmplListBody tr { cursor: pointer; border-bottom: 1px solid #f1f5f9; outline: none; }
         #tmplListBody tr:hover { background: #f8fafc; }
-        #tmplListBody tr.active { background: #eff6ff; color: #1e3a8a; font-weight: 700; }
+        #tmplListBody tr.active { background: rgba(31, 78, 121, 0.12); color: var(--theme-primary, #1F4E79); font-weight: 700; }
         #tmplListBody td { padding: 5px 8px; border: 1px solid #e2e8f0; }
     </style>
 </div>

@@ -11,9 +11,11 @@
             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
             this.data.company_id = session.company_id || 1;
 
-            // Load Templates List
-            await this.loadTemplatesList();
-            this.resetForm(true);
+            // Load Templates List & Next Serial No in parallel
+            await Promise.all([
+                this.loadTemplatesList(),
+                this.resetForm(true)
+            ]);
 
             // Bind char counter
             const msgArea = document.getElementById('tmplMessage');
@@ -21,11 +23,11 @@
                 msgArea.addEventListener('input', () => this.updateCharCounter());
             }
 
-            // Bind placeholder clicks
+            // Bind placeholder clicks (single click inserts at cursor)
             document.querySelectorAll('#smsTemplatesContainer ul li strong').forEach(el => {
                 el.style.cursor = 'pointer';
-                el.title = 'Double click to insert';
-                el.addEventListener('dblclick', () => {
+                el.title = 'Click to insert';
+                el.addEventListener('click', () => {
                     const tag = el.textContent.trim();
                     const txtArea = document.getElementById('tmplMessage');
                     if (txtArea) {
@@ -49,13 +51,26 @@
                     const tbody = document.getElementById('tmplListBody');
                     if (tbody) {
                         tbody.innerHTML = '';
-                        this.data.templates.forEach(t => {
+                        this.data.templates.forEach((t, idx) => {
                             const tr = document.createElement('tr');
+                            tr.tabIndex = 0;
                             tr.onclick = () => this.selectTemplate(t.id);
+                            tr.onkeydown = (e) => {
+                                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                                    e.preventDefault();
+                                    const nextIdx = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
+                                    const target = this.data.templates[nextIdx];
+                                    if (target) {
+                                        this.selectTemplate(target.id);
+                                        const nextRow = document.getElementById(`tmpl_row_${target.id}`);
+                                        if (nextRow) nextRow.focus();
+                                    }
+                                }
+                            };
                             tr.id = `tmpl_row_${t.id}`;
                             tr.innerHTML = `
                                 <td style="padding: 5px 8px; border: 1px solid #e2e8f0; text-align: left;">${t.serial_no}</td>
-                                <td style="padding: 5px 8px; border: 1px solid #e2e8f0; font-weight: 600; color: #1e3a8a;">${this.escapeHTML(t.template_name)}</td>
+                                <td style="padding: 5px 8px; border: 1px solid #e2e8f0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(t.template_name)}</td>
                                 <td style="padding: 5px 8px; border: 1px solid #e2e8f0; max-width: 450px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${this.escapeHTML(t.message)}</td>
                                 <td style="padding: 5px 8px; border: 1px solid #e2e8f0; text-align: center;">
                                     <span style="padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: 700; background: ${t.is_active == 1 ? '#dcfce7; color: #15803d;' : '#fee2e2; color: #b91c1c;'}">
@@ -73,7 +88,7 @@
         },
 
         selectTemplate: function(id) {
-            const t = this.data.templates.find(item => item.id === id);
+            const t = this.data.templates.find(item => item.id == id);
             if (!t) return;
 
             this.data.currentId = t.id;
@@ -133,6 +148,13 @@
                 is_active: is_active
             };
 
+            const btnSave = document.getElementById('btnSaveTmpl');
+            const origSaveHtml = btnSave ? btnSave.innerHTML : 'Save';
+            if (btnSave) {
+                btnSave.disabled = true;
+                btnSave.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            }
+
             try {
                 const res = await fetch(`api/sms_templates.php?action=save_template&company_id=${this.data.company_id}`, {
                     method: 'POST',
@@ -147,11 +169,19 @@
                         await this.loadTemplatesList();
                         this.selectTemplate(result.id);
                     } else {
-                        alert("Failed to save: " + result.error);
+                        alert("Failed to save: " + (result.error || 'Unknown error'));
                     }
+                } else {
+                    alert("Server error while saving template.");
                 }
             } catch (err) {
                 console.error("Error saving template:", err);
+                alert("Error saving template: " + (err.message || err));
+            } finally {
+                if (btnSave) {
+                    btnSave.disabled = false;
+                    btnSave.innerHTML = origSaveHtml;
+                }
             }
         },
 
@@ -162,17 +192,34 @@
             }
             if (!confirm("Are you sure you want to delete this template?")) return;
 
+            const btnDel = document.getElementById('btnDeleteTmpl');
+            const origDelHtml = btnDel ? btnDel.innerHTML : 'Delete';
+            if (btnDel) {
+                btnDel.disabled = true;
+                btnDel.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting...';
+            }
+
             try {
                 const res = await fetch(`api/sms_templates.php?action=delete_template&id=${this.data.currentId}&company_id=${this.data.company_id}`, {
                     method: 'POST'
                 });
                 if (res.ok) {
                     alert("Template deleted successfully!");
-                    await this.loadTemplatesList();
-                    this.resetForm(true);
+                    await Promise.all([
+                        this.loadTemplatesList(),
+                        this.resetForm(true)
+                    ]);
+                } else {
+                    alert("Server error while deleting template.");
                 }
             } catch (err) {
                 console.error("Error deleting template:", err);
+                alert("Error deleting template: " + (err.message || err));
+            } finally {
+                if (btnDel) {
+                    btnDel.disabled = false;
+                    btnDel.innerHTML = origDelHtml;
+                }
             }
         },
 
@@ -190,7 +237,8 @@
         },
 
         escapeHTML: function(str) {
-            return str
+            if (!str) return '';
+            return String(str)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
