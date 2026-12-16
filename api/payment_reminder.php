@@ -195,10 +195,122 @@ if ($action === 'get_reminders') {
 
         $bulkTotals = fetchBulkAccountTotals($pdo, $company_id, null, null);
 
+        // Bulk-fetch latest debit dates & receipt transactions for all customers in 7 fast queries (eliminates N+1 loop)
+        $latestDebitDates = [];
+        $creditTxsByCustomer = [];
+        $recordBulkTx = function($sqlBulk, $paramsBulk) use ($pdo, &$latestDebitDates, &$creditTxsByCustomer) {
+            try {
+                $st = $pdo->prepare($sqlBulk);
+                $st->execute($paramsBulk);
+                while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                    $cid = intval($r['coa_id']);
+                    if ($cid <= 0 || empty($r['tx_date'])) continue;
+                    $d = floatval($r['debit'] ?? 0);
+                    $c = floatval($r['credit'] ?? 0);
+                    $dt = $r['tx_date'];
+                    if ($d > 0) {
+                        if (!isset($latestDebitDates[$cid]) || strtotime($dt) > strtotime($latestDebitDates[$cid])) {
+                            $latestDebitDates[$cid] = $dt;
+                        }
+                    }
+                    if ($c > 0) {
+                        $creditTxsByCustomer[$cid][] = ['date' => $dt, 'amount' => $c];
+                    }
+                }
+            } catch (Exception $e) {}
+        };
+
+        $recordBulkTx(
+            "SELECT i.coa_id, v.voucher_date as tx_date, i.debit, i.credit
+             FROM general_journal_voucher_items i
+             JOIN general_journal_vouchers v ON v.id = i.voucher_id
+             WHERE v.company_id = ? AND v.is_cancelled = 0 AND v.is_posted = 1",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT customer_coa_id as coa_id, invoice_date as tx_date, net_total as debit,
+                    (CASE WHEN (amount_received > 0 OR invoice_type = 'POS') THEN COALESCE(NULLIF(amount_received, 0), net_total) ELSE 0 END) as credit
+             FROM sale_invoices
+             WHERE company_id = ? AND customer_coa_id > 0 AND is_cancelled = 0 AND (is_posted = 1 OR invoice_type = 'POS')",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT customer_coa_id as coa_id, return_date as tx_date,
+                    (CASE WHEN amount_paid > 0 THEN amount_paid ELSE 0 END) as debit, net_total as credit
+             FROM sale_returns
+             WHERE company_id = ? AND customer_coa_id > 0 AND is_cancelled = 0 AND is_posted = 1",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT (CASE WHEN cr.receipt_type = 'Customer' THEN cr.received_from_coa_id ELSE cri.coa_id END) as coa_id,
+                    cr.receipt_date as tx_date,
+                    (CASE WHEN cri.total_credited < 0 THEN ABS(cri.total_credited) ELSE 0 END) as debit,
+                    (CASE WHEN cri.total_credited >= 0 THEN cri.total_credited ELSE 0 END) as credit
+             FROM cash_receipts cr
+             JOIN cash_receipt_items cri ON cr.id = cri.receipt_id
+             WHERE cr.company_id = ? AND cr.is_cancelled = 0 AND cr.is_posted = 1",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT (CASE WHEN br.receipt_type = 'Customer' THEN br.received_from_coa_id ELSE bri.coa_id END) as coa_id,
+                    br.receipt_date as tx_date,
+                    (CASE WHEN bri.total_credited < 0 THEN ABS(bri.total_credited) ELSE 0 END) as debit,
+                    (CASE WHEN bri.total_credited >= 0 THEN bri.total_credited ELSE 0 END) as credit
+             FROM bank_receipts br
+             JOIN bank_receipt_items bri ON br.id = bri.receipt_id
+             WHERE br.company_id = ? AND br.is_cancelled = 0 AND br.is_posted = 1",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT (CASE WHEN cp.payment_type = 'Vendor' THEN cp.paid_to_coa_id ELSE cpi.coa_id END) as coa_id,
+                    cp.payment_date as tx_date,
+                    (CASE WHEN cpi.total_debited >= 0 THEN cpi.total_debited ELSE 0 END) as debit,
+                    (CASE WHEN cpi.total_debited < 0 THEN ABS(cpi.total_debited) ELSE 0 END) as credit
+             FROM cash_payments cp
+             JOIN cash_payment_items cpi ON cp.id = cpi.payment_id
+             WHERE cp.company_id = ? AND cp.is_cancelled = 0 AND cp.is_posted = 1",
+            [$company_id]
+        );
+        $recordBulkTx(
+            "SELECT (CASE WHEN bp.payment_type = 'Vendor' THEN bp.paid_to_coa_id ELSE bpi.coa_id END) as coa_id,
+                    bp.payment_date as tx_date,
+                    (CASE WHEN bpi.total_debited >= 0 THEN bpi.total_debited ELSE 0 END) as debit,
+                    (CASE WHEN bpi.total_debited < 0 THEN ABS(bpi.total_debited) ELSE 0 END) as credit
+             FROM bank_payments bp
+             JOIN bank_payment_items bpi ON bp.id = bpi.payment_id
+             WHERE bp.company_id = ? AND bp.is_cancelled = 0 AND bp.is_posted = 1",
+            [$company_id]
+        );
+
+        // Bulk-fetch latest follow-up per customer in 1 query
+        $followUpsByCustomer = [];
+        try {
+            $stFu = $pdo->prepare("
+                SELECT f.customer_coa_id, f.event_type, f.promised_date, f.status, f.remarks
+                FROM customer_follow_ups f
+                INNER JOIN (
+                    SELECT customer_coa_id, MAX(id) as max_id
+                    FROM customer_follow_ups
+                    WHERE company_id = ?
+                    GROUP BY customer_coa_id
+                ) m ON f.id = m.max_id
+            ");
+            $stFu->execute([$company_id]);
+            while ($fu = $stFu->fetch(PDO::FETCH_ASSOC)) {
+                $followUpsByCustomer[intval($fu['customer_coa_id'])] = [
+                    'event_type' => $fu['event_type'],
+                    'promised_date' => $fu['promised_date'],
+                    'status' => $fu['status'],
+                    'remarks' => $fu['remarks']
+                ];
+            }
+        } catch (Exception $exFu) {}
+
         foreach ($customerList as $cust) {
             $coaId = intval($cust['id']);
             $accTotals = $bulkTotals[$coaId] ?? ['ob' => 0.0, 'debit' => 0.0, 'credit' => 0.0];
-            if (($accTotals['ob'] + $accTotals['debit'] - $accTotals['credit']) <= 0) {
+            $netBalance = floatval($accTotals['ob']) + floatval($accTotals['debit']) - floatval($accTotals['credit']);
+            if ($netBalance <= 0) {
                 continue;
             }
 
@@ -215,53 +327,8 @@ if ($action === 'get_reminders') {
                 $creditDays = (strtoupper(trim($cust['credit_terms'] ?? '')) === 'CASH') ? 0 : 7;
             }
 
-            // Fetch complete Customer Ledger Transactions up to today
-            $txs = fetchLedgerTransactions($pdo, $company_id, $coaId, null, null);
-
-            $opDebit = 0; $opCredit = 0;
-            $periodDebit = 0; $periodCredit = 0;
-            $latestDebitDate = null;
-            $latestCreditDate = null;
-            $receiptTransactions = [];
-
-            foreach ($txs as $tx) {
-                $d = floatval($tx['debit'] ?? 0);
-                $c = floatval($tx['credit'] ?? 0);
-                $txDate = $tx['date'] ?? null;
-
-                if (!empty($tx['is_ob'])) {
-                    $opDebit += $d;
-                    $opCredit += $c;
-                } else {
-                    $periodDebit += $d;
-                    $periodCredit += $c;
-                }
-
-                if ($d > 0 && $txDate) {
-                    if (!$latestDebitDate || strtotime($txDate) > strtotime($latestDebitDate)) {
-                        $latestDebitDate = $txDate;
-                    }
-                }
-                if ($c > 0 && $txDate) {
-                    if (!$latestCreditDate || strtotime($txDate) > strtotime($latestCreditDate)) {
-                        $latestCreditDate = $txDate;
-                    }
-                    $receiptTransactions[] = [
-                        'date' => $txDate,
-                        'amount' => $c,
-                        'tran_no' => $tx['tran_no'] ?? '',
-                        'source_type' => $tx['source_type'] ?? 'CR'
-                    ];
-                }
-            }
-
-            // Customer's total remaining ledger balance
-            $netBalance = ($opDebit + $periodDebit) - ($opCredit + $periodCredit);
-
-            // Skip customer if balance is <= 0 and has no qualifying active cycle unless specifically requested
-            if ($netBalance <= 0) {
-                continue;
-            }
+            $latestDebitDate = $latestDebitDates[$coaId] ?? null;
+            $receiptTransactions = $creditTxsByCustomer[$coaId] ?? [];
 
             // Cycle start date: Date of the transaction that initiated the outstanding cycle
             $cycleStartDate = $latestDebitDate ?: $today;
@@ -274,9 +341,10 @@ if ($action === 'get_reminders') {
             // (Any payment received on or after cycle start date or within the period)
             $qualifyingPaidAmount = 0.00;
             $hasQualifyingPayment = false;
+            $cycleStartTs = strtotime($cycleStartDate);
 
             foreach ($receiptTransactions as $rTx) {
-                if (strtotime($rTx['date']) >= strtotime($cycleStartDate)) {
+                if (strtotime($rTx['date']) >= $cycleStartTs) {
                     $qualifyingPaidAmount += $rTx['amount'];
                     if ($rTx['amount'] > 0) {
                         $hasQualifyingPayment = true;
@@ -316,19 +384,7 @@ if ($action === 'get_reminders') {
             }
 
             // Check if reminder was marked as Sent in follow-up
-            $lastFollow = null;
-            try {
-                $stmtFollow = $pdo->prepare("
-                    SELECT event_type, promised_date, status, remarks 
-                    FROM customer_follow_ups 
-                    WHERE company_id = ? AND customer_coa_id = ? 
-                    ORDER BY id DESC LIMIT 1
-                ");
-                $stmtFollow->execute([$company_id, $coaId]);
-                $lastFollow = $stmtFollow->fetch(PDO::FETCH_ASSOC);
-            } catch (Exception $exFollow) {
-                $lastFollow = null;
-            }
+            $lastFollow = $followUpsByCustomer[$coaId] ?? null;
 
             // Filter by Payment Status
             if ($payment_status === 'paid' && !$hasQualifyingPayment) continue;

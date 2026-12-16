@@ -13,19 +13,11 @@ window.PaymentReminderModule = {
         self.enforceWindowSize();
         self.setupCustomDropdowns();
 
-        // 1. Fetch lookups
-        try {
-            await self.fetchLookups();
-        } catch (e) {
-            console.error('[PRR] Lookups error:', e);
-        }
-
-        // 2. Perform initial search
-        try {
-            await self.search();
-        } catch (e) {
-            console.error('[PRR] Initial search error:', e);
-        }
+        // Fetch lookups and initial records in parallel for fast startup
+        await Promise.all([
+            self.fetchLookups().catch(e => console.error('[PRR] Lookups error:', e)),
+            self.search().catch(e => console.error('[PRR] Initial search error:', e))
+        ]);
 
         // 3. Load live company profile in background for print
         self.loadCompanyProfile().catch(e => console.warn(e));
