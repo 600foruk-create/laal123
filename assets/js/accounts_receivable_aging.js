@@ -416,7 +416,7 @@ window.AccountsReceivableAgingModule = {
 
             tr.innerHTML = `
                 <td style="width: 25px; text-align:center;"></td>
-                <td style="width: 75px;">${row.customer_code || ''}</td>
+                <td style="width: 75px;">${row.account_code || row.customer_code || ''}</td>
                 <td title="${row.customer_name || ''}">${row.customer_name || ''}</td>
                 <td style="width: 60px; text-align: center;">${row.invoice_no || ''}</td>
                 <td style="width: 75px; text-align: center;">${formatDate(row.invoice_date)}</td>
@@ -445,7 +445,7 @@ window.AccountsReceivableAgingModule = {
                 data: self.reportData,
                 isGrouped: !!(grpChk && grpChk.checked),
                 allExpanded: !!self.allGroupsExpanded,
-                codeField: 'customer_code',
+                codeField: 'account_code',
                 nameField: 'customer_name',
                 buildRowFn: buildRow
             });
@@ -616,7 +616,7 @@ window.AccountsReceivableAgingModule = {
         self.reportData.forEach(row => {
             html += `
                 <tr>
-                    <td>${row.customer_code || ''}</td>
+                    <td>${row.account_code || row.customer_code || ''}</td>
                     <td class="text-left">${row.customer_name || ''}</td>
                     <td>${row.invoice_no || ''}</td>
                     <td>${formatDate(row.invoice_date)}</td>
