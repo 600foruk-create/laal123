@@ -28,13 +28,23 @@ window.AAModule = {
             // Arrow & Enter key navigation + active row highlight
             const gridBody = document.getElementById('aa_grid_body');
             if (gridBody) {
+                gridBody.setAttribute('tabindex', '0');
+                gridBody.style.outline = 'none';
                 const setActiveRow = (tr) => {
                     gridBody.querySelectorAll('tr.aa-active-row').forEach(r => r.classList.remove('aa-active-row'));
-                    if (tr) tr.classList.add('aa-active-row');
+                    if (tr) {
+                        tr.classList.add('aa-active-row');
+                        tr.scrollIntoView({ block: 'nearest' });
+                    }
                 };
                 gridBody.addEventListener('click', function(e) {
                     const tr = e.target.closest('tr[data-id]');
-                    if (tr) setActiveRow(tr);
+                    if (tr) {
+                        setActiveRow(tr);
+                        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') {
+                            gridBody.focus({ preventScroll: true });
+                        }
+                    }
                 });
                 gridBody.addEventListener('focusin', function(e) {
                     const tr = e.target.closest('tr[data-id]');
@@ -42,33 +52,45 @@ window.AAModule = {
                 });
                 gridBody.addEventListener('keydown', function(e) {
                     const input = e.target;
-                    if (input.tagName !== 'INPUT' || input.type !== 'number') return;
-                    const tr = input.closest('tr');
-                    const isPcs = input.classList.contains('phys-pcs');
-                    const selector = isPcs ? '.phys-pcs' : '.phys-qty';
+                    const isNumInput = (input.tagName === 'INPUT' && input.type === 'number');
+                    if (isNumInput) {
+                        const tr = input.closest('tr');
+                        const isPcs = input.classList.contains('phys-pcs');
+                        const selector = isPcs ? '.phys-pcs' : '.phys-qty';
 
-                    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+                        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+                            e.preventDefault();
+                            const goPrev = (e.key === 'ArrowUp');
+                            let targetTr = goPrev ? tr.previousElementSibling : tr.nextElementSibling;
+                            while (targetTr && (targetTr.style.display === 'none' || !targetTr.querySelector(selector))) {
+                                targetTr = goPrev ? targetTr.previousElementSibling : targetTr.nextElementSibling;
+                            }
+                            if (targetTr) {
+                                const targetInput = targetTr.querySelector(selector);
+                                if (targetInput) {
+                                    targetInput.focus();
+                                    targetInput.select();
+                                }
+                            }
+                        } else if (e.key === 'ArrowRight' && isPcs) {
+                            e.preventDefault();
+                            const qtyInp = tr.querySelector('.phys-qty');
+                            if (qtyInp) { qtyInp.focus(); qtyInp.select(); }
+                        } else if (e.key === 'ArrowLeft' && !isPcs) {
+                            e.preventDefault();
+                            const pcsInp = tr.querySelector('.phys-pcs');
+                            if (pcsInp) { pcsInp.focus(); pcsInp.select(); }
+                        }
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        const activeTr = gridBody.querySelector('tr.aa-active-row') || gridBody.querySelector('tr[data-id]');
+                        if (!activeTr) return;
                         e.preventDefault();
                         const goPrev = (e.key === 'ArrowUp');
-                        let targetTr = goPrev ? tr.previousElementSibling : tr.nextElementSibling;
-                        while (targetTr && (targetTr.style.display === 'none' || !targetTr.querySelector(selector))) {
+                        let targetTr = goPrev ? activeTr.previousElementSibling : activeTr.nextElementSibling;
+                        while (targetTr && (targetTr.style.display === 'none' || !targetTr.hasAttribute('data-id'))) {
                             targetTr = goPrev ? targetTr.previousElementSibling : targetTr.nextElementSibling;
                         }
-                        if (targetTr) {
-                            const targetInput = targetTr.querySelector(selector);
-                            if (targetInput) {
-                                targetInput.focus();
-                                targetInput.select();
-                            }
-                        }
-                    } else if (e.key === 'ArrowRight' && isPcs) {
-                        e.preventDefault();
-                        const qtyInp = tr.querySelector('.phys-qty');
-                        if (qtyInp) { qtyInp.focus(); qtyInp.select(); }
-                    } else if (e.key === 'ArrowLeft' && !isPcs) {
-                        e.preventDefault();
-                        const pcsInp = tr.querySelector('.phys-pcs');
-                        if (pcsInp) { pcsInp.focus(); pcsInp.select(); }
+                        if (targetTr) setActiveRow(targetTr);
                     }
                 });
             }
