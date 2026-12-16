@@ -67,7 +67,7 @@
             <button class="btn" id="btn-last" onclick="goTo(totalVouchers - 1)" title="Last Record"><i class="fas fa-step-forward"></i></button>
         </div>
         <div>
-            <button class="btn" style="background: #1f4668; color: #fff; padding: 8px 20px; font-size: 14px;" onclick="window.print()"><i class="fas fa-print"></i> Print All</button>
+            <button class="btn" id="btn-print-all" style="background: #1F4E79; border-color: #1F4E79; color: #fff; padding: 8px 20px; font-size: 14px; border-radius: 5px;" onclick="window.print()"><i class="fas fa-print"></i> Print All</button>
         </div>
     </div>
 
@@ -82,9 +82,26 @@
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
-        const compName = session.company_name || 'SOFTIFYX ERP';
-        const compAddr = session.company_address || 'Company Address Area';
-        const compPhone = session.company_phone || 'Tel: 000-000000';
+        const openerCo = (window.opener && window.opener.companyData) ? window.opener.companyData : {};
+        const compName = openerCo.name || session.company_name || 'SOFTIFYX ERP';
+        const compAddr = openerCo.address || session.company_address || '';
+        const compPhone = openerCo.phone || session.company_phone || '';
+        const compLogo = (window.opener && typeof window.opener.getCompanyLogo === 'function')
+            ? window.opener.getCompanyLogo()
+            : 'assets/logos/logo.png';
+
+        let themePrimary = '#1F4E79';
+        try {
+            if (window.opener && window.opener.document) {
+                const opTheme = window.opener.getComputedStyle(window.opener.document.documentElement).getPropertyValue('--theme-primary').trim();
+                if (opTheme) themePrimary = opTheme;
+            }
+        } catch (e) {}
+        const printAllBtn = document.getElementById('btn-print-all');
+        if (printAllBtn) {
+            printAllBtn.style.background = themePrimary;
+            printAllBtn.style.borderColor = themePrimary;
+        }
 
         let currentIndex = 0;
         let totalVouchers = 0;
@@ -236,10 +253,11 @@
                 html += `
                     <div class="voucher-container" id="voucher-${idx}">
                         <div class="header">
+                            <img src="${compLogo}" alt="" style="position: absolute; left: 0; top: 0; max-height: 55px; max-width: 110px; object-fit: contain;" onerror="this.style.display='none'">
                             <div style="position: absolute; right: 0; top: 0; border: 1px solid ${statusColor}; color: ${statusColor}; padding: 2px 10px; font-weight: bold; font-style: italic; text-transform: uppercase;">${statusText}</div>
                             <span class="company-name">${compName}</span>
-                            <div class="company-info">${compAddr}</div>
-                            <div class="company-info">${compPhone}</div>
+                            ${compAddr ? `<div class="company-info">${compAddr}</div>` : ''}
+                            ${compPhone ? `<div class="company-info">${compPhone}</div>` : ''}
                         </div>
                         
                         <div class="title-row">
