@@ -4565,6 +4565,13 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     }
                     
                     openModal({ icon: titleIcon, text: titleText }, html, isWide, activeModuleKey, isFull);
+                    if (url && /\/Reports\//i.test(url)) {
+                        const mgr = document.getElementById('window-manager');
+                        const lastWin = mgr ? mgr.lastElementChild : null;
+                        if (lastWin && lastWin.classList.contains('modal-container')) {
+                            lastWin.classList.add('modal-report-window');
+                        }
+                    }
 
                     if (url.includes('factory_brochure.html')) {
                         setTimeout(() => { if (typeof window.applyFactoryBrochureLogo === 'function') window.applyFactoryBrochureLogo(); }, 10);
