@@ -23,7 +23,6 @@ if ($action === 'get_data') {
         $params[] = $customer_type_id;
     }
     if ($customer_id) {
-        $where .= " AND si.customer_coa_id = ?"; // Note: we assume customer_id passed here is coa_id since get_all_customers returns coa_id as id mostly. Actually we should use c.id = ? if we joined customer table, but in our case customer_id is usually c.id. Let's use c.id.
         $where .= " AND c.id = ?";
         $params[] = $customer_id;
     }

@@ -1,250 +1,282 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fff;">
-    
+﻿<div id="sar_root" tabindex="-1" style="padding: 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100%; display: flex; flex-direction: column; gap: 10px; background: #f4f6f9; box-sizing: border-box; outline: none;">
     <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+        #sar_root * { box-sizing: border-box; }
+        #sar_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .sar-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .sar-filter-cols {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            flex: 1;
+            min-width: 0;
+        }
+        .sar-filter-col {
+            flex: 1;
+            min-width: 270px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sar-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 28px;
+        }
+        .sar-lbl {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 108px;
+            flex-shrink: 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+        .sar-ctrl {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+        .sar-input {
+            height: 28px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .sar-input:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+        .sar-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sar-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .sar-btn {
+            height: 29px;
+            padding: 0 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 5px;
+            cursor: pointer;
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 6px;
+            white-space: nowrap;
+            transition: filter 0.15s, transform 0.1s;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-    </style>
+        .sar-btn:hover { filter: brightness(0.92); }
+        .sar-btn:active { transform: translateY(1px); }
 
-    <!-- Filter Section -->
-    <div style="padding: 10px; background-color: #EBEBEB; border-bottom: 2px solid #999; display: flex; gap: 20px; font-size: 11px;">
-        <table style="border-spacing: 5px; border-collapse: separate; flex: 1;">
-            <tr>
-                <td style="width: 20px;"><input type="checkbox" id="sar_use_cust_type"></td>
-                <td style="width: 100px; font-weight: bold; font-style: italic;">Customer Type</td>
-                <td colspan="2">
-                    <select id="sar_cust_type" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Customer Type...</option>
-                    </select>
-                </td>
-                <td rowspan="4" style="vertical-align: top; text-align: right;">
-                    <div style="display: flex; gap: 5px; justify-content: flex-end; flex-direction: row;">
-                        <button class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityReport.fetchReport()">Display</button>
-                        <button class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityReport.printReport()">Print</button>
-                        <button class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityReport.exportExcel()">Excel</button>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sar_use_customer"></td>
-                <td style="font-weight: bold; font-style: italic;">Customer</td>
-                <td colspan="2" style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="sar_customer_code" style="width: 120px; border: 1px solid #999; padding: 1px; border-right: none;" disabled placeholder="Code">
-                        <input type="text" id="sar_customer_name" style="flex: 1; border: 1px solid #999; padding: 1px;" disabled placeholder="Customer Name">
-                    </div>
-                    <input type="hidden" id="sar_customer_id">
-                    <div id="sar_customer_suggest" class="sr-suggest-box"></div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sar_use_emp"></td>
-                <td style="font-weight: bold; font-style: italic;">Employee</td>
-                <td colspan="2">
-                    <select id="sar_emp" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sar_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td colspan="2">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <input type="date" id="sar_date_from" style="width: 110px; border: 1px solid #999; padding: 1px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                        <span style="font-weight: bold;">To</span>
-                        <input type="date" id="sar_date_to" style="width: 110px; border: 1px solid #999; padding: 1px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Main Data Grid -->
-    <div id="sar_table_container" style="flex: 1; min-height: 150px; border: 1px solid #999; border-bottom: none; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <thead>
-                    <tr>
-                        <th style="width: 20px; border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center;">Invoice No.</th>
-                        <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: center;">Invoice Date</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: left;">Customer</th>
-                        <th style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: right;">Invoice Amount</th>
-                        <th style="width: 85px; border-right: 1px solid #999; padding: 2px; text-align: right;">Amt. Received</th>
-                        <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right;">Sale Returns</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">W.H. Tax</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right;">Flood Tax</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">Sales Tax</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">Adv. Adj.</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right;">Discount</th>
-                        <th style="width: 90px; padding: 2px; text-align: right;">Balance Amt.</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sar_tbody_table">
-                <colgroup>
-                    <col style="width: 20px;">
-                    <col style="width: 70px;">
-                    <col style="width: 75px;">
-                    <col>
-                    <col style="width: 90px;">
-                    <col style="width: 85px;">
-                    <col style="width: 75px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 65px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 90px;">
-                </colgroup>
-                <tbody id="sar_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <tfoot>
-                    <tr>
-                        <td style="width: 20px; border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 75px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals Rs.</td>
-                        <td style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_inv">0.00</td>
-                        <td style="width: 85px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_rec">0.00</td>
-                        <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_ret">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_wht">0.00</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_fld">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_stx">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_adv">0.00</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_dsc">0.00</td>
-                        <td style="width: 90px; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_tot_bal">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-    
-    <!-- Detail Data Grid (Bottom) -->
-    <div style="background: #7F987D; color: white; font-weight: bold; font-style: italic; text-align: center; font-size: 12px; padding: 2px; border-left: 1px solid #999; border-right: 1px solid #999;">Detail</div>
-    <div id="sar_detail_table_container" style="height: 150px; border: 1px solid #999; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <thead>
-                    <tr>
-                        <th style="width: 20px; border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: left;">Transaction Type</th>
-                        <th style="width: 80px; border-right: 1px solid #999; padding: 2px; text-align: center;">Voucher No.</th>
-                        <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: center;">Date</th>
-                        <th style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: right;">Invoice Amount</th>
-                        <th style="width: 85px; border-right: 1px solid #999; padding: 2px; text-align: right;">Amt. Received</th>
-                        <th style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right;">Sale Returns</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">W.H. Tax</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right;">Flood Tax</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">Sales Tax</th>
-                        <th style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right;">Adv. Adj.</th>
-                        <th style="width: 60px; padding: 2px; text-align: right;">Discount</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sar_detail_tbody_table">
-                <colgroup>
-                    <col style="width: 20px;">
-                    <col>
-                    <col style="width: 80px;">
-                    <col style="width: 75px;">
-                    <col style="width: 90px;">
-                    <col style="width: 85px;">
-                    <col style="width: 75px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 65px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                </colgroup>
-                <tbody id="sar_detail_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <tfoot>
-                    <tr>
-                        <td style="width: 20px; border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 80px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals Rs.</td>
-                        <td style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_inv">0.00</td>
-                        <td style="width: 85px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_rec">0.00</td>
-                        <td style="width: 75px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_ret">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_wht">0.00</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_fld">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_stx">0.00</td>
-                        <td style="width: 65px; border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_adv">0.00</td>
-                        <td style="width: 60px; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sar_dt_dsc">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-
-    <style>
-        #sar_tbody tr, #sar_detail_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #sar_tbody tr.selected td, #sar_detail_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #sar_tbody td, #sar_detail_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #sar_tbody td:last-child, #sar_detail_tbody td:last-child { border-right: none; }
-
-        .sr-suggest-box {
+        /* Custom Searchable Dropdown */
+        .sar-dd {
+            position: relative;
+            width: 100%;
+        }
+        .sar-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 3px 26px 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            user-select: none;
+            position: relative;
+        }
+        .sar-dd.disabled .sar-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sar-dd-trigger::after {
+            content: '\f078';
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 9px;
+            color: #64748b;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .sar-dd-menu {
             display: none;
             position: absolute;
-            top: 100%;
+            top: calc(100% + 2px);
             left: 0;
-            min-width: 100%;
-            max-height: 150px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #ccc;
-            z-index: 1000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
-            font-size: 11px;
+            width: 100%;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1200;
+            overflow: hidden;
         }
-        .sr-suggest-box div { padding: 4px; cursor: pointer; }
-        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: #1F4E79; color: white; }
-        
-        .sr-row-pointer {
+        .sar-dd.open .sar-dd-menu { display: block; }
+        .sar-dd-search {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            outline: none;
+            background: #f8fafc;
+        }
+        .sar-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        .sar-dd-item {
+            padding: 5px 9px;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sar-dd-item:hover,
+        .sar-dd-item.active,
+        .sar-dd-item.selected {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Customer Suggest Box */
+        .sar-suggest-box {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            width: 100%;
+            min-width: 240px;
+            max-height: 180px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1200;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 11.5px;
+        }
+        .sar-suggest-box div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+        }
+        .sar-suggest-box div:hover,
+        .sar-suggest-box div.active {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Data Grid Cards */
+        .sar-grid-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+        .sar-grid-header {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            scrollbar-color: transparent transparent;
+        }
+        .sar-grid-header th {
+            padding: 6px 5px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .sar-grid-header th:last-child { border-right: none; }
+        .sar-detail-banner {
+            background: var(--theme-primary, #1F4E79);
+            opacity: 0.9;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 11.5px;
+            padding: 4px 12px;
+            letter-spacing: 0.3px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            flex-shrink: 0;
+        }
+        #sar_tbody tr, #sar_detail_tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+        }
+        #sar_tbody tr:hover td, #sar_detail_tbody tr:hover td {
+            background-color: #f8fafc;
+        }
+        #sar_tbody tr.selected td, #sar_detail_tbody tr.selected td {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff;
+        }
+        #sar_tbody td, #sar_detail_tbody td {
+            padding: 3px 5px;
+            font-size: 11px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            border-right: 1px solid #e2e8f0;
+        }
+        #sar_tbody td:last-child, #sar_detail_tbody td:last-child { border-right: none; }
+        .sar-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
@@ -253,9 +285,236 @@
             border-left: 6px solid transparent;
             margin-left: 2px;
         }
-        
-        #sar_tbody tr.selected .sr-row-pointer, #sar_detail_tbody tr.selected .sr-row-pointer {
-            border-left-color: white;
+        #sar_tbody tr.selected .sar-row-pointer,
+        #sar_detail_tbody tr.selected .sar-row-pointer {
+            border-left-color: #ffffff;
         }
+        .sar-grid-footer {
+            background: #f1f5f9;
+            font-size: 11px;
+            font-weight: 700;
+            color: #1e293b;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            border-top: 1px solid #cbd5e1;
+        }
+        .sar-grid-footer td {
+            padding: 5px 5px;
+            border-right: 1px solid #cbd5e1;
+        }
+        .sar-grid-footer td:last-child { border-right: none; }
     </style>
+
+    <!-- Modern 2-Column Filter Card -->
+    <div class="sar-filter-card">
+        <div class="sar-filter-cols">
+            <!-- Column 1: Customer Type & Customer -->
+            <div class="sar-filter-col">
+                <div class="sar-row">
+                    <label class="sar-lbl" for="sar_use_cust_type">
+                        <input type="checkbox" id="sar_use_cust_type">
+                        <span>Customer Type</span>
+                    </label>
+                    <div class="sar-ctrl">
+                        <div class="sar-dd disabled" id="sar_cust_type_dd">
+                            <div class="sar-dd-trigger" tabindex="0">Select Customer Type...</div>
+                            <div class="sar-dd-menu">
+                                <input type="text" class="sar-dd-search" placeholder="Search Customer Type...">
+                                <div class="sar-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sar_cust_type" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sar-row">
+                    <label class="sar-lbl" for="sar_use_customer">
+                        <input type="checkbox" id="sar_use_customer">
+                        <span>Customer</span>
+                    </label>
+                    <div class="sar-ctrl">
+                        <input type="text" id="sar_customer_code" class="sar-input" placeholder="Code" style="width: 82px;" disabled>
+                        <input type="text" id="sar_customer_name" class="sar-input" placeholder="Customer Name..." style="flex: 1; min-width: 0;" disabled>
+                        <input type="hidden" id="sar_customer_id" value="">
+                        <div id="sar_customer_suggest" class="sar-suggest-box"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Employee & Period -->
+            <div class="sar-filter-col">
+                <div class="sar-row">
+                    <label class="sar-lbl" for="sar_use_emp">
+                        <input type="checkbox" id="sar_use_emp">
+                        <span>Employee</span>
+                    </label>
+                    <div class="sar-ctrl">
+                        <div class="sar-dd disabled" id="sar_emp_dd">
+                            <div class="sar-dd-trigger" tabindex="0">Select Employee...</div>
+                            <div class="sar-dd-menu">
+                                <input type="text" class="sar-dd-search" placeholder="Search Employee...">
+                                <div class="sar-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sar_emp" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sar-row">
+                    <label class="sar-lbl" for="sar_use_date">
+                        <input type="checkbox" id="sar_use_date">
+                        <span>Period From</span>
+                    </label>
+                    <div class="sar-ctrl">
+                        <input type="date" id="sar_date_from" class="sar-input" style="flex: 1; min-width: 112px;" disabled onclick="this.select()">
+                        <span style="font-size: 11px; font-weight: 600; color: #475569;">To</span>
+                        <input type="date" id="sar_date_to" class="sar-input" style="flex: 1; min-width: 112px;" disabled onclick="this.select()">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons: Display -> Excel -> Print -->
+        <div class="sar-actions">
+            <button type="button" id="sar_btn_display" class="sar-btn" onclick="window.SaleActivityReport.fetchReport()">
+                <i class="fas fa-search"></i><span>Display</span>
+            </button>
+            <button type="button" id="sar_btn_excel" class="sar-btn" onclick="window.SaleActivityReport.exportExcel()">
+                <i class="fas fa-file-excel"></i><span>Excel</span>
+            </button>
+            <button type="button" id="sar_btn_print" class="sar-btn" onclick="window.SaleActivityReport.printReport()">
+                <i class="fas fa-print"></i><span>Print</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Data Grid -->
+    <div id="sar_table_container" class="sar-grid-card" style="flex: 1; min-height: 150px;">
+        <div class="sar-grid-header">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th style="width: 22px;">&nbsp;</th>
+                        <th style="width: 72px;">Invoice No.</th>
+                        <th style="width: 78px;">Invoice Date</th>
+                        <th style="text-align: left;">Customer</th>
+                        <th style="width: 94px; text-align: right;">Invoice Amount</th>
+                        <th style="width: 86px; text-align: right;">Amt. Received</th>
+                        <th style="width: 78px; text-align: right;">Sale Returns</th>
+                        <th style="width: 68px; text-align: right;">W.H. Tax</th>
+                        <th style="width: 64px; text-align: right;">Flood Tax</th>
+                        <th style="width: 68px; text-align: right;">Sales Tax</th>
+                        <th style="width: 68px; text-align: right;">Adv. Adj.</th>
+                        <th style="width: 64px; text-align: right;">Discount</th>
+                        <th style="width: 94px; text-align: right;">Balance Amt.</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+        <div style="flex: 1; overflow-y: scroll;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sar_tbody_table">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 72px;">
+                    <col style="width: 78px;">
+                    <col>
+                    <col style="width: 94px;">
+                    <col style="width: 86px;">
+                    <col style="width: 78px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 68px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 94px;">
+                </colgroup>
+                <tbody id="sar_tbody"></tbody>
+            </table>
+        </div>
+        <div class="sar-grid-footer">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <tfoot>
+                    <tr>
+                        <td style="width: 22px;">&nbsp;</td>
+                        <td style="width: 72px;">&nbsp;</td>
+                        <td style="width: 78px;">&nbsp;</td>
+                        <td style="text-align: right; font-style: italic;">Totals Rs.</td>
+                        <td style="width: 94px; text-align: right; background: #ffffff;" id="sar_tot_inv">0.00</td>
+                        <td style="width: 86px; text-align: right; background: #ffffff;" id="sar_tot_rec">0.00</td>
+                        <td style="width: 78px; text-align: right; background: #ffffff;" id="sar_tot_ret">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_tot_wht">0.00</td>
+                        <td style="width: 64px; text-align: right; background: #ffffff;" id="sar_tot_fld">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_tot_stx">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_tot_adv">0.00</td>
+                        <td style="width: 64px; text-align: right; background: #ffffff;" id="sar_tot_dsc">0.00</td>
+                        <td style="width: 94px; text-align: right; background: #ffffff;" id="sar_tot_bal">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- Detail Data Grid (Bottom) -->
+    <div id="sar_detail_table_container" class="sar-grid-card" style="height: 165px; flex-shrink: 0;">
+        <div class="sar-detail-banner">
+            <i class="fas fa-list-alt" style="margin-right: 6px;"></i>Invoice Activity Detail (Double-click row to open voucher)
+        </div>
+        <div class="sar-grid-header">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th style="width: 22px;">&nbsp;</th>
+                        <th style="text-align: left;">Transaction Type</th>
+                        <th style="width: 82px;">Voucher No.</th>
+                        <th style="width: 78px;">Date</th>
+                        <th style="width: 94px; text-align: right;">Invoice Amount</th>
+                        <th style="width: 86px; text-align: right;">Amt. Received</th>
+                        <th style="width: 78px; text-align: right;">Sale Returns</th>
+                        <th style="width: 68px; text-align: right;">W.H. Tax</th>
+                        <th style="width: 64px; text-align: right;">Flood Tax</th>
+                        <th style="width: 68px; text-align: right;">Sales Tax</th>
+                        <th style="width: 68px; text-align: right;">Adv. Adj.</th>
+                        <th style="width: 64px; text-align: right;">Discount</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+        <div style="flex: 1; overflow-y: scroll;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sar_detail_tbody_table">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col>
+                    <col style="width: 82px;">
+                    <col style="width: 78px;">
+                    <col style="width: 94px;">
+                    <col style="width: 86px;">
+                    <col style="width: 78px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 68px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                </colgroup>
+                <tbody id="sar_detail_tbody"></tbody>
+            </table>
+        </div>
+        <div class="sar-grid-footer">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <tfoot>
+                    <tr>
+                        <td style="width: 22px;">&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td style="width: 82px;">&nbsp;</td>
+                        <td style="width: 78px; text-align: right; font-style: italic;">Totals Rs.</td>
+                        <td style="width: 94px; text-align: right; background: #ffffff;" id="sar_dt_inv">0.00</td>
+                        <td style="width: 86px; text-align: right; background: #ffffff;" id="sar_dt_rec">0.00</td>
+                        <td style="width: 78px; text-align: right; background: #ffffff;" id="sar_dt_ret">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_dt_wht">0.00</td>
+                        <td style="width: 64px; text-align: right; background: #ffffff;" id="sar_dt_fld">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_dt_stx">0.00</td>
+                        <td style="width: 68px; text-align: right; background: #ffffff;" id="sar_dt_adv">0.00</td>
+                        <td style="width: 64px; text-align: right; background: #ffffff;" id="sar_dt_dsc">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
 </div>
