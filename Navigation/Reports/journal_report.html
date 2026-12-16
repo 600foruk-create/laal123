@@ -1,97 +1,115 @@
-<div class="journal-container" style="display: flex; flex-direction: column; height: 100%; background-color: white;">
+<div class="journal-container" style="display: flex; flex-direction: column; height: 100%; background-color: #f4f6f9; padding: 10px 12px; box-sizing: border-box; gap: 8px;">
     <style>
         .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
-            border-radius: 4px;
-            color: var(--theme-primary, #1F4E79);
-            transition: all 0.2s;
-            height: 38px;
+            border-radius: 6px;
+            color: #ffffff;
+            transition: all 0.15s ease;
+            height: 34px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1;
+            gap: 5px;
+            white-space: nowrap;
+            line-height: 1.1;
             text-align: center;
-            min-width: 60px;
+            min-width: 82px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .gj-tool-btn:hover { filter: brightness(0.92); transform: translateY(-1px); box-shadow: 0 2px 5px rgba(0,0,0,0.12); }
+        .gj-tool-btn:active { transform: translateY(0); }
         .gj-btn-info   { background: var(--theme-primary, #1F4E79) !important; color: white !important; border-color: var(--theme-primary, #1F4E79) !important; }
         .gj-btn-info:hover   { filter: brightness(0.92); }
-        
-        #journal-table th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; }
+
+        .journal-container input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+        }
+        #journal-table th {
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid rgba(255,255,255,0.18);
+            font-size: 11px;
+            font-weight: 600;
+            color: #ffffff;
+            padding: 5px 6px;
+            text-align: center;
+        }
         #journal-table { table-layout: fixed; }
         #journal-table tbody td {
+            border: 1px solid #e2e8f0;
+            padding: 2px 6px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums;
         }
     </style>
     <!-- Filter Section -->
-    <div class="filter-section" style="background-color: #f8f9fa; padding: 10px; border-bottom: 1px solid #ddd; display: flex; align-items: flex-end; gap: 15px;">
-        
-        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
+    <div class="filter-section" style="background-color: #ffffff; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
             <!-- Period Row -->
-            <div style="display: flex; align-items: center;">
-                <div style="width: 120px; text-align: right; margin-right: 10px; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+                <div style="display: flex; align-items: center; gap: 5px; margin-right: 4px;">
                     <input type="checkbox" id="journal-period-checkbox" onchange="window.JournalReportModule.toggleDates()" checked>
-                    <label for="journal-period-checkbox" style="font-weight: bold; font-size: 13px; color: #333; margin: 0; cursor: pointer;">Period From</label>
+                    <label for="journal-period-checkbox" style="font-weight: 600; font-size: 12px; color: #334155; margin: 0; cursor: pointer;">Period From</label>
                 </div>
-                <input type="date" id="journal-from-date" class="form-control" style="width: 130px; border: 1px solid #aaa; border-radius: 0; height: 26px; font-size: 13px;">
-                <span style="font-weight: bold; font-size: 13px; margin: 0 10px;">To</span>
-                <input type="date" id="journal-to-date" class="form-control" style="width: 130px; border: 1px solid #aaa; border-radius: 0; height: 26px; font-size: 13px;">
-                
-                <div style="margin-left: 20px; display: flex; align-items: center; gap: 5px;">
+                <input type="date" id="journal-from-date" class="form-control" style="width: 135px; border: 1px solid #cbd5e1; border-radius: 5px; height: 28px; font-size: 12px; padding: 0 6px; box-sizing: border-box;">
+                <span style="font-weight: 600; font-size: 12px; color: #475569; margin: 0 6px;">To</span>
+                <input type="date" id="journal-to-date" class="form-control" style="width: 135px; border: 1px solid #cbd5e1; border-radius: 5px; height: 28px; font-size: 12px; padding: 0 6px; box-sizing: border-box;">
+
+                <div style="margin-left: 16px; display: flex; align-items: center; gap: 5px;">
                     <input type="checkbox" id="journal-consolidate-checkbox" onchange="window.JournalReportModule.fetchReport()">
-                    <label for="journal-consolidate-checkbox" style="font-weight: bold; font-size: 13px; color: #333; margin: 0; cursor: pointer;">Combine Vouchers</label>
+                    <label for="journal-consolidate-checkbox" style="font-weight: 600; font-size: 12px; color: #334155; margin: 0; cursor: pointer;">Combine Vouchers</label>
                 </div>
             </div>
         </div>
 
         <!-- Action Buttons -->
-        <div style="display: flex; gap: 8px; align-items: center;">
-            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.fetchReport()">Display</button>
-            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.printReport()">Print</button>
-            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.exportExcel()">Excel</button>
+        <div style="display: flex; gap: 6px; align-items: center;">
+            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.fetchReport()"><i class="fas fa-search"></i> Display</button>
+            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.printReport()"><i class="fas fa-print"></i> Print</button>
+            <button class="gj-tool-btn gj-btn-info" onclick="window.JournalReportModule.exportExcel()"><i class="fas fa-file-excel"></i> Excel</button>
         </div>
     </div>
 
     <!-- Data Grid -->
-    <div style="flex: 1; overflow-y: auto; background-color: #fff; border: 1px solid #ccc; border-top: none;">
+    <div style="flex: 1; overflow-y: auto; background-color: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <table id="journal-table" style="width: 100%; height: 100%; border-collapse: collapse; font-size: 12px; font-family: 'Segoe UI', Tahoma, sans-serif;">
-            <thead style="position: sticky; top: 0; background-color: #e2e8f0; z-index: 10;">
+            <thead style="position: sticky; top: 0; z-index: 10;">
                 <tr>
                     <th style="width: 25px;"></th>
-                    <th style="width: 60px; text-align: left;">Tran. No.</th>
-                    <th style="width: 70px; text-align: left;">Date</th>
-                    <th style="width: 75px; text-align: left;">Account Code</th>
-                    <th style="width: 250px; text-align: left;">Account Name</th>
+                    <th style="width: 65px; text-align: left;">Tran. No.</th>
+                    <th style="width: 75px; text-align: left;">Date</th>
+                    <th style="width: 80px; text-align: left;">Account Code</th>
+                    <th style="width: 240px; text-align: left;">Account Name</th>
                     <th style="text-align: left;">Description</th>
                     <th style="width: 115px; text-align: right;">Debit</th>
                     <th style="width: 115px; text-align: right;">Credit</th>
-                    <th style="width: 50px;">Posted</th>
+                    <th style="width: 55px;">Posted</th>
                     <th style="width: 65px;">Cancel</th>
                 </tr>
             </thead>
             <tbody id="journal-table-body">
-                <tr><td colspan="10" style="text-align:center; padding:30px; color:#999; font-style:italic;">Select a date range and click Display to view General Journal Report</td></tr>
+                <tr><td colspan="10" style="text-align:center; padding:30px; color:#64748b; font-style:italic;">Select a date range and click Display to view General Journal Report</td></tr>
             </tbody>
             <!-- Spacer tbody to push footer down -->
             <tbody style="height: 100%;">
                 <tr><td colspan="10" style="border: none; padding: 0;"></td></tr>
             </tbody>
-            <tfoot id="journal-table-footer" style="position: sticky; bottom: -1px; background-color: #e4e4e4; z-index: 10; box-shadow: 0 -2px 5px rgba(0,0,0,0.1);">
+            <tfoot id="journal-table-footer" style="position: sticky; bottom: -1px; background-color: #f8fafc; z-index: 10; box-shadow: 0 -2px 5px rgba(0,0,0,0.06);">
                 <tr>
-                    <td colspan="6" style="border: 1px solid #ccc; padding: 5px; font-weight: bold; font-size: 13px; color: #333; border-top: 2px solid #aaa; text-align: right;">
+                    <td colspan="6" style="border: none; padding: 6px 8px; font-weight: 700; font-size: 12px; color: #0f172a; border-top: 2px solid var(--theme-primary, #1F4E79); text-align: right;">
                         Totals Rs.
                     </td>
-                    <td style="border: 1px solid #ccc; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="journal-total-debit" style="width: 100%; border: 1px solid #aaa; border-radius: 0; height: 22px; font-size: 11px; font-weight: 700; padding: 0 4px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
-                    <td style="border: 1px solid #ccc; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="journal-total-credit" style="width: 100%; border: 1px solid #aaa; border-radius: 0; height: 22px; font-size: 11px; font-weight: 700; padding: 0 4px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
-                    <td colspan="2" style="border: 1px solid #ccc; padding: 2px; border-top: 2px solid #aaa; background-color: #e4e4e4;"></td>
+                    <td style="border: none; padding: 4px 3px; border-top: 2px solid var(--theme-primary, #1F4E79);"><input type="text" id="journal-total-debit" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; height: 24px; font-size: 11.5px; font-weight: 700; padding: 0 6px; text-align: right; background-color: #fff; color: #0f172a; box-sizing: border-box;" readonly></td>
+                    <td style="border: none; padding: 4px 3px; border-top: 2px solid var(--theme-primary, #1F4E79);"><input type="text" id="journal-total-credit" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; height: 24px; font-size: 11.5px; font-weight: 700; padding: 0 6px; text-align: right; background-color: #fff; color: #0f172a; box-sizing: border-box;" readonly></td>
+                    <td colspan="2" style="border: none; padding: 4px 3px; border-top: 2px solid var(--theme-primary, #1F4E79); background-color: #f8fafc;"></td>
                 </tr>
             </tfoot>
         </table>
