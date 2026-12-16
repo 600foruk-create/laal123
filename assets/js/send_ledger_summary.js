@@ -16,10 +16,15 @@
 
             this.resetForm();
 
-            // Load Templates & Recipients & Logs
-            await this.loadTemplates();
-            await this.loadRecipients();
-            await this.loadLogs();
+            // Load Templates & Recipients & Logs in parallel
+            await Promise.all([
+                this.loadTemplates(),
+                this.loadRecipients(),
+                this.loadLogs()
+            ]);
+
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
 
             // Set up search suggestions
             const searchInput = document.getElementById('lsPartySearch');
@@ -28,13 +33,21 @@
                 searchInput.addEventListener('focus', (e) => this.showSuggestions(e.target.value));
             }
 
-            // Close suggestions on outside click
-            document.addEventListener('click', (e) => {
-                if (e.target.id !== 'lsPartySearch') {
-                    const sugg = document.getElementById('lsPartySuggest');
-                    if (sugg) sugg.style.display = 'none';
-                }
-            });
+            // Close suggestions & custom dropdowns on outside click (guarded against duplicate bindings)
+            if (!window._lsGlobalDocClickBound) {
+                window._lsGlobalDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (e.target.id !== 'lsPartySearch') {
+                        const sugg = document.getElementById('lsPartySuggest');
+                        if (sugg) sugg.style.display = 'none';
+                    }
+                    if (!e.target.closest('.custom-select-dropdown')) {
+                        document.querySelectorAll('#ledgerSummarySMSContainer .custom-select-dropdown.open').forEach(dd => {
+                            dd.classList.remove('open');
+                        });
+                    }
+                });
+            }
 
             // Bind char counter
             const msgArea = document.getElementById('lsMessageText');
@@ -100,6 +113,7 @@
             if (customRow) customRow.style.display = 'none';
 
             this.updateCharCounter();
+            if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
         },
 
         handlePartyTypeChange: async function() {
@@ -114,16 +128,28 @@
                 if (res.ok) {
                     this.data.templates = await res.json();
                     const select = document.getElementById('lsTemplateSelect');
+                    const ddMenu = document.querySelector('#lsTemplateDropdown .custom-select-menu');
                     if (select) {
                         select.innerHTML = '<option value="">-- Custom Message (No Template) --</option>';
+                        if (ddMenu) {
+                            ddMenu.innerHTML = '<div class="custom-select-option selected" data-value="">-- Custom Message (No Template) --</div>';
+                        }
                         this.data.templates.forEach(t => {
                             if (t.is_active == 1) {
                                 const opt = document.createElement('option');
                                 opt.value = t.id;
                                 opt.textContent = t.template_name;
                                 select.appendChild(opt);
+                                if (ddMenu) {
+                                    const item = document.createElement('div');
+                                    item.className = 'custom-select-option';
+                                    item.dataset.value = t.id;
+                                    item.textContent = t.template_name;
+                                    ddMenu.appendChild(item);
+                                }
                             }
                         });
+                        this.syncCustomDropdownTexts();
                     }
                 }
             } catch (err) {
@@ -154,7 +180,7 @@
                             const tr = document.createElement('tr');
                             tr.innerHTML = `
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0;">${l.sent_at}</td>
-                                <td style="padding: 4px 6px; border: 1px solid #e2e8f0; font-weight: 600; color: #1e3a8a;">${this.escapeHTML(l.recipient_name)} (${l.recipient_type})</td>
+                                <td style="padding: 4px 6px; border: 1px solid #e2e8f0; font-weight: 600; color: var(--theme-primary, #1F4E79);">${this.escapeHTML(l.recipient_name)} (${l.recipient_type})</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0;">${l.mobile_no}</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${this.escapeHTML(l.message)}">${this.escapeHTML(l.message)}</td>
                                 <td style="padding: 4px 6px; border: 1px solid #e2e8f0; text-align: center;">
@@ -280,6 +306,7 @@
 
             txtArea.value = msg;
             this.updateCharCounter();
+            if (this.syncCustomDropdownTexts) this.syncCustomDropdownTexts();
         },
 
         togglePDFAttachment: function() {
@@ -403,7 +430,7 @@
                             <td style="padding: 3px;"><strong>Mobile No:</strong></td>
                             <td style="padding: 3px;">${rec.mobile || rec.telephone || '-'}</td>
                             <td style="padding: 3px;"><strong>Closing Balance:</strong></td>
-                            <td style="padding: 3px; font-weight: 700; color: #1e3a8a;">${(window.globalCurrencySymbol || 'Rs.') + ' ' + runningBalance.toFixed(2)}</td>
+                            <td style="padding: 3px; font-weight: 700; color: var(--theme-primary, #1F4E79);">${(window.globalCurrencySymbol || 'Rs.') + ' ' + runningBalance.toFixed(2)}</td>
                         </tr>
                     </table>
 
@@ -426,7 +453,7 @@
                                 <td colspan="3" style="text-align: right; border: 2px solid #333; padding: 5px;">Total Summary:</td>
                                 <td style="text-align: right; border: 2px solid #333; padding: 5px; color: #16a34a;">${totalDebit.toFixed(2)}</td>
                                 <td style="text-align: right; border: 2px solid #333; padding: 5px; color: #dc2626;">${totalCredit.toFixed(2)}</td>
-                                <td style="text-align: right; border: 2px solid #333; padding: 5px; font-size: 11px; color: #1e3a8a;">${runningBalance.toFixed(2)}</td>
+                                <td style="text-align: right; border: 2px solid #333; padding: 5px; font-size: 11px; color: var(--theme-primary, #1F4E79);">${runningBalance.toFixed(2)}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -584,8 +611,9 @@
                         // Display simulator
                         document.getElementById('phoneRecipientName').textContent = payload.recipient_name;
                         let dispMsg = message;
-                        if (documentUrl) {
-                            dispMsg += `\n\n📄 [PDF Document Attached: ${fileName}]`;
+                        const pdfFileName = result.file_name || (rec ? `${rec.name}_Ledger.pdf` : 'Ledger_Statement.pdf');
+                        if (result.pdf_url || shouldAttach) {
+                            dispMsg += `\n\n📄 [PDF Document Attached: ${pdfFileName}]`;
                         }
                         document.getElementById('phoneMessageText').textContent = dispMsg;
                         document.getElementById('simulatedPhoneModal').style.display = 'flex';
@@ -695,6 +723,124 @@
             if (label) {
                 label.textContent = `${len} characters / ${parts} SMS Part(s)`;
             }
+        },
+
+        sendManualWhatsApp: function() {
+            const mobileInput = document.getElementById('lsMobileNo');
+            const msgInput = document.getElementById('lsMessageText');
+            const rawMobile = mobileInput ? mobileInput.value.trim() : '';
+            const message = msgInput ? msgInput.value.trim() : '';
+
+            if (!message) {
+                alert('Please write a message or select a template first.');
+                if (msgInput) msgInput.focus();
+                return;
+            }
+
+            let digits = rawMobile.replace(/[^0-9]/g, '');
+            if (digits.startsWith('0092')) digits = digits.substring(2);
+            else if (digits.startsWith('0') && digits.length >= 10) digits = '92' + digits.substring(1);
+            else if (digits.length === 10 && digits.startsWith('3')) digits = '92' + digits;
+
+            if (!digits || digits.length < 10) {
+                alert('Please enter a valid Mobile Number (e.g. 03001234567 or 923001234567) in the Mobile Number box.');
+                if (mobileInput) mobileInput.focus();
+                return;
+            }
+
+            const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+            window.open(waUrl, '_blank');
+
+            const attachPdfChk = document.getElementById('lsAttachPDF');
+            if (attachPdfChk && attachPdfChk.checked && this.data.selectedRecipient) {
+                this.printLedger();
+            }
+        },
+
+        setupCustomDropdowns: function() {
+            const container = document.getElementById('ledgerSummarySMSContainer');
+            if (!container) return;
+
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                if (dd.dataset.bound === '1') return;
+                dd.dataset.bound = '1';
+
+                const trigger = dd.querySelector('.custom-select-trigger');
+                const menu = dd.querySelector('.custom-select-menu');
+                const selectId = dd.dataset.selectId;
+
+                if (trigger) {
+                    trigger.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const wasOpen = dd.classList.contains('open');
+                        container.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                        if (!wasOpen) dd.classList.add('open');
+                    });
+
+                    trigger.addEventListener('keydown', (e) => {
+                        const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                        if (!opts.length) return;
+                        let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = (idx + 1) % opts.length;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            dd.classList.add('open');
+                            idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                            opts.forEach(o => o.classList.remove('highlighted'));
+                            opts[idx].classList.add('highlighted');
+                            opts[idx].scrollIntoView({ block: 'nearest' });
+                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (!dd.classList.contains('open')) {
+                                dd.classList.add('open');
+                            } else {
+                                const targetOpt = opts[idx >= 0 ? idx : 0];
+                                if (targetOpt) targetOpt.click();
+                            }
+                        } else if (e.key === 'Escape') {
+                            dd.classList.remove('open');
+                        }
+                    });
+                }
+
+                if (menu) {
+                    menu.addEventListener('click', (e) => {
+                        const opt = e.target.closest('.custom-select-option');
+                        if (!opt) return;
+                        const val = opt.dataset.value || '';
+                        const selectEl = document.getElementById(selectId);
+                        if (selectEl) {
+                            selectEl.value = val;
+                            selectEl.dispatchEvent(new Event('change'));
+                        }
+                        dd.classList.remove('open');
+                        this.syncCustomDropdownTexts();
+                    });
+                }
+            });
+        },
+
+        syncCustomDropdownTexts: function() {
+            const container = document.getElementById('ledgerSummarySMSContainer');
+            if (!container) return;
+            container.querySelectorAll('.custom-select-dropdown').forEach(dd => {
+                const selectEl = document.getElementById(dd.dataset.selectId);
+                const textEl = dd.querySelector('.custom-select-text');
+                if (!selectEl || !textEl) return;
+                const val = selectEl.value;
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+                dd.querySelectorAll('.custom-select-option').forEach(opt => {
+                    opt.classList.toggle('selected', String(opt.dataset.value || '') === String(val));
+                    opt.classList.remove('highlighted');
+                });
+            });
         },
 
         escapeHTML: function(str) {

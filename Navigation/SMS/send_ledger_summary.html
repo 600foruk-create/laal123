@@ -1,10 +1,20 @@
-<div id="ledgerSummarySMSContainer" data-module="Send Ledger Summary" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
+<div id="ledgerSummarySMSContainer" data-module="Send Ledger Summary" style="width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; display: flex; flex-direction: column; gap: 8px; background: white; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; border-radius: 4px; position: relative; box-sizing: border-box;">
     
     <!-- Top Row: Search & Selection -->
     <div style="display: flex; gap: 15px; border: 1px solid #e2e8f0; padding: 12px; border-radius: 4px; background: #f8fafc;">
-        <div style="display: flex; flex-direction: column; gap: 4px; width: 140px;">
+        <div style="display: flex; flex-direction: column; gap: 4px; width: 150px;">
             <label class="sms-label">Party Type</label>
-            <select id="lsPartyType" class="sms-input" onchange="window.SendLedgerSummaryModule.handlePartyTypeChange()">
+            <div class="custom-select-dropdown" id="lsPartyTypeDropdown" data-select-id="lsPartyType">
+                <div class="custom-select-trigger" tabindex="0">
+                    <span class="custom-select-text">Customer</span>
+                    <i class="fas fa-chevron-down custom-select-arrow"></i>
+                </div>
+                <div class="custom-select-menu">
+                    <div class="custom-select-option selected" data-value="customer">Customer</div>
+                    <div class="custom-select-option" data-value="vendor">Vendor</div>
+                </div>
+            </div>
+            <select id="lsPartyType" style="display: none;" onchange="window.SendLedgerSummaryModule.handlePartyTypeChange()">
                 <option value="customer">Customer</option>
                 <option value="vendor">Vendor</option>
             </select>
@@ -26,7 +36,7 @@
     <div style="display: flex; gap: 15px; flex: 1;">
         <!-- Left Side: Ledger Summary Details -->
         <div style="flex: 1; border: 1px solid #cbd5e0; border-radius: 4px; padding: 12px; background: white; display: flex; flex-direction: column; gap: 10px;">
-            <div style="font-size: 12px; font-weight: 700; color: #1F4E79; border-bottom: 2px solid #1F4E79; padding-bottom: 3px; text-transform: uppercase;">
+            <div style="font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 3px; text-transform: uppercase;">
                 Ledger Balance Details
             </div>
             
@@ -50,29 +60,38 @@
                 <span id="lsCredit" class="money" style="color: #dc2626; font-weight: 600;">0.00</span>
 
                 <span style="color: #64748b; font-size: 13px; font-weight: 700;">Net Balance:</span>
-                <strong id="lsNetBalance" class="money" style="font-size: 14px; color: #1e3a8a;">0.00</strong>
+                <strong id="lsNetBalance" class="money" style="font-size: 14px; color: var(--theme-primary, #1F4E79);">0.00</strong>
             </div>
             
-            <button class="sms-btn" onclick="window.SendLedgerSummaryModule.printLedger()" style="margin-top: auto; width: 100%; height: 30px; background: #0284c7; color: white; border: none; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            <button class="sms-btn" onclick="window.SendLedgerSummaryModule.printLedger()" style="margin-top: auto; width: 100%; height: 30px; background: var(--theme-primary, #1F4E79); color: white; border: none; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 3px; cursor: pointer;">
                 <i class="fas fa-file-pdf"></i> View & Print Ledger PDF
             </button>
         </div>
 
         <!-- Right Side: Template Selection & Composer -->
         <div style="flex: 1.2; border: 1px solid #cbd5e0; border-radius: 4px; padding: 12px; background: white; display: flex; flex-direction: column; gap: 8px;">
-            <div style="font-size: 12px; font-weight: 700; color: #1F4E79; border-bottom: 2px solid #1F4E79; padding-bottom: 3px; text-transform: uppercase;">
+            <div style="font-size: 12px; font-weight: 700; color: var(--theme-primary, #1F4E79); border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 3px; text-transform: uppercase;">
                 SMS Composer
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 4px;">
                 <label class="sms-label">Choose SMS Template</label>
-                <select id="lsTemplateSelect" class="sms-input" onchange="window.SendLedgerSummaryModule.applyTemplate()">
+                <div class="custom-select-dropdown" id="lsTemplateDropdown" data-select-id="lsTemplateSelect">
+                    <div class="custom-select-trigger" tabindex="0">
+                        <span class="custom-select-text">-- Custom Message (No Template) --</span>
+                        <i class="fas fa-chevron-down custom-select-arrow"></i>
+                    </div>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-option selected" data-value="">-- Custom Message (No Template) --</div>
+                    </div>
+                </div>
+                <select id="lsTemplateSelect" style="display: none;" onchange="window.SendLedgerSummaryModule.applyTemplate()">
                     <option value="">-- Custom Message (No Template) --</option>
                 </select>
                 
                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px;">
                     <input type="checkbox" id="lsAttachPDF" onchange="window.SendLedgerSummaryModule.togglePDFAttachment()" style="width: 15px; height: 15px; cursor: pointer;">
-                    <label for="lsAttachPDF" class="sms-label" style="cursor: pointer; color: #0284c7; font-weight: 700; display: flex; align-items: center; gap: 5px;">
+                    <label for="lsAttachPDF" class="sms-label" style="cursor: pointer; color: var(--theme-primary, #1F4E79); font-weight: 700; display: flex; align-items: center; gap: 5px;">
                         <i class="fas fa-paperclip"></i> Attach Customer Account Ledger PDF File
                     </label>
                 </div>
@@ -111,9 +130,14 @@
                 <textarea id="lsMessageText" class="sms-input" style="flex: 1; min-height: 100px; resize: none; padding: 6px; font-family: monospace; font-size: 12px;" placeholder="Select template or write custom message..."></textarea>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b; margin-top: 2px;">
                     <span id="lsCharCounter">0 characters / 0 SMS Parts</span>
-                    <button class="sms-btn sms-save" id="btnSendLS" onclick="window.SendLedgerSummaryModule.sendSMS()" style="height: 28px; width: 100px; color: white; background: #1F4E79; border: none; font-weight: 700;">
-                        <i class="fas fa-paper-plane"></i> Send SMS
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button class="sms-btn" id="btnManualWaLS" onclick="window.SendLedgerSummaryModule.sendManualWhatsApp()" title="Open WhatsApp Web/App directly with message (No API)" style="height: 28px; padding: 0 10px; color: white; background: #128c7e; border: none; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; border-radius: 3px; cursor: pointer; font-size: 11px;">
+                            <i class="fab fa-whatsapp"></i> WhatsApp (Manual)
+                        </button>
+                        <button class="sms-btn sms-save" id="btnSendLS" onclick="window.SendLedgerSummaryModule.sendSMS()" style="height: 28px; width: 100px; color: white; background: var(--theme-primary, #1F4E79); border: none; font-weight: 700; border-radius: 3px; cursor: pointer;">
+                            <i class="fas fa-paper-plane"></i> Send SMS
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -121,12 +145,12 @@
 
     <!-- Bottom Row: Recent SMS Logs -->
     <div style="height: 180px; display: flex; flex-direction: column; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px; background: #f8fafc; margin-top: 5px;">
-        <div style="font-size: 11px; font-weight: 700; color: #1F4E79; margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid #1F4E79; padding-bottom: 2px;">
+        <div style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); margin-bottom: 5px; text-transform: uppercase; border-bottom: 2px solid var(--theme-primary, #1F4E79); padding-bottom: 2px;">
             Recent Send Logs (Ledger Summary)
         </div>
         <div style="flex: 1; background: white; border: 1px solid #cbd5e0; overflow-y: auto;">
             <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-                <thead style="position: sticky; top: 0; background: #1F4E79; color: white;">
+                <thead style="position: sticky; top: 0; background: var(--theme-primary, #1F4E79); color: white;">
                     <tr>
                         <th style="padding: 3px 6px; text-align: left; border: 1px solid #cbd5e0; width: 130px;">Sent Time</th>
                         <th style="padding: 3px 6px; text-align: left; border: 1px solid #cbd5e0; width: 120px;">Recipient</th>
@@ -201,7 +225,7 @@
             outline: none;
             width: 100%;
         }
-        .sms-input:focus { border-color: #1e3a8a; }
+        .sms-input:focus { border-color: var(--theme-primary, #1F4E79); }
         
         .sms-suggest {
             position: absolute;
@@ -224,5 +248,32 @@
         #lsLogsBody tr { border-bottom: 1px solid #f1f5f9; }
         #lsLogsBody tr:hover { background: #f8fafc; }
         #lsLogsBody td { padding: 4px 6px; border: 1px solid #e2e8f0; }
+
+        /* Custom Dropdown Styling */
+        .custom-select-dropdown { position: relative; width: 100%; font-family: 'Segoe UI', Arial, sans-serif; user-select: none; }
+        .custom-select-trigger {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            height: 28px; padding: 0 8px; border: 1px solid #cbd5e0; border-radius: 3px;
+            background: #ffffff; color: #1e293b; font-size: 12px; cursor: pointer; outline: none; box-sizing: border-box;
+        }
+        .custom-select-trigger:focus, .custom-select-dropdown.open .custom-select-trigger {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.15);
+        }
+        .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-arrow { font-size: 10px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+        .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+        .custom-select-menu {
+            position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 9999;
+            background: #ffffff; border: 1px solid #cbd5e0; border-radius: 3px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); max-height: 210px; overflow-y: auto; display: none;
+        }
+        .custom-select-dropdown.open .custom-select-menu { display: block; }
+        .custom-select-option {
+            padding: 6px 8px; font-size: 12px; color: #1e293b; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .custom-select-option:hover, .custom-select-option.highlighted { background: #f1f5f9; }
+        .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
     </style>
 </div>
