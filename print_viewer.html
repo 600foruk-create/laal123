@@ -10,9 +10,12 @@
         .voucher-container { background: #fff; width: 800px; min-height: 1000px; margin: 0 auto; box-shadow: 0 0 10px rgba(0,0,0,0.3); padding: 40px; box-sizing: border-box; display: none; margin-bottom: 20px; position: relative; }
         .voucher-container.active { display: block; }
         
-        .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; position: relative; }
-        .company-name { font-family: "Times New Roman", Times, serif; font-size: 28px; font-weight: bold; font-style: italic; margin-bottom: 4px; display: block; text-transform: uppercase; }
-        .company-info { font-size: 11px; margin-bottom: 2px; }
+        .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .header-left { width: 120px; text-align: left; flex-shrink: 0; }
+        .header-center { flex: 1; text-align: center; min-width: 0; }
+        .header-right { width: 120px; text-align: right; flex-shrink: 0; }
+        .company-name { font-family: "Times New Roman", Times, serif; font-size: 24px; font-weight: bold; font-style: italic; margin-bottom: 4px; display: block; text-transform: uppercase; line-height: 1.15; }
+        .company-info { font-size: 11px; margin-bottom: 2px; color: #333; }
 
         .title-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px; }
         .voucher-title { border: 1px solid #333; padding: 5px 20px; font-weight: bold; font-style: italic; font-size: 16px; min-width: 250px; text-align: center; text-transform: uppercase; }
@@ -83,12 +86,28 @@
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
         const openerCo = (window.opener && window.opener.companyData) ? window.opener.companyData : {};
-        const compName = openerCo.name || session.company_name || 'SOFTIFYX ERP';
-        const compAddr = openerCo.address || session.company_address || '';
-        const compPhone = openerCo.phone || session.company_phone || '';
-        const compLogo = (window.opener && typeof window.opener.getCompanyLogo === 'function')
-            ? window.opener.getCompanyLogo()
-            : 'assets/logos/logo.png';
+        let compName = openerCo.name || session.company_name || 'SOFTIFYX ERP';
+        let compAddr = openerCo.address || session.company_address || '';
+        let compPhone = openerCo.phone || session.company_phone || '';
+        let compLogo = '';
+
+        function resolveFallbackLogo() {
+            const cached = localStorage.getItem(`softifyx_${compName}_logo`);
+            if (cached && cached.startsWith('data:image')) return cached;
+            if (window.opener && typeof window.opener.getCompanyLogo === 'function') {
+                const opLogo = window.opener.getCompanyLogo();
+                if (opLogo) return opLogo;
+            }
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.includes('_logo')) {
+                    const val = localStorage.getItem(k);
+                    if (val && val.startsWith('data:image')) return val;
+                }
+            }
+            return 'assets/logos/logo.png';
+        }
+        compLogo = resolveFallbackLogo();
 
         let themePrimary = '#1F4E79';
         try {
@@ -113,7 +132,28 @@
                 if (criteria === 'date') apiUrl += `&df=${df}&dt=${dt}`;
                 if (criteria === 'serial') apiUrl += `&sf=${sf}&st=${st}`;
 
-                const res = await fetch(apiUrl);
+                const companyUrl = `api/admin.php?action=get_company&company_id=${companyId}&_t=${Date.now()}`;
+
+                const [res, coRes] = await Promise.all([
+                    fetch(apiUrl),
+                    fetch(companyUrl).catch(() => null)
+                ]);
+
+                if (coRes && coRes.ok) {
+                    try {
+                        const dbCo = await coRes.json();
+                        if (dbCo) {
+                            if (dbCo.name) compName = dbCo.name;
+                            if (dbCo.address) compAddr = dbCo.address;
+                            if (dbCo.phone) compPhone = dbCo.phone;
+                            if (dbCo.logo_data && dbCo.logo_data.startsWith('data:image')) {
+                                compLogo = dbCo.logo_data;
+                                localStorage.setItem(`softifyx_${compName}_logo`, compLogo);
+                            }
+                        }
+                    } catch (e) {}
+                }
+
                 const data = await res.json();
                 
                 document.getElementById('loading').style.display = 'none';
@@ -253,11 +293,17 @@
                 html += `
                     <div class="voucher-container" id="voucher-${idx}">
                         <div class="header">
-                            <img src="${compLogo}" alt="" style="position: absolute; left: 0; top: 0; max-height: 55px; max-width: 110px; object-fit: contain;" onerror="this.style.display='none'">
-                            <div style="position: absolute; right: 0; top: 0; border: 1px solid ${statusColor}; color: ${statusColor}; padding: 2px 10px; font-weight: bold; font-style: italic; text-transform: uppercase;">${statusText}</div>
-                            <span class="company-name">${compName}</span>
-                            ${compAddr ? `<div class="company-info">${compAddr}</div>` : ''}
-                            ${compPhone ? `<div class="company-info">${compPhone}</div>` : ''}
+                            <div class="header-left">
+                                <img src="${compLogo}" alt="" style="max-height: 62px; max-width: 115px; object-fit: contain;" onerror="this.style.display='none'">
+                            </div>
+                            <div class="header-center">
+                                <span class="company-name">${compName}</span>
+                                ${compAddr ? `<div class="company-info">${compAddr}</div>` : ''}
+                                ${compPhone ? `<div class="company-info">${compPhone}</div>` : ''}
+                            </div>
+                            <div class="header-right">
+                                <span style="display: inline-block; border: 1px solid ${statusColor}; color: ${statusColor}; padding: 2px 10px; font-weight: bold; font-style: italic; text-transform: uppercase;">${statusText}</span>
+                            </div>
                         </div>
                         
                         <div class="title-row">
