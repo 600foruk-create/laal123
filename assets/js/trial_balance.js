@@ -539,7 +539,7 @@ window.TrialBalanceModule = (function() {
             } catch(err) {
                 console.error(err);
             }
-            self.getEl('tb_btn_display').innerHTML = 'Display';
+            self.getEl('tb_btn_display').innerHTML = '<i class="fas fa-search"></i> Display';
         },
 
         renderData: function(data, mode) {
