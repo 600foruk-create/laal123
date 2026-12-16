@@ -31,7 +31,13 @@ if ($action === 'get_items') {
             si.id as invoice_id,
             si.serial_no as invoice_no,
             si.invoice_date,
+            DATE_FORMAT(si.invoice_date, '%d-%m-%Y') as formatted_date,
             cl.name as customer_name,
+            COALESCE(itm.code, '') as item_code,
+            COALESCE(itm.category_type, '') as category_type,
+            COALESCE(main_cat.name, '') as category_name,
+            CAST(COALESCE(NULLIF(itm.carton, ''), 0) AS DECIMAL(15,4)) as pcs_per_ctn,
+            CAST(COALESCE(NULLIF(itm.unit_weight, ''), 0) AS DECIMAL(15,4)) as unit_weight,
             COALESCE(sii.pieces, 0) as pieces,
             COALESCE(sii.quantity, 0) as quantity,
             sii.unit,
@@ -44,8 +50,12 @@ if ($action === 'get_items') {
             COALESCE(sii.net_amount, 0) as amount_incl_tax
         FROM sale_invoices si
         INNER JOIN sale_invoice_items sii ON si.id = sii.invoice_id
+        LEFT JOIN inv_items itm ON sii.item_coa_id = itm.id
+        LEFT JOIN inv_sub_categories sub ON itm.sub_id = sub.id
+        LEFT JOIN inv_main_categories main_cat ON sub.main_id = main_cat.id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON emp.id = si.employee_ref
         WHERE si.company_id = ? AND si.is_cancelled = 0
     ";
     
@@ -57,7 +67,8 @@ if ($action === 'get_items') {
     }
 
     if ($customer_coa_id) {
-        $sql .= " AND si.customer_coa_id = ?";
+        $sql .= " AND (c.id = ? OR si.customer_coa_id = ?)";
+        $params[] = $customer_coa_id;
         $params[] = $customer_coa_id;
     }
 
@@ -77,7 +88,7 @@ if ($action === 'get_items') {
     }
 
     if ($department_id) {
-        $sql .= " AND si.department_id = ?";
+        $sql .= " AND emp.department_id = ?";
         $params[] = $department_id;
     }
 
