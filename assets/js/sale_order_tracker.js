@@ -5,6 +5,7 @@ window.SaleOrderTracker = {
     customersLoaded: false,
     itemsLoaded: false,
     masterData: [],
+    allGroupsExpanded: false,
     _ddRebuild: null,
 
     formatSafeDate: function(val) {
@@ -36,6 +37,30 @@ window.SaleOrderTracker = {
         }
 
         self.enhanceSelect();
+
+        // Bind Group / Collapse controls
+        const chkGrp = document.getElementById('sot_chk_group');
+        const toggleBtn = document.getElementById('sot_btn_toggle_all');
+        if (chkGrp && !chkGrp.dataset.bound) {
+            chkGrp.dataset.bound = '1';
+            chkGrp.addEventListener('change', () => {
+                if (toggleBtn) toggleBtn.style.display = chkGrp.checked ? 'inline-block' : 'none';
+                self.search();
+            });
+        }
+        if (toggleBtn && !toggleBtn.dataset.bound) {
+            toggleBtn.dataset.bound = '1';
+            toggleBtn.addEventListener('click', () => {
+                self.allGroupsExpanded = !self.allGroupsExpanded;
+                toggleBtn.textContent = self.allGroupsExpanded ? 'Collapse All' : 'Expand All';
+                document.querySelectorAll('#sot_master_tbody tr.sot-group-child').forEach(tr => {
+                    tr.style.display = self.allGroupsExpanded ? '' : 'none';
+                });
+                document.querySelectorAll('#sot_master_tbody .sot-grp-icon').forEach(ic => {
+                    ic.textContent = self.allGroupsExpanded ? '[-]' : '[+]';
+                });
+            });
+        }
 
         // Initialize Smart Searches locally
         self.allCustomers = [];
@@ -338,6 +363,14 @@ window.SaleOrderTracker = {
         document.getElementById(codeId).value = code;
         document.getElementById(nameId).value = name;
         document.getElementById(suggestId).style.display = 'none';
+        if (hiddenId === 'sot_customer_id') {
+            const chkGrp = document.getElementById('sot_chk_group');
+            const toggleBtn = document.getElementById('sot_btn_toggle_all');
+            if (chkGrp && !chkGrp.checked) {
+                chkGrp.checked = true;
+                if (toggleBtn) toggleBtn.style.display = 'inline-block';
+            }
+        }
         this.search();
     },
 
@@ -382,7 +415,8 @@ window.SaleOrderTracker = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
 
-        let url = `api/sale_order_tracker.php?action=get_master&company_id=${companyId}`;
+        const isGrouped = !!document.getElementById('sot_chk_group')?.checked;
+        let url = `api/sale_order_tracker.php?action=get_master&company_id=${companyId}&group_by_order=${isGrouped ? '1' : '0'}`;
 
         if (document.getElementById('chk_sot_order')?.checked) {
             const orderNo = document.getElementById('sot_order_no')?.value.trim();
@@ -428,7 +462,7 @@ window.SaleOrderTracker = {
                     return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 };
 
-                self.masterData.forEach((row, index) => {
+                const buildItemRowHtml = (row, index, extraClass = '', extraStyle = '', dataGroup = '') => {
                     const dateStr = self.formatSafeDate(row.date);
                     const totalStock = parseFloat(row.total_stock) || 0;
                     const inOrder = parseFloat(row.in_order) || 0;
@@ -444,10 +478,10 @@ window.SaleOrderTracker = {
                     const resultBg = isShortage ? '#fee2e2' : '#dcfce7';
                     const safeOrderNo = String(row.order_no ?? '-').replace(/'/g, "\\'");
 
-                    html += `
-                        <tr onclick="window.SaleOrderTracker.selectRow(${index})" ondblclick="window.SaleOrderTracker.openOrder('${safeOrderNo}')" title="Click to select, Double click to view Sale Order" style="cursor: pointer; border-bottom: 1px solid #cbd5e1;">
+                    return `
+                        <tr class="${extraClass}" data-group="${dataGroup}" data-idx="${index}" onclick="window.SaleOrderTracker.selectRow(${index})" ondblclick="window.SaleOrderTracker.openOrder('${safeOrderNo}')" title="Click to select, Double click to view Sale Order" style="cursor: pointer; border-bottom: 1px solid #cbd5e1; ${extraStyle}">
                             <td style="text-align: center; color: #64748b; font-weight: bold;">${index + 1}</td>
-                            <td style="text-align: center; font-weight: 700; color: #1e3a8a;">${row.order_no || '-'}</td>
+                            <td style="text-align: center; font-weight: 700; color: var(--theme-primary, #1F4E79);">${row.order_no || '-'}</td>
                             <td style="text-align: center;">${dateStr || '-'}</td>
                             <td style="font-weight: 600; color: #0f172a;">${row.party || '-'}</td>
                             <td style="text-align: center; font-family: monospace; font-size: 11px;">${row.item_code || ''}</td>
@@ -458,7 +492,60 @@ window.SaleOrderTracker = {
                             <td style="text-align: right; font-weight: 800; color: ${resultColor}; background: ${resultBg}; font-size: 12px;">${formatNum(resultVal)}</td>
                         </tr>
                     `;
-                });
+                };
+
+                if (isGrouped && self.masterData.length > 0) {
+                    const groups = [];
+                    const groupMap = {};
+                    self.masterData.forEach((row, index) => {
+                        const key = String(row.order_no || 'Other');
+                        if (!groupMap[key]) {
+                            groupMap[key] = {
+                                orderNo: key,
+                                date: row.date,
+                                party: row.party || '-',
+                                items: [],
+                                totalOrder: 0,
+                                shortCnt: 0
+                            };
+                            groups.push(groupMap[key]);
+                        }
+                        groupMap[key].items.push({ row, index });
+                        groupMap[key].totalOrder += (parseFloat(row.in_order) || 0);
+                        if ((parseFloat(row.result) || 0) < 0) groupMap[key].shortCnt++;
+                    });
+
+                    groups.forEach((g, gIdx) => {
+                        const grpId = `sot_grp_${gIdx}`;
+                        const gDate = self.formatSafeDate(g.date);
+                        const safeOrderNo = g.orderNo.replace(/'/g, "\\'");
+                        const expanded = !!self.allGroupsExpanded;
+                        const iconTxt = expanded ? '[-]' : '[+]';
+                        const shortBadge = g.shortCnt > 0
+                            ? `<span style="color:#b91c1c; font-weight:800;"><i class="fas fa-exclamation-triangle"></i> ${g.shortCnt} Short</span>`
+                            : `<span style="color:#15803d; font-weight:800;"><i class="fas fa-check-circle"></i> OK</span>`;
+
+                        html += `
+                            <tr class="sot-group-row" onclick="window.SaleOrderTracker.toggleGroup('${grpId}')" ondblclick="event.stopPropagation(); window.SaleOrderTracker.openOrder('${safeOrderNo}');" title="Single click to expand/collapse, Double click to open Sale Order #${safeOrderNo}">
+                                <td class="sot-grp-icon" id="${grpId}_icon" style="text-align:center; color: var(--theme-primary, #1F4E79); font-weight:800;">${iconTxt}</td>
+                                <td style="text-align:center; color: var(--theme-primary, #1F4E79); font-weight:800;">#${g.orderNo}</td>
+                                <td style="text-align:center; font-weight:600;">${gDate}</td>
+                                <td colspan="3" style="color: var(--theme-primary, #1F4E79);">${g.party} <span style="font-size:10.5px; color:#64748b; font-weight:600;">(${g.items.length} items)</span></td>
+                                <td style="text-align:center; color:#64748b;">-</td>
+                                <td style="text-align:right; color:#64748b;">-</td>
+                                <td style="text-align:right; color:#d97706;">${formatNum(g.totalOrder)}</td>
+                                <td style="text-align:center; font-size:11px; white-space:nowrap;">${shortBadge}</td>
+                            </tr>
+                        `;
+                        g.items.forEach(it => {
+                            html += buildItemRowHtml(it.row, it.index, 'sot-group-child', expanded ? '' : 'display:none;', grpId);
+                        });
+                    });
+                } else {
+                    self.masterData.forEach((row, index) => {
+                        html += buildItemRowHtml(row, index);
+                    });
+                }
 
                 if (masterTbody) masterTbody.innerHTML = html || `<tr><td colspan="10" style="text-align:center; padding: 25px; color: #64748b;">No tracking records found matching the filters.</td></tr>`;
 
@@ -505,16 +592,26 @@ window.SaleOrderTracker = {
         }
     },
 
+    toggleGroup: function(grpId) {
+        const rows = document.querySelectorAll(`#sot_master_tbody tr.sot-group-child[data-group="${grpId}"]`);
+        const icon = document.getElementById(`${grpId}_icon`);
+        if (!rows.length) return;
+        const isHidden = rows[0].style.display === 'none';
+        rows.forEach(r => { r.style.display = isHidden ? '' : 'none'; });
+        if (icon) icon.textContent = isHidden ? '[-]' : '[+]';
+    },
+
     selectRow: function(index) {
         const self = window.SaleOrderTracker;
         if (index < 0 || index >= self.recordsCount) return;
         self.selectedIndex = index;
-        
+
         const tbody = document.getElementById('sot_master_tbody');
         if (!tbody) return;
-        
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((row, idx) => {
+
+        const rows = tbody.querySelectorAll('tr[data-idx]');
+        rows.forEach((row) => {
+            const idx = parseInt(row.dataset.idx, 10);
             if (idx === index) {
                 row.style.outline = '2px solid var(--theme-primary, #1F4E79)';
                 row.style.outlineOffset = '-2px';
@@ -531,9 +628,11 @@ window.SaleOrderTracker = {
         const firstOrder = orderNo.toString().split(',')[0].trim();
         if (!firstOrder || isNaN(firstOrder)) return;
         const initCb = () => {
-            if (window.SaleOrderModule && typeof window.SaleOrderModule.retrieveOrder === 'function') {
-                window.SaleOrderModule.retrieveOrder(firstOrder);
-            }
+            setTimeout(() => {
+                if (window.SaleOrderModule && typeof window.SaleOrderModule.retrieveOrder === 'function') {
+                    window.SaleOrderModule.retrieveOrder(firstOrder);
+                }
+            }, 350);
         };
         if (typeof window.openModularPopup === 'function') {
             window.openModularPopup('Navigation/Sales/sale_order.html', 'fa-shopping-cart', 'Sale Order', initCb, 'Sale Order', true, true);

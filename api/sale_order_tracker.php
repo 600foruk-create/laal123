@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $item_id     = trim($_GET['item_id']     ?? '');
 
         $is_all_items = empty($order_no) || strtoupper($order_no) === 'ALL';
+        $group_by_order = (($_GET['group_by_order'] ?? '0') === '1');
 
         if (!$is_all_items) {
             // Specific Order Selected (e.g. Order #13)
@@ -85,6 +86,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             }
             $query .= " ORDER BY so.date DESC, so.serial_no DESC, i.name ASC";
 
+        } elseif ($group_by_order) {
+            // Order-wise unaggregated rows (for Order Group / Collapse view)
+            $query = "
+                SELECT
+                    so.id as sale_order_id,
+                    so.serial_no as order_no,
+                    so.date,
+                    c.name as party,
+                    i.id as item_id,
+                    i.code as item_code,
+                    i.name as item_name,
+                    i.unit as item_unit,
+                    i.carton as item_carton,
+                    i.qty_per_piece as item_qty_per_piece,
+                    i.category_type as category_type,
+                    sm.name as main_category_name,
+                    ss.name as sub_category_name,
+                    soi.pieces as pieces_ordered,
+                    soi.qty as qty_ordered,
+                    i.id as item_coa_id,
+                    0 as qty_supplied
+                FROM sale_order_items soi
+                JOIN sale_orders so ON soi.sale_order_id = so.id
+                LEFT JOIN coa_list c ON so.customer_coa_id = c.id
+                JOIN inv_items i ON soi.item_id = i.id
+                LEFT JOIN inv_sub_categories ss ON i.sub_id = ss.id
+                LEFT JOIN inv_main_categories sm ON ss.main_id = sm.id
+                WHERE so.company_id = :company_id
+                  AND so.is_cancelled = 0
+            ";
+            $params = [':company_id' => $company_id];
+            if (!empty($from_date)) {
+                $query .= " AND so.date >= :from_date";
+                $params[':from_date'] = $from_date;
+            }
+            if (!empty($to_date)) {
+                $query .= " AND so.date <= :to_date";
+                $params[':to_date'] = $to_date;
+            }
+            if (!empty($customer_id)) {
+                $query .= " AND so.customer_coa_id = :customer_id";
+                $params[':customer_id'] = $customer_id;
+            }
+            if (!empty($item_id)) {
+                $query .= " AND i.id = :item_id";
+                $params[':item_id'] = $item_id;
+            }
+            $query .= " ORDER BY so.serial_no DESC, soi.id ASC";
         } else {
             // ALL ITEMS (Show all items from Chart of Inventory whether in order or not)
             $ordSubWhere = "so.company_id = :company_id AND so.is_cancelled = 0";

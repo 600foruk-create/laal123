@@ -1643,6 +1643,14 @@ window.SaleOrderModule = {
         } catch (e) { console.error("Navigation Error:", e); }
     },
 
+    retrieveOrder: async function(sn) {
+        const snEl = document.getElementById('so_sn');
+        if (snEl && sn) {
+            snEl.value = sn;
+            await this.navigate();
+        }
+    },
+
     deleteSO: async function() {
         if (!this.currentId) {
             alert("No Sale Order loaded to delete.");
