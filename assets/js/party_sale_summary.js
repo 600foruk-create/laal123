@@ -2,27 +2,181 @@ window.PartySaleSummaryModule = {
     reportData: [],
     selectedIndex: -1,
     customers: [],
+    _ddRebuildMap: {},
+
+    escapeHtml: function(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
 
     init: async function() {
         const self = window.PartySaleSummaryModule;
-        
-        // Date initialization
-        const today = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
-        document.getElementById('pss_date_from').value = today;
-        document.getElementById('pss_date_to').value = today;
-        
-        // Datepicker setup if available
-        if (typeof $ !== 'undefined' && $.fn.datepicker) {
-            $('#pss_date_from').datepicker({ dateFormat: 'dd-M-y' });
-            $('#pss_date_to').datepicker({ dateFormat: 'dd-M-y' });
-        }
+        self.selectedIndex = -1;
 
+        // Date initialization (YYYY-MM-DD local)
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const df = document.getElementById('pss_date_from');
+        const dt = document.getElementById('pss_date_to');
+        if (df) df.value = today;
+        if (dt) dt.value = today;
+
+        self.enhanceSelects();
         self.setupFilters();
         self.bindEvents();
         await self.loadLookups();
     },
 
+    enhanceSelects: function() {
+        const self = window.PartySaleSummaryModule;
+        if (!document.body.dataset.pssDdDocBound) {
+            document.body.dataset.pssDdDocBound = '1';
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.pss-dd')) {
+                    document.querySelectorAll('#pss_root .pss-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+
+        ['pss_cust_type', 'pss_main_region', 'pss_sub_region', 'pss_sector', 'pss_dept', 'pss_emp'].forEach(selId => {
+            const selectEl = document.getElementById(selId);
+            if (!selectEl || selectEl.dataset.pssEnhanced === '1') return;
+            selectEl.dataset.pssEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'pss-dd' + (selectEl.disabled ? ' disabled' : '');
+
+            const trigger = document.createElement('div');
+            trigger.className = 'pss-dd-trigger';
+            trigger.tabIndex = selectEl.disabled ? -1 : 0;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'pss-dd-text';
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down pss-dd-arrow';
+
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'pss-dd-menu';
+
+            const searchWrap = document.createElement('div');
+            searchWrap.className = 'pss-dd-search-wrap';
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'pss-dd-search';
+            searchInput.placeholder = 'Search...';
+            searchWrap.appendChild(searchInput);
+
+            const list = document.createElement('div');
+            list.className = 'pss-dd-list';
+
+            menu.appendChild(searchWrap);
+            menu.appendChild(list);
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const renderList = (query = '') => {
+                const q = query.trim().toLowerCase();
+                list.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    if (q && opt.value !== '' && !opt.textContent.toLowerCase().includes(q)) return;
+                    const item = document.createElement('div');
+                    item.className = 'pss-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        selectEl.value = opt.value;
+                        dd.classList.remove('open');
+                        syncUI(true);
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    list.appendChild(item);
+                });
+            };
+
+            const syncUI = (syncOnly) => {
+                dd.classList.toggle('disabled', !!selectEl.disabled);
+                trigger.tabIndex = selectEl.disabled ? -1 : 0;
+                if (selectEl.disabled) dd.classList.remove('open');
+
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                textSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+
+                if (!syncOnly) {
+                    renderList(searchInput.value);
+                } else {
+                    list.querySelectorAll('.pss-dd-option').forEach(o => {
+                        o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                    });
+                }
+            };
+
+            self._ddRebuildMap[selId] = syncUI;
+            selectEl.addEventListener('change', () => syncUI(true));
+
+            searchInput.addEventListener('click', e => e.stopPropagation());
+            searchInput.addEventListener('input', () => renderList(searchInput.value));
+            searchInput.addEventListener('keydown', (e) => {
+                const opts = Array.from(list.querySelectorAll('.pss-dd-option'));
+                if (e.key === 'Escape') { dd.classList.remove('open'); trigger.focus(); return; }
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = opts[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                }
+            });
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (selectEl.disabled) return;
+                const wasOpen = dd.classList.contains('open');
+                document.querySelectorAll('#pss_root .pss-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    searchInput.value = '';
+                    renderList('');
+                    dd.classList.add('open');
+                    setTimeout(() => searchInput.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (selectEl.disabled) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) trigger.click();
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            syncUI(false);
+        });
+    },
+
     setupFilters: function() {
+        const self = window.PartySaleSummaryModule;
         const toggleFilter = (chkId, inputs) => {
             const chk = document.getElementById(chkId);
             if (!chk) return;
@@ -32,6 +186,7 @@ window.PartySaleSummaryModule = {
                     if (el) {
                         el.disabled = !chk.checked;
                         if(!chk.checked) el.value = '';
+                        if (typeof self._ddRebuildMap[id] === 'function') self._ddRebuildMap[id](true);
                     }
                 });
             });
@@ -55,6 +210,43 @@ window.PartySaleSummaryModule = {
         document.querySelectorAll('input[name="pss_inv_type"]').forEach(r => {
             r.addEventListener('change', () => self.fetchReport());
         });
+
+        // Keyboard navigation across #pss_root
+        const root = document.getElementById('pss_root');
+        if (root && !root.dataset.keyNavBound) {
+            root.dataset.keyNavBound = '1';
+            let lastKeyTime = 0;
+            root.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                const active = document.activeElement;
+                if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.closest('.pss-dd.open'))) return;
+                if (document.querySelector('#pss_root .pss-dd.open')) return;
+                const suggest = document.getElementById('pss_customer_suggest');
+                if (suggest && suggest.style.display === 'block') return;
+
+                const tbody = document.getElementById('pss_tbody');
+                const rows = tbody ? Array.from(tbody.querySelectorAll('tr[data-idx]')) : [];
+                if (!rows.length) return;
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const now = Date.now();
+                if (now - lastKeyTime < 45) return;
+                lastKeyTime = now;
+
+                if (e.key === 'ArrowDown') {
+                    self.selectedIndex = self.selectedIndex < 0 ? 0 : Math.min(self.selectedIndex + 1, rows.length - 1);
+                    self.updateGridSelection();
+                    rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    if (self.selectedIndex > 0) {
+                        self.selectedIndex -= 1;
+                        self.updateGridSelection();
+                        rows[self.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                    }
+                }
+            }, true);
+        }
         
         // Suggest box events handled by setupCustomerSearch
         document.addEventListener('click', (e) => {
@@ -69,52 +261,45 @@ window.PartySaleSummaryModule = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
 
-        try {
-            const res = await fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    self.customers = data;
-                }
-            }
-        } catch (e) {
-            console.error('Error fetching customers:', e);
-        }
-
-        self.setupCustomerSearch();
-        
-        // Load dropdowns from maintain API
         const loadOptions = async (url, elId, valField, textField) => {
             try {
                 const r = await fetch(url);
                 if (r.ok) {
                     const d = await r.json();
                     const el = document.getElementById(elId);
-                    if (el) {
-                        d.forEach(item => {
-                            const opt = document.createElement('option');
-                            opt.value = item[valField];
-                            opt.textContent = item[textField];
-                            el.appendChild(opt);
-                        });
+                    if (el && Array.isArray(d)) {
+                        const firstOpt = el.options[0] ? el.options[0].outerHTML : '<option value="">--Select--</option>';
+                        el.innerHTML = firstOpt + d.map(item => `<option value="${self.escapeHtml(item[valField])}">${self.escapeHtml(item[textField])}</option>`).join('');
+                        if (typeof self._ddRebuildMap[elId] === 'function') self._ddRebuildMap[elId](false);
                     }
                 }
             } catch(e){}
         };
 
         try {
-            await loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'pss_cust_type', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'pss_main_region', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'pss_sector', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'pss_dept', 'id', 'name');
-            await loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'pss_emp', 'id', 'name');
+            const custPromise = fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`)
+                .then(res => res.ok ? res.json() : [])
+                .then(data => { if (Array.isArray(data)) self.customers = data; })
+                .catch(e => console.error('Error fetching customers:', e));
 
-            // Handle sub-region loading when region changes
+            await Promise.all([
+                custPromise,
+                loadOptions(`api/maintain.php?action=get_customer_types&company_id=${companyId}`, 'pss_cust_type', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_regions&company_id=${companyId}`, 'pss_main_region', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_sectors&company_id=${companyId}`, 'pss_sector', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_departments&company_id=${companyId}`, 'pss_dept', 'id', 'name'),
+                loadOptions(`api/maintain.php?action=get_employees&company_id=${companyId}`, 'pss_emp', 'id', 'name')
+            ]);
+
+            self.setupCustomerSearch();
+
             const regionSelect = document.getElementById('pss_main_region');
             const subRegionSelect = document.getElementById('pss_sub_region');
-            if (regionSelect && subRegionSelect) {
+            if (regionSelect && subRegionSelect && !regionSelect.dataset.subBound) {
+                regionSelect.dataset.subBound = '1';
                 regionSelect.addEventListener('change', async () => {
                     subRegionSelect.innerHTML = '<option value="">Select Sub Region...</option>';
+                    if (typeof self._ddRebuildMap['pss_sub_region'] === 'function') self._ddRebuildMap['pss_sub_region'](false);
                     if (regionSelect.value) {
                         await loadOptions(`api/maintain.php?action=get_sub_regions&region_id=${regionSelect.value}`, 'pss_sub_region', 'id', 'name');
                     }
@@ -298,34 +483,29 @@ window.PartySaleSummaryModule = {
         tbody.innerHTML = '';
         
         let tInv = 0, tExcl = 0, tStax = 0, tFtax = 0, tCarr = 0, tIncl = 0;
+        const rowsHtml = new Array(self.reportData.length);
 
-        self.reportData.forEach((row, idx) => {
-            const tr = document.createElement('tr');
-            
-            tr.onclick = () => {
-                self.selectedIndex = idx;
-                self.updateGridSelection();
-            };
-
+        for (let idx = 0; idx < self.reportData.length; idx++) {
+            const row = self.reportData[idx];
             const invCount = parseInt(row.no_of_invoices || 0);
             const excl = parseFloat(row.amount_excl_tax || 0);
             const stax = parseFloat(row.sales_tax || 0);
             const ftax = parseFloat(row.further_tax || 0);
             const carr = parseFloat(row.carriage_fr || 0);
             const incl = parseFloat(row.amount_incl_tax || 0);
+            const custName = self.escapeHtml(row.customer_name || '');
 
-            tr.innerHTML = `
-                <td style="width: 25px; border-right: 1px solid #e0e0e0; padding: 2px; text-align:center;"></td>
-                <td style="width: 100px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${row.customer_code || ''}</td>
-                <td style="border-right: 1px solid #e0e0e0; padding: 2px;" title="${row.customer_name || ''}">${row.customer_name || ''}</td>
-                <td style="width: 100px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${invCount}</td>
-                <td style="width: 110px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${excl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 100px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${stax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 100px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${ftax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 100px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${carr.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 120px; padding: 2px; text-align: right;">${incl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-            `;
-            tbody.appendChild(tr);
+            rowsHtml[idx] = `<tr data-idx="${idx}">
+                <td style="width: 25px; text-align:center;"></td>
+                <td style="width: 100px; text-align: center;">${self.escapeHtml(row.customer_code || '')}</td>
+                <td title="${custName}">${custName}</td>
+                <td style="width: 100px; text-align: center;">${invCount}</td>
+                <td style="width: 110px; text-align: right;">${excl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 100px; text-align: right;">${stax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 100px; text-align: right;">${ftax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 100px; text-align: right;">${carr.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 120px; text-align: right;">${incl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            </tr>`;
 
             tInv += invCount;
             tExcl += excl;
@@ -333,7 +513,18 @@ window.PartySaleSummaryModule = {
             tFtax += ftax;
             tCarr += carr;
             tIncl += incl;
-        });
+        }
+        tbody.innerHTML = rowsHtml.join('');
+
+        if (!tbody.dataset.delegatedBound) {
+            tbody.dataset.delegatedBound = '1';
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (!tr) return;
+                self.selectedIndex = parseInt(tr.dataset.idx, 10);
+                self.updateGridSelection();
+            });
+        }
 
         const fmt = (v) => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         

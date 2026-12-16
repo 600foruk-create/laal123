@@ -41,6 +41,7 @@ if ($action === 'get_data') {
         ) inv_sums ON inv_sums.invoice_id = si.id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON c.acc_manager_id = emp.id
         WHERE si.company_id = ? AND si.is_cancelled = 0
     ";
     
@@ -79,11 +80,10 @@ if ($action === 'get_data') {
         $params[] = $business_sector_id;
     }
 
-    // si.department_id doesn't exist in schema, removing filter to prevent error
-    // if ($department_id) {
-    //     $sql .= " AND si.department_id = ?";
-    //     $params[] = $department_id;
-    // }
+    if ($department_id) {
+        $sql .= " AND emp.department_id = ?";
+        $params[] = $department_id;
+    }
 
     if ($employee_id) {
         // Mapping employee to Account Manager on customer
