@@ -23,7 +23,6 @@ if ($action === 'get_data') {
         $params[] = $customer_type_id;
     }
     if ($customer_id) {
-        $where .= " AND si.customer_coa_id = ?"; 
         $where .= " AND c.id = ?";
         $params[] = $customer_id;
     }

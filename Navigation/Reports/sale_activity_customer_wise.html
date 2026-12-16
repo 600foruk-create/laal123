@@ -1,211 +1,272 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fff;">
+﻿<div id="sacw_root" tabindex="-1" style="padding: 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100%; display: flex; flex-direction: column; gap: 10px; background: #f4f6f9; box-sizing: border-box; outline: none;">
     <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+        #sacw_root * { box-sizing: border-box; }
+        #sacw_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .sacw-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .sacw-filter-cols {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            flex: 1;
+            min-width: 0;
+        }
+        .sacw-filter-col {
+            flex: 1;
+            min-width: 270px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sacw-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 28px;
+        }
+        .sacw-lbl {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 108px;
+            flex-shrink: 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+        .sacw-ctrl {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+        .sacw-input {
+            height: 28px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .sacw-input:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+        .sacw-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sacw-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .sacw-btn {
+            height: 29px;
+            padding: 0 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 5px;
+            cursor: pointer;
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 6px;
+            white-space: nowrap;
+            transition: filter 0.15s, transform 0.1s;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-    </style>
-    
-    <!-- Filter Section -->
-    <div style="padding: 10px; background-color: #EBEBEB; border-bottom: 2px solid #999; display: flex; gap: 20px; font-size: 11px;">
-        <table style="border-spacing: 5px; border-collapse: separate; flex: 1;">
-            <tr>
-                <td style="width: 20px;"><input type="checkbox" id="sacw_use_cust_type"></td>
-                <td style="width: 100px; font-weight: bold; font-style: italic;">Customer Type</td>
-                <td colspan="2">
-                    <select id="sacw_cust_type" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Customer Type...</option>
-                    </select>
-                </td>
-                <td rowspan="4" style="vertical-align: top; text-align: right;">
-                    <div style="display: flex; gap: 5px; justify-content: flex-end; flex-direction: row;">
-                        <button type="button" id="sacw_display_btn" class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityCustomerWise.fetchReport()">Display</button>
-                        <button type="button" id="sacw_print_btn" class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityCustomerWise.printReport()">Print</button>
-                        <button type="button" id="sacw_excel_btn" class="gj-tool-btn gj-btn-info" onclick="window.SaleActivityCustomerWise.exportExcel()">Excel</button>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sacw_use_customer"></td>
-                <td style="font-weight: bold; font-style: italic;">Customer</td>
-                <td colspan="2" style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="sacw_customer_code" style="width: 120px; border: 1px solid #999; padding: 1px; border-right: none;" disabled placeholder="Code">
-                        <input type="text" id="sacw_customer_name" style="flex: 1; border: 1px solid #999; padding: 1px;" disabled placeholder="Customer Name">
-                    </div>
-                    <input type="hidden" id="sacw_customer_id">
-                    <div id="sacw_customer_suggest" class="sr-suggest-box"></div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sacw_use_emp"></td>
-                <td style="font-weight: bold; font-style: italic;">Employee</td>
-                <td colspan="2">
-                    <select id="sacw_emp" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="sacw_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td style="width: 100px;">
-                    <input type="date" id="sacw_date_from" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                </td>
-                <td style="font-weight: bold; font-style: italic;">
-                    <span style="margin: 0 5px;">To</span>
-                    <input type="date" id="sacw_date_to" style="width: 100px; border: 1px solid #999; padding: 1px;" disabled>
-                </td>
-            </tr>
-        </table>
-    </div>
+        .sacw-btn:hover { filter: brightness(0.92); }
+        .sacw-btn:active { transform: translateY(1px); }
 
-    <!-- Main Data Grid -->
-    <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <colgroup>
-                    <col style="width: 20px;">
-                    <col>
-                    <col style="width: 100px;">
-                    <col style="width: 80px;">
-                    <col style="width: 80px;">
-                    <col style="width: 75px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 65px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 85px;">
-                    <col style="width: 90px;">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th style="border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: left;">Customer</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: left;">Employee</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Total Sales</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Amt. Received</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Sale Return</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">W.H. Tax</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Flood Tax</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Sales Tax</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Adv. Adj.</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Discount</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: right;">Total Realized</th>
-                        <th style="padding: 2px; text-align: right;">Balance</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sacw_table_v2">
-                <colgroup>
-                    <col style="width: 20px;">
-                    <col>
-                    <col style="width: 100px;">
-                    <col style="width: 80px;">
-                    <col style="width: 80px;">
-                    <col style="width: 75px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 65px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 85px;">
-                    <col style="width: 90px;">
-                </colgroup>
-                <tbody id="sacw_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <colgroup>
-                    <col style="width: 20px;">
-                    <col>
-                    <col style="width: 100px;">
-                    <col style="width: 80px;">
-                    <col style="width: 80px;">
-                    <col style="width: 75px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 65px;">
-                    <col style="width: 65px;">
-                    <col style="width: 60px;">
-                    <col style="width: 85px;">
-                    <col style="width: 90px;">
-                </colgroup>
-                <tfoot>
-                    <tr>
-                        <td style="border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals Rs.</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_inv">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_rec">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_ret">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_wht">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_fld">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_stx">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_adv">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_dsc">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_realized">0.00</td>
-                        <td style="padding: 2px; text-align: right; font-weight: bold; background: #fff; border-bottom: 1px solid #999;" id="sacw_tot_bal">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-
-    <style>
-        #sacw_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #sacw_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #sacw_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #sacw_tbody td:last-child { border-right: none; }
-        #sacw_tbody td:first-child { border-left: 1px solid #e0e0e0; }
-
-        .sr-suggest-box {
+        /* Custom Searchable Dropdown */
+        .sacw-dd {
+            position: relative;
+            width: 100%;
+        }
+        .sacw-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 3px 26px 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            user-select: none;
+            position: relative;
+        }
+        .sacw-dd.disabled .sacw-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sacw-dd-trigger::after {
+            content: '\f078';
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 9px;
+            color: #64748b;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .sacw-dd-menu {
             display: none;
             position: absolute;
-            top: 100%;
+            top: calc(100% + 2px);
             left: 0;
-            min-width: 100%;
-            max-height: 150px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #ccc;
-            z-index: 1000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
-            font-size: 11px;
+            width: 100%;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1200;
+            overflow: hidden;
         }
-        .sr-suggest-box div { padding: 4px; cursor: pointer; }
-        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: #1F4E79; color: white; }
-        
-        .sr-row-pointer {
+        .sacw-dd.open .sacw-dd-menu { display: block; }
+        .sacw-dd-search {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            outline: none;
+            background: #f8fafc;
+        }
+        .sacw-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        .sacw-dd-item {
+            padding: 5px 9px;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sacw-dd-item:hover,
+        .sacw-dd-item.active,
+        .sacw-dd-item.selected {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Customer Suggest Box */
+        .sacw-suggest-box {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            width: 100%;
+            min-width: 240px;
+            max-height: 180px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1200;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 11.5px;
+        }
+        .sacw-suggest-box div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+        }
+        .sacw-suggest-box div:hover,
+        .sacw-suggest-box div.active {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Data Grid Card */
+        .sacw-grid-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+        .sacw-grid-header {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            scrollbar-color: transparent transparent;
+        }
+        .sacw-grid-header th {
+            padding: 6px 5px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .sacw-grid-header th:last-child { border-right: none; }
+        #sacw_tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+        }
+        #sacw_tbody tr:hover td {
+            background-color: #f8fafc;
+        }
+        #sacw_tbody tr.selected td {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff;
+        }
+        #sacw_tbody td {
+            padding: 3px 5px;
+            font-size: 11px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            border-right: 1px solid #e2e8f0;
+        }
+        #sacw_tbody td:last-child { border-right: none; }
+        .sacw-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
@@ -214,9 +275,199 @@
             border-left: 6px solid transparent;
             margin-left: 2px;
         }
-        
-        #sacw_tbody tr.selected .sr-row-pointer {
-            border-left-color: white;
+        #sacw_tbody tr.selected .sacw-row-pointer {
+            border-left-color: #ffffff;
         }
+        .sacw-grid-footer {
+            background: #f1f5f9;
+            font-size: 11px;
+            font-weight: 700;
+            color: #1e293b;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            border-top: 1px solid #cbd5e1;
+        }
+        .sacw-grid-footer td {
+            padding: 5px 5px;
+            border-right: 1px solid #cbd5e1;
+        }
+        .sacw-grid-footer td:last-child { border-right: none; }
     </style>
+
+    <!-- Modern 2-Column Filter Card -->
+    <div class="sacw-filter-card">
+        <div class="sacw-filter-cols">
+            <!-- Column 1: Customer Type & Customer -->
+            <div class="sacw-filter-col">
+                <div class="sacw-row">
+                    <label class="sacw-lbl" for="sacw_use_cust_type">
+                        <input type="checkbox" id="sacw_use_cust_type">
+                        <span>Customer Type</span>
+                    </label>
+                    <div class="sacw-ctrl">
+                        <div class="sacw-dd disabled" id="sacw_cust_type_dd">
+                            <div class="sacw-dd-trigger" tabindex="0">Select Customer Type...</div>
+                            <div class="sacw-dd-menu">
+                                <input type="text" class="sacw-dd-search" placeholder="Search Customer Type...">
+                                <div class="sacw-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sacw_cust_type" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sacw-row">
+                    <label class="sacw-lbl" for="sacw_use_customer">
+                        <input type="checkbox" id="sacw_use_customer">
+                        <span>Customer</span>
+                    </label>
+                    <div class="sacw-ctrl">
+                        <input type="text" id="sacw_customer_code" class="sacw-input" placeholder="Code" style="width: 82px;" disabled>
+                        <input type="text" id="sacw_customer_name" class="sacw-input" placeholder="Customer Name..." style="flex: 1; min-width: 0;" disabled>
+                        <input type="hidden" id="sacw_customer_id" value="">
+                        <div id="sacw_customer_suggest" class="sacw-suggest-box"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Employee & Period -->
+            <div class="sacw-filter-col">
+                <div class="sacw-row">
+                    <label class="sacw-lbl" for="sacw_use_emp">
+                        <input type="checkbox" id="sacw_use_emp">
+                        <span>Employee</span>
+                    </label>
+                    <div class="sacw-ctrl">
+                        <div class="sacw-dd disabled" id="sacw_emp_dd">
+                            <div class="sacw-dd-trigger" tabindex="0">Select Employee...</div>
+                            <div class="sacw-dd-menu">
+                                <input type="text" class="sacw-dd-search" placeholder="Search Employee...">
+                                <div class="sacw-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sacw_emp" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sacw-row">
+                    <label class="sacw-lbl" for="sacw_use_date">
+                        <input type="checkbox" id="sacw_use_date">
+                        <span>Period From</span>
+                    </label>
+                    <div class="sacw-ctrl">
+                        <input type="date" id="sacw_date_from" class="sacw-input" style="flex: 1; min-width: 112px;" disabled>
+                        <span style="font-size: 11px; font-weight: 600; color: #475569;">To</span>
+                        <input type="date" id="sacw_date_to" class="sacw-input" style="flex: 1; min-width: 112px;" disabled>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons: Display -> Excel -> Print -->
+        <div class="sacw-actions">
+            <button type="button" id="sacw_display_btn" class="sacw-btn" onclick="window.SaleActivityCustomerWise.fetchReport()">
+                <i class="fas fa-search"></i><span>Display</span>
+            </button>
+            <button type="button" id="sacw_excel_btn" class="sacw-btn" onclick="window.SaleActivityCustomerWise.exportExcel()">
+                <i class="fas fa-file-excel"></i><span>Excel</span>
+            </button>
+            <button type="button" id="sacw_print_btn" class="sacw-btn" onclick="window.SaleActivityCustomerWise.printReport()">
+                <i class="fas fa-print"></i><span>Print</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Data Grid -->
+    <div class="sacw-grid-card">
+        <div class="sacw-grid-header">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col>
+                    <col style="width: 110px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col style="width: 78px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 68px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 88px;">
+                    <col style="width: 94px;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>&nbsp;</th>
+                        <th style="text-align: left;">Customer</th>
+                        <th style="text-align: left;">Employee</th>
+                        <th style="text-align: right;">Total Sales</th>
+                        <th style="text-align: right;">Amt. Received</th>
+                        <th style="text-align: right;">Sale Return</th>
+                        <th style="text-align: right;">W.H. Tax</th>
+                        <th style="text-align: right;">Flood Tax</th>
+                        <th style="text-align: right;">Sales Tax</th>
+                        <th style="text-align: right;">Adv. Adj.</th>
+                        <th style="text-align: right;">Discount</th>
+                        <th style="text-align: right;">Total Realized</th>
+                        <th style="text-align: right;">Balance</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+        <div id="sacw_table_container" style="flex: 1; overflow-y: scroll;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="sacw_table_v2">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col>
+                    <col style="width: 110px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col style="width: 78px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 68px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 88px;">
+                    <col style="width: 94px;">
+                </colgroup>
+                <tbody id="sacw_tbody"></tbody>
+            </table>
+        </div>
+        <div class="sacw-grid-footer">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col>
+                    <col style="width: 110px;">
+                    <col style="width: 84px;">
+                    <col style="width: 84px;">
+                    <col style="width: 78px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 68px;">
+                    <col style="width: 68px;">
+                    <col style="width: 64px;">
+                    <col style="width: 88px;">
+                    <col style="width: 94px;">
+                </colgroup>
+                <tfoot>
+                    <tr>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td style="text-align: right; font-style: italic;">Totals Rs.</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_inv">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_rec">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_ret">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_wht">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_fld">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_stx">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_adv">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_dsc">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_realized">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sacw_tot_bal">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
 </div>
