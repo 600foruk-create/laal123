@@ -183,9 +183,9 @@ window.AccountsReceivableAgingModule = {
             if (typeof self._ddRebuild === 'function') self._ddRebuild(true);
         };
 
-        // Gap mode radio
-        document.getElementById('ara_gap_10').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
-        document.getElementById('ara_gap_30').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
+        // Gap mode radio -> auto-fetch updated aging buckets
+        document.getElementById('ara_gap_10').onchange = () => { self.updateHeaders(); self.fetchReport(); };
+        document.getElementById('ara_gap_30').onchange = () => { self.updateHeaders(); self.fetchReport(); };
 
         // Scoped Navigation on #ara_root (instead of global document leak)
         const root = document.getElementById('ara_root');
