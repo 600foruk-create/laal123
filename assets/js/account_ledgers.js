@@ -394,7 +394,6 @@ window.AccountLedgerModule = {
         let runningBalance = 0;
         let totalDebit = 0;
         let totalCredit = 0;
-        let selectedRow = null;
 
         // Map source_type to module URL and name for double-click navigation
         const sourceTypeMap = {
@@ -411,34 +410,26 @@ window.AccountLedgerModule = {
             'JV': { url: 'Navigation/Adjustment/general_journal_voucher.html',   module: 'General Journal',    title: 'General Journal' },
         };
 
-        transactions.forEach((tx, idx) => {
+        this.bindLedgerDelegation(tbody, sourceTypeMap);
+
+        const rowsHtml = [];
+        for (let idx = 0; idx < transactions.length; idx++) {
+            const tx = transactions[idx];
             const debit = parseFloat(tx.debit) || 0;
             const credit = parseFloat(tx.credit) || 0;
-            if (debit === 0 && credit === 0) return;
+            if (debit === 0 && credit === 0) continue;
             const isOB = !!(tx.is_ob || tx.source_type === 'OB');
             if (!isOB) {
                 totalDebit += debit;
                 totalCredit += credit;
             }
             runningBalance += (debit - credit);
-            let rbFixed = parseFloat(runningBalance.toFixed(2));
+            const rbFixed = parseFloat(runningBalance.toFixed(2));
             const status = rbFixed > 0 ? 'Debit' : (rbFixed < 0 ? 'Credit' : 'Nil');
-            const formattedDate = tx.date
-                ? new Date(tx.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
-                : '';
+            const formattedDate = this.formatFastDate(tx.date);
+            const rowBg = isOB ? '#f1f5f9' : ((idx & 1) === 0 ? '#fff' : '#fafafa');
 
-            const rowBg = isOB ? '#f1f5f9' : (idx % 2 === 0 ? '#fff' : '#fafafa');
-
-            const tr = document.createElement('tr');
-            tr.style.backgroundColor = rowBg;
-            tr.dataset.txRef = tx.reference || '';
-            tr.dataset.sourceType = tx.source_type || '';
-            tr.dataset.sourceId = tx.source_id || '';
-            tr.style.cursor = 'pointer';
-            tr.setAttribute('tabindex', '0');
-            tr.style.outline = 'none';
-
-            tr.innerHTML = `
+            rowsHtml.push(`<tr data-tx-idx="${idx}" data-orig-bg="${rowBg}" data-tx-ref="${tx.reference || ''}" data-source-type="${tx.source_type || ''}" data-source-id="${tx.source_id || ''}" tabindex="0" style="background-color:${rowBg};cursor:pointer;outline:none;">
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: center;">
                     <i class="fas fa-caret-right" style="font-size: 9px; color: #aaa;"></i>
                 </td>
@@ -450,168 +441,10 @@ window.AccountLedgerModule = {
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right;">${(!isOB && credit !== 0) ? (credit < 0 ? '-' + this.fmt(Math.abs(credit)) : this.fmt(credit)) : ''}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: right; font-weight:bold;">${this.fmt(Math.abs(runningBalance))}</td>
                 <td style="border: 1px solid #e8e8e8; padding: 1px 4px; text-align: center; color:${status==='Debit'?'#c0392b':(status==='Credit'?'#27ae60':'#777')}; font-weight:bold;">${status}</td>
-            `;
+            </tr>`);
+        }
 
-            // Single-click: highlight row and show info in footer label
-            tr.addEventListener('click', () => {
-                if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT')) {
-                    document.activeElement.blur();
-                }
-                tr.focus();
-
-                const tbody = document.getElementById('ledger-table-body');
-                const currSelected = tbody.querySelector('.selected-row, .selected');
-
-                if (currSelected && currSelected !== tr) {
-                    currSelected.style.backgroundColor = currSelected._origBg || '';
-                    currSelected.style.color = '';
-                    currSelected.style.fontWeight = '';
-                    currSelected.classList.remove('selected-row', 'selected');
-                }
-
-                if (currSelected === tr) {
-                    tr.style.backgroundColor = tr._origBg || '';
-                    tr.style.color = '';
-                    tr.style.fontWeight = '';
-                    tr.classList.remove('selected-row', 'selected');
-                    tbody.dataset.currentIdx = -1;
-                    
-                    const label = document.getElementById('ledger-account-code-label');
-                    if (label) label.textContent = label.dataset.account || '';
-                    return;
-                }
-                
-                if (!tr._origBg) tr._origBg = rowBg;
-                tr.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
-                tr.style.color = '#fff';
-                tr.style.fontWeight = 'bold';
-                tr.classList.add('selected-row', 'selected');
-                
-                const rows = Array.from(tbody.querySelectorAll('tr'));
-                const idx = rows.indexOf(tr);
-                tbody.dataset.currentIdx = idx;
-
-                // Show info in footer label
-                const sourceInfo = sourceTypeMap[tx.source_type] || {};
-                const label = document.getElementById('ledger-account-code-label');
-                if (label) {
-                    if (!label.dataset.account) label.dataset.account = label.textContent;
-                    const typeName = sourceInfo.title || tx.source_type || '';
-                    label.innerHTML = `<span style="color:#fff; background:var(--theme-primary, #1F4E79); padding:2px 8px; border-radius:3px;">${tx.reference || ''} &nbsp;|&nbsp; ${typeName} &nbsp;|&nbsp; ${tx.description || ''}</span>`;
-                }
-            });
-
-            // Double-click: open source form
-            tr.addEventListener('dblclick', () => {
-                const sType = tx.source_type;
-                const info = sourceTypeMap[sType];
-                if (!info) {
-                    alert('Cannot open form for this transaction type: ' + (sType || 'unknown'));
-                    return;
-                }
-                
-                const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-                const compId = session.company_id || 1;
-                const sn = tx.reference ? parseInt(tx.reference.split('-')[1]) || 0 : 0;
-
-                const initCb = async () => {
-                    // First, initialize the module just like the sidebar does!
-                    try {
-                        if (sType === 'SI' && window.SIModule && window.SIModule.init) await window.SIModule.init();
-                        else if (sType === 'POS' && window.POSSaleRegisterModule && window.POSSaleRegisterModule.init) await window.POSSaleRegisterModule.init();
-                        else if (sType === 'SR' && window.SRModule && window.SRModule.init) await window.SRModule.init();
-                        else if (sType === 'PI' && window.PIModule && window.PIModule.init) await window.PIModule.init();
-                        else if (sType === 'PR' && window.PRModule && window.PRModule.init) await window.PRModule.init();
-                        else if (sType === 'CP' && window.CPModule && window.CPModule.init) await window.CPModule.init();
-                        else if (sType === 'BP' && window.BPModule && window.BPModule.init) await window.BPModule.init();
-                        else if (sType === 'CR' && window.CRModule && window.CRModule.init) await window.CRModule.init();
-                        else if (sType === 'BR' && window.BRModule && window.BRModule.init) await window.BRModule.init();
-                        else if (sType === 'JV' && window.GJVModule && window.GJVModule.init) await window.GJVModule.init();
-                        else if (sType === 'OB' && typeof window.initOpeningBalancesView === 'function') await window.initOpeningBalancesView(tx.source_id || null);
-                    } catch (e) { console.error("Drilldown init error:", e); }
-
-                    if (sType === 'OB') return; // Just open the form, no source_id to load
-                    if (!tx.source_id) return;
-                    
-                    // Now safely load the specific record by ID
-                    if (sType === 'POS') {
-                        // POS Sale is maintained in POS Sales Register, not ERP Sale Invoice
-                        if (window.POSSaleRegisterModule && typeof window.POSSaleRegisterModule.applyQuickFilter === 'function') {
-                            window.POSSaleRegisterModule.applyQuickFilter(tx.reference || tx.tran_no || '');
-                        }
-                    }
-                    else if (sType === 'SI' && window.SIModule) {
-                        window.SIModule.currentId = tx.source_id;
-                        fetch(`api/sale_invoice.php?action=get_invoice&id=${tx.source_id}&company_id=${compId}`)
-                            .then(async r => {
-                                if (!r.ok) throw new Error(`HTTP Error: ${r.status}`);
-                                const text = await r.text();
-                                try { return JSON.parse(text); } catch(e) { throw new Error(`JSON Error: ${text.substring(0,100)}`); }
-                            })
-                            .then(d=>{ 
-                                if(d&&d.id) {
-                                    try { window.SIModule.loadInvoiceData(d); } 
-                                    catch(e) { alert("JS Error in fillForm: " + e.message); }
-                                } else { alert("API returned empty data for ID: " + tx.source_id); }
-                            })
-                            .catch(err => alert("Fetch Error: " + err.message));
-                    }
-                    else if (sType === 'SR' && window.SRModule) {
-                        window.SRModule.currentId = tx.source_id;
-                        fetch(`api/sale_return.php?action=get_return&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.SRModule.fillForm(d); });
-                    }
-                    else if (sType === 'CR' && window.CRModule) {
-                        window.CRModule.currentId = tx.source_id;
-                        fetch(`api/cash_receipts.php?action=get&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.CRModule.loadData(d); });
-                    }
-                    else if (sType === 'PI' && window.PIModule) {
-                        window.PIModule.currentId = tx.source_id;
-                        fetch(`api/purchases.php?action=get_invoice&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.PIModule.loadInvoiceData(d); });
-                    }
-                    else if (sType === 'PR' && window.PRModule) {
-                        window.PRModule.currentId = tx.source_id;
-                        fetch(`api/purchases.php?action=get_return&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.PRModule.loadReturnData(d); });
-                    }
-                    else if (sType === 'CP' && window.CPModule) {
-                        fetch(`api/cash_payments.php?action=get&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.CPModule.loadData(d); });
-                    }
-                    else if (sType === 'BP' && window.BPModule) {
-                        fetch(`api/bank_payments.php?action=get&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.BPModule.loadData(d); });
-                    }
-                    else if (sType === 'BR' && window.BRModule) {
-                        fetch(`api/bank_receipts.php?action=get&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.BRModule.loadData(d); });
-                    }
-                    else if (sType === 'JV' && window.GJVModule) {
-                        fetch(`api/general_journal_voucher.php?action=get&id=${tx.source_id}&company_id=${compId}`)
-                            .then(r=>r.json()).then(d=>{ if(d&&d.id) window.GJVModule.loadData(d); });
-                    }
-                };
-
-                if (window.openModularPopup) {
-                    const popupTitle = tx.reference ? (info.title + ' - ' + tx.reference) : info.title;
-                    window.openModularPopup(
-                        info.url,
-                        'fa-file-alt',
-                        popupTitle,
-                        initCb,
-                        info.module,
-                        true,
-                        true
-                    );
-                } else {
-                    alert('Navigation not available. Please open the module from the menu.');
-                }
-            });
-
-            tbody.appendChild(tr);
-        });
+        tbody.innerHTML = rowsHtml.join('');
 
         document.getElementById('ledger-total-debit').value = this.fmt(totalDebit);
         document.getElementById('ledger-total-credit').value = this.fmt(totalCredit);
@@ -620,9 +453,186 @@ window.AccountLedgerModule = {
         document.getElementById('ledger-final-status').value = finalStatus;
     },
 
+    _numFmt: (typeof Intl !== 'undefined') ? new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null,
+
+    formatFastDate: function(dateStr) {
+        if (!dateStr) return '';
+        const s = String(dateStr).split(' ')[0];
+        const parts = s.split('-');
+        if (parts.length !== 3) return s;
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const mIdx = parseInt(parts[1], 10) - 1;
+        return `${parts[2]} ${months[mIdx] || parts[1]} ${parts[0].slice(-2)}`;
+    },
+
+    bindLedgerDelegation: function(tbody, sourceTypeMap) {
+        if (!tbody || tbody.dataset.alDelegated === '1') return;
+        tbody.dataset.alDelegated = '1';
+
+        tbody.addEventListener('click', (e) => {
+            const tr = e.target.closest('tr[data-tx-idx]');
+            if (!tr) return;
+            const tx = this.currentLedgerData[parseInt(tr.dataset.txIdx, 10)];
+            if (!tx) return;
+
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT')) {
+                document.activeElement.blur();
+            }
+            tr.focus();
+
+            const currSelected = tbody.querySelector('.selected-row, .selected');
+            if (currSelected && currSelected !== tr) {
+                currSelected.style.backgroundColor = currSelected.dataset.origBg || currSelected._origBg || '';
+                currSelected.style.color = '';
+                currSelected.style.fontWeight = '';
+                currSelected.classList.remove('selected-row', 'selected');
+            }
+
+            if (currSelected === tr) {
+                tr.style.backgroundColor = tr.dataset.origBg || tr._origBg || '';
+                tr.style.color = '';
+                tr.style.fontWeight = '';
+                tr.classList.remove('selected-row', 'selected');
+                tbody.dataset.currentIdx = -1;
+
+                const label = document.getElementById('ledger-account-code-label');
+                if (label) label.textContent = label.dataset.account || '';
+                return;
+            }
+
+            tr._origBg = tr.dataset.origBg;
+            tr.style.backgroundColor = 'var(--theme-primary, #1F4E79)';
+            tr.style.color = '#fff';
+            tr.style.fontWeight = 'bold';
+            tr.classList.add('selected-row', 'selected');
+
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            tbody.dataset.currentIdx = rows.indexOf(tr);
+
+            const sourceInfo = sourceTypeMap[tx.source_type] || {};
+            const label = document.getElementById('ledger-account-code-label');
+            if (label) {
+                if (!label.dataset.account) label.dataset.account = label.textContent;
+                const typeName = sourceInfo.title || tx.source_type || '';
+                label.innerHTML = `<span style="color:#fff; background:var(--theme-primary, #1F4E79); padding:2px 8px; border-radius:3px;">${tx.reference || ''} &nbsp;|&nbsp; ${typeName} &nbsp;|&nbsp; ${tx.description || ''}</span>`;
+            }
+        });
+
+        tbody.addEventListener('dblclick', (e) => {
+            const tr = e.target.closest('tr[data-tx-idx]');
+            if (!tr) return;
+            const tx = this.currentLedgerData[parseInt(tr.dataset.txIdx, 10)];
+            if (!tx) return;
+
+            const sType = tx.source_type;
+            const info = sourceTypeMap[sType];
+            if (!info) {
+                alert('Cannot open form for this transaction type: ' + (sType || 'unknown'));
+                return;
+            }
+
+            const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const compId = session.company_id || 1;
+
+            const initCb = async () => {
+                try {
+                    if (sType === 'SI' && window.SIModule && window.SIModule.init) await window.SIModule.init();
+                    else if (sType === 'POS' && window.POSSaleRegisterModule && window.POSSaleRegisterModule.init) await window.POSSaleRegisterModule.init();
+                    else if (sType === 'SR' && window.SRModule && window.SRModule.init) await window.SRModule.init();
+                    else if (sType === 'PI' && window.PIModule && window.PIModule.init) await window.PIModule.init();
+                    else if (sType === 'PR' && window.PRModule && window.PRModule.init) await window.PRModule.init();
+                    else if (sType === 'CP' && window.CPModule && window.CPModule.init) await window.CPModule.init();
+                    else if (sType === 'BP' && window.BPModule && window.BPModule.init) await window.BPModule.init();
+                    else if (sType === 'CR' && window.CRModule && window.CRModule.init) await window.CRModule.init();
+                    else if (sType === 'BR' && window.BRModule && window.BRModule.init) await window.BRModule.init();
+                    else if (sType === 'JV' && window.GJVModule && window.GJVModule.init) await window.GJVModule.init();
+                    else if (sType === 'OB' && typeof window.initOpeningBalancesView === 'function') await window.initOpeningBalancesView(tx.source_id || null);
+                } catch (err) { console.error("Drilldown init error:", err); }
+
+                if (sType === 'OB') return;
+                if (!tx.source_id) return;
+
+                if (sType === 'POS') {
+                    if (window.POSSaleRegisterModule && typeof window.POSSaleRegisterModule.applyQuickFilter === 'function') {
+                        window.POSSaleRegisterModule.applyQuickFilter(tx.reference || tx.tran_no || '');
+                    }
+                }
+                else if (sType === 'SI' && window.SIModule) {
+                    window.SIModule.currentId = tx.source_id;
+                    fetch(`api/sale_invoice.php?action=get_invoice&id=${tx.source_id}&company_id=${compId}`)
+                        .then(async r => {
+                            if (!r.ok) throw new Error(`HTTP Error: ${r.status}`);
+                            const text = await r.text();
+                            try { return JSON.parse(text); } catch(err) { throw new Error(`JSON Error: ${text.substring(0,100)}`); }
+                        })
+                        .then(d=>{
+                            if(d&&d.id) {
+                                try { window.SIModule.loadInvoiceData(d); }
+                                catch(err) { alert("JS Error in fillForm: " + err.message); }
+                            } else { alert("API returned empty data for ID: " + tx.source_id); }
+                        })
+                        .catch(err => alert("Fetch Error: " + err.message));
+                }
+                else if (sType === 'SR' && window.SRModule) {
+                    window.SRModule.currentId = tx.source_id;
+                    fetch(`api/sale_return.php?action=get_return&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.SRModule.fillForm(d); });
+                }
+                else if (sType === 'CR' && window.CRModule) {
+                    window.CRModule.currentId = tx.source_id;
+                    fetch(`api/cash_receipts.php?action=get&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.CRModule.loadData(d); });
+                }
+                else if (sType === 'PI' && window.PIModule) {
+                    window.PIModule.currentId = tx.source_id;
+                    fetch(`api/purchases.php?action=get_invoice&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.PIModule.loadInvoiceData(d); });
+                }
+                else if (sType === 'PR' && window.PRModule) {
+                    window.PRModule.currentId = tx.source_id;
+                    fetch(`api/purchases.php?action=get_return&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.PRModule.loadReturnData(d); });
+                }
+                else if (sType === 'CP' && window.CPModule) {
+                    fetch(`api/cash_payments.php?action=get&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.CPModule.loadData(d); });
+                }
+                else if (sType === 'BP' && window.BPModule) {
+                    fetch(`api/bank_payments.php?action=get&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.BPModule.loadData(d); });
+                }
+                else if (sType === 'BR' && window.BRModule) {
+                    fetch(`api/bank_receipts.php?action=get&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.BRModule.loadData(d); });
+                }
+                else if (sType === 'JV' && window.GJVModule) {
+                    fetch(`api/general_journal_voucher.php?action=get&id=${tx.source_id}&company_id=${compId}`)
+                        .then(r=>r.json()).then(d=>{ if(d&&d.id) window.GJVModule.loadData(d); });
+                }
+            };
+
+            if (window.openModularPopup) {
+                const popupTitle = tx.reference ? (info.title + ' - ' + tx.reference) : info.title;
+                window.openModularPopup(
+                    info.url,
+                    'fa-file-alt',
+                    popupTitle,
+                    initCb,
+                    info.module,
+                    true,
+                    true
+                );
+            } else {
+                alert('Navigation not available. Please open the module from the menu.');
+            }
+        });
+    },
+
 
     fmt: function(n) {
-        return parseFloat(n).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const val = parseFloat(n) || 0;
+        if (this._numFmt) return this._numFmt.format(val);
+        return val.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
 
     printLedger: async function() {

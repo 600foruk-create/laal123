@@ -360,7 +360,9 @@ function fetchLedgerTransactions($pdo, $company_id, $coa_id, $from_date, $to_dat
             $stmt = $pdo->prepare($sql);
             $stmt->execute([$coa_id, $company_id]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $all_txs = array_merge($all_txs, $rows);
+            foreach ($rows as $row) {
+                $all_txs[] = $row;
+            }
         } catch (\Throwable $e) {
             // Skip this query if it fails (e.g. missing column) — log for debugging
             error_log("Ledger query failed: " . $e->getMessage() . " SQL: " . substr($sql, 0, 100));
