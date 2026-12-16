@@ -66,7 +66,8 @@ window.JournalReportModule = {
         }
 
         console.log('Journal Report Module Initialized');
-        const today = new Date().toISOString().split('T')[0];
+        const _d = new Date();
+        const today = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
         const fromEl = document.getElementById('journal-from-date');
         const toEl = document.getElementById('journal-to-date');
         if (fromEl) {
@@ -117,7 +118,7 @@ window.JournalReportModule = {
         const companyId = session.company_id || 1;
 
         const tbody = document.getElementById('journal-table-body');
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 20px; color:#1f4668;">Loading Journal Report Data...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 20px; color: var(--theme-primary, #1F4E79);">Loading Journal Report Data...</td></tr>';
 
         try {
             const url = `api/journal_report.php?company_id=${companyId}&from_date=${fromDate}&to_date=${toDate}`;
