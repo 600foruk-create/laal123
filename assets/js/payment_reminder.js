@@ -623,16 +623,54 @@ window.PaymentReminderModule = {
     },
 
     openWhatsAppForRecord: function(rec) {
-        const msg = this.buildReminderMessage(rec);
         let phone = (rec.contact_no || '').replace(/[^0-9]/g, '');
         if (!phone) {
-            const entered = prompt(`Enter WhatsApp number for ${rec.customer_name} (e.g. 03001234567):`, '');
-            if (!entered) return;
-            phone = entered.replace(/[^0-9]/g, '');
+            this._pendingWaRec = rec;
+            const dlg = document.getElementById('prr_wa_phone_dialog');
+            const custEl = document.getElementById('prr_wa_phone_cust');
+            const inp = document.getElementById('prr_wa_phone_input');
+            if (custEl) custEl.textContent = rec.customer_name || '';
+            if (inp) inp.value = '';
+            if (dlg) {
+                dlg.style.display = 'flex';
+                setTimeout(() => { if (inp) inp.focus(); }, 30);
+            }
+            return;
         }
+        this._launchWhatsAppUrl(rec, phone);
+    },
+
+    confirmWhatsAppPhone: function() {
+        const rec = this._pendingWaRec;
+        const inp = document.getElementById('prr_wa_phone_input');
+        const raw = (inp?.value || '').trim();
+        const phone = raw.replace(/[^0-9]/g, '');
+        if (!phone || phone.length < 10) {
+            alert('Please enter a valid WhatsApp number (e.g. 03001234567).');
+            if (inp) inp.focus();
+            return;
+        }
+        if (rec) {
+            rec.contact_no = raw;
+            const row = document.getElementById(`prr_row_${rec.customer_id}`);
+            if (row && row.children[3]) row.children[3].textContent = raw;
+            this.closeWhatsAppPhoneModal();
+            this._launchWhatsAppUrl(rec, phone);
+        }
+    },
+
+    closeWhatsAppPhoneModal: function() {
+        const dlg = document.getElementById('prr_wa_phone_dialog');
+        if (dlg) dlg.style.display = 'none';
+        this._pendingWaRec = null;
+    },
+
+    _launchWhatsAppUrl: function(rec, phoneDigits) {
+        let phone = phoneDigits;
         if (phone.startsWith('0')) phone = '92' + phone.substring(1);
         if (!phone.startsWith('92') && phone.length === 10) phone = '92' + phone;
 
+        const msg = this.buildReminderMessage(rec);
         const text = encodeURIComponent(msg);
         const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
         window.open(url, '_blank');

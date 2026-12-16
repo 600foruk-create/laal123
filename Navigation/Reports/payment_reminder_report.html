@@ -696,6 +696,31 @@
         </div>
     </div>
 
+    <!-- WhatsApp Phone Input Modal (avoids browser popup-blocker after prompt) -->
+    <div id="prr_wa_phone_dialog" class="prr-dialog-overlay">
+        <div class="prr-dialog" style="width: 400px;">
+            <div class="prr-dialog-head">
+                <span><i class="fab fa-whatsapp"></i> Enter WhatsApp Number</span>
+                <span style="cursor: pointer; font-size: 16px;" onclick="window.PaymentReminderModule.closeWhatsAppPhoneModal()">&times;</span>
+            </div>
+            <div class="prr-dialog-body">
+                <div style="font-size: 11px; color: #334155;">
+                    Customer: <strong id="prr_wa_phone_cust" style="color: var(--theme-primary, #1F4E79);"></strong>
+                </div>
+                <div>
+                    <label style="font-size: 11px; font-weight: 700; color: #334155;">Mobile / WhatsApp Number (e.g. 03001234567):</label>
+                    <input type="text" id="prr_wa_phone_input" class="prr-input" placeholder="03XXXXXXXXX" style="width: 100%; margin-top: 4px; font-size: 12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();window.PaymentReminderModule.confirmWhatsAppPhone();}">
+                </div>
+            </div>
+            <div class="prr-dialog-foot">
+                <button type="button" class="prr-top-btn" onclick="window.PaymentReminderModule.closeWhatsAppPhoneModal()">Cancel</button>
+                <button type="button" class="prr-action-btn prr-btn-whatsapp" onclick="window.PaymentReminderModule.confirmWhatsAppPhone()">
+                    <i class="fab fa-whatsapp"></i> Open WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Record Follow-up Modal Dialog -->
     <div id="prr_followup_dialog" class="prr-dialog-overlay">
         <div class="prr-dialog">
