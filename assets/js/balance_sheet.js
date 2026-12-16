@@ -69,8 +69,117 @@
             this.data.companyName = session.company_name || 'SoftifyX Financials';
             this.data.taxMode = null;
 
+            this.enhanceSelects();
             this.setDefaultDates();
             this.loadReport();
+        },
+
+        enhanceSelects: function() {
+            if (!document.body.dataset.bsDdDocBound) {
+                document.body.dataset.bsDdDocBound = '1';
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.bs-dd')) {
+                        document.querySelectorAll('#bsMainContainer .bs-dd.open').forEach(dd => dd.classList.remove('open'));
+                    }
+                });
+            }
+
+            ['bsDatePreset', 'bsVoucherStatus', 'bsTaxMode'].forEach(selId => {
+                const selectEl = document.getElementById(selId);
+                if (!selectEl || selectEl.dataset.bsEnhanced === '1') return;
+                selectEl.dataset.bsEnhanced = '1';
+
+                const dd = document.createElement('div');
+                dd.className = 'bs-dd';
+                if (selectEl.style.width) dd.style.width = selectEl.style.width;
+
+                const trigger = document.createElement('div');
+                trigger.className = 'bs-dd-trigger';
+                trigger.tabIndex = 0;
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'bs-dd-text';
+
+                const arrow = document.createElement('i');
+                arrow.className = 'fas fa-chevron-down bs-dd-arrow';
+
+                trigger.appendChild(textSpan);
+                trigger.appendChild(arrow);
+
+                const menu = document.createElement('div');
+                menu.className = 'bs-dd-menu';
+
+                const list = document.createElement('div');
+                list.className = 'bs-dd-list';
+                menu.appendChild(list);
+
+                dd.appendChild(trigger);
+                dd.appendChild(menu);
+
+                selectEl.style.display = 'none';
+                selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+                const syncUI = (rebuild) => {
+                    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                    textSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+                    if (rebuild) {
+                        list.innerHTML = '';
+                        Array.from(selectEl.options).forEach(opt => {
+                            const item = document.createElement('div');
+                            item.className = 'bs-dd-option' + (opt.value === selectEl.value ? ' selected' : '');
+                            item.dataset.value = opt.value;
+                            item.textContent = opt.textContent;
+                            item.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                selectEl.value = opt.value;
+                                dd.classList.remove('open');
+                                syncUI(false);
+                                selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                            list.appendChild(item);
+                        });
+                    } else {
+                        list.querySelectorAll('.bs-dd-option').forEach(o => {
+                            o.classList.toggle('selected', o.dataset.value === selectEl.value);
+                        });
+                    }
+                };
+
+                selectEl.addEventListener('change', () => syncUI(false));
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    document.querySelectorAll('#bsMainContainer .bs-dd.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) {
+                        syncUI(true);
+                        dd.classList.add('open');
+                    }
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    const opts = Array.from(list.querySelectorAll('.bs-dd-option'));
+                    if (e.key === 'Escape') { dd.classList.remove('open'); return; }
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) { syncUI(true); dd.classList.add('open'); return; }
+                        let idx = opts.findIndex(o => o.classList.contains('highlighted'));
+                        if (idx < 0) idx = opts.findIndex(o => o.classList.contains('selected'));
+                        idx = e.key === 'ArrowDown' ? (idx + 1) % opts.length : (idx <= 0 ? opts.length - 1 : idx - 1);
+                        opts.forEach(o => o.classList.remove('highlighted'));
+                        if (opts[idx]) { opts[idx].classList.add('highlighted'); opts[idx].scrollIntoView({ block: 'nearest' }); }
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!dd.classList.contains('open')) { syncUI(true); dd.classList.add('open'); }
+                        else {
+                            const target = list.querySelector('.bs-dd-option.highlighted') || list.querySelector('.bs-dd-option.selected');
+                            if (target) target.click();
+                        }
+                    }
+                });
+
+                syncUI(true);
+            });
         },
 
         setDefaultDates: function() {
@@ -195,11 +304,11 @@
             const btnMain = document.getElementById('bsBtnGroupMain');
             const btnSub = document.getElementById('bsBtnGroupSub');
             if (mode === 'main') {
-                if (btnMain) { btnMain.style.background = '#0284c7'; btnMain.style.color = '#ffffff'; btnMain.style.fontWeight = '700'; }
-                if (btnSub) { btnSub.style.background = 'transparent'; btnSub.style.color = '#0369a1'; btnSub.style.fontWeight = '600'; }
+                if (btnMain) { btnMain.style.background = 'var(--theme-primary, #1F4E79)'; btnMain.style.color = '#ffffff'; btnMain.style.fontWeight = '700'; }
+                if (btnSub) { btnSub.style.background = 'transparent'; btnSub.style.color = '#475569'; btnSub.style.fontWeight = '600'; }
             } else {
-                if (btnMain) { btnMain.style.background = 'transparent'; btnMain.style.color = '#0369a1'; btnMain.style.fontWeight = '600'; }
-                if (btnSub) { btnSub.style.background = '#0284c7'; btnSub.style.color = '#ffffff'; btnSub.style.fontWeight = '700'; }
+                if (btnMain) { btnMain.style.background = 'transparent'; btnMain.style.color = '#475569'; btnMain.style.fontWeight = '600'; }
+                if (btnSub) { btnSub.style.background = 'var(--theme-primary, #1F4E79)'; btnSub.style.color = '#ffffff'; btnSub.style.fontWeight = '700'; }
             }
             this.loadReport();
         },
@@ -1780,7 +1889,7 @@
                 if (btn) { btn.style.background = 'transparent'; btn.style.color = '#64748b'; btn.style.fontWeight = '600'; }
             };
             const activeBtn = (btn) => {
-                if (btn) { btn.style.background = '#0284c7'; btn.style.color = 'white'; btn.style.fontWeight = '700'; }
+                if (btn) { btn.style.background = 'var(--theme-primary, #1F4E79)'; btn.style.color = 'white'; btn.style.fontWeight = '700'; }
             };
 
             resetBtn(btnRs); resetBtn(btnK); resetBtn(btnM);
@@ -1898,15 +2007,15 @@
                 </head>
                 <body>
                     <div class="no-print" style="margin-bottom: 12px; text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
-                        <button onclick="window.print()" style="padding: 6px 16px; background: #1F4E79; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px;">
+                        <button onclick="window.print()" style="padding: 6px 16px; background: ${getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79'}; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px;">
                             Print Statement (PDF)
                         </button>
                     </div>
 
                     <!-- Corporate Letterhead -->
-                    <div style="border-bottom: 2.5px solid #1F4E79; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end;">
+                    <div style="border-bottom: 2.5px solid ${getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79'}; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end;">
                         <div>
-                            <h1 style="margin: 0; font-size: 19px; color: #1F4E79; text-transform: uppercase; letter-spacing: 0.5px;">${coName}</h1>
+                            <h1 style="margin: 0; font-size: 19px; color: ${getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79'}; text-transform: uppercase; letter-spacing: 0.5px;">${coName}</h1>
                             <div style="font-size: 10.5px; color: #475569; margin-top: 2px;">${coAddr} • Phone: ${coPhone}</div>
                             <div style="font-size: 10px; color: #64748b; margin-top: 1px;">NTN: ${coNtn} | STRN / GST: ${coGst}</div>
                         </div>

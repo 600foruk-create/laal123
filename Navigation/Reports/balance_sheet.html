@@ -1,4 +1,35 @@
 <div class="bs-container" id="bsMainContainer" data-module="Balance Sheet" style="width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; background: #f8fafc; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: 11px; color: #1e293b; padding: 6px 10px; gap: 5px; position: relative;">
+    <style>
+        .bs-container input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+        }
+        .bs-dd { position: relative; display: inline-block; font-size: 10.5px; }
+        .bs-dd-trigger {
+            display: flex; align-items: center; justify-content: space-between; gap: 4px;
+            height: 23px; padding: 0 6px; background: #ffffff;
+            border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer;
+            color: #0f172a; font-weight: 600; box-sizing: border-box; user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .bs-dd-trigger:focus, .bs-dd.open .bs-dd-trigger {
+            outline: none; border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+        .bs-dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .bs-dd-arrow { font-size: 9px; color: #64748b; flex-shrink: 0; transition: transform 0.15s; }
+        .bs-dd.open .bs-dd-arrow { transform: rotate(180deg); }
+        .bs-dd-menu {
+            display: none; position: absolute; top: calc(100% + 2px); left: 0; min-width: 100%; width: max-content; max-width: 220px;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 5px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.14); z-index: 600; overflow: hidden;
+        }
+        .bs-dd.open .bs-dd-menu { display: block; }
+        .bs-dd-list { max-height: 180px; overflow-y: auto; }
+        .bs-dd-option { padding: 4px 8px; cursor: pointer; white-space: nowrap; color: #1e293b; font-weight: 500; }
+        .bs-dd-option.selected { background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff); color: var(--theme-primary, #1F4E79); font-weight: 700; }
+        .bs-dd-option:hover, .bs-dd-option.highlighted { background: var(--theme-primary, #1F4E79); color: #ffffff; }
+    </style>
 
     <!-- Bar 1: Filters & Parameters Bar -->
     <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); flex-shrink: 0;">
@@ -78,11 +109,11 @@
         <!-- Right Side of Bar 1: Grouping Mode, Layout Mode, Scale Toggle, Groups -->
         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
             <!-- Grouping Mode Switch (Main Accounts vs Sub Types) -->
-            <div style="display: flex; align-items: center; gap: 2px; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 3px; padding: 1.5px 3px;" title="Group accounts by Main Account Type or Sub Account Type">
-                <button type="button" id="bsBtnGroupMain" onclick="window.BalanceSheetModule.setGrouping('main')" style="border: none; background: #0284c7; color: white; font-weight: 700; padding: 2px 7px; border-radius: 2px; cursor: pointer; font-size: 10px;">
+            <div style="display: flex; align-items: center; gap: 2px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1.5px 3px;" title="Group accounts by Main Account Type or Sub Account Type">
+                <button type="button" id="bsBtnGroupMain" onclick="window.BalanceSheetModule.setGrouping('main')" style="border: none; background: var(--theme-primary, #1F4E79); color: white; font-weight: 700; padding: 2px 7px; border-radius: 3px; cursor: pointer; font-size: 10px;">
                     <i class="fas fa-sitemap"></i> Main Accounts
                 </button>
-                <button type="button" id="bsBtnGroupSub" onclick="window.BalanceSheetModule.setGrouping('sub')" style="border: none; background: transparent; color: #0369a1; font-weight: 600; padding: 2px 7px; border-radius: 2px; cursor: pointer; font-size: 10px;">
+                <button type="button" id="bsBtnGroupSub" onclick="window.BalanceSheetModule.setGrouping('sub')" style="border: none; background: transparent; color: #475569; font-weight: 600; padding: 2px 7px; border-radius: 3px; cursor: pointer; font-size: 10px;">
                     Sub Types
                 </button>
             </div>
@@ -98,15 +129,15 @@
             </div>
 
             <!-- Figures Display Scale Toggle: Rs / k / M -->
-            <div style="display: flex; align-items: center; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1.5px; gap: 1px;" title="Display scale">
-                <button type="button" id="bsBtnScaleRs" onclick="window.BalanceSheetModule.setScale('actual')" style="border: none; background: #0284c7; color: white; font-weight: 700; padding: 1.5px 7px; border-radius: 2px; cursor: pointer; font-size: 9.5px;">Rs.</button>
-                <button type="button" id="bsBtnScaleK" onclick="window.BalanceSheetModule.setScale('k')" style="border: none; background: transparent; color: #64748b; font-weight: 600; padding: 1.5px 7px; border-radius: 2px; cursor: pointer; font-size: 9.5px;" title="Display in Thousands ('000)">k</button>
-                <button type="button" id="bsBtnScaleM" onclick="window.BalanceSheetModule.setScale('m')" style="border: none; background: transparent; color: #64748b; font-weight: 600; padding: 1.5px 7px; border-radius: 2px; cursor: pointer; font-size: 9.5px;" title="Display in Millions ('M)">M</button>
+            <div style="display: flex; align-items: center; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1.5px; gap: 1px;" title="Display scale">
+                <button type="button" id="bsBtnScaleRs" onclick="window.BalanceSheetModule.setScale('actual')" style="border: none; background: var(--theme-primary, #1F4E79); color: white; font-weight: 700; padding: 1.5px 7px; border-radius: 3px; cursor: pointer; font-size: 9.5px;">Rs.</button>
+                <button type="button" id="bsBtnScaleK" onclick="window.BalanceSheetModule.setScale('k')" style="border: none; background: transparent; color: #64748b; font-weight: 600; padding: 1.5px 7px; border-radius: 3px; cursor: pointer; font-size: 9.5px;" title="Display in Thousands ('000)">k</button>
+                <button type="button" id="bsBtnScaleM" onclick="window.BalanceSheetModule.setScale('m')" style="border: none; background: transparent; color: #64748b; font-weight: 600; padding: 1.5px 7px; border-radius: 3px; cursor: pointer; font-size: 9.5px;" title="Display in Millions ('M)">M</button>
             </div>
 
             <!-- Expand / Collapse All Button -->
-            <button type="button" onclick="window.BalanceSheetModule.toggleAllGroups()" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; padding: 2.5px 8px; border-radius: 3px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px;" title="Toggle Expand or Collapse All Groups">
-                <i class="fas fa-layer-group" style="color: #0284c7;"></i> Groups
+            <button type="button" onclick="window.BalanceSheetModule.toggleAllGroups()" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; padding: 2.5px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px;" title="Toggle Expand or Collapse All Groups">
+                <i class="fas fa-layer-group" style="color: var(--theme-primary, #1F4E79);"></i> Groups
             </button>
         </div>
     </div>
@@ -117,7 +148,7 @@
         <!-- Left Side: Enterprise Intelligence & Audit Tools -->
         <div style="display: flex; align-items: center; gap: 6px;">
             <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-right: 2px;">
-                <i class="fas fa-tools" style="color: #0284c7;"></i> Tools:
+                <i class="fas fa-tools" style="color: var(--theme-primary, #1F4E79);"></i> Tools:
             </span>
 
             <!-- Audit Diagnostic (Formerly Farq Scan) -->
