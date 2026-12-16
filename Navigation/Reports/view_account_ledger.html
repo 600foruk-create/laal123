@@ -16,7 +16,7 @@
 }
 .ledger-search-input:focus {
     outline: none;
-    border-color: #1f4668;
+    border-color: var(--theme-primary, #1F4E79);
 }
 .ledger-dropdown-list {
     display: none;
@@ -54,8 +54,8 @@
 .ledger-dropdown-item.highlighted .item-code { color: #ffd580; }
 
 .al-btn {
-    background: #4a789c;
-    border: 1px solid #4a789c;
+    background: var(--theme-primary, #1F4E79);
+    border: 1px solid var(--theme-primary, #1F4E79);
     padding: 2px 4px;
     font-size: 11px;
     font-weight: 700;
@@ -74,12 +74,57 @@
     min-width: 75px;
     word-wrap: break-word;
 }
-.al-btn:hover { background: #3b6998; border-color: #3b6998; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.al-btn:hover { filter: brightness(0.92); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+/* Custom Dropdown Styling */
+.ledger-container .custom-select-dropdown,
+#multiple-ledgers-modal .custom-select-dropdown { position: relative; font-family: inherit; user-select: none; min-width: 0; }
+.ledger-container .custom-select-trigger,
+#multiple-ledgers-modal .custom-select-trigger {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    height: 22px; padding: 0 6px; border: 1px solid #000; border-radius: 0;
+    background: #ffffff; color: #000; font-size: 12px; cursor: pointer; outline: none; box-sizing: border-box;
+}
+.ledger-container .custom-select-dropdown.disabled .custom-select-trigger,
+#multiple-ledgers-modal .custom-select-dropdown.disabled .custom-select-trigger {
+    background: #e9ecef; color: #6c757d; cursor: not-allowed; pointer-events: none; opacity: 0.75; border-color: #94a3b8;
+}
+.ledger-container .custom-select-trigger:focus,
+.ledger-container .custom-select-dropdown.open .custom-select-trigger,
+#multiple-ledgers-modal .custom-select-trigger:focus,
+#multiple-ledgers-modal .custom-select-dropdown.open .custom-select-trigger {
+    border-color: var(--theme-primary, #1F4E79);
+}
+.ledger-container .custom-select-text,
+#multiple-ledgers-modal .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-container .custom-select-arrow,
+#multiple-ledgers-modal .custom-select-arrow { font-size: 9px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+.ledger-container .custom-select-dropdown.open .custom-select-arrow,
+#multiple-ledgers-modal .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+.ledger-container .custom-select-menu,
+#multiple-ledgers-modal .custom-select-menu {
+    position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 99999;
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); max-height: 200px; overflow-y: auto; display: none;
+}
+.ledger-container .custom-select-dropdown.open .custom-select-menu,
+#multiple-ledgers-modal .custom-select-dropdown.open .custom-select-menu { display: block; }
+.ledger-container .custom-select-option,
+#multiple-ledgers-modal .custom-select-option {
+    padding: 5px 8px; font-size: 12px; color: #1e293b; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ledger-container .custom-select-option:hover,
+.ledger-container .custom-select-option.highlighted,
+#multiple-ledgers-modal .custom-select-option:hover,
+#multiple-ledgers-modal .custom-select-option.highlighted { background: #f1f5f9; }
+.ledger-container .custom-select-option.selected,
+#multiple-ledgers-modal .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
 </style>
 
 <div class="ledger-container" style="display: flex; flex-direction: column; height: 100%; background-color: #f0f0f0;">
     <!-- Filter Section -->
-    <div class="filter-section" style="background-color: #f8f9fa; padding: 10px; border: 1px solid #1f4668; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin: 10px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;">
+    <div class="filter-section" style="background-color: #f8f9fa; padding: 10px; border: 1px solid var(--theme-primary, #1F4E79); border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin: 10px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;">
         
         <div style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
             <!-- Select Account Row: Code Box + Name Box -->
@@ -113,11 +158,11 @@
                     <label for="ledger-period-checkbox" style="font-style: italic; font-size: 13px; color: #333; margin: 0; cursor: pointer;">Period From</label>
                 </div>
                 
-                <input type="date" id="ledger-from-date" class="form-control" style="width: 115px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px; flex-shrink:0;" disabled>
+                <input type="date" id="ledger-from-date" class="form-control" style="width: 135px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px; flex-shrink:0;" disabled>
                 
                 <div style="width: 75px; margin-left: 10px; margin-right: 5px; text-align: right; padding-right: 5px; box-sizing: border-box; font-style: italic; font-size: 13px; flex-shrink: 0; color:#333;">To</div>
                 
-                <input type="date" id="ledger-to-date" class="form-control" style="width: 130px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
+                <input type="date" id="ledger-to-date" class="form-control" style="width: 135px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
             </div>
 
             <!-- Filters Row -->
@@ -129,7 +174,7 @@
                     <input type="checkbox" id="ledger-tax-checkbox" onchange="window.AccountLedgerModule.toggleTaxFilter()">
                     <label for="ledger-tax-checkbox" style="font-style: italic; font-size: 13px; color: #333; margin: 0; cursor: pointer;">Tax Type</label>
                 </div>
-                <select id="ledger-tax-filter" style="width: 115px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
+                <select id="ledger-tax-filter" style="width: 135px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
                     <option value="All">All</option>
                     <option value="Sales Tax">Sales Tax</option>
                     <option value="Further Tax">Further Tax</option>
@@ -142,7 +187,7 @@
                     <input type="checkbox" id="ledger-inv-checkbox" onchange="window.AccountLedgerModule.toggleInvFilter()">
                     <label for="ledger-inv-checkbox" style="font-style: italic; font-size: 13px; color: #333; margin: 0; cursor: pointer;">Inv Type</label>
                 </div>
-                <select id="ledger-inv-filter" style="width: 130px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
+                <select id="ledger-inv-filter" style="width: 135px; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 13px;" disabled>
                     <option value="Sale Invoice">Sale Invoice</option>
                     <option value="Sale Service Invoice">Sale Service Invoice</option>
                     <option value="Purchase Invoice">Purchase Invoice</option>
@@ -171,9 +216,9 @@
                     <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: left; width: 90px; background:#e8e8e8;">Tran. No.</th>
                     <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: left; width: 90px; background:#e8e8e8;">Reference No.</th>
                     <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: left; background:#e8e8e8;">Description</th>
-                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 100px; background:#e8e8e8;">Debit</th>
-                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 100px; background:#e8e8e8;">Credit</th>
-                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 110px; background:#e8e8e8;">Balance</th>
+                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 115px; background:#e8e8e8;">Debit</th>
+                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 115px; background:#e8e8e8;">Credit</th>
+                    <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: right; width: 120px; background:#e8e8e8;">Balance</th>
                     <th style="border: 1px solid #000; padding: 4px; font-weight: bold; font-style: italic; text-align: center; width: 55px; background:#e8e8e8;">Status</th>
                 </tr>
             </thead>
@@ -188,14 +233,14 @@
                 <tr>
                     <td colspan="5" style="border: none; padding: 5px; font-weight: bold; font-size: 13px; color: #333; border-top: 2px solid #aaa;">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span id="ledger-account-code-label" style="color: #004d99;"></span>
+                            <span id="ledger-account-code-label" style="color: var(--theme-primary, #1F4E79);"></span>
                             <span>Totals Rs.</span>
                         </div>
                     </td>
-                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-total-debit" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 12px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
-                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-total-credit" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 12px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
-                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-final-balance" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 12px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
-                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-final-status" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 12px; text-align: center; background-color: #fff; box-sizing: border-box;" readonly></td>
+                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-total-debit" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 11px; font-weight: bold; padding: 0 4px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
+                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-total-credit" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 11px; font-weight: bold; padding: 0 4px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
+                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-final-balance" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 11px; font-weight: bold; padding: 0 4px; text-align: right; background-color: #fff; box-sizing: border-box;" readonly></td>
+                    <td style="border: none; padding: 2px; border-top: 2px solid #aaa;"><input type="text" id="ledger-final-status" style="width: 100%; border: 1px solid #000; border-radius: 0; height: 22px; font-size: 11px; font-weight: bold; text-align: center; background-color: #fff; box-sizing: border-box;" readonly></td>
                 </tr>
             </tfoot>
         </table>
@@ -206,7 +251,7 @@
 <div id="multiple-ledgers-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
     <div style="background: #e4e4e4; border: 2px solid #888; width: 620px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
         <!-- Modal Header -->
-        <div style="background: linear-gradient(to right, #1f4668, #2d6494); padding: 8px 15px; border-bottom: 2px solid #F5A623; display: flex; justify-content: space-between; align-items: center;">
+        <div style="background: var(--theme-primary, #1F4E79); padding: 8px 15px; border-bottom: 2px solid #F5A623; display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 10px;">
                 <i class="fas fa-layer-group" style="color:#F5A623; font-size:16px;"></i>
                 <h3 style="margin: 0; font-size: 15px; color: #fff; font-weight:600;">Print Accounts Ledgers</h3>
@@ -305,13 +350,37 @@
     </div>
 </div>
 
+<!-- Manual WhatsApp Phone Modal -->
+<div id="al_wa_modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100001; align-items: center; justify-content: center;">
+    <div style="background: #fff; width: 380px; border-radius: 6px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); overflow: hidden; border: 1px solid #cbd5e1; font-family: 'Segoe UI', Tahoma, sans-serif;">
+        <div style="background: var(--theme-primary, #1F4E79); color: #fff; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13px; font-weight: 700;"><i class="fab fa-whatsapp" style="color:#25D366; margin-right:6px;"></i> Send Ledger on WhatsApp</span>
+            <button type="button" onclick="document.getElementById('al_wa_modal').style.display='none'" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer; line-height:1;">&times;</button>
+        </div>
+        <div style="padding: 14px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 12px; color: #334155;" id="al_wa_account_label">Account: -</div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569;">WhatsApp Number (e.g. 03001234567):</label>
+            <input type="text" id="al_wa_phone_input" placeholder="03001234567" style="width: 100%; height: 30px; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; box-sizing: border-box;" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.AccountLedgerModule.confirmShareWhatsApp();}">
+        </div>
+        <div style="padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" onclick="document.getElementById('al_wa_modal').style.display='none'" style="padding: 5px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 4px; font-size: 12px; cursor: pointer;">Cancel</button>
+            <button type="button" onclick="window.AccountLedgerModule.confirmShareWhatsApp()" style="padding: 5px 14px; border: none; background: #25D366; color: #fff; font-weight: 700; border-radius: 4px; font-size: 12px; cursor: pointer;"><i class="fab fa-whatsapp"></i> Open WhatsApp</button>
+        </div>
+    </div>
+</div>
+
 <script>
-// Close dropdown when clicking outside
+// Close dropdowns when clicking outside
 document.addEventListener('click', function(e) {
     const wrapper = document.getElementById('ledger-account-search')?.closest('.ledger-search-wrapper');
     if (wrapper && !wrapper.contains(e.target)) {
         const dd = document.getElementById('ledger-account-dropdown');
         if (dd) dd.classList.remove('active');
+    }
+    if (!e.target.closest('.custom-select-dropdown')) {
+        document.querySelectorAll('.ledger-container .custom-select-dropdown.open, #multiple-ledgers-modal .custom-select-dropdown.open').forEach(dd => {
+            dd.classList.remove('open');
+        });
     }
 });
 </script>

@@ -87,7 +87,8 @@ window.AccountLedgerModule = {
         }
 
         console.log('Account Ledger Module Initialized');
-        const today = new Date().toISOString().split('T')[0];
+        const _d = new Date();
+        const today = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
         const fromEl = document.getElementById('ledger-from-date');
         const toEl = document.getElementById('ledger-to-date');
         if (fromEl) fromEl.value = today;
@@ -98,8 +99,12 @@ window.AccountLedgerModule = {
         if (mFromEl) mFromEl.value = today;
         if (mToEl) mToEl.value = today;
 
-        await this.loadAccounts();
-        await this.loadMainAccounts();
+        this.enhanceAllSelects();
+        await Promise.all([
+            this.loadAccounts(),
+            this.loadMainAccounts()
+        ]);
+        this.syncAllCustomSelects();
 
         setTimeout(() => {
             const searchInput = document.getElementById('ledger-account-search');
@@ -339,7 +344,7 @@ window.AccountLedgerModule = {
         const companyId = session.company_id || 1;
 
         const tbody = document.getElementById('ledger-table-body');
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 20px; color:#1f4668;">Loading Ledger Data...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 20px; color: var(--theme-primary, #1F4E79);">Loading Ledger Data...</td></tr>';
 
         try {
             const res = await fetch(`api/account_ledger.php?action=get_ledger&company_id=${companyId}&coa_id=${accountId}&from_date=${fromDate}&to_date=${toDate}&tax_filter=${taxFilter}&inv_type_filter=${invFilter}`);
@@ -492,7 +497,7 @@ window.AccountLedgerModule = {
                 if (label) {
                     if (!label.dataset.account) label.dataset.account = label.textContent;
                     const typeName = sourceInfo.title || tx.source_type || '';
-                    label.innerHTML = `<span style="color:#fff; background:#1f4668; padding:2px 8px; border-radius:3px;">${tx.reference || ''} &nbsp;|&nbsp; ${typeName} &nbsp;|&nbsp; ${tx.description || ''}</span>`;
+                    label.innerHTML = `<span style="color:#fff; background:var(--theme-primary, #1F4E79); padding:2px 8px; border-radius:3px;">${tx.reference || ''} &nbsp;|&nbsp; ${typeName} &nbsp;|&nbsp; ${tx.description || ''}</span>`;
                 }
             });
 
@@ -738,12 +743,12 @@ window.AccountLedgerModule = {
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <!-- Print Button -->
-                <button type="button" onclick="window.print()" style="background: #2563eb; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <button type="button" onclick="window.print()" style="background: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-print"></i> Print
                 </button>
 
                 <!-- Download PDF Button -->
-                <button type="button" onclick="downloadLedgerPdf()" style="background: #0284c7; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <button type="button" onclick="downloadLedgerPdf()" style="background: ${(getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79')}; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-file-pdf"></i> Download PDF
                 </button>
 
@@ -905,15 +910,7 @@ window.AccountLedgerModule = {
         const toDate = isPeriodChecked ? (document.getElementById('ledger-to-date')?.value || '') : '';
         const viewUrl = `${baseUrl}view.php?type=ledger&acc=${encodeURIComponent(accCode)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&co=${companyId}`;
 
-        const entered = prompt(`Customer / Account "${accountLabel}" ka WhatsApp number enter karein (e.g. 03001234567):`, '');
-        let phone = '';
-        if (entered) {
-            phone = entered.replace(/[^0-9]/g, '');
-            if (phone.startsWith('03')) phone = '92' + phone.substring(1);
-            else if (phone.length === 10 && phone.startsWith('3')) phone = '92' + phone;
-        }
-
-        const msg = `*${companyName.toUpperCase()}*\n` +
+        this._pendingWaMsg = `*${companyName.toUpperCase()}*\n` +
                     `*ACCOUNT STATEMENT / LEDGER*\n` +
                     `--------------------------------\n` +
                     `👤 *Account:* ${accountLabel}\n` +
@@ -927,13 +924,159 @@ window.AccountLedgerModule = {
                     `--------------------------------\n` +
                     `Thank you for your business!`;
 
-        const appUrl = phone ? `whatsapp://send?phone=${phone}&text=${encodeURIComponent(msg)}` : `whatsapp://send?text=${encodeURIComponent(msg)}`;
-        
-        const a = document.createElement('a');
-        a.href = appUrl;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => { if (document.body.contains(a)) document.body.removeChild(a); }, 500);
+        const modal = document.getElementById('al_wa_modal');
+        const lbl = document.getElementById('al_wa_account_label');
+        const phoneInp = document.getElementById('al_wa_phone_input');
+        if (lbl) lbl.textContent = `Account: ${accountLabel}`;
+        const accObj = (this.accounts || []).find(a => a.code == accCode || a.id == document.getElementById('ledger-account-id')?.value);
+        if (phoneInp) phoneInp.value = (accObj && (accObj.mobile || accObj.telephone)) ? (accObj.mobile || accObj.telephone) : '';
+        if (modal) {
+            modal.style.display = 'flex';
+            if (phoneInp) setTimeout(() => { phoneInp.focus(); phoneInp.select(); }, 40);
+        }
+    },
+
+    confirmShareWhatsApp: function() {
+        const modal = document.getElementById('al_wa_modal');
+        const phoneInp = document.getElementById('al_wa_phone_input');
+        const raw = phoneInp ? phoneInp.value.trim() : '';
+        let phone = raw.replace(/[^0-9]/g, '');
+        if (phone.startsWith('0092')) phone = phone.substring(2);
+        else if (phone.startsWith('0') && phone.length >= 10) phone = '92' + phone.substring(1);
+        else if (phone.length === 10 && phone.startsWith('3')) phone = '92' + phone;
+
+        if (!phone || phone.length < 10) {
+            alert('Please enter a valid WhatsApp number (e.g. 03001234567).');
+            if (phoneInp) phoneInp.focus();
+            return;
+        }
+        if (modal) modal.style.display = 'none';
+        const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(this._pendingWaMsg || '')}`;
+        window.open(waUrl, '_blank');
+    },
+
+    enhanceAllSelects: function() {
+        document.querySelectorAll('.ledger-container select, #multiple-ledgers-modal select').forEach(selectEl => {
+            if (selectEl.dataset.alEnhanced === '1') return;
+            selectEl.dataset.alEnhanced = '1';
+
+            const dd = document.createElement('div');
+            dd.className = 'custom-select-dropdown';
+            dd.dataset.selectId = selectEl.id;
+            if (selectEl.style.width) dd.style.width = selectEl.style.width;
+            else if (selectEl.style.flex) dd.style.flex = selectEl.style.flex;
+            else dd.style.width = '135px';
+            if (selectEl.disabled) dd.classList.add('disabled');
+
+            const trigger = document.createElement('div');
+            trigger.className = 'custom-select-trigger';
+            trigger.tabIndex = 0;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'custom-select-text';
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-down custom-select-arrow';
+            trigger.appendChild(textSpan);
+            trigger.appendChild(arrow);
+
+            const menu = document.createElement('div');
+            menu.className = 'custom-select-menu';
+
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            selectEl.style.display = 'none';
+            selectEl.parentNode.insertBefore(dd, selectEl.nextSibling);
+
+            const rebuild = () => {
+                menu.innerHTML = '';
+                Array.from(selectEl.options).forEach(opt => {
+                    const item = document.createElement('div');
+                    item.className = 'custom-select-option';
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    menu.appendChild(item);
+                });
+                dd.classList.toggle('disabled', !!selectEl.disabled);
+                this.syncCustomSelect(dd, selectEl);
+            };
+
+            const obs = new MutationObserver(rebuild);
+            obs.observe(selectEl, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+            selectEl.addEventListener('change', () => this.syncCustomSelect(dd, selectEl));
+
+            trigger.addEventListener('click', (e) => {
+                if (selectEl.disabled) return;
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                document.querySelectorAll('.custom-select-dropdown.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) dd.classList.add('open');
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (selectEl.disabled) return;
+                const opts = Array.from(dd.querySelectorAll('.custom-select-option'));
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('highlighted') || o.classList.contains('selected'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = (idx + 1) % opts.length;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    dd.classList.add('open');
+                    idx = idx <= 0 ? opts.length - 1 : idx - 1;
+                    opts.forEach(o => o.classList.remove('highlighted'));
+                    opts[idx].classList.add('highlighted');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('open')) {
+                        dd.classList.add('open');
+                    } else {
+                        const targetOpt = opts[idx >= 0 ? idx : 0];
+                        if (targetOpt) targetOpt.click();
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            menu.addEventListener('click', (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (!opt) return;
+                const val = opt.dataset.value !== undefined ? opt.dataset.value : '';
+                selectEl.value = val;
+                selectEl.dispatchEvent(new Event('change'));
+                dd.classList.remove('open');
+                this.syncCustomSelect(dd, selectEl);
+            });
+
+            rebuild();
+        });
+    },
+
+    syncCustomSelect: function(dd, selectEl) {
+        if (!dd || !selectEl) return;
+        dd.classList.toggle('disabled', !!selectEl.disabled);
+        const textEl = dd.querySelector('.custom-select-text');
+        const val = selectEl.value;
+        const selectedOpt = selectEl.options[selectEl.selectedIndex];
+        if (textEl) textEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+        dd.querySelectorAll('.custom-select-option').forEach(opt => {
+            opt.classList.toggle('selected', String(opt.dataset.value ?? '') === String(val));
+            opt.classList.remove('highlighted');
+        });
+    },
+
+    syncAllCustomSelects: function() {
+        document.querySelectorAll('.ledger-container .custom-select-dropdown, #multiple-ledgers-modal .custom-select-dropdown').forEach(dd => {
+            const selectEl = document.getElementById(dd.dataset.selectId);
+            this.syncCustomSelect(dd, selectEl);
+        });
     },
 
     exportExcel: function() {
