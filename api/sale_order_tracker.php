@@ -9,10 +9,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     // Get Orders for Dropdown
     if ($action === 'get_orders') {
+        $show_completed = (($_GET['show_completed'] ?? '0') === '1');
+        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0 AND COALESCE(so.status, '') != 'Completed'";
         $query = "SELECT so.serial_no as order_no, so.date, c.name as customer_name
                   FROM sale_orders so
                   LEFT JOIN coa_list c ON so.customer_coa_id = c.id
-                  WHERE so.company_id = :company_id AND so.is_cancelled = 0
+                  WHERE so.company_id = :company_id AND so.is_cancelled = 0 $pendingCond
                   ORDER BY so.date DESC, so.serial_no DESC";
         try {
             $stmt = $pdo->prepare($query);
@@ -35,6 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         $is_all_items = empty($order_no) || strtoupper($order_no) === 'ALL';
         $group_by_order = (($_GET['group_by_order'] ?? '0') === '1');
+        $show_completed = (($_GET['show_completed'] ?? '0') === '1');
+        $pendingCond = $show_completed ? "" : " AND COALESCE(so.converted_to_invtax, 0) = 0 AND COALESCE(so.converted_to_invnontax, 0) = 0 AND COALESCE(so.status, '') != 'Completed'";
 
         if (!$is_all_items) {
             // Specific Order Selected (e.g. Order #13)
@@ -114,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 LEFT JOIN inv_sub_categories ss ON i.sub_id = ss.id
                 LEFT JOIN inv_main_categories sm ON ss.main_id = sm.id
                 WHERE so.company_id = :company_id
-                  AND so.is_cancelled = 0
+                  AND so.is_cancelled = 0 $pendingCond
             ";
             $params = [':company_id' => $company_id];
             if (!empty($from_date)) {
@@ -136,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $query .= " ORDER BY so.serial_no DESC, soi.id ASC";
         } else {
             // ALL ITEMS (Show all items from Chart of Inventory whether in order or not)
-            $ordSubWhere = "so.company_id = :company_id AND so.is_cancelled = 0";
+            $ordSubWhere = "so.company_id = :company_id AND so.is_cancelled = 0" . $pendingCond;
             $subParams = [':company_id' => $company_id];
 
             if (!empty($from_date)) {

@@ -189,7 +189,13 @@
 
             <!-- Buttons & Badges -->
             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0;">
-                <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end;">
+                    <label style="font-size: 11.5px; font-weight: 600; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; user-select: none;" title="Sort Order No. Ascending (1 to 9)">
+                        <input type="checkbox" id="sot_chk_sort_asc"> Order &uarr; (1&rarr;9)
+                    </label>
+                    <label style="font-size: 11.5px; font-weight: 600; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; user-select: none;" title="Include Converted / Completed Sale Orders">
+                        <input type="checkbox" id="sot_chk_show_completed"> Show Completed
+                    </label>
                     <label style="font-size: 11.5px; font-weight: 700; color: var(--theme-primary, #1F4E79); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; user-select: none;">
                         <input type="checkbox" id="sot_chk_group"> Group / Collapse
                     </label>

@@ -38,7 +38,20 @@ window.SaleOrderTracker = {
 
         self.enhanceSelect();
 
-        // Bind Group / Collapse controls
+        // Bind Group / Collapse, Order Sort, & Show Completed controls
+        const chkSortAsc = document.getElementById('sot_chk_sort_asc');
+        if (chkSortAsc && !chkSortAsc.dataset.bound) {
+            chkSortAsc.dataset.bound = '1';
+            chkSortAsc.addEventListener('change', () => self.search());
+        }
+        const chkCompleted = document.getElementById('sot_chk_show_completed');
+        if (chkCompleted && !chkCompleted.dataset.bound) {
+            chkCompleted.dataset.bound = '1';
+            chkCompleted.addEventListener('change', () => {
+                self.reloadOrdersDropdown();
+                self.search();
+            });
+        }
         const chkGrp = document.getElementById('sot_chk_group');
         const toggleBtn = document.getElementById('sot_btn_toggle_all');
         if (chkGrp && !chkGrp.dataset.bound) {
@@ -219,6 +232,7 @@ window.SaleOrderTracker = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
 
+        const showCompleted = !!document.getElementById('sot_chk_show_completed')?.checked;
         await Promise.all([
             fetch(`api/maintain.php?action=get_all_customers&company_id=${companyId}`)
                 .then(res => res.ok ? res.json() : [])
@@ -228,7 +242,7 @@ window.SaleOrderTracker = {
                 .then(res => res.ok ? res.json() : [])
                 .then(data => { self.allItems = Array.isArray(data) ? data : []; })
                 .catch(e => console.error('[SOT] Items fetch error:', e)),
-            fetch(`api/sale_order_tracker.php?action=get_orders&company_id=${companyId}`)
+            fetch(`api/sale_order_tracker.php?action=get_orders&company_id=${companyId}&show_completed=${showCompleted ? '1' : '0'}`)
                 .then(res => res.ok ? res.json() : null)
                 .then(data => {
                     if (data && data.status === 'success' && data.records) {
@@ -252,12 +266,38 @@ window.SaleOrderTracker = {
 
         self.setupSmartSearch('sot_customer_code', 'sot_customer_name', 'sot_customer_suggest', 'sot_customer_id', 'customer');
         self.setupSmartSearch('sot_item_code', 'sot_item_name', 'sot_item_suggest', 'sot_item_id', 'item');
-        
+
         // Ensure filters are in correct initial state
         self.toggleFilters();
 
         // Automatically trigger search to display initial tracking data
         self.search();
+    },
+
+    reloadOrdersDropdown: async function() {
+        const self = window.SaleOrderTracker;
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
+        const showCompleted = !!document.getElementById('sot_chk_show_completed')?.checked;
+        try {
+            const res = await fetch(`api/sale_order_tracker.php?action=get_orders&company_id=${companyId}&show_completed=${showCompleted ? '1' : '0'}`);
+            if (res.ok) {
+                const data = await res.json();
+                const select = document.getElementById('sot_order_no');
+                if (select && data && data.status === 'success' && data.records) {
+                    let optsHtml = '<option value="ALL">ALL (All Orders / Items)</option>';
+                    data.records.forEach(order => {
+                        const dateStr = self.formatSafeDate(order.date);
+                        const customer = order.customer_name || '';
+                        const datePart = dateStr !== '-' ? ` (Dated ${dateStr})` : '';
+                        const optionText = `${order.order_no}${datePart} ${customer}`.trim();
+                        optsHtml += `<option value="${order.order_no}">${optionText}</option>`;
+                    });
+                    select.innerHTML = optsHtml;
+                    if (typeof self._ddRebuild === 'function') self._ddRebuild(false);
+                }
+            }
+        } catch (e) { console.error('[SOT] Orders reload error:', e); }
     },
 
     setupSmartSearch: function(codeId, nameId, suggestId, hiddenId, type) {
@@ -416,7 +456,9 @@ window.SaleOrderTracker = {
         const companyId = session.company_id || 1;
 
         const isGrouped = !!document.getElementById('sot_chk_group')?.checked;
-        let url = `api/sale_order_tracker.php?action=get_master&company_id=${companyId}&group_by_order=${isGrouped ? '1' : '0'}`;
+        const showCompleted = !!document.getElementById('sot_chk_show_completed')?.checked;
+        const sortAsc = !!document.getElementById('sot_chk_sort_asc')?.checked;
+        let url = `api/sale_order_tracker.php?action=get_master&company_id=${companyId}&group_by_order=${isGrouped ? '1' : '0'}&show_completed=${showCompleted ? '1' : '0'}`;
 
         if (document.getElementById('chk_sot_order')?.checked) {
             const orderNo = document.getElementById('sot_order_no')?.value.trim();
@@ -513,6 +555,12 @@ window.SaleOrderTracker = {
                         groupMap[key].items.push({ row, index });
                         groupMap[key].totalOrder += (parseFloat(row.in_order) || 0);
                         if ((parseFloat(row.result) || 0) < 0) groupMap[key].shortCnt++;
+                    });
+
+                    groups.sort((a, b) => {
+                        const na = parseInt(a.orderNo, 10) || 0;
+                        const nb = parseInt(b.orderNo, 10) || 0;
+                        return sortAsc ? (na - nb) : (nb - na);
                     });
 
                     groups.forEach((g, gIdx) => {
