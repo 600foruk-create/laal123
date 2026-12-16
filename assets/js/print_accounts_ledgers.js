@@ -138,35 +138,6 @@ window.PrintAccountsLedgersModule = {
 
     bindEvents: function() {
         const self = this;
-        
-        // Radio toggles
-        const radios = document.querySelectorAll('input[name="pal_type"]');
-        radios.forEach(r => {
-            r.addEventListener('change', () => self.toggleInputs());
-        });
-        
-        const chkSub = self.getEl('pal_use_sub');
-        if(chkSub) {
-            chkSub.addEventListener('change', () => self.toggleInputs());
-        }
-        
-        const chkPeriod = self.getEl('pal_use_period');
-        if(chkPeriod) {
-            chkPeriod.addEventListener('change', () => self.toggleInputs());
-        }
-        
-        // mSel change event removed as filtering is handled inside setupDropdown
-        
-        const btnPrint = self.getEl('pal_btn_print');
-        if(btnPrint) {
-            btnPrint.addEventListener('click', () => self.printLedgers());
-        }
-
-        const btnWa = self.getEl('pal_btn_whatsapp');
-        if(btnWa) {
-            btnWa.addEventListener('click', () => self.printLedgers());
-        }
-        
         // Document click to close suggests (bind once)
         if (!self._docClickBound) {
             self._docClickBound = true;
@@ -180,6 +151,10 @@ window.PrintAccountsLedgersModule = {
 
     toggleInputs: function() {
         const self = this;
+        const marker = self.getEl('pal_btn_print');
+        if (marker && marker.dataset.palBound !== '1') {
+            self.init();
+        }
         const type = document.querySelector('input[name="pal_type"]:checked').value;
         
         const mainSel = self.getEl('pal_main_acc');
