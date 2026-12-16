@@ -176,6 +176,7 @@ window.SaleReportModule = {
     },
 
     setupFilters: function() {
+        const self = window.SaleReportModule;
         const toggleFilter = (chkId, inputs) => {
             const chk = document.getElementById(chkId);
             if (!chk) return;
