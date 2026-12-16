@@ -77,12 +77,12 @@
     }
 
     .fbr-tool-btn-save {
-        background: #0284c7 !important;
-        border-color: #38bdf8 !important;
+        background: var(--theme-primary, #1F4E79) !important;
+        border-color: var(--theme-primary, #1F4E79) !important;
         font-weight: 700 !important;
     }
     .fbr-tool-btn-save:hover {
-        background: #0369a1 !important;
+        filter: brightness(0.92);
     }
 
     .fbr-tool-btn-danger {
@@ -315,11 +315,11 @@
     }
 
     .btn-act-blue {
-        background: #0284c7;
-        border-color: #0284c7;
+        background: var(--theme-primary, #1F4E79);
+        border-color: var(--theme-primary, #1F4E79);
     }
     .btn-act-blue:hover {
-        background: #0369a1;
+        filter: brightness(0.92);
     }
 
     .btn-act-green {
@@ -389,7 +389,7 @@
     }
     .fbr-suggest-item:hover,
     .fbr-suggest-item.active {
-        background: #1F4E79 !important;
+        background: var(--theme-primary, #1F4E79) !important;
         color: #ffffff !important;
         font-weight: 600;
     }
@@ -397,6 +397,36 @@
     .fbr-suggest-item.active span {
         color: #ffffff !important;
     }
+
+    /* Custom Dropdown Styling */
+    #digitalInvoiceContainer .custom-select-dropdown { position: relative; width: 100%; font-family: inherit; user-select: none; min-width: 0; }
+    #digitalInvoiceContainer .custom-select-trigger {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        height: 22px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 2px;
+        background: #ffffff; color: #0f172a; font-size: 11px; cursor: pointer; outline: none; box-sizing: border-box;
+    }
+    #digitalInvoiceContainer .custom-select-trigger:focus,
+    #digitalInvoiceContainer .custom-select-dropdown.open .custom-select-trigger {
+        border-color: var(--theme-primary, #1F4E79);
+        box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.2);
+    }
+    #digitalInvoiceContainer .custom-select-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #digitalInvoiceContainer .custom-select-arrow { font-size: 9px; color: #64748b; transition: transform 0.15s ease; flex-shrink: 0; }
+    #digitalInvoiceContainer .custom-select-dropdown.open .custom-select-arrow { transform: rotate(180deg); }
+    #digitalInvoiceContainer .custom-select-menu {
+        position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 9999;
+        background: #ffffff; border: 1px solid #cbd5e1; border-radius: 3px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); max-height: 200px; overflow-y: auto; display: none;
+    }
+    #digitalInvoiceContainer #di_panel_inventory_view .custom-select-menu { top: auto; bottom: calc(100% + 1px); }
+    #digitalInvoiceContainer .custom-select-dropdown.open .custom-select-menu { display: block; }
+    #digitalInvoiceContainer .custom-select-option {
+        padding: 5px 8px; font-size: 11px; color: #1e293b; cursor: pointer;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #digitalInvoiceContainer .custom-select-option:hover,
+    #digitalInvoiceContainer .custom-select-option.highlighted { background: #f1f5f9; }
+    #digitalInvoiceContainer .custom-select-option.selected { background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: 600; }
 </style>
 
 <div id="digitalInvoiceContainer" data-module="FBR Digital Invoice" style="width: 100%; height: 100%; display: flex; flex-direction: column; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; box-sizing: border-box; background: #ffffff; position: relative;">
@@ -439,7 +469,7 @@
                     <label class="fbr-label">Serial No</label>
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <button type="button" class="fbr-tool-btn" style="height: 22px; padding: 0 7px; color: #334155; background: #f1f5f9; border-color: #cbd5e1;" onclick="window.DigitalInvoiceModule.navigateSerial('prev')">&lt;&lt;</button>
-                        <input type="text" id="di_serial_no" class="fbr-input" style="width: 75px; text-align: center; font-weight: 700; color: #1d4ed8; font-size: 13px;" inputmode="numeric" oninput="window.DigitalInvoiceModule.onSerialNoInput()" onchange="window.DigitalInvoiceModule.onSerialNoChange()" title="Editable Serial No. (e.g. enter 400 to start numbering from 400)">
+                        <input type="text" id="di_serial_no" class="fbr-input" style="width: 75px; text-align: center; font-weight: 700; color: var(--theme-primary, #1F4E79); font-size: 13px;" inputmode="numeric" oninput="window.DigitalInvoiceModule.onSerialNoInput()" onchange="window.DigitalInvoiceModule.onSerialNoChange()" title="Editable Serial No. (e.g. enter 400 to start numbering from 400)">
                         <button type="button" class="fbr-tool-btn" style="height: 22px; padding: 0 7px; color: #334155; background: #f1f5f9; border-color: #cbd5e1;" onclick="window.DigitalInvoiceModule.navigateSerial('next')">&gt;&gt;</button>
                     </div>
 
@@ -452,7 +482,19 @@
 
                     <!-- Invoice Type -->
                     <label class="fbr-label">Invoice Type</label>
-                    <select id="di_invoice_type" class="fbr-input" onchange="window.DigitalInvoiceModule.onInvoiceTypeChange()">
+                    <div class="custom-select-dropdown" id="diInvoiceTypeDropdown" data-select-id="di_invoice_type">
+                        <div class="custom-select-trigger" tabindex="0">
+                            <span class="custom-select-text">Tax Invoice</span>
+                            <i class="fas fa-chevron-down custom-select-arrow"></i>
+                        </div>
+                        <div class="custom-select-menu">
+                            <div class="custom-select-option selected" data-value="Tax Invoice">Tax Invoice</div>
+                            <div class="custom-select-option" data-value="Sale Invoice">Sale Invoice (Standard Goods)</div>
+                            <div class="custom-select-option" data-value="Credit Note">Credit Note (Sales Return / Downward Adj.)</div>
+                            <div class="custom-select-option" data-value="Debit Note">Debit Note (Upward Adj.)</div>
+                        </div>
+                    </div>
+                    <select id="di_invoice_type" style="display: none;" onchange="window.DigitalInvoiceModule.onInvoiceTypeChange()">
                         <option value="Tax Invoice" selected>Tax Invoice</option>
                         <option value="Sale Invoice">Sale Invoice (Standard Goods)</option>
                         <option value="Credit Note">Credit Note (Sales Return / Downward Adj.)</option>
@@ -461,7 +503,23 @@
 
                     <!-- Supply Type -->
                     <label class="fbr-label">Supply Type</label>
-                    <select id="di_supply_type" class="fbr-input" onchange="window.DigitalInvoiceModule.onSupplyTypeChange()">
+                    <div class="custom-select-dropdown" id="diSupplyTypeDropdown" data-select-id="di_supply_type">
+                        <div class="custom-select-trigger" tabindex="0">
+                            <span class="custom-select-text">Wholesaler</span>
+                            <i class="fas fa-chevron-down custom-select-arrow"></i>
+                        </div>
+                        <div class="custom-select-menu">
+                            <div class="custom-select-option selected" data-value="Wholesaler">Wholesaler</div>
+                            <div class="custom-select-option" data-value="Retailer">Retailer</div>
+                            <div class="custom-select-option" data-value="Wholesaler / Distributor">Wholesaler / Distributor</div>
+                            <div class="custom-select-option" data-value="Standard Rate Goods">Standard Rate Goods (18%)</div>
+                            <div class="custom-select-option" data-value="Zero Rated Goods">Zero Rated Goods (0%)</div>
+                            <div class="custom-select-option" data-value="Exempt Goods">Exempt Goods (6th Schedule)</div>
+                            <div class="custom-select-option" data-value="Reduced Rate Goods">Reduced Rate Goods (8th Schedule)</div>
+                            <div class="custom-select-option" data-value="Services">Services (Provincial Sales Tax)</div>
+                        </div>
+                    </div>
+                    <select id="di_supply_type" style="display: none;" onchange="window.DigitalInvoiceModule.onSupplyTypeChange()">
                         <option value="Wholesaler" selected>Wholesaler</option>
                         <option value="Retailer">Retailer</option>
                         <option value="Wholesaler / Distributor">Wholesaler / Distributor</option>
@@ -506,7 +564,22 @@
                     <label class="fbr-label">Customer Type</label>
                     <div style="display: flex; flex-direction: column; gap: 2px;">
                         <div style="display: flex; gap: 6px; align-items: center;">
-                            <select id="di_customer_type" class="fbr-input" style="flex: 1;" onchange="window.DigitalInvoiceModule.onCustomerTypeChange()">
+                            <div class="custom-select-dropdown" id="diCustomerTypeDropdown" data-select-id="di_customer_type" style="flex: 1; min-width: 0;">
+                                <div class="custom-select-trigger" tabindex="0">
+                                    <span class="custom-select-text">Registered Person (Filer)</span>
+                                    <i class="fas fa-chevron-down custom-select-arrow"></i>
+                                </div>
+                                <div class="custom-select-menu">
+                                    <div class="custom-select-option selected" data-value="Registered Person (Filer)">Registered Person (Filer)</div>
+                                    <div class="custom-select-option" data-value="Unregistered Buyer (Non-Filer)">Unregistered Buyer (Non-Filer)</div>
+                                    <div class="custom-select-option" data-value="End Consumer">End Consumer</div>
+                                    <div class="custom-select-option" data-value="Exempt / Zero-Rated">Exempt / Zero-Rated</div>
+                                    <div class="custom-select-option" data-value="Wholesaler / Distributor">Wholesaler / Distributor</div>
+                                    <div class="custom-select-option" data-value="Retailer">Retailer</div>
+                                    <div class="custom-select-option" data-value="Exporter">Exporter</div>
+                                </div>
+                            </div>
+                            <select id="di_customer_type" style="display: none;" onchange="window.DigitalInvoiceModule.onCustomerTypeChange()">
                                 <option value="Registered Person (Filer)" data-code="Registered" data-sales-tax-rate="18.00" data-further-tax-rate="0.00">Registered Person (Filer)</option>
                                 <option value="Unregistered Buyer (Non-Filer)" data-code="Unregistered" data-sales-tax-rate="18.00" data-further-tax-rate="4.00">Unregistered Buyer (Non-Filer)</option>
                                 <option value="End Consumer" data-code="Consumer" data-sales-tax-rate="18.00" data-further-tax-rate="0.00">End Consumer</option>
@@ -534,7 +607,7 @@
                     <label class="fbr-label" id="di_lbl_cnic">CNIC</label>
                     <div style="display: grid; grid-template-columns: 1fr auto 38px 105px; gap: 4px; align-items: center;">
                         <input type="text" id="di_cust_cnic" class="fbr-input" placeholder="13 digits CNIC" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.DigitalInvoiceModule.verifyCustomerFBR();}">
-                        <button type="button" id="di_btn_search_fbr" onclick="window.DigitalInvoiceModule.verifyCustomerFBR()" style="padding: 0 8px; height: 22px; font-size: 10.5px; background: #0284c7; color: #ffffff; border: 1px solid #0369a1; border-radius: 3px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.08);" title="Verify customer via FBR/PRAL by CNIC or NTN">
+                        <button type="button" id="di_btn_search_fbr" onclick="window.DigitalInvoiceModule.verifyCustomerFBR()" style="padding: 0 8px; height: 22px; font-size: 10.5px; background: var(--theme-primary, #1F4E79); color: #ffffff; border: 1px solid var(--theme-primary, #1F4E79); border-radius: 3px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.08);" title="Verify customer via FBR/PRAL by CNIC or NTN">
                             <i class="fas fa-search"></i> Search FBR
                         </button>
                         <span class="fbr-label" style="text-align: right; font-size: 10.5px;">Phone</span>
@@ -559,7 +632,7 @@
                         <span style="font-weight: 900; font-size: 12px; color: #16a34a; letter-spacing: 0.5px;">FBR</span>
                         <span style="font-weight: 700; font-size: 11.5px; color: #1e293b;">Digital Invoice</span>
                     </div>
-                    <span id="di_top_env_badge" style="font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: #e0f2fe; color: #0284c7;">Sandbox</span>
+                    <span id="di_top_env_badge" style="font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: rgba(31, 78, 121, 0.12); color: var(--theme-primary, #1F4E79); border: 1px solid var(--theme-primary, #1F4E79);">Sandbox</span>
                 </div>
 
                 <!-- Status Fields -->
@@ -571,12 +644,12 @@
 
                     <div style="display: flex; justify-content: space-between;">
                         <span style="color: #64748b;">Seller (Company) NTN</span>
-                        <span id="di_card_seller_ntn" style="font-weight: 700; color: #0284c7; font-family: monospace;" title="Seller NTN registered on FBR IRIS">-</span>
+                        <span id="di_card_seller_ntn" style="font-weight: 700; color: var(--theme-primary, #1F4E79); font-family: monospace;" title="Seller NTN registered on FBR IRIS">-</span>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
                         <span style="color: #64748b; white-space: nowrap;">FBR Invoice No.</span>
-                        <input type="text" id="di_fbr_inv_no" class="fbr-input" style="font-weight: 700; color: #1e3a8a; font-family: monospace; text-align: right; height: 22px; font-size: 11px; width: 175px; background: #ffffff;" placeholder="FBR Invoice #" oninput="window.DigitalInvoiceModule.onFbrInvoiceNoInput(this.value)" onchange="window.DigitalInvoiceModule.onFbrInvoiceNoChange(this.value)" title="Official FBR / IRIS Invoice Number">
+                        <input type="text" id="di_fbr_inv_no" class="fbr-input" style="font-weight: 700; color: var(--theme-primary, #1F4E79); font-family: monospace; text-align: right; height: 22px; font-size: 11px; width: 175px; background: #ffffff;" placeholder="FBR Invoice #" oninput="window.DigitalInvoiceModule.onFbrInvoiceNoInput(this.value)" onchange="window.DigitalInvoiceModule.onFbrInvoiceNoChange(this.value)" title="Official FBR / IRIS Invoice Number">
                         <span id="di_card_fbr_inv_no" style="display: none;">-</span>
                     </div>
 
@@ -648,7 +721,7 @@
                             <td style="text-align: right;"><input type="text" id="di_tot_ft" class="fbr-tbl-input num fbr-tbl-readonly" readonly value="0.00"></td>
                             <td></td>
                             <td style="text-align: right;"><input type="text" id="di_tot_ext" class="fbr-tbl-input num fbr-tbl-readonly" readonly value="0.00"></td>
-                            <td style="text-align: right;"><input type="text" id="di_tot_incl" class="fbr-tbl-input num" style="font-weight: 800; color: #1e3a8a; background: #fefce8;" readonly value="0.00"></td>
+                            <td style="text-align: right;"><input type="text" id="di_tot_incl" class="fbr-tbl-input num" style="font-weight: 800; color: var(--theme-primary, #1F4E79); background: #fefce8;" readonly value="0.00"></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -676,18 +749,46 @@
                 <!-- VIEW A: INVENTORY LOCATION, JOBS, EMPLOYEE, REMARKS -->
                 <div id="di_panel_inventory_view" style="display: grid; grid-template-columns: 105px 1fr; gap: 3px 6px; align-items: center;">
                     <span class="fbr-label">Inventory Location</span>
-                    <select id="di_inv_location" class="fbr-input">
+                    <div class="custom-select-dropdown" id="diInvLocationDropdown" data-select-id="di_inv_location">
+                        <div class="custom-select-trigger" tabindex="0">
+                            <span class="custom-select-text">Main Store</span>
+                            <i class="fas fa-chevron-down custom-select-arrow"></i>
+                        </div>
+                        <div class="custom-select-menu">
+                            <div class="custom-select-option selected" data-value="Main Store">Main Store</div>
+                            <div class="custom-select-option" data-value="Warehouse A">Warehouse A</div>
+                        </div>
+                    </div>
+                    <select id="di_inv_location" style="display: none;">
                         <option value="Main Store">Main Store</option>
                         <option value="Warehouse A">Warehouse A</option>
                     </select>
 
                     <span class="fbr-label">Job No. & Description</span>
-                    <select id="di_job_no" class="fbr-input">
+                    <div class="custom-select-dropdown" id="diJobNoDropdown" data-select-id="di_job_no">
+                        <div class="custom-select-trigger" tabindex="0">
+                            <span class="custom-select-text">Select Job</span>
+                            <i class="fas fa-chevron-down custom-select-arrow"></i>
+                        </div>
+                        <div class="custom-select-menu">
+                            <div class="custom-select-option selected" data-value="Select Job">Select Job</div>
+                        </div>
+                    </div>
+                    <select id="di_job_no" style="display: none;">
                         <option value="Select Job">Select Job</option>
                     </select>
 
                     <span class="fbr-label">Employee Reference</span>
-                    <select id="di_employee_ref" class="fbr-input">
+                    <div class="custom-select-dropdown" id="diEmployeeRefDropdown" data-select-id="di_employee_ref">
+                        <div class="custom-select-trigger" tabindex="0">
+                            <span class="custom-select-text">Select Employee</span>
+                            <i class="fas fa-chevron-down custom-select-arrow"></i>
+                        </div>
+                        <div class="custom-select-menu">
+                            <div class="custom-select-option selected" data-value="Select Employee">Select Employee</div>
+                        </div>
+                    </div>
+                    <select id="di_employee_ref" style="display: none;">
                         <option value="Select Employee">Select Employee</option>
                     </select>
 
@@ -856,7 +957,7 @@
                     <input type="text" id="di_withholding_tax" class="fbr-input num" style="text-align: right; font-weight: 600; color: #dc2626;" value="0.00" oninput="window.DigitalInvoiceModule.recalculateTotals()" onchange="window.DigitalInvoiceModule.recalculateTotals()" onclick="this.select()" onfocus="this.select()">
 
                     <span style="font-weight: 700; color: #0f172a; font-size: 12px;">Net Total</span>
-                    <input type="text" id="di_net_total" class="fbr-input num" style="text-align: right; font-weight: 800; color: #1e3a8a; background: #fefce8; font-size: 13px;" readonly value="0.00">
+                    <input type="text" id="di_net_total" class="fbr-input num" style="text-align: right; font-weight: 800; color: var(--theme-primary, #1F4E79); background: #fefce8; font-size: 13px;" readonly value="0.00">
 
                     <span style="color: #475569; font-weight: 600;">Amount Received</span>
                     <input type="text" id="di_received" class="fbr-input num" style="text-align: right; font-weight: 600;" value="0.00" onchange="window.DigitalInvoiceModule.recalculateTotals()" oninput="window.DigitalInvoiceModule.recalculateTotals()" onclick="this.select()" onfocus="this.select()">
@@ -922,12 +1023,12 @@
 
     <!-- 8. CONFIRM & FBR PRE-SUBMISSION AUDIT MODAL (SIDE-BY-SIDE VERIFICATION) -->
     <div id="di_confirm_submission_modal" style="display: none; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.7); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
-        <div style="background: #ffffff; width: 890px; max-width: 95vw; max-height: 92vh; border-radius: 8px; box-shadow: 0 15px 35px rgba(0,0,0,0.35); display: flex; flex-direction: column; overflow: hidden; border: 2px solid #0284c7;">
+        <div style="background: #ffffff; width: 890px; max-width: 95vw; max-height: 92vh; border-radius: 8px; box-shadow: 0 15px 35px rgba(0,0,0,0.35); display: flex; flex-direction: column; overflow: hidden; border: 2px solid var(--theme-primary, #1F4E79);">
             
             <!-- Modal Header -->
-            <div style="background: #0f172a; color: #ffffff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7;">
+            <div style="background: #0f172a; color: #ffffff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--theme-primary, #1F4E79);">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="width: 30px; height: 30px; border-radius: 6px; background: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #ffffff;">
+                    <div style="width: 30px; height: 30px; border-radius: 6px; background: var(--theme-primary, #1F4E79); display: flex; align-items: center; justify-content: center; font-size: 15px; color: #ffffff;">
                         <i class="fas fa-shield-alt"></i>
                     </div>
                     <div>
@@ -949,7 +1050,7 @@
                 <!-- Invoice Info Bar -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
                     <div style="display: flex; gap: 20px; font-size: 12px;">
-                        <div><span style="color: #64748b; font-weight: 500;">Invoice Reference:</span> <strong id="di_audit_inv_ref" style="color: #0369a1;">-</strong></div>
+                        <div><span style="color: #64748b; font-weight: 500;">Invoice Reference:</span> <strong id="di_audit_inv_ref" style="color: var(--theme-primary, #1F4E79);">-</strong></div>
                         <div><span style="color: #64748b; font-weight: 500;">Date:</span> <strong id="di_audit_inv_date" style="color: #1e293b;">-</strong></div>
                         <div><span style="color: #64748b; font-weight: 500;">Items Count:</span> <strong id="di_audit_items_count" style="color: #1e293b;">0</strong></div>
                     </div>
@@ -966,7 +1067,7 @@
                     <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                         <div style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 12px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px;">
-                                <i class="fas fa-file-invoice" style="color: #0284c7;"></i> ERP Invoice Data (Current Form)
+                                <i class="fas fa-file-invoice" style="color: var(--theme-primary, #1F4E79);"></i> ERP Invoice Data (Current Form)
                             </span>
                             <span style="font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 3px; background: #e2e8f0; color: #334155;">Source: User Screen</span>
                         </div>
@@ -981,7 +1082,7 @@
                             </div>
                             <div style="display: grid; grid-template-columns: 115px 1fr; gap: 4px; border-bottom: 1px dashed #f1f5f9; padding-bottom: 4px;">
                                 <span style="color: #64748b;">Buyer NTN:</span>
-                                <span id="di_audit_erp_ntn" style="font-weight: 700; color: #0284c7;">-</span>
+                                <span id="di_audit_erp_ntn" style="font-weight: 700; color: var(--theme-primary, #1F4E79);">-</span>
                             </div>
                             <div style="display: grid; grid-template-columns: 115px 1fr; gap: 4px; border-bottom: 1px dashed #f1f5f9; padding-bottom: 4px;">
                                 <span style="color: #64748b;">CNIC / STRN:</span>
@@ -1013,7 +1114,7 @@
                         
                         <!-- Loading State -->
                         <div id="di_audit_fbr_loading" style="display: none; padding: 36px 16px; text-align: center; color: #64748b;">
-                            <i class="fas fa-spinner fa-spin" style="font-size: 26px; color: #0284c7; margin-bottom: 10px;"></i>
+                            <i class="fas fa-spinner fa-spin" style="font-size: 26px; color: var(--theme-primary, #1F4E79); margin-bottom: 10px;"></i>
                             <div style="font-size: 12px; font-weight: 600; color: #1e293b;">Querying Official FBR IRIS Database...</div>
                             <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Verifying taxpayer legal name, active status & sales tax scenario</div>
                         </div>
@@ -1030,7 +1131,7 @@
                             </div>
                             <div style="display: grid; grid-template-columns: 115px 1fr; gap: 4px; border-bottom: 1px dashed #f1f5f9; padding-bottom: 4px;">
                                 <span style="color: #64748b;">Registered NTN:</span>
-                                <span id="di_audit_fbr_ntn" style="font-weight: 700; color: #0284c7;">-</span>
+                                <span id="di_audit_fbr_ntn" style="font-weight: 700; color: var(--theme-primary, #1F4E79);">-</span>
                             </div>
                             <div style="display: grid; grid-template-columns: 115px 1fr; gap: 4px; border-bottom: 1px dashed #f1f5f9; padding-bottom: 4px;">
                                 <span style="color: #64748b;">Registration:</span>
