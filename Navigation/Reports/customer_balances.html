@@ -299,15 +299,16 @@
             color: #1e293b;
         }
 
-        .cub-dd-option:hover,
-        .cub-dd-option.highlighted {
-            background: #f1f5f9;
+        .cub-dd-option.selected {
+            background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff);
+            color: var(--theme-primary, #1F4E79);
+            font-weight: 600;
         }
 
-        .cub-dd-option.selected {
+        .cub-dd-option:hover,
+        .cub-dd-option.highlighted {
             background: var(--theme-primary, #1F4E79);
             color: #ffffff;
-            font-weight: 600;
         }
 
         /* Table Wrapper */
