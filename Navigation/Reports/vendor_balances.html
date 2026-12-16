@@ -5,95 +5,283 @@
     <title>Vendor Balances</title>
     <style>
         .vub-container {
-            padding: 10px;
-            background: #f0f0f0;
+            padding: 10px 12px;
+            background: #f4f6f9;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             font-size: 12px;
             height: 100%;
             display: flex;
             flex-direction: column;
             box-sizing: border-box;
+            gap: 8px;
         }
 
         .vub-top-bar {
-            background: #EFEFEF;
-            border: 1px solid #777;
-            padding: 5px 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            padding: 10px 14px;
             display: flex;
-            justify-content: flex-end;
-            align-items: flex-end;
-            margin-bottom: 5px;
-            gap: 15px;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            flex-wrap: wrap;
         }
 
         .vub-filters {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 6px;
             flex: 1;
-            max-width: 400px;
+            max-width: 440px;
+            min-width: 280px;
         }
 
         .vub-filter-row {
             display: flex;
             align-items: center;
+            gap: 8px;
         }
 
         .vub-filter-row label {
-            width: 120px;
-            font-weight: normal;
-            color: #333;
+            width: 108px;
+            flex-shrink: 0;
+            font-weight: 600;
+            font-size: 11.5px;
+            color: #334155;
             display: flex;
             align-items: center;
             gap: 5px;
+            cursor: pointer;
+            user-select: none;
         }
 
-        .vub-filter-row select, .vub-filter-row input[type="date"] {
+        .vub-container input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .vub-filter-row select,
+        .vub-filter-row input[type="date"] {
             flex: 1;
-            border: 1px solid #000;
-            border-radius: 0;
-            padding: 0 5px;
-            height: 22px;
-            font-size: 13px;
+            min-width: 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 8px;
+            height: 28px;
+            font-size: 12px;
             box-sizing: border-box;
-            background: #fff;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .vub-filter-row input[type="date"]:focus {
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+
+        .vub-actions-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            flex-shrink: 0;
         }
 
         .vub-controls {
             display: flex;
             align-items: center;
-            gap: 5px;
-            margin-bottom: 2px;
+            gap: 6px;
         }
 
         .vub-btn {
-            background: #4a789c;
-            border: 1px solid #4a789c;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: 6px;
             color: #ffffff;
-            transition: all 0.2s;
-            height: 38px;
+            transition: all 0.15s ease;
+            height: 34px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1.1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 6px;
+            white-space: nowrap;
+            min-width: 84px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
         }
-        
-        .vub-btn:hover { background: #3b6998; border-color: #3b6998; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+        .vub-btn:hover {
+            filter: brightness(0.92);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+        }
+
+        .vub-btn:active {
+            transform: translateY(0);
+        }
+
+        .vub-options-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .vub-options-row label {
+            font-size: 11.5px;
+            cursor: pointer;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            user-select: none;
+        }
+
+        /* Custom Searchable Dropdown */
+        .vub-dd {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+        }
+
+        .vub-dd.disabled .vub-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+            border-color: #e2e8f0;
+        }
+
+        .vub-dd-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 28px;
+            padding: 0 8px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            cursor: pointer;
+            color: #1e293b;
+            box-sizing: border-box;
+            user-select: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .vub-dd-trigger:focus,
+        .vub-dd.open .vub-dd-trigger {
+            outline: none;
+            border-color: var(--theme-primary, #1F4E79);
+            box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+        }
+
+        .vub-dd-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        .vub-dd-arrow {
+            font-size: 10px;
+            color: #64748b;
+            margin-left: 6px;
+            transition: transform 0.15s;
+        }
+
+        .vub-dd.open .vub-dd-arrow {
+            transform: rotate(180deg);
+        }
+
+        .vub-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 200;
+            overflow: hidden;
+        }
+
+        .vub-dd.open .vub-dd-menu {
+            display: block;
+        }
+
+        .vub-dd-search-wrap {
+            padding: 5px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .vub-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            height: 25px;
+            padding: 0 7px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 11.5px;
+            outline: none;
+        }
+
+        .vub-dd-search:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+
+        .vub-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        .vub-dd-option {
+            padding: 5px 9px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #1e293b;
+        }
+
+        .vub-dd-option.selected {
+            background: color-mix(in srgb, var(--theme-primary, #1F4E79) 15%, #ffffff);
+            color: var(--theme-primary, #1F4E79);
+            font-weight: 600;
+        }
+
+        .vub-dd-option:hover,
+        .vub-dd-option.highlighted {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Main Table Card */
+        .vub-main-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
 
         .vub-table-container {
             flex: 1;
-            background: #fff;
-            border: 1px solid #999;
+            background: #ffffff;
             overflow: auto;
             position: relative;
         }
@@ -104,129 +292,150 @@
         }
 
         .vub-table th {
-            background: #F0F0F0;
-            border: 1px solid #ccc;
-            padding: 4px 6px;
-            font-weight: bold;
-            font-style: italic;
-            color: #333;
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 5px 7px;
+            font-weight: 600;
+            color: #ffffff;
             text-align: left;
             position: sticky;
             top: 0;
             z-index: 10;
+            font-size: 11.5px;
         }
 
         .vub-table td {
-            border: 1px solid #ccc;
-            padding: 2px 4px;
+            border: 1px solid #e2e8f0;
+            padding: 2px 6px;
             white-space: nowrap;
+            color: #1e293b;
+            font-variant-numeric: tabular-nums;
         }
-        
+
         .vub-table tbody tr:hover {
-            background: #f9f9f9;
+            background: #f8fafc;
         }
-        
+
         .vub-table tbody tr:focus {
             outline: none;
         }
-        
+
         .vub-table tbody tr.selected {
             background-color: var(--theme-primary, #1F4E79) !important;
             color: #ffffff !important;
             outline: none;
         }
+
         .vub-table tbody tr.selected td {
             color: #ffffff !important;
         }
-        
+
         .text-right { text-align: right !important; }
         .text-center { text-align: center !important; }
 
         .vub-bottom-bar {
-            background: #EFEFEF;
-            border: 1px solid #777;
-            padding: 5px;
-            margin-top: 5px;
+            background: #f8fafc;
+            border-top: 2px solid var(--theme-primary, #1F4E79);
+            padding: 6px 0;
             display: flex;
             justify-content: flex-start;
             align-items: center;
-            font-weight: bold;
-            padding: 4px 0; border: none; border-top: 1px solid #000; background: #E0E0E0; font-size: 11px; gap: 0;
+            font-weight: 700;
+            font-size: 11.5px;
+            gap: 0;
+            color: #0f172a;
+            font-variant-numeric: tabular-nums;
         }
-        
+
+        .vub-tot-box {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 3px 6px;
+            display: inline-block;
+            width: 100%;
+            box-sizing: border-box;
+            color: #0f172a;
+        }
     </style>
 </head>
 <body>
-    <div class="vub-container">
-        
-        <div class="vub-top-bar" style="justify-content: flex-start; align-items: flex-start; position: relative;">
+    <div class="vub-container" id="vub_root">
+
+        <div class="vub-top-bar">
             <div class="vub-filters">
                 <div class="vub-filter-row">
                     <label><input type="checkbox" id="vub_chk_vendor_type"> Vendor Type</label>
-                    <select id="vub_sel_vendor_type" disabled></select>
+                    <select id="vub_sel_vendor_type" disabled>
+                        <option value="">--Select--</option>
+                    </select>
                 </div>
-                <div class="vub-filter-row" style="margin-top: 3px;">
-                    <label style="justify-content: flex-end; padding-right: 5px;">For Period From</label>
-                    <div style="display: flex; flex: 1; align-items: center; gap: 5px;">
+                <div class="vub-filter-row">
+                    <label>For Period From</label>
+                    <div style="display: flex; flex: 1; align-items: center; gap: 8px;">
                         <input type="date" id="vub_from_date" style="flex: 1;">
-                        <span style="font-weight: normal; color: #333;">To</span>
+                        <span style="font-weight: 600; color: #475569; font-size: 11.5px;">To</span>
                         <input type="date" id="vub_to_date" style="flex: 1;">
                     </div>
                 </div>
             </div>
-            
-            <div style="position: absolute; right: 15px; top: 15px; display: flex; flex-direction: row; align-items: center; gap: 15px;">
-                <label style="font-size: 11px; cursor: pointer; color: #333; margin: 0;"><input type="checkbox" id="vub_chk_zero_balance" checked> Show 0 Balance Accounts</label>
-                <label style="font-size: 11px; font-weight: 700; color: var(--theme-primary, #1F4E79); cursor: pointer; margin: 0;"><input type="checkbox" id="vub_chk_group" style="accent-color: var(--theme-primary, #1F4E79);"> Group / Collapse</label>
-                <button type="button" id="vub_btn_toggle_all" style="display: none; background: #f8fafc; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer;">Expand All</button>
-                <div class="vub-controls" style="display: flex; flex-direction: row; gap: 5px; margin: 0;">
-                    <button class="vub-btn" id="vub_btn_display">Display</button>
-                    <button class="vub-btn" id="vub_btn_print">Print</button>
-                    <button class="vub-btn" id="vub_btn_excel">Excel</button>
+
+            <div class="vub-actions-panel">
+                <div class="vub-controls">
+                    <button class="vub-btn" id="vub_btn_display"><i class="fas fa-search"></i> Display</button>
+                    <button class="vub-btn" id="vub_btn_excel"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button class="vub-btn" id="vub_btn_print"><i class="fas fa-print"></i> Print</button>
+                </div>
+                <div class="vub-options-row">
+                    <label><input type="checkbox" id="vub_chk_zero_balance" checked> Show 0 Balance Accounts</label>
+                    <label style="font-weight: 700; color: var(--theme-primary, #1F4E79);"><input type="checkbox" id="vub_chk_group"> Group / Collapse</label>
+                    <button type="button" id="vub_btn_toggle_all" style="display: none; background: #f8fafc; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e1; border-radius: 5px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Expand All</button>
                 </div>
             </div>
         </div>
 
-        <div class="vub-table-container" id="vub_table_container" tabindex="0">
-            <table class="vub-table" id="vub_table">
-                <thead>
-                    <tr>
-                        <th style="width: 25px;"></th>
-                        <th style="width: 100px;">Account Code</th>
-                        <th>Account Name</th>
-                        <th class="text-right" style="width: 120px;">Opening Balance</th>
-                        <th class="text-center" style="width: 70px;">Status</th>
-                        <th class="text-right" style="width: 120px;">Debit</th>
-                        <th class="text-right" style="width: 120px;">Credit</th>
-                        <th class="text-right" style="width: 120px;">Closing Balance</th>
-                        <th class="text-center" style="width: 70px;">Status</th>
-                        <th style="width: 15px;"></th>
-                    </tr>
-                </thead>
-                <tbody id="vub_tbody">
-                    <!-- Rows rendered here -->
-                </tbody>
-            </table>
-        </div>
+        <div class="vub-main-card">
+            <div class="vub-table-container" id="vub_table_container" tabindex="0">
+                <table class="vub-table" id="vub_table">
+                    <thead>
+                        <tr>
+                            <th style="width: 25px;"></th>
+                            <th style="width: 100px;">Account Code</th>
+                            <th>Account Name</th>
+                            <th class="text-right" style="width: 120px;">Opening Balance</th>
+                            <th class="text-center" style="width: 70px;">Status</th>
+                            <th class="text-right" style="width: 120px;">Debit</th>
+                            <th class="text-right" style="width: 120px;">Credit</th>
+                            <th class="text-right" style="width: 120px;">Closing Balance</th>
+                            <th class="text-center" style="width: 70px;">Status</th>
+                            <th style="width: 15px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="vub_tbody">
+                        <!-- Rows rendered here -->
+                    </tbody>
+                </table>
+            </div>
 
-        <div class="vub-bottom-bar" style="justify-content: flex-start; padding: 4px 0; border: none; border-top: 1px solid #000; background: #E0E0E0; font-size: 11px; gap: 0;">
-            <div id="vub_tot_label" style="text-align: right; padding-right: 5px; box-sizing: border-box;">Totals Rs.</div>
-            <div id="vub_tot_ob_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="vub_tot_ob" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="vub_tot_obs_wrap" style="box-sizing: border-box; padding: 0 1px;"></div>
-            <div id="vub_tot_dr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="vub_tot_dr" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="vub_tot_cr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="vub_tot_cr" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="vub_tot_cb_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="vub_tot_cb" style="background: #fff; border: 1px solid #999; padding: 2px 4px; display: inline-block; width: 100%; box-sizing: border-box;">0.00</div></div>
-            <div id="vub_tot_cbs_wrap" style="box-sizing: border-box; padding: 0 1px;"></div>
-            <div id="vub_tot_end_wrap" style="box-sizing: border-box;"></div>
+            <div class="vub-bottom-bar">
+                <div id="vub_tot_label" style="text-align: right; padding-right: 8px; box-sizing: border-box;">Totals Rs.</div>
+                <div id="vub_tot_ob_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="vub_tot_ob" class="vub-tot-box">0.00</div></div>
+                <div id="vub_tot_obs_wrap" style="box-sizing: border-box; padding: 0 4px; text-align: center;"></div>
+                <div id="vub_tot_dr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="vub_tot_dr" class="vub-tot-box">0.00</div></div>
+                <div id="vub_tot_cr_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="vub_tot_cr" class="vub-tot-box">0.00</div></div>
+                <div id="vub_tot_cb_wrap" style="box-sizing: border-box; text-align: right; padding: 0 2px;"><div id="vub_tot_cb" class="vub-tot-box">0.00</div></div>
+                <div id="vub_tot_cbs_wrap" style="box-sizing: border-box; padding: 0 4px; text-align: center;"></div>
+                <div id="vub_tot_end_wrap" style="box-sizing: border-box;"></div>
+            </div>
         </div>
 
     </div>
 
-    <!-- Ensure module gets initialized -->
-    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
-        if(!window.VendorBalancesModule) {
+    <!-- Ensure module gets initialized (version-checked) -->
+    <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1" height="1" style="position:absolute;opacity:0;pointer-events:none;" onload="
+        if(!window.VendorBalancesModule || window.VendorBalancesModule._ver !== 'v2-modern') {
             let s = document.createElement('script');
-            s.src = 'assets/js/vendor_balances.js?v=' + Date.now();
+            s.src = 'assets/js/vendor_balances.js?v=2-modern-' + Date.now();
             s.onload = () => {
                 const checkDOM = setInterval(() => {
                     if (document.getElementById('vub_btn_display')) {
