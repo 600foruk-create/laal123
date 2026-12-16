@@ -298,7 +298,9 @@ try {
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params[$idx]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $all_records = array_merge($all_records, $rows);
+            foreach ($rows as $row) {
+                $all_records[] = $row;
+            }
         } catch (PDOException $e) {
             file_put_contents('error_log.txt', date('Y-m-d H:i:s') . ' - Query failed: ' . $sql . ' - Error: ' . $e->getMessage() . PHP_EOL, FILE_APPEND);
             // Skip missing tables for unimplemented modules
