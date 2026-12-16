@@ -24,6 +24,7 @@
         },
 
         init: function() {
+            this.setupCustomDropdowns();
             const mInput = document.getElementById('micSelectMonth');
             if (mInput && !mInput.value) {
                 const now = new Date();
@@ -761,6 +762,108 @@
             this.updateKPIs();
         },
 
+        setupCustomDropdowns: function() {
+            const configs = [
+                { inputId: 'micCategoryFilter', triggerId: 'micCategoryTrigger', textId: 'micCategoryText', dropdownId: 'micCategoryDropdown', defaultText: 'All Categories' },
+                { inputId: 'micVarianceFilter', triggerId: 'micVarianceTrigger', textId: 'micVarianceText', dropdownId: 'micVarianceDropdown', defaultText: 'All Items' }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || 'all';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                    this.filterTable();
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._micCustomSelectDocClickBound) {
+                window._micCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.custom-select-wrapper')) {
+                        document.querySelectorAll('#micCategoryDropdown, #micVarianceDropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
         filterTable: function() {
             const sTerm = (document.getElementById('micSearchInput')?.value || '').toLowerCase().trim();
             const cat = document.getElementById('micCategoryFilter')?.value || 'all';
@@ -1005,7 +1108,7 @@
 
                         rows += `
                             <tr style="border-bottom: 1px solid #f1f5f9;">
-                                <td style="padding: 6px 8px; font-weight: 700; color: #1e3a8a;">${c.period_label} (${c.period_month})</td>
+                                <td style="padding: 6px 8px; font-weight: 700; color: var(--theme-primary, #1F4E79);">${c.period_label} (${c.period_month})</td>
                                 <td style="padding: 6px 8px; color: #475569;">${c.closed_at} by <strong>${c.closed_by}</strong></td>
                                 <td style="padding: 6px 8px; text-align: right;">${c.total_items} Items</td>
                                 <td style="padding: 6px 8px; text-align: right; font-weight: 600;">${qty}</td>
