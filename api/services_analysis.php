@@ -31,6 +31,7 @@ if ($action === 'get_items') {
             si.id as invoice_id,
             si.serial_no as invoice_no,
             si.invoice_date,
+            DATE_FORMAT(si.invoice_date, '%d-%m-%Y') as formatted_date,
             cl.name as customer_name,
             COALESCE(sii.pieces, 0) as pieces,
             COALESCE(sii.quantity, 0) as quantity,
@@ -47,6 +48,7 @@ if ($action === 'get_items') {
         INNER JOIN serv_items srv ON sii.item_coa_id = srv.id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
+        LEFT JOIN employees emp ON emp.id = si.employee_ref
         WHERE si.company_id = ? AND si.is_cancelled = 0
     ";
     
@@ -58,7 +60,8 @@ if ($action === 'get_items') {
     }
 
     if ($customer_coa_id) {
-        $sql .= " AND si.customer_coa_id = ?";
+        $sql .= " AND (c.id = ? OR si.customer_coa_id = ?)";
+        $params[] = $customer_coa_id;
         $params[] = $customer_coa_id;
     }
 
@@ -78,12 +81,12 @@ if ($action === 'get_items') {
     }
 
     if ($department_id) {
-        $sql .= " AND c.department_id = ?";
+        $sql .= " AND emp.department_id = ?";
         $params[] = $department_id;
     }
 
     if ($employee_id) {
-        $sql .= " AND c.sales_officer_id = ?";
+        $sql .= " AND si.employee_ref = ?";
         $params[] = $employee_id;
     }
 

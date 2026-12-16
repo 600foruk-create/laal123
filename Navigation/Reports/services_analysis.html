@@ -1,221 +1,549 @@
-﻿<div class="sr-container" style="display: flex; flex-direction: column; min-height: 85vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fdfdfd;">
+﻿<div id="sva_root" tabindex="-1" style="padding: 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100%; display: flex; flex-direction: column; gap: 10px; background: #f4f6f9; box-sizing: border-box; outline: none;">
     <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+        #sva_root * { box-sizing: border-box; }
+        #sva_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #1F4E79);
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
-            min-width: 75px;
-            word-wrap: break-word;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            flex-shrink: 0;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-        
-        #sva_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #sva_tbody tr:focus { outline: none; }
-        #sva_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #sva_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #sva_tbody td:last-child { border-right: none; }
+        .sva-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .sva-filter-cols {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            flex: 1;
+            min-width: 0;
+        }
+        .sva-filter-col {
+            flex: 1;
+            min-width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sva-filter-col.wide {
+            flex: 1.3;
+            min-width: 275px;
+        }
+        .sva-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 27px;
+        }
+        .sva-lbl {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            width: 108px;
+            flex-shrink: 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+        .sva-lbl.sub {
+            font-style: italic;
+            font-weight: 500;
+            color: #475569;
+        }
+        .sva-ctrl {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+        .sva-input {
+            height: 27px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .sva-input:focus {
+            border-color: var(--theme-primary, #1F4E79);
+        }
+        .sva-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sva-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .sva-btn {
+            height: 29px;
+            padding: 0 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
+            border-radius: 5px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: filter 0.15s, transform 0.1s;
+        }
+        .sva-btn:hover { filter: brightness(0.92); }
+        .sva-btn:active { transform: translateY(1px); }
 
-        .sr-suggest-box {
+        /* Custom Searchable Dropdown */
+        .sva-dd {
+            position: relative;
+            width: 100%;
+        }
+        .sva-dd-trigger {
+            width: 100%;
+            height: 27px;
+            padding: 3px 26px 3px 8px;
+            font-size: 11.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #1e293b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            user-select: none;
+            position: relative;
+        }
+        .sva-dd.disabled .sva-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .sva-dd-trigger::after {
+            content: '\f078';
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 9px;
+            color: #64748b;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .sva-dd-menu {
             display: none;
             position: absolute;
-            width: 100%;
-            background: white;
-            border: 1px solid #ccc;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-            max-height: 200px;
-            overflow-y: auto;
-            z-index: 9999;
-            top: 100%; /* Position right below the input */
+            top: calc(100% + 2px);
             left: 0;
+            width: 100%;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1200;
+            overflow: hidden;
+        }
+        .sva-dd.open .sva-dd-menu { display: block; }
+        .sva-dd-search {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            outline: none;
+            background: #f8fafc;
+        }
+        .sva-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        .sva-dd-item {
+            padding: 5px 9px;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sva-dd-item:hover,
+        .sva-dd-item.active,
+        .sva-dd-item.selected {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Suggest Box */
+        .sva-suggest-box {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            width: 100%;
+            min-width: 240px;
+            max-height: 190px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1200;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 11.5px;
+        }
+        .sva-suggest-box div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+        }
+        .sva-suggest-box div:hover,
+        .sva-suggest-box div.active {
+            background-color: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Data Grid Card */
+        .sva-grid-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+        .sva-grid-header {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
             font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            scrollbar-color: transparent transparent;
         }
-        .sr-suggest-box div { padding: 4px; cursor: pointer; }
-        .sr-suggest-box div:hover, .sr-suggest-box div.active { background-color: #1F4E79; color: white; }
-        
-        .sr-row-pointer {
-            visibility: hidden;
-            color: #333;
+        .sva-grid-header th {
+            padding: 6px 5px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+            white-space: nowrap;
         }
-        .sr-row-selected .sr-row-pointer {
-            visibility: visible;
-            color: #fff;
+        .sva-grid-header th:last-child { border-right: none; }
+        #sva_tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
         }
+        #sva_tbody tr:hover td {
+            background-color: #f8fafc;
+        }
+        #sva_tbody tr.selected td {
+            background-color: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff;
+        }
+        #sva_tbody td {
+            padding: 3px 5px;
+            font-size: 11px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            border-right: 1px solid #e2e8f0;
+        }
+        #sva_tbody td:last-child { border-right: none; }
+        .sva-row-pointer {
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            border-left: 6px solid transparent;
+            margin-left: 2px;
+        }
+        #sva_tbody tr.selected .sva-row-pointer {
+            border-left-color: #ffffff;
+        }
+        .sva-grid-footer {
+            background: #f1f5f9;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #1e293b;
+            flex-shrink: 0;
+            overflow-y: scroll;
+            border-top: 1px solid #cbd5e1;
+        }
+        .sva-grid-footer td {
+            padding: 4px 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-right: 1px solid #cbd5e1;
+        }
+        .sva-grid-footer td:last-child { border-right: none; }
     </style>
-    <div class="sr-filters" style="background: #eee; padding: 10px; margin-bottom: 5px; border: 1px solid #ccc; position: relative;">
-        <!-- Top Action Buttons -->
-        <div style="position: absolute; right: 10px; top: 10px; display: flex; gap: 5px;">
-            <button id="sva_btn_display" class="gj-tool-btn gj-btn-info" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.display()" style="width: 80px;">Display</button>
-            <button id="sva_btn_print" class="gj-tool-btn gj-btn-info" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.printReport()" style="width: 80px;">Print</button>
-            <button id="sva_btn_excel" class="gj-tool-btn gj-btn-info" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.exportExcel()" style="width: 80px;">Excel</button>
+
+    <!-- Modern 3-Column Filter Card -->
+    <div class="sva-filter-card">
+        <div class="sva-filter-cols">
+            <!-- Column 1: Select Service, Customer -->
+            <div class="sva-filter-col">
+                <div class="sva-row">
+                    <label class="sva-lbl" style="cursor: default;">
+                        <span>Select Service</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <input type="text" id="sva_item_code" class="sva-input" placeholder="Code" style="width: 72px;">
+                        <input type="text" id="sva_item_name" class="sva-input" placeholder="Service Name..." style="flex: 1; min-width: 0;">
+                        <input type="hidden" id="sva_item_id" value="">
+                        <div id="sva_item_suggest" class="sva-suggest-box"></div>
+                    </div>
+                </div>
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_customer">
+                        <input type="checkbox" id="sva_use_customer">
+                        <span>Customer</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <input type="text" id="sva_customer_code" class="sva-input" placeholder="Code" style="width: 72px;" disabled>
+                        <input type="text" id="sva_customer_name" class="sva-input" placeholder="Customer Name..." style="flex: 1; min-width: 0;" disabled>
+                        <input type="hidden" id="sva_customer_id" value="">
+                        <div id="sva_customer_suggest" class="sva-suggest-box"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Main Region, Sub Region, Business Sector -->
+            <div class="sva-filter-col">
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_region">
+                        <input type="checkbox" id="sva_use_region">
+                        <span>Main Region</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <div class="sva-dd disabled" id="sva_region_dd">
+                            <div class="sva-dd-trigger" tabindex="0">Select Main Region...</div>
+                            <div class="sva-dd-menu">
+                                <input type="text" class="sva-dd-search" placeholder="Search Main Region...">
+                                <div class="sva-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sva_region" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sva-row">
+                    <label class="sva-lbl sub" for="sva_use_sub_region">
+                        <input type="checkbox" id="sva_use_sub_region">
+                        <span>Sub Region</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <div class="sva-dd disabled" id="sva_sub_region_dd">
+                            <div class="sva-dd-trigger" tabindex="0">Select Sub Region...</div>
+                            <div class="sva-dd-menu">
+                                <input type="text" class="sva-dd-search" placeholder="Search Sub Region...">
+                                <div class="sva-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sva_sub_region" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_business">
+                        <input type="checkbox" id="sva_use_business">
+                        <span>Business Sector</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <div class="sva-dd disabled" id="sva_business_dd">
+                            <div class="sva-dd-trigger" tabindex="0">Select Business Sector...</div>
+                            <div class="sva-dd-menu">
+                                <input type="text" class="sva-dd-search" placeholder="Search Business Sector...">
+                                <div class="sva-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sva_business" value="">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 3: Department, Employee, Period From/To -->
+            <div class="sva-filter-col wide">
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_dept" style="width: 92px;">
+                        <input type="checkbox" id="sva_use_dept">
+                        <span>Department</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <div class="sva-dd disabled" id="sva_dept_dd">
+                            <div class="sva-dd-trigger" tabindex="0">Select Department...</div>
+                            <div class="sva-dd-menu">
+                                <input type="text" class="sva-dd-search" placeholder="Search Department...">
+                                <div class="sva-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sva_dept" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_emp" style="width: 92px;">
+                        <input type="checkbox" id="sva_use_emp">
+                        <span>Employee</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <div class="sva-dd disabled" id="sva_emp_dd">
+                            <div class="sva-dd-trigger" tabindex="0">Select Employee...</div>
+                            <div class="sva-dd-menu">
+                                <input type="text" class="sva-dd-search" placeholder="Search Employee...">
+                                <div class="sva-dd-list"></div>
+                            </div>
+                            <input type="hidden" id="sva_emp" value="">
+                        </div>
+                    </div>
+                </div>
+                <div class="sva-row">
+                    <label class="sva-lbl" for="sva_use_date" style="width: 92px;">
+                        <input type="checkbox" id="sva_use_date">
+                        <span>Period From</span>
+                    </label>
+                    <div class="sva-ctrl">
+                        <input type="date" id="sva_date_from" class="sva-input" style="flex: 1; min-width: 0; width: 0; padding: 2px 4px; font-size: 11px;" disabled>
+                        <span style="font-size: 11px; font-weight: 600; color: #475569; flex-shrink: 0;">To</span>
+                        <input type="date" id="sva_date_to" class="sva-input" style="flex: 1; min-width: 0; width: 0; padding: 2px 4px; font-size: 11px;" disabled>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <table style="width: min(100%, 720px); border-collapse: separate; border-spacing: 2px 4px; font-size: 11px;">
-            <!-- Select Service (Mandatory, No Checkbox) -->
-            <tr>
-                <td style="width: 110px; font-weight: bold; font-style: italic;">Select Service</td>
-                <td style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="sva_item_code" style="width: 120px; border: 1px solid #999; padding: 1px; border-right: none;" placeholder="Code">
-                        <input type="text" id="sva_item_name" style="flex: 1; border: 1px solid #999; padding: 1px;" placeholder="Service Name">
-                    </div>
-                    <input type="hidden" id="sva_item_id">
-                    <div id="sva_item_suggest" class="sr-suggest-box"></div>
-                </td>
-            </tr>
-
-            <!-- Customer -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_customer"> Customer
-                    </label>
-                </td>
-                <td style="position: relative;">
-                    <div style="display: flex;">
-                        <input type="text" id="sva_customer_code" style="width: 120px; border: 1px solid #999; padding: 1px; border-right: none;" disabled placeholder="Code">
-                        <input type="text" id="sva_customer_name" style="flex: 1; border: 1px solid #999; padding: 1px;" disabled placeholder="Customer Name">
-                    </div>
-                    <input type="hidden" id="sva_customer_id">
-                    <div id="sva_customer_suggest" class="sr-suggest-box"></div>
-                </td>
-            </tr>
-
-            <!-- Main Region -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_region"> Main Region
-                    </label>
-                </td>
-                <td>
-                    <select id="sva_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Main Region...</option>
-                    </select>
-                </td>
-            </tr>
-
-            <!-- Sub Region -->
-            <tr>
-                <td>
-                    <label style="font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; color: #888;">
-                        <input type="checkbox" id="sva_use_sub_region"> Sub Region
-                    </label>
-                </td>
-                <td>
-                    <select id="sva_sub_region" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Sub Region...</option>
-                    </select>
-                </td>
-            </tr>
-
-            <!-- Business Sector -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_business"> Business Sector
-                    </label>
-                </td>
-                <td>
-                    <select id="sva_business" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Business Sector...</option>
-                    </select>
-                </td>
-            </tr>
-
-            <!-- Department -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_dept"> Department
-                    </label>
-                </td>
-                <td>
-                    <select id="sva_dept" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Department...</option>
-                    </select>
-                </td>
-            </tr>
-
-            <!-- Employee -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_emp"> Employee
-                    </label>
-                </td>
-                <td>
-                    <select id="sva_emp" style="width: 100%; border: 1px solid #999; padding: 1px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-
-            <!-- Period From / To -->
-            <tr>
-                <td>
-                    <label style="font-weight: bold; font-style: italic; display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;">
-                        <input type="checkbox" id="sva_use_date"> Period From
-                    </label>
-                </td>
-                <td style="display: flex; align-items: center; gap: 10px;">
-                    <input type="text" id="sva_date_from" style="width: 100px; border: 1px solid #999; padding: 1px;" disabled placeholder="dd-M-y">
-                    <span style="font-weight: bold; font-size: 11px;">To</span>
-                    <input type="text" id="sva_date_to" style="width: 100px; border: 1px solid #999; padding: 1px;" disabled placeholder="dd-M-y">
-                </td>
-            </tr>
-        </table>
+        <!-- Action Buttons: Display -> Excel -> Print -->
+        <div class="sva-actions">
+            <button type="button" id="sva_btn_display" class="sva-btn" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.display()">
+                <i class="fas fa-search"></i><span>Display</span>
+            </button>
+            <button type="button" id="sva_btn_excel" class="sva-btn" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.exportExcel()">
+                <i class="fas fa-file-excel"></i><span>Excel</span>
+            </button>
+            <button type="button" id="sva_btn_print" class="sva-btn" onclick="if(window.ServicesAnalysisModule) window.ServicesAnalysisModule.printReport()">
+                <i class="fas fa-print"></i><span>Print</span>
+            </button>
+        </div>
     </div>
 
-    <!-- Data Grid Container -->
-    <div style="flex: 1; border: 1px solid #999; background: #fff; overflow: auto; display: flex; flex-direction: column; min-height: 250px;">
-        <table id="sva_table" style="width: 100%; border-collapse: collapse; font-size: 11px;">
-            <thead style="position: sticky; top: 0; background: #f9f9f9; z-index: 1;">
-                <tr>
-                    <th style="border: 1px solid #ccc; padding: 3px; width: 25px;"></th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: left; width: 60px;">Tran. No.</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: left; width: 70px;">Date</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: left;">Customer</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 60px;">Quantity</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: left; width: 40px;">Unit</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 60px;">Rate</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 75px;">Gross Amount</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 60px;">Discount</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 80px;">Amt. Excl. Tax</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 60px;">G.S.T.</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 50px;">S.E.D.</th>
-                    <th style="border: 1px solid #ccc; padding: 3px; font-style: italic; text-align: right; width: 80px;">Amt. Incl. Tax</th>
-                </tr>
-            </thead>
-            <tbody id="sva_tbody">
-                <!-- Data populated here -->
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Totals Footer -->
-    <div style="background: #ddd; border: 1px solid #999; border-top: none; padding: 2px 0;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 11px; font-weight: bold;">
-            <tr>
-                <td style="text-align: right; padding-right: 10px; font-style: italic;">Totals Rs.</td>
-                <td style="width: 60px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_qty">0.00</td>
-                <td style="width: 40px;"></td> <!-- Unit -->
-                <td style="width: 60px;"></td> <!-- Rate -->
-                <td style="width: 75px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_gross">0.00</td>
-                <td style="width: 60px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_disc">0.00</td>
-                <td style="width: 80px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_excl">0.00</td>
-                <td style="width: 60px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_stax">0.00</td>
-                <td style="width: 50px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_ftax">0.00</td>
-                <td style="width: 80px; text-align: right; background: #fff; border: 1px solid #ccc; padding: 2px;" id="sva_tot_incl">0.00</td>
-            </tr>
-        </table>
+    <!-- Main Data Grid -->
+    <div class="sva-grid-card">
+        <div class="sva-grid-header">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 58px;">
+                    <col style="width: 74px;">
+                    <col>
+                    <col style="width: 74px;">
+                    <col style="width: 46px;">
+                    <col style="width: 66px;">
+                    <col style="width: 102px;">
+                    <col style="width: 82px;">
+                    <col style="width: 102px;">
+                    <col style="width: 84px;">
+                    <col style="width: 68px;">
+                    <col style="width: 102px;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>&nbsp;</th>
+                        <th>Tran. No.</th>
+                        <th>Date</th>
+                        <th style="text-align: left;">Customer</th>
+                        <th style="text-align: right;">Quantity</th>
+                        <th>Unit</th>
+                        <th style="text-align: right;">Rate</th>
+                        <th style="text-align: right;">Gross Amt.</th>
+                        <th style="text-align: right;">Discount</th>
+                        <th style="text-align: right;">Amt. Excl. Tax</th>
+                        <th style="text-align: right;">G.S.T.</th>
+                        <th style="text-align: right;">S.E.D.</th>
+                        <th style="text-align: right;">Amt. Incl. Tax</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+        <div id="sva_table_container" style="flex: 1; overflow-y: scroll;">
+            <table id="sva_table" style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 58px;">
+                    <col style="width: 74px;">
+                    <col>
+                    <col style="width: 74px;">
+                    <col style="width: 46px;">
+                    <col style="width: 66px;">
+                    <col style="width: 102px;">
+                    <col style="width: 82px;">
+                    <col style="width: 102px;">
+                    <col style="width: 84px;">
+                    <col style="width: 68px;">
+                    <col style="width: 102px;">
+                </colgroup>
+                <tbody id="sva_tbody"></tbody>
+            </table>
+        </div>
+        <div class="sva-grid-footer">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 22px;">
+                    <col style="width: 58px;">
+                    <col style="width: 74px;">
+                    <col>
+                    <col style="width: 74px;">
+                    <col style="width: 46px;">
+                    <col style="width: 66px;">
+                    <col style="width: 102px;">
+                    <col style="width: 82px;">
+                    <col style="width: 102px;">
+                    <col style="width: 84px;">
+                    <col style="width: 68px;">
+                    <col style="width: 102px;">
+                </colgroup>
+                <tfoot>
+                    <tr>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td style="text-align: right; font-style: italic;">Totals Rs.</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_qty">0.00</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_gross">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_disc">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_excl">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_stax">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_ftax">0.00</td>
+                        <td style="text-align: right; background: #ffffff;" id="sva_tot_incl">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
     </div>
 </div>
