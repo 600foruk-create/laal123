@@ -25,13 +25,13 @@
         .isa-filter-cols {
             display: flex;
             flex-wrap: wrap;
-            gap: 14px;
+            gap: 12px;
             flex: 1;
             min-width: 0;
         }
         .isa-filter-col {
             flex: 1;
-            min-width: 245px;
+            min-width: 225px;
             display: flex;
             flex-direction: column;
             gap: 6px;
@@ -39,14 +39,14 @@
         .isa-row {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             min-height: 27px;
         }
         .isa-lbl {
             display: flex;
             align-items: center;
-            gap: 6px;
-            width: 112px;
+            gap: 5px;
+            width: 98px;
             flex-shrink: 0;
             font-size: 11.5px;
             font-weight: 600;
@@ -286,7 +286,7 @@
         }
         .isa-grid-footer {
             background: #f1f5f9;
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
             color: #1e293b;
             flex-shrink: 0;
@@ -294,7 +294,10 @@
             border-top: 1px solid #cbd5e1;
         }
         .isa-grid-footer td {
-            padding: 5px 5px;
+            padding: 4px 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             border-right: 1px solid #cbd5e1;
         }
         .isa-grid-footer td:last-child { border-right: none; }
@@ -334,9 +337,9 @@
                         <span>Period From</span>
                     </label>
                     <div class="isa-ctrl">
-                        <input type="date" id="isa_date_from" class="isa-input" style="flex: 1; min-width: 112px;" disabled>
+                        <input type="date" id="isa_date_from" class="isa-input" style="flex: 1; min-width: 92px; padding: 2px 4px; font-size: 11px;" disabled>
                         <span style="font-size: 11px; font-weight: 600; color: #475569;">To</span>
-                        <input type="date" id="isa_date_to" class="isa-input" style="flex: 1; min-width: 112px;" disabled>
+                        <input type="date" id="isa_date_to" class="isa-input" style="flex: 1; min-width: 92px; padding: 2px 4px; font-size: 11px;" disabled>
                     </div>
                 </div>
             </div>
