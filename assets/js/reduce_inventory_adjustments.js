@@ -39,22 +39,145 @@
         },
 
         populateSelects: function () {
-            const locSelect = document.getElementById('ria_location_id');
-            const jobSelect = document.getElementById('ria_job_id');
-            const empSelect = document.getElementById('ria_employee_id');
+            const locDropdown = document.getElementById('ria_location_dropdown');
+            const jobDropdown = document.getElementById('ria_job_dropdown');
+            const empDropdown = document.getElementById('ria_employee_dropdown');
 
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">Select Option</option>' +
-                    this.data.locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
-            if (jobSelect) {
-                jobSelect.innerHTML = '<option value="">Select Option</option>' +
-                    this.data.jobs.map(j => `<option value="${j.id}">${j.job_no} - ${j.description || ''}</option>`).join('');
+            if (jobDropdown) {
+                jobDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.jobs.map(j => `<div class="custom-select-option" data-value="${j.id}">${j.job_no} - ${j.description || ''}</div>`).join('');
             }
-            if (empSelect) {
-                empSelect.innerHTML = '<option value="">Select Option</option>' +
-                    this.data.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+            if (empDropdown) {
+                empDropdown.innerHTML = '<div class="custom-select-option" data-value="">Select Option</div>' +
+                    this.data.employees.map(e => `<div class="custom-select-option" data-value="${e.id}">${e.name}</div>`).join('');
             }
+            this.setupCustomDropdowns();
+            this.syncCustomDropdownTexts();
+        },
+
+        setupCustomDropdowns: function () {
+            const configs = [
+                { inputId: 'ria_location_id', triggerId: 'ria_location_trigger', textId: 'ria_location_text', dropdownId: 'ria_location_dropdown', defaultText: 'Select Option' },
+                { inputId: 'ria_job_id', triggerId: 'ria_job_trigger', textId: 'ria_job_text', dropdownId: 'ria_job_dropdown', defaultText: 'Select Option' },
+                { inputId: 'ria_employee_id', triggerId: 'ria_employee_trigger', textId: 'ria_employee_text', dropdownId: 'ria_employee_dropdown', defaultText: 'Select Option' }
+            ];
+
+            const closeAll = (exceptId) => {
+                configs.forEach(c => {
+                    if (c.dropdownId !== exceptId) {
+                        const dd = document.getElementById(c.dropdownId);
+                        if (dd) dd.style.display = 'none';
+                    }
+                });
+            };
+
+            configs.forEach(cfg => {
+                const trigger = document.getElementById(cfg.triggerId);
+                const dropdown = document.getElementById(cfg.dropdownId);
+                const hiddenInput = document.getElementById(cfg.inputId);
+                const textEl = document.getElementById(cfg.textId);
+                if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+                let activeIdx = -1;
+                const highlightOption = (opts) => {
+                    opts.forEach((o, i) => {
+                        o.classList.toggle('active', i === activeIdx);
+                        if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                    });
+                };
+
+                const chooseOption = (opt) => {
+                    hiddenInput.value = opt.dataset.value || '';
+                    textEl.textContent = opt.textContent || cfg.defaultText;
+                    dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                    opt.classList.add('selected');
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                };
+
+                trigger.onclick = (e) => {
+                    e.stopPropagation();
+                    const isOpen = dropdown.style.display === 'block';
+                    closeAll(cfg.dropdownId);
+                    dropdown.style.display = isOpen ? 'none' : 'block';
+                    if (!isOpen) {
+                        const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                        activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                        highlightOption(opts);
+                    }
+                };
+
+                trigger.onkeydown = (e) => {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    const isOpen = dropdown.style.display === 'block';
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!isOpen) {
+                            closeAll(cfg.dropdownId);
+                            dropdown.style.display = 'block';
+                            activeIdx = opts.findIndex(o => o.dataset.value === hiddenInput.value);
+                            if (activeIdx < 0) activeIdx = 0;
+                        } else if (activeIdx < opts.length - 1) {
+                            activeIdx++;
+                        }
+                        highlightOption(opts);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (isOpen && activeIdx > 0) {
+                            activeIdx--;
+                            highlightOption(opts);
+                        }
+                    } else if (e.key === 'Enter') {
+                        if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            chooseOption(opts[activeIdx]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dropdown.style.display = 'none';
+                        activeIdx = -1;
+                    }
+                };
+
+                dropdown.onclick = (e) => {
+                    const opt = e.target.closest('.custom-select-option');
+                    if (opt) chooseOption(opt);
+                };
+            });
+
+            if (!window._riaCustomSelectDocClickBound) {
+                window._riaCustomSelectDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#reduceInventoryAdjustmentsContainer .custom-select-wrapper')) {
+                        document.querySelectorAll('#reduceInventoryAdjustmentsContainer .custom-select-dropdown').forEach(dd => {
+                            dd.style.display = 'none';
+                        });
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdownTexts: function () {
+            const syncOne = (inputId, textId, dropdownId, defaultText) => {
+                const val = document.getElementById(inputId)?.value || '';
+                const textEl = document.getElementById(textId);
+                const dropdown = document.getElementById(dropdownId);
+                if (!textEl || !dropdown) return;
+                let matchedText = defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(opt => {
+                    const isMatch = (opt.dataset.value || '') === String(val);
+                    opt.classList.toggle('selected', isMatch);
+                    if (isMatch) matchedText = opt.textContent;
+                });
+                textEl.textContent = matchedText;
+            };
+            syncOne('ria_location_id', 'ria_location_text', 'ria_location_dropdown', 'Select Option');
+            syncOne('ria_job_id', 'ria_job_text', 'ria_job_dropdown', 'Select Option');
+            syncOne('ria_employee_id', 'ria_employee_text', 'ria_employee_dropdown', 'Select Option');
         },
 
         setupEventListeners: function () {
@@ -118,21 +241,24 @@
                 cancelCheck.addEventListener('change', () => this.updateCancellationUI());
             }
 
-            // Close suggestions and deselect row on outside click
-            document.addEventListener('click', (e) => {
-                const results = document.getElementById('ria_item_results');
-                if (results && !results.contains(e.target) && !e.target.classList.contains('ria-item-code')) {
-                    results.style.display = 'none';
-                }
+            // Close suggestions and deselect row on outside click (bind once)
+            if (!window._riaGlobalDocClickBound) {
+                window._riaGlobalDocClickBound = true;
+                document.addEventListener('click', (e) => {
+                    const results = document.getElementById('ria_item_results');
+                    if (results && !results.contains(e.target) && !e.target.classList.contains('ria-item-code')) {
+                        results.style.display = 'none';
+                    }
 
-                if (!e.target.closest('.ria-row-selector')) {
-                    const allRows = document.querySelectorAll('#ria_grid tbody tr');
-                    allRows.forEach((r, idx) => {
-                        r.classList.remove('ria-row-selected');
-                        if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
-                    });
-                }
-            });
+                    if (!e.target.closest('.ria-row-selector')) {
+                        const allRows = document.querySelectorAll('#ria_grid tbody tr');
+                        allRows.forEach((r, idx) => {
+                            r.classList.remove('ria-row-selected');
+                            if (r.firstElementChild) r.firstElementChild.innerHTML = idx + 1;
+                        });
+                    }
+                });
+            }
         },
 
         handleItemSearch: function (input) {
@@ -167,7 +293,7 @@
             this.data.suggestIndex = -1;
             results.innerHTML = matches.map((item, idx) => `
                 <div class="ria-suggest-item" data-index="${idx}" onmousedown="window.RIAModule.selectItem(${JSON.stringify(item).replace(/"/g, '&quot;')})" style="padding: 5px 8px; cursor: pointer; font-size: 11.5px; border-bottom: 1px solid #f1f5f9;">
-                    <strong class="code" style="color: #1F4E79; font-weight: 800;">${item.item_code}</strong> - ${item.item_name} (${item.unit})
+                    <strong class="code" style="color: var(--theme-primary, #1F4E79); font-weight: 800;">${item.item_code}</strong> - ${item.item_name} (${item.unit})
                 </div>
             `).join('');
 
@@ -421,6 +547,7 @@
             document.getElementById('ria_location_id').value = mainStore ? mainStore.id : '';
             document.getElementById('ria_job_id').value = '';
             document.getElementById('ria_employee_id').value = '';
+            this.syncCustomDropdownTexts();
             document.getElementById('ria_remarks').value = '';
 
             document.getElementById('ria_is_cancelled').checked = false;
@@ -657,6 +784,7 @@
             document.getElementById('ria_location_id').value = data.inventory_location_id || '';
             document.getElementById('ria_job_id').value = data.job_id || '';
             document.getElementById('ria_employee_id').value = data.employee_id || '';
+            this.syncCustomDropdownTexts();
             document.getElementById('ria_remarks').value = data.remarks || '';
             document.getElementById('ria_is_cancelled').checked = (data.is_cancelled == 1);
             this.updateCancellationUI();
@@ -927,9 +1055,9 @@
 
             const sn = document.getElementById('ria_sn').value;
             const date = document.getElementById('ria_date').value;
-            const location = document.getElementById('ria_location_id').options[document.getElementById('ria_location_id').selectedIndex]?.text || '';
-            const job = document.getElementById('ria_job_id').options[document.getElementById('ria_job_id').selectedIndex]?.text || '';
-            const employee = document.getElementById('ria_employee_id').options[document.getElementById('ria_employee_id').selectedIndex]?.text || '';
+            const location = (document.getElementById('ria_location_id')?.value ? document.getElementById('ria_location_text')?.textContent : '') || '';
+            const job = (document.getElementById('ria_job_id')?.value ? document.getElementById('ria_job_text')?.textContent : '') || '';
+            const employee = (document.getElementById('ria_employee_id')?.value ? document.getElementById('ria_employee_text')?.textContent : '') || '';
             const remarks = document.getElementById('ria_remarks').value;
             const amountWords = document.getElementById('ria_amount_words').innerText;
 

@@ -22,7 +22,7 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;">
+    <div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overflow-x: auto;">
         
         <!-- Header Info Section -->
         <div style="display: grid; grid-template-columns: 160px 400px; gap: 4px 4px; align-content: start; align-items: center; flex-shrink: 0;">
@@ -43,13 +43,34 @@
             <input type="date" id="ria_date" class="ria-input" style="width: 130px; box-sizing: border-box;">
 
             <label class="ria-label">Inventory Location</label>
-            <select id="ria_location_id" class="ria-input"><option value="">Select Option</option></select>
+            <div class="custom-select-wrapper" style="width: 100%;">
+                <input type="hidden" id="ria_location_id" value="">
+                <div id="ria_location_trigger" class="custom-select-trigger" tabindex="0">
+                    <span id="ria_location_text">Select Option</span>
+                    <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                </div>
+                <div id="ria_location_dropdown" class="custom-select-dropdown"></div>
+            </div>
 
             <label class="ria-label">Job No &amp; Description</label>
-            <select id="ria_job_id" class="ria-input"><option value="">Select Option</option></select>
+            <div class="custom-select-wrapper" style="width: 100%;">
+                <input type="hidden" id="ria_job_id" value="">
+                <div id="ria_job_trigger" class="custom-select-trigger" tabindex="0">
+                    <span id="ria_job_text">Select Option</span>
+                    <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                </div>
+                <div id="ria_job_dropdown" class="custom-select-dropdown"></div>
+            </div>
 
             <label class="ria-label">Employee Reference</label>
-            <select id="ria_employee_id" class="ria-input"><option value="">Select Option</option></select>
+            <div class="custom-select-wrapper" style="width: 100%;">
+                <input type="hidden" id="ria_employee_id" value="">
+                <div id="ria_employee_trigger" class="custom-select-trigger" tabindex="0">
+                    <span id="ria_employee_text">Select Option</span>
+                    <span style="font-size: 9px; color: #64748b;">&#9660;</span>
+                </div>
+                <div id="ria_employee_dropdown" class="custom-select-dropdown"></div>
+            </div>
         </div>
 
         <!-- Grid Table Container -->
@@ -82,16 +103,16 @@
                 </tbody>
                 <tfoot style="position: sticky; bottom: 0; background: #f1f5f9; z-index: 10;">
                     <tr style="height: 24px;">
-                        <td colspan="3" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: #1e3a8a; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
+                        <td colspan="3" style="text-align: right; padding-right: 10px; font-size: 11px; font-weight: bold; color: var(--theme-primary, #1F4E79); border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">TOTALS</td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="ria_total_pieces" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="ria_total_pieces" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="ria_total_qty" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="ria_total_qty" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                         <td colspan="2" style="border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;"></td>
                         <td style="padding: 0; border: 1px solid #cbd5e0; border-top: 2px solid #cbd5e0; background: #f1f5f9; box-sizing: border-box;">
-                            <input type="text" id="ria_total_amount" class="ria-grid-input num" style="font-weight: bold; color: #1e3a8a; background: transparent; border: none;" tabindex="-1">
+                            <input type="text" id="ria_total_amount" class="ria-grid-input num" style="font-weight: bold; color: var(--theme-primary, #1F4E79); background: transparent; border: none;" tabindex="-1">
                         </td>
                     </tr>
                 </tfoot>
@@ -103,7 +124,7 @@
         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; flex-shrink: 0;">
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <span style="font-size: 11px; color: #475569; font-weight: bold; text-transform: uppercase;">Amount in Words:</span>
-                <span id="ria_amount_words" style="font-size: 11px; font-weight: 800; color: #1F4E79; font-style: italic;">Rupees zero and 00/100 only.</span>
+                <span id="ria_amount_words" style="font-size: 11px; font-weight: 800; color: var(--theme-primary, #1F4E79); font-style: italic;">Rupees zero and 00/100 only.</span>
             </div>
             
             <div style="display: flex; align-items: start; gap: 8px; flex-shrink: 0;">
@@ -165,7 +186,7 @@
             top: 100%;
             left: 0;
             background: #fff;
-            border: 1px solid #1F4E79;
+            border: 1px solid var(--theme-primary, #1F4E79);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             z-index: 1000;
             max-height: 250px;
@@ -182,9 +203,24 @@
             border-bottom: 1px solid #f1f5f9;
             white-space: nowrap;
         }
-        .ria-suggest-item:hover, .ria-suggest-item.active { background: #1F4E79; color: #fff !important; }
+        .ria-suggest-item:hover, .ria-suggest-item.active { background: var(--theme-primary, #1F4E79); color: #fff !important; }
         .ria-suggest-item .code { font-weight: 800; color: #000 !important; }
         .ria-suggest-item:hover .code, .ria-suggest-item.active .code { color: #fff !important; }
+        .custom-select-wrapper { position: relative; display: inline-block; box-sizing: border-box; }
+        .custom-select-trigger {
+            height: 22px; padding: 0 6px; border: 1px solid #000000; border-radius: 2px; background: #fff;
+            font-size: 12px; color: #000000; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+            cursor: pointer; user-select: none; box-sizing: border-box; width: 100%; overflow: hidden;
+        }
+        .custom-select-trigger span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+        .custom-select-trigger:focus { border-color: var(--theme-primary, #1F4E79); outline: none; }
+        .custom-select-dropdown {
+            display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff;
+            border: 1px solid var(--theme-primary, #1F4E79); border-radius: 3px; max-height: 200px;
+            overflow-y: auto; z-index: 10000; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .custom-select-option { padding: 4px 8px; font-size: 11px; color: #1e293b; cursor: pointer; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .custom-select-option:hover, .custom-select-option.selected, .custom-select-option.active { background: var(--theme-primary, #1F4E79); color: #fff; }
 
         /* ===== Grid Table - Same as Inventory Transfers ===== */
         #riaGridHeader th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; font-style: normal; white-space: normal; line-height: 1.1; }
@@ -193,7 +229,7 @@
         .ria-grid-input:focus { background: #eff6ff; }
         .ria-grid-input.num { text-align: right; }
         .ria-row-selector { cursor: pointer; user-select: none; }
-        .ria-row-selected { background-color: #000000 !important; }
+        .ria-row-selected { background-color: var(--theme-primary, #1F4E79) !important; }
         .ria-row-selected .ria-grid-input { color: #ffffff !important; background: transparent !important; }
 
         /* ===== Find Modal ===== */
@@ -201,13 +237,13 @@
         #ria_find_modal .modal-content { background: white; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Arial, sans-serif; }
         #ria_find_table_body tr { cursor: pointer; }
         #ria_find_table_body tr:hover td { background-color: #e0f0ff; }
-        #ria_find_table_body tr.selected td { background-color: #000000 !important; color: white !important; }
+        #ria_find_table_body tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white !important; }
     </style>
 
     <!-- Find Modal -->
     <div id="ria_find_modal">
         <div class="modal-content">
-            <div style="background: #1F4E79; color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
+            <div style="background: var(--theme-primary, #1F4E79); color: white; padding: 3px 5px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
                 <span>Find Reduce Inventory Adjustments</span>
                 <button onclick="window.RIAModule.closeFindModal()" style="background: none; border: none; color: white; cursor: pointer; font-size: 16px; font-weight: bold;">&times;</button>
             </div>
