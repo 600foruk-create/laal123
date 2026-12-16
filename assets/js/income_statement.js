@@ -45,13 +45,20 @@ window.IncomeStatement = {
         }
     },
 
+    _ver: 'v2-modern',
+
+    getLocalDateStr: function(d) {
+        const dt = d || new Date();
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    },
+
     setDefaultDates: function() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = this.getLocalDateStr(new Date());
         this.uptoDate.value = today;
         
         const firstDay = new Date();
         firstDay.setMonth(0, 1); // Jan 1st
-        this.fromDate.value = firstDay.toISOString().split('T')[0];
+        this.fromDate.value = this.getLocalDateStr(firstDay);
         this.toDate.value = today;
     },
 
@@ -113,7 +120,7 @@ window.IncomeStatement = {
         if (period.to) {
             periodStr += this.formatDate(period.to);
         } else {
-            periodStr += this.formatDate(new Date().toISOString().split('T')[0]);
+            periodStr += this.formatDate(this.getLocalDateStr(new Date()));
         }
         if (period.from && period.to) {
             periodStr = `For The Period From ${this.formatDate(period.from)} To ${this.formatDate(period.to)}`;
@@ -346,7 +353,7 @@ window.IncomeStatement = {
             this.bindAccountRowEvents();
         }
         if (this.btnPrint) {
-            this.btnPrint.style.display = 'inline-block';
+            this.btnPrint.style.display = 'inline-flex';
         }
     },
 

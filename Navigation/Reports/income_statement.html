@@ -23,7 +23,6 @@
     .inc-filter-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
-        border-left: 4px solid var(--theme-primary, #1F4E79);
         border-radius: 8px;
         padding: 14px 20px;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
@@ -87,8 +86,8 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px;">
-            <button id="inc_btn_view" class="inc-btn" style="height: 30px;">View Report</button>
-            <button id="inc_btn_print" class="inc-btn" style="height: 30px; display: none;">Print</button>
+            <button id="inc_btn_view" class="inc-btn" style="height: 32px;"><i class="fas fa-search"></i> View Report</button>
+            <button id="inc_btn_print" class="inc-btn" style="height: 32px; display: none;"><i class="fas fa-print"></i> Print</button>
         </div>
     </div>
 
@@ -96,11 +95,11 @@
     <div id="inc_print_area" style="display: none; flex: 1; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; background: #ffffff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);"></div>
 </div>
 
-<!-- Ensure module gets initialized via img onload hack -->
-<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
-    if(!window.IncomeStatement) {
+<!-- Ensure module gets initialized via img onload hack (version-checked) -->
+<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1" height="1" style="position:absolute;opacity:0;pointer-events:none;" onload="
+    if(!window.IncomeStatement || window.IncomeStatement._ver !== 'v2-modern') {
         let s = document.createElement('script');
-        s.src = 'assets/js/income_statement.js?v=' + Date.now();
+        s.src = 'assets/js/income_statement.js?v=2-modern-' + Date.now();
         s.onload = () => {
             const checkDOM = setInterval(() => {
                 if (document.getElementById('inc_btn_view')) {
