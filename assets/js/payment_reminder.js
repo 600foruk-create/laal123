@@ -11,6 +11,7 @@ window.PaymentReminderModule = {
         self.selectedCustomers = {};
 
         self.enforceWindowSize();
+        self.setupCustomDropdowns();
 
         // 1. Fetch lookups
         try {
@@ -140,46 +141,149 @@ window.PaymentReminderModule = {
             self.rawLookups = data;
 
             // Populate Customers
-            const custSelect = document.getElementById('prr_filter_customer');
-            if (custSelect) {
-                custSelect.innerHTML = '<option value="">All Customers</option>';
-                data.customers.forEach(c => {
-                    custSelect.innerHTML += `<option value="${c.id}">${c.name} (${c.code})</option>`;
-                });
+            const custDropdown = document.getElementById('prr_filter_customer_dropdown');
+            if (custDropdown) {
+                custDropdown.innerHTML = '<div class="custom-select-option selected" data-value="">All Customers</div>' +
+                    data.customers.map(c => `<div class="custom-select-option" data-value="${c.id}">${c.name} (${c.code})</div>`).join('');
             }
 
             // Populate Categories
-            const catSelect = document.getElementById('prr_filter_category');
-            if (catSelect) {
-                catSelect.innerHTML = '<option value="">All Categories</option>';
-                data.categories.forEach(ct => {
-                    catSelect.innerHTML += `<option value="${ct.id}">${ct.name}</option>`;
-                });
+            const catDropdown = document.getElementById('prr_filter_category_dropdown');
+            if (catDropdown) {
+                catDropdown.innerHTML = '<div class="custom-select-option selected" data-value="">All Categories</div>' +
+                    data.categories.map(ct => `<div class="custom-select-option" data-value="${ct.id}">${ct.name}</div>`).join('');
             }
 
             // Populate Salespersons
-            const spSelect = document.getElementById('prr_filter_salesperson');
-            if (spSelect) {
-                spSelect.innerHTML = '<option value="">All Salespersons</option>';
-                data.salespersons.forEach(sp => {
-                    spSelect.innerHTML += `<option value="${sp.id}">${sp.name}</option>`;
-                });
+            const spDropdown = document.getElementById('prr_filter_salesperson_dropdown');
+            if (spDropdown) {
+                spDropdown.innerHTML = '<div class="custom-select-option selected" data-value="">All Salespersons</div>' +
+                    data.salespersons.map(sp => `<div class="custom-select-option" data-value="${sp.id}">${sp.name}</div>`).join('');
             }
 
             // Populate Locations
-            const locSelect = document.getElementById('prr_filter_location');
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">All Locations</option>';
-                data.locations.forEach(l => {
-                    locSelect.innerHTML += `<option value="${l.id}">${l.name}</option>`;
-                });
+            const locDropdown = document.getElementById('prr_filter_location_dropdown');
+            if (locDropdown) {
+                locDropdown.innerHTML = '<div class="custom-select-option selected" data-value="">All Locations</div>' +
+                    data.locations.map(l => `<div class="custom-select-option" data-value="${l.id}">${l.name}</div>`).join('');
             }
+
+            self.setupCustomDropdowns();
+        }
+    },
+
+    setupCustomDropdowns: function() {
+        const self = this;
+        const configs = [
+            { inputId: 'prr_filter_customer', triggerId: 'prr_filter_customer_trigger', textId: 'prr_filter_customer_text', dropdownId: 'prr_filter_customer_dropdown', defaultText: 'All Customers', defaultValue: '' },
+            { inputId: 'prr_filter_category', triggerId: 'prr_filter_category_trigger', textId: 'prr_filter_category_text', dropdownId: 'prr_filter_category_dropdown', defaultText: 'All Categories', defaultValue: '' },
+            { inputId: 'prr_filter_salesperson', triggerId: 'prr_filter_salesperson_trigger', textId: 'prr_filter_salesperson_text', dropdownId: 'prr_filter_salesperson_dropdown', defaultText: 'All Salespersons', defaultValue: '' },
+            { inputId: 'prr_filter_location', triggerId: 'prr_filter_location_trigger', textId: 'prr_filter_location_text', dropdownId: 'prr_filter_location_dropdown', defaultText: 'All Locations', defaultValue: '' },
+            { inputId: 'prr_filter_payment_status', triggerId: 'prr_filter_payment_trigger', textId: 'prr_filter_payment_text', dropdownId: 'prr_filter_payment_dropdown', defaultText: 'All (Pending / Paid)', defaultValue: 'all' },
+            { inputId: 'prr_filter_reminder_status', triggerId: 'prr_filter_reminder_trigger', textId: 'prr_filter_reminder_text', dropdownId: 'prr_filter_reminder_dropdown', defaultText: 'All (Pending / Sent / Stopped)', defaultValue: 'all' },
+            { inputId: 'prr_filter_overdue', triggerId: 'prr_filter_overdue_trigger', textId: 'prr_filter_overdue_text', dropdownId: 'prr_filter_overdue_dropdown', defaultText: 'All Days', defaultValue: 'all' }
+        ];
+
+        const closeAll = (exceptId) => {
+            configs.forEach(c => {
+                if (c.dropdownId !== exceptId) {
+                    const dd = document.getElementById(c.dropdownId);
+                    if (dd) dd.style.display = 'none';
+                }
+            });
+        };
+
+        configs.forEach(cfg => {
+            const trigger = document.getElementById(cfg.triggerId);
+            const dropdown = document.getElementById(cfg.dropdownId);
+            const hiddenInput = document.getElementById(cfg.inputId);
+            const textEl = document.getElementById(cfg.textId);
+            if (!trigger || !dropdown || !hiddenInput || !textEl) return;
+
+            let activeIdx = -1;
+            const highlightOption = (opts) => {
+                opts.forEach((o, i) => {
+                    o.classList.toggle('active', i === activeIdx);
+                    if (i === activeIdx) o.scrollIntoView({ block: 'nearest' });
+                });
+            };
+
+            const chooseOption = (opt) => {
+                hiddenInput.value = opt.dataset.value !== undefined ? opt.dataset.value : cfg.defaultValue;
+                textEl.textContent = opt.textContent || cfg.defaultText;
+                dropdown.querySelectorAll('.custom-select-option').forEach(o => o.classList.remove('selected', 'active'));
+                opt.classList.add('selected');
+                dropdown.style.display = 'none';
+                activeIdx = -1;
+                self.search();
+            };
+
+            trigger.onclick = (e) => {
+                e.stopPropagation();
+                const isOpen = dropdown.style.display === 'block';
+                closeAll(cfg.dropdownId);
+                dropdown.style.display = isOpen ? 'none' : 'block';
+                if (!isOpen) {
+                    const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                    activeIdx = opts.findIndex(o => (o.dataset.value ?? '') === hiddenInput.value);
+                    highlightOption(opts);
+                }
+            };
+
+            trigger.onkeydown = (e) => {
+                const opts = Array.from(dropdown.querySelectorAll('.custom-select-option'));
+                const isOpen = dropdown.style.display === 'block';
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!isOpen) {
+                        closeAll(cfg.dropdownId);
+                        dropdown.style.display = 'block';
+                        activeIdx = opts.findIndex(o => (o.dataset.value ?? '') === hiddenInput.value);
+                        if (activeIdx < 0) activeIdx = 0;
+                    } else if (activeIdx < opts.length - 1) {
+                        activeIdx++;
+                    }
+                    highlightOption(opts);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (isOpen && activeIdx > 0) {
+                        activeIdx--;
+                        highlightOption(opts);
+                    }
+                } else if (e.key === 'Enter') {
+                    if (isOpen && activeIdx >= 0 && opts[activeIdx]) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        chooseOption(opts[activeIdx]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.style.display = 'none';
+                    activeIdx = -1;
+                }
+            };
+
+            dropdown.onclick = (e) => {
+                const opt = e.target.closest('.custom-select-option');
+                if (opt) chooseOption(opt);
+            };
+        });
+
+        if (!window._prrCustomSelectDocClickBound) {
+            window._prrCustomSelectDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#prr_root .custom-select-wrapper')) {
+                    document.querySelectorAll('#prr_root .custom-select-dropdown').forEach(dd => {
+                        dd.style.display = 'none';
+                    });
+                }
+            });
         }
     },
 
     search: async function() {
         const self = this;
         self.enforceWindowSize();
+        self.setupCustomDropdowns();
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
@@ -302,11 +406,11 @@ window.PaymentReminderModule = {
                     <td style="text-align: center; color: #64748b; font-weight: 700;">${idx + 1}</td>
                     <td style="font-weight: 700; color: #0f172a;">${row.customer_name}</td>
                     <td style="text-align: center; font-family: monospace; font-size: 11.5px; color: #334155;">${row.contact_no || '-'}</td>
-                    <td style="text-align: center; font-weight: 800; color: #1F4E79;">${row.credit_days}</td>
+                    <td style="text-align: center; font-weight: 800; color: var(--theme-primary, #1F4E79);">${row.credit_days}</td>
                     <td style="text-align: center; font-size: 11px;">${row.due_date_formatted}</td>
                     <td style="text-align: right; font-weight: 600;">${self.formatCurrency(row.total_balance)}</td>
                     <td style="text-align: right; font-weight: 600; color: ${row.paid_amount > 0 ? '#16a34a' : '#64748b'};">${self.formatCurrency(row.paid_amount)}</td>
-                    <td style="text-align: right; font-weight: 800; color: #0f2d4a; background: #f8fafc;">${self.formatCurrency(row.outstanding)}</td>
+                    <td style="text-align: right; font-weight: 800; color: var(--theme-primary, #1F4E79); background: #f8fafc;">${self.formatCurrency(row.outstanding)}</td>
                     <td style="text-align: center; font-size: 11px;">${overdueDisplay}</td>
                     <td style="text-align: center;">
                         <span class="prr-badge ${badgeClass}">${row.status_text}</span>
@@ -328,15 +432,15 @@ window.PaymentReminderModule = {
 
         tbody.innerHTML = html;
 
-        // Dark Blue Total Row
+        // Theme Total Row
         tfoot.innerHTML = `
-            <tr style="background: #0b2942; color: #ffffff; font-weight: bold; border-top: 2px solid #0f2d4a;">
-                <td colspan="6" style="text-align: center; font-size: 11.5px; padding-left: 12px; letter-spacing: 0.3px;">
+            <tr style="background: var(--theme-primary, #1F4E79); color: #ffffff; font-weight: bold; border-top: 2px solid var(--theme-primary, #1F4E79);">
+                <td colspan="6" style="text-align: center; font-size: 11.5px; color: #ffffff; padding-left: 12px; letter-spacing: 0.3px;">
                     Total (${records.length} Customers)
                 </td>
                 <td style="text-align: right; color: #ffffff; font-size: 11.5px;">${self.formatCurrency(totBalanceSum)}</td>
                 <td style="text-align: right; color: #86efac; font-size: 11.5px;">${self.formatCurrency(totPaidSum)}</td>
-                <td style="text-align: right; color: #ffffff; font-weight: 900; background: #071e30; font-size: 12px;">${self.formatCurrency(totOutstandingSum)}</td>
+                <td style="text-align: right; color: #ffffff; font-weight: 900; font-size: 12px;">${self.formatCurrency(totOutstandingSum)}</td>
                 <td colspan="3"></td>
             </tr>
         `;
