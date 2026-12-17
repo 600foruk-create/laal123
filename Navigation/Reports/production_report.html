@@ -222,7 +222,8 @@
         }
         #prod_rep_root #pr_table {
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
             font-size: 11.5px;
             table-layout: fixed;
         }
@@ -234,6 +235,8 @@
             text-transform: uppercase;
             letter-spacing: 0.25px;
             padding: 5px 6px;
+            height: 24px;
+            box-sizing: border-box;
             border-right: 1px solid rgba(255, 255, 255, 0.2);
             border-bottom: 1px solid rgba(255, 255, 255, 0.2);
             position: sticky;
@@ -262,6 +265,7 @@
         #prod_rep_root #pr_tbody tr.selected td {
             background-color: var(--theme-primary, #0f4c5c) !important;
             color: #ffffff !important;
+            border-right-color: rgba(255, 255, 255, 0.22);
         }
         #prod_rep_root .prod-row-pointer {
             display: inline-block;
