@@ -392,14 +392,15 @@ window.ItemPurchaseSummaryModule = {
             tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:18px; color:#64748b;">No records found</td></tr>`;
         } else {
             const rowsHtml = self.reportData.map((row, idx) => {
-                const bags = parseFloat(row.total_bags) || 0;
+                const hasBags = row.total_bags !== null && row.total_bags !== undefined && row.total_bags !== '';
+                const bags = hasBags ? (parseFloat(row.total_bags) || 0) : null;
                 const qty = parseFloat(row.total_quantity) || 0;
                 const amt = parseFloat(row.total_amount) || 0;
                 const minRate = parseFloat(row.min_rate) || 0;
                 const maxRate = parseFloat(row.max_rate) || 0;
                 const avgRate = parseFloat(row.avg_rate) || 0;
 
-                totalBags += bags;
+                if (hasBags) totalBags += bags;
                 totalQty += qty;
                 totalAmt += amt;
 
@@ -407,7 +408,7 @@ window.ItemPurchaseSummaryModule = {
                     <td style="text-align: center;"><span class="ips-row-pointer"></span></td>
                     <td style="text-align: left;">${self.escapeHtml(row.item_code)}</td>
                     <td style="text-align: left;" title="${self.escapeHtml(row.item_name)}">${self.escapeHtml(row.item_name)}</td>
-                    <td style="text-align: right;">${self.formatNumber(bags)}</td>
+                    <td style="text-align: right;">${hasBags ? self.formatNumber(bags) : '-'}</td>
                     <td style="text-align: right;">${self.formatNumber(qty)}</td>
                     <td style="text-align: center;">${self.escapeHtml(row.unit)}</td>
                     <td style="text-align: right; font-weight: 600;">${self.formatNumber(amt)}</td>
@@ -486,7 +487,7 @@ window.ItemPurchaseSummaryModule = {
             lines.push([
                 r.item_code || '',
                 r.item_name || '',
-                (parseFloat(r.total_bags) || 0).toFixed(2),
+                (r.total_bags !== null && r.total_bags !== undefined && r.total_bags !== '') ? (parseFloat(r.total_bags) || 0).toFixed(2) : '-',
                 (parseFloat(r.total_quantity) || 0).toFixed(2),
                 r.unit || '',
                 (parseFloat(r.total_amount) || 0).toFixed(2),
@@ -577,7 +578,7 @@ window.ItemPurchaseSummaryModule = {
             <tr>
                 <td>${self.escapeHtml(r.item_code)}</td>
                 <td>${self.escapeHtml(r.item_name)}</td>
-                <td style="text-align:right;">${self.formatNumber(r.total_bags)}</td>
+                <td style="text-align:right;">${(r.total_bags !== null && r.total_bags !== undefined && r.total_bags !== '') ? self.formatNumber(r.total_bags) : '-'}</td>
                 <td style="text-align:right;">${self.formatNumber(r.total_quantity)}</td>
                 <td style="text-align:center;">${self.escapeHtml(r.unit)}</td>
                 <td style="text-align:right; font-weight:bold;">${self.formatNumber(r.total_amount)}</td>

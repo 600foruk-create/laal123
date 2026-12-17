@@ -7,15 +7,6 @@ require_once 'db_config.php';
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $company_id = $_GET['company_id'] ?? $_POST['company_id'] ?? 1;
 
-function ipsResolveKgPerBag($item) {
-    $raw = floatval($item['unit_weight'] ?? 0);
-    if ($raw <= 0) $raw = floatval($item['qty_per_piece'] ?? 0);
-    if ($raw <= 0 && !empty($item['item_name']) && preg_match('/(\d+(?:\.\d+)?)\s*KG\b/i', $item['item_name'], $m)) {
-        $raw = floatval($m[1]);
-    }
-    return ($raw > 0) ? $raw : 25.0;
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_item_categories') {
     try {
         $stmt = $pdo->prepare("SELECT id, name FROM inv_main_categories WHERE company_id = ? ORDER BY name");
@@ -146,6 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_report_data') {
                     'item_name' => $r['item_name'],
                     'unit' => $r['unit'],
                     'total_bags' => 0.0,
+                    'has_bags' => false,
                     'total_quantity' => 0.0,
                     'total_amount' => 0.0,
                     'min_rate' => null,
@@ -161,20 +153,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_report_data') {
 
             $qty = floatval($r['quantity']);
             $pieces = floatval($r['pieces']);
-            $kgPerBag = ipsResolveKgPerBag($r);
+            $qtyPerPiece = floatval($r['qty_per_piece'] ?? 0);
 
             if ($pieces > 0) {
-                $bags = $pieces;
-            } elseif ($qty > 0) {
-                $bags = $qty / $kgPerBag;
-            } else {
-                $bags = 0.0;
+                $grouped[$itemId]['total_bags'] += $pieces;
+                $grouped[$itemId]['has_bags'] = true;
+            } elseif ($qtyPerPiece > 0 && $qty > 0) {
+                $grouped[$itemId]['total_bags'] += ($qty / $qtyPerPiece);
+                $grouped[$itemId]['has_bags'] = true;
             }
 
             $rate = floatval($r['rate']);
             $amt = floatval($r['net_amount']);
 
-            $grouped[$itemId]['total_bags'] += $bags;
             $grouped[$itemId]['total_quantity'] += $qty;
             $grouped[$itemId]['total_amount'] += $amt;
 
@@ -198,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_report_data') {
                 'item_code' => $g['item_code'],
                 'item_name' => $g['item_name'],
                 'unit' => $g['unit'],
-                'total_bags' => round($g['total_bags'], 2),
+                'total_bags' => $g['has_bags'] ? round($g['total_bags'], 2) : null,
                 'total_quantity' => round($g['total_quantity'], 2),
                 'total_amount' => round($g['total_amount'], 2),
                 'min_rate' => $g['min_rate'] !== null ? round($g['min_rate'], 2) : 0.0,
