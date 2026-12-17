@@ -1,6 +1,7 @@
 <?php
 require_once 'db_config.php';
 require_once 'auth.php';
+require_once 'inventory_costing_helpers.php';
 
 $action = $_GET['action'] ?? '';
 $company_id = (int)($_GET['company_id'] ?? ($_SESSION['company_id'] ?? 1));
@@ -55,6 +56,54 @@ function getInventoryMovementSql($pdo, $company_id) {
     $joins_expr = implode("\n                ", $joins);
 
     return [$balance_expr, $joins_expr];
+}
+
+function getInventoryPiecesSql($pdo, $company_id) {
+    $stmt_tables = $pdo->query("SHOW TABLES");
+    $existing_tables = [];
+    while ($row = $stmt_tables->fetch(PDO::FETCH_NUM)) {
+        $existing_tables[] = $row[0];
+    }
+
+    $pcs_additions = ["COALESCE(obp.pcs, 0)"];
+    $joins = [
+        "LEFT JOIN (SELECT item_id, SUM(pieces) as pcs FROM inv_opening_balances WHERE company_id = $company_id GROUP BY item_id) obp ON i.id = obp.item_id"
+    ];
+
+    if (in_array("purchase_invoices", $existing_tables) && in_array("purchase_invoice_items", $existing_tables)) {
+        $pcs_additions[] = "+ COALESCE(pip.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_coa_id, SUM(pieces) as pcs FROM purchase_invoice_items pii JOIN purchase_invoices p ON pii.invoice_id = p.id WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 GROUP BY item_coa_id) pip ON i.id = pip.item_coa_id";
+    }
+    if (in_array("purchase_returns", $existing_tables) && in_array("purchase_return_items", $existing_tables)) {
+        $pcs_additions[] = "- COALESCE(prp.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_coa_id, SUM(pieces) as pcs FROM purchase_return_items pri JOIN purchase_returns p ON pri.return_id = p.id WHERE p.company_id = $company_id AND p.is_cancelled = 0 AND p.is_posted = 1 AND p.nature_of_debit_note IN ('Purchase Return (Reduces Inventory)', 'Shortage (Reduces Inventory)') GROUP BY item_coa_id) prp ON i.id = prp.item_coa_id";
+    }
+    if (in_array("sale_invoices", $existing_tables) && in_array("sale_invoice_items", $existing_tables)) {
+        $pcs_additions[] = "- COALESCE(sip.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_coa_id, SUM(pieces) as pcs FROM sale_invoice_items sii JOIN sale_invoices s ON sii.invoice_id = s.id WHERE s.company_id = $company_id AND s.is_cancelled = 0 GROUP BY item_coa_id) sip ON i.id = sip.item_coa_id";
+    }
+    if (in_array("sale_returns", $existing_tables) && in_array("sale_return_items", $existing_tables)) {
+        $pcs_additions[] = "+ COALESCE(srp.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_coa_id, SUM(pieces) as pcs FROM sale_return_items sri JOIN sale_returns s ON sri.return_id = s.id WHERE s.company_id = $company_id AND s.is_cancelled = 0 GROUP BY item_coa_id) srp ON i.id = srp.item_coa_id";
+    }
+    if (in_array("add_inventory_adjustments", $existing_tables) && in_array("add_inventory_adjustment_items", $existing_tables)) {
+        $pcs_additions[] = "+ COALESCE(aiap.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_id, SUM(pieces) as pcs FROM add_inventory_adjustment_items aii JOIN add_inventory_adjustments a ON aii.adjustment_id = a.id WHERE a.company_id = $company_id AND a.is_cancelled = 0 GROUP BY item_id) aiap ON i.id = aiap.item_id";
+    }
+    if (in_array("reduce_inventory_adjustments", $existing_tables) && in_array("reduce_inventory_adjustment_items", $existing_tables)) {
+        $pcs_additions[] = "- COALESCE(riap.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_id, SUM(pieces) as pcs FROM reduce_inventory_adjustment_items rii JOIN reduce_inventory_adjustments r ON rii.adjustment_id = r.id WHERE r.company_id = $company_id AND r.is_cancelled = 0 GROUP BY item_id) riap ON i.id = riap.item_id";
+    }
+    if (in_array("material_issue_notes", $existing_tables) && in_array("material_issue_note_items", $existing_tables)) {
+        $pcs_additions[] = "- COALESCE(minp.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_id, SUM(pieces) as pcs FROM material_issue_note_items mii JOIN material_issue_notes m ON mii.min_id = m.id WHERE m.company_id = $company_id AND m.is_cancelled = 0 GROUP BY item_id) minp ON i.id = minp.item_id";
+    }
+    if (in_array("production_notes", $existing_tables) && in_array("production_note_items", $existing_tables)) {
+        $pcs_additions[] = "+ COALESCE(pnp.pcs, 0)";
+        $joins[] = "LEFT JOIN (SELECT item_id, SUM(CASE WHEN pni.qty < 0 THEN -ABS(pni.pieces) ELSE pni.pieces END) as pcs FROM production_note_items pni JOIN production_notes p ON pni.pn_id = p.id WHERE p.company_id = $company_id AND p.is_cancelled = 0 GROUP BY item_id) pnp ON i.id = pnp.item_id";
+    }
+
+    return [implode(" ", $pcs_additions), implode("\n                ", $joins)];
 }
 
 // Helper: Detect Item Category Group (Raw Material, PVC Pipes, Fittings, Others)
@@ -515,6 +564,7 @@ if ($action === 'get_report') {
 
     try {
         list($balance_expr, $joins_expr) = getInventoryMovementSql($pdo, $company_id);
+        list($pcs_expr, $pcs_joins_expr) = getInventoryPiecesSql($pdo, $company_id);
 
         $sql = "
             SELECT * FROM (
@@ -523,11 +573,22 @@ if ($action === 'get_report') {
                     i.code as item_code,
                     i.name as item_name,
                     i.unit as unit,
+                    i.category_type,
+                    COALESCE(i.unit_weight, 0) as unit_weight,
+                    COALESCE(i.qty_per_piece, 0) as qty_per_piece,
+                    COALESCE(i.carton, 0) as carton,
+                    sc.name as sub_category_name,
+                    mc.name as main_category_name,
+                    mc.category_type as main_category_type,
                     COALESCE(i.order_qty, 0) as re_order_qty,
-                    ($balance_expr) as balance_in_hand
+                    ($balance_expr) as balance_in_hand,
+                    ($pcs_expr) as balance_pieces
                 FROM inv_items i
+                LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
+                LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
                 $joins_expr
-                WHERE i.company_id = $company_id 
+                $pcs_joins_expr
+                WHERE i.company_id = $company_id AND (i.is_inactive = 0 OR i.is_inactive IS NULL)
             ) as derived
             WHERE 1=1
         ";
@@ -544,14 +605,74 @@ if ($action === 'get_report') {
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute();
-        
+
         $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
-        // Format numbers for response
+
         foreach ($records as &$row) {
+            $balQty = floatval($row['balance_in_hand']);
+            $balPcs = floatval($row['balance_pieces']);
+            $unitDef = resolveItemCategoryAndUnits($row);
+            $grp = $unitDef['group'] ?? 'Other';
+            $u = strtoupper(trim((string)($row['unit'] ?? '')));
+
+            $ctnBags = null;
+            $pcs = null;
+            $kg = null;
+
+            if ($grp === 'Fittings') {
+                $pcsPerCtn = ($unitDef['pcs_per_ctn'] ?? 0) > 0 ? floatval($unitDef['pcs_per_ctn']) : 1.0;
+                $wtPerPc = ($unitDef['weight_per_pc'] ?? 0) > 0 ? floatval($unitDef['weight_per_pc']) : 0.0;
+                if (strpos($u, 'CTN') !== false || strpos($u, 'CARTON') !== false) {
+                    $ctn = $balQty;
+                    $pcsVal = ($balPcs != 0 && abs($balPcs - $balQty) > 0.01) ? $balPcs : ($ctn * $pcsPerCtn);
+                    $kgVal = $wtPerPc > 0 ? ($pcsVal * $wtPerPc) : 0.0;
+                } elseif (strpos($u, 'KG') !== false) {
+                    $kgVal = $balQty;
+                    $pcsVal = $balPcs != 0 ? $balPcs : ($wtPerPc > 0 ? ($kgVal / $wtPerPc) : 0.0);
+                    $ctn = $pcsVal / $pcsPerCtn;
+                } else {
+                    $pcsVal = $balPcs != 0 ? $balPcs : $balQty;
+                    $ctn = $pcsVal / $pcsPerCtn;
+                    $kgVal = $wtPerPc > 0 ? ($pcsVal * $wtPerPc) : 0.0;
+                }
+                $ctnBags = round($ctn, 2);
+                $pcs = round($pcsVal, 2);
+                $kg = round($kgVal, 2);
+            } elseif ($grp === 'PVC Pipes') {
+                $wtPerPc = ($unitDef['weight_per_pc'] ?? 0) > 0 ? floatval($unitDef['weight_per_pc']) : 0.0;
+                if (strpos($u, 'KG') !== false) {
+                    $kgVal = $balQty;
+                    $pcsVal = $balPcs != 0 ? $balPcs : ($wtPerPc > 0 ? ($kgVal / $wtPerPc) : 0.0);
+                } else {
+                    $pcsVal = $balPcs != 0 ? $balPcs : $balQty;
+                    $kgVal = ($wtPerPc > 0 && ($u === 'PCS' || $u === '' || abs($balQty - $pcsVal) < 0.01)) ? ($pcsVal * $wtPerPc) : $balQty;
+                }
+                $pcs = round($pcsVal, 2);
+                $kg = round($kgVal, 2);
+            } elseif ($grp === 'Raw Material') {
+                $kgPerBag = ($unitDef['kg_per_bag'] ?? 0) > 0 ? floatval($unitDef['kg_per_bag']) : 25.0;
+                if (strpos($u, 'BAG') !== false) {
+                    $bagsVal = $balPcs != 0 ? $balPcs : $balQty;
+                    $kgVal = ($balQty != 0 && abs($balQty - $bagsVal) > 0.01) ? $balQty : ($bagsVal * $kgPerBag);
+                } else {
+                    $kgVal = $balQty;
+                    $bagsVal = $balPcs != 0 ? $balPcs : ($kgVal / $kgPerBag);
+                }
+                $ctnBags = round($bagsVal, 2);
+                $kg = round($kgVal, 2);
+            } else {
+                $pcs = round($balQty, 2);
+            }
+
+            $row['item_group'] = $grp;
             $row['re_order_qty'] = number_format((float)$row['re_order_qty'], 2, '.', '');
-            $row['balance_in_hand'] = number_format((float)$row['balance_in_hand'], 2, '.', '');
+            $row['balance_in_hand'] = number_format($balQty, 2, '.', '');
+            $row['bal_ctn_bags'] = $ctnBags;
+            $row['bal_pcs'] = $pcs;
+            $row['bal_kg'] = $kg;
+            unset($row['balance_pieces'], $row['unit_weight'], $row['qty_per_piece'], $row['carton'], $row['category_type'], $row['sub_category_name'], $row['main_category_name'], $row['main_category_type']);
         }
+        unset($row);
 
         sendResponse(['status' => 'success', 'records' => $records]);
     } catch (Exception $e) {

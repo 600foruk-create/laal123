@@ -1,75 +1,224 @@
-<div style="display: flex; flex-direction: column; height: 100%; background-color: white;">
+<div id="ibr_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden; box-sizing: border-box;">
     <style>
-        .gj-tool-btn {
+        #ibr_root .ibr-top-card {
             background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        #ibr_root .ibr-search-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 240px;
+            max-width: 380px;
+            position: relative;
+        }
+        #ibr_root .ibr-search-input {
+            width: 100%;
+            height: 32px;
+            padding: 4px 10px 4px 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            outline: none;
+            box-sizing: border-box;
+        }
+        #ibr_root .ibr-search-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ibr_root .ibr-search-icon {
+            position: absolute;
+            left: 10px;
+            color: #64748b;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        #ibr_root .ibr-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        #ibr_root .ibr-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            min-width: 60px;
+            gap: 6px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 7px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            white-space: nowrap;
+            transition: all 0.15s;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info   { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover   { background: #3b6998 !important; }
+        #ibr_root .ibr-btn:hover {
+            background: #f8fafc;
+        }
+        #ibr_root .ibr-btn.active-toggle {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ibr_root #ibr_btn_excel {
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #ibr_root #ibr_btn_excel:hover {
+            background: #f0fdf4;
+        }
+        #ibr_root #ibr_btn_print {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ibr_root #ibr_btn_print:hover {
+            filter: brightness(1.08);
+        }
 
-        #ibr_table { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 12px; font-family: 'Segoe UI', Tahoma, sans-serif; }
-        #ibr_table th { background: #e2e8f0; border: 1px solid #94a3b8; font-size: 9px; font-weight: 700; color: #334155; padding: 2px; text-transform: uppercase; text-align: center; height: 22px; }
-        #ibr_table tbody td {
+        #ibr_root .ibr-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            position: relative;
+        }
+        #ibr_root .ibr-tbl-scroll {
+            flex: 1;
+            overflow: auto;
+        }
+        #ibr_root #ibr_table {
+            table-layout: fixed;
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+        }
+        #ibr_root #ibr_table thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.25px;
+            padding: 5px 6px;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 6;
+            white-space: nowrap;
+        }
+        #ibr_root #ibr_table thead tr.ibr-sub-hdr th {
+            top: 24px;
+            background: color-mix(in srgb, var(--theme-primary, #0f4c5c) 82%, #000000);
+            font-size: 9.5px;
+            padding: 4px 5px;
+            z-index: 5;
+        }
+        #ibr_root #ibr_table tbody td {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            padding: 4px 6px;
+            color: #1e293b;
+        }
+        #ibr_root #ibr_tbody tr {
+            cursor: pointer;
+        }
+        #ibr_root #ibr_tbody tr:hover td {
+            background: #f0f9ff;
+        }
+        #ibr_root #ibr_tbody tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #ibr_root .ibr-row-pointer {
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            border-left: 6px solid transparent;
+        }
+        #ibr_root #ibr_tbody tr.selected .ibr-row-pointer {
+            border-left-color: #ffffff;
         }
     </style>
-    
+
     <!-- Top Header Bar -->
-    <div class="filter-section" style="background-color: #f8f9fa; padding: 10px; border-bottom: 1px solid #ddd; display: flex; justify-content: flex-end; align-items: flex-end; gap: 15px;">
-        
-        <!-- Controls -->
-        <div style="display: flex; gap: 8px; align-items: center;">
-            <button onclick="window.ItemsBelowReorder.toggleShowAll()" id="btn_ibr_show_all" class="gj-tool-btn gj-btn-info">Show All Items</button>
-            <button onclick="window.ItemsBelowReorder.toggleHideZero()" id="btn_ibr_hide_zero" class="gj-tool-btn gj-btn-info">Do Not Show Items With Zero (0) Re-Order Level Quantity</button>
-            <button onclick="window.ItemsBelowReorder.printReport()" class="gj-tool-btn gj-btn-info">
-                <i class="fas fa-print" style="margin-right: 5px;"></i> Print
+    <div class="ibr-top-card">
+        <div class="ibr-search-box">
+            <i class="fas fa-search ibr-search-icon"></i>
+            <input type="text" id="ibr_search_input" class="ibr-search-input" placeholder="Search by Item Code or Name..." autocomplete="off">
+        </div>
+
+        <div class="ibr-actions">
+            <button type="button" onclick="window.ItemsBelowReorder.toggleShowAll()" id="btn_ibr_show_all" class="ibr-btn">
+                <i class="fas fa-list"></i> Show All Items
+            </button>
+            <button type="button" onclick="window.ItemsBelowReorder.toggleHideZero()" id="btn_ibr_hide_zero" class="ibr-btn">
+                <i class="fas fa-filter"></i> Hide Zero Re-Order
+            </button>
+            <button type="button" onclick="window.ItemsBelowReorder.exportExcel()" id="ibr_btn_excel" class="ibr-btn">
+                <i class="fas fa-file-excel"></i> Excel
+            </button>
+            <button type="button" onclick="window.ItemsBelowReorder.printReport()" id="ibr_btn_print" class="ibr-btn">
+                <i class="fas fa-print"></i> Print
             </button>
         </div>
     </div>
 
-    <!-- Data Grid -->
-    <div style="flex: 1; overflow-y: auto; background-color: #fff; border: 1px solid #ccc; border-top: none; position: relative;">
-        <table id="ibr_table">
-            <thead style="position: sticky; top: 0; background-color: #e2e8f0; z-index: 10;">
-                <tr>
-                    <th style="width: 25px;"></th>
-                    <th style="width: 120px; text-align: left;">Item Code</th>
-                    <th style="text-align: left;">Item Name</th>
-                    <th style="width: 80px; text-align: left;">Unit</th>
-                    <th style="width: 150px; text-align: right;">Re-Order Level Quantity</th>
-                    <th style="width: 150px; text-align: right;">Balance in Hand</th>
-                </tr>
-            </thead>
-            <tbody id="ibr_tbody">
-                <!-- Data will be populated here -->
-            </tbody>
-        </table>
-        
-        <div id="ibr_loading" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 16px; color: #333;">
+    <!-- Data Grid Card -->
+    <div class="ibr-grid-card">
+        <div class="ibr-tbl-scroll">
+            <table id="ibr_table">
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="width: 24px;"></th>
+                        <th rowspan="2" style="width: 105px; text-align: left;">Item Code</th>
+                        <th rowspan="2" style="text-align: left;">Item Name</th>
+                        <th rowspan="2" style="width: 66px; text-align: center;">Unit</th>
+                        <th rowspan="2" style="width: 118px; text-align: right;">Re-Order Qty</th>
+                        <th colspan="3" style="text-align: center;">Balance in Hand</th>
+                    </tr>
+                    <tr class="ibr-sub-hdr">
+                        <th style="width: 86px; text-align: right;">Ctn / Bags</th>
+                        <th style="width: 86px; text-align: right;">Pcs</th>
+                        <th style="width: 96px; text-align: right;">Kg</th>
+                    </tr>
+                </thead>
+                <tbody id="ibr_tbody"></tbody>
+            </table>
+        </div>
+
+        <div id="ibr_loading" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 15px; color: #334155; background: rgba(255,255,255,0.92); padding: 10px 18px; border-radius: 8px; border: 1px solid #cbd5e1;">
             <i class="fas fa-spinner fa-spin"></i> Loading...
         </div>
-        
-        <div id="ibr_empty" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 14px; color: #d9534f; font-weight: bold;">
+
+        <div id="ibr_empty" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 13px; color: #dc2626; font-weight: 600;">
             No items found matching the criteria.
         </div>
     </div>
 </div>
-

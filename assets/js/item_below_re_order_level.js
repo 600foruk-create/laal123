@@ -1,138 +1,147 @@
 window.ItemsBelowReorder = {
+    allRecords: [],
+    filteredRecords: [],
     showAll: false,
     hideZero: false,
     selectedIndex: -1,
-    recordsCount: 0,
     isKeydownBound: false,
-    
+
+    getLocalDateStr: function() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
+    formatVal: function(val) {
+        if (val === null || val === undefined || val === '') return '-';
+        const num = parseFloat(val);
+        if (isNaN(num)) return '-';
+        const absStr = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return num < 0 ? `(${absStr})` : absStr;
+    },
+
+    escapeHtml: function(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    },
+
     init: function() {
         const self = window.ItemsBelowReorder;
+        self.selectedIndex = -1;
+
+        const searchEl = document.getElementById('ibr_search_input');
+        if (searchEl && !searchEl.dataset.bound) {
+            searchEl.dataset.bound = '1';
+            searchEl.addEventListener('input', () => self.applyFilterAndRender());
+        }
+
+        const tbody = document.getElementById('ibr_tbody');
+        if (tbody && !tbody.dataset.bound) {
+            tbody.dataset.bound = '1';
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (tr) self.selectRow(parseInt(tr.dataset.idx, 10));
+            });
+        }
+
         self.loadData();
         if (!self.isKeydownBound) {
             document.addEventListener('keydown', self.handleKeydown);
             self.isKeydownBound = true;
         }
     },
-    
+
     toggleShowAll: function() {
         const self = window.ItemsBelowReorder;
         self.showAll = !self.showAll;
         const btn = document.getElementById('btn_ibr_show_all');
-        if (btn) {
-            btn.style.background = self.showAll ? '#28a745' : '#1f4668';
-        }
+        if (btn) btn.classList.toggle('active-toggle', self.showAll);
         self.loadData();
     },
-    
+
     toggleHideZero: function() {
         const self = window.ItemsBelowReorder;
         self.hideZero = !self.hideZero;
         const btn = document.getElementById('btn_ibr_hide_zero');
-        if (btn) {
-            btn.style.background = self.hideZero ? '#28a745' : '#1f4668';
-        }
+        if (btn) btn.classList.toggle('active-toggle', self.hideZero);
         self.loadData();
     },
-    
-    selectRow: function(index) {
+
+    selectRow: function(index, scroll = true) {
         const self = window.ItemsBelowReorder;
-        if (index < 0 || index >= self.recordsCount) return;
+        if (index < 0 || index >= self.filteredRecords.length) return;
         self.selectedIndex = index;
-        
+
         const tbody = document.getElementById('ibr_tbody');
         if (!tbody) return;
-        
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((row, idx) => {
-            const firstTd = row.querySelector('td:first-child');
+
+        tbody.querySelectorAll('tr[data-idx]').forEach((row, idx) => {
             if (idx === index) {
-                row.style.backgroundColor = 'var(--theme-primary, #1F4E79)'; // Dark blue highlight
-                row.style.color = '#ffffff'; // White text
-                row.style.cursor = 'default';
-                if (firstTd) firstTd.innerHTML = '<i class="fas fa-caret-right" style="color: #fff;"></i>';
-                row.scrollIntoView({ block: 'nearest' });
+                row.classList.add('selected');
+                if (scroll) row.scrollIntoView({ block: 'nearest' });
             } else {
-                row.style.backgroundColor = '';
-                row.style.color = '';
-                row.style.cursor = 'pointer';
-                if (firstTd) firstTd.innerHTML = '';
+                row.classList.remove('selected');
             }
         });
     },
-    
+
     handleKeydown: function(e) {
         const self = window.ItemsBelowReorder;
-        const tbody = document.getElementById('ibr_tbody');
-        // Check if module is currently in DOM
-        if (!tbody) return;
-        
-        // Prevent key events from bubbling up if we're focused on an input somewhere else
+        const root = document.getElementById('ibr_root');
+        if (!root || !root.offsetParent || self.filteredRecords.length === 0) return;
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-        
+
+        const maxIdx = self.filteredRecords.length - 1;
+        let nextIdx = self.selectedIndex;
+
         if (e.key === 'ArrowDown' || e.keyCode === 40) {
-            e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) + 1);
+            nextIdx = self.selectedIndex < maxIdx ? self.selectedIndex + 1 : maxIdx;
         } else if (e.key === 'ArrowUp' || e.keyCode === 38) {
-            e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) - 1);
+            nextIdx = self.selectedIndex > 0 ? self.selectedIndex - 1 : 0;
+        } else if (e.key === 'PageDown') {
+            nextIdx = Math.min(maxIdx, (self.selectedIndex === -1 ? 0 : self.selectedIndex) + 12);
+        } else if (e.key === 'PageUp') {
+            nextIdx = Math.max(0, (self.selectedIndex === -1 ? 0 : self.selectedIndex) - 12);
+        } else if (e.key === 'Home') {
+            nextIdx = 0;
+        } else if (e.key === 'End') {
+            nextIdx = maxIdx;
+        } else {
+            return;
         }
+
+        e.preventDefault();
+        self.selectRow(nextIdx, true);
     },
-    
+
     loadData: async function() {
         const self = window.ItemsBelowReorder;
         const tbody = document.getElementById('ibr_tbody');
         const loading = document.getElementById('ibr_loading');
         const empty = document.getElementById('ibr_empty');
-        
         if (!tbody || !loading || !empty) return;
-        
+
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+
         tbody.innerHTML = '';
         loading.style.display = 'block';
         empty.style.display = 'none';
-        
+
         try {
-            let url = `api/items_below_reorder.php?action=get_report`;
+            let url = `api/items_below_reorder.php?action=get_report&company_id=${encodeURIComponent(companyId)}`;
             if (self.showAll) url += `&show_all=1`;
             if (self.hideZero) url += `&hide_zero_reorder=1`;
-            
+
             const response = await fetch(url);
             const result = await response.json();
-            
             loading.style.display = 'none';
-            
+
             if (result.status === 'success') {
-                self.recordsCount = result.records.length;
-                self.selectedIndex = -1; // Reset selection on reload
-                
-                if (self.recordsCount === 0) {
-                    empty.style.display = 'block';
-                    return;
-                }
-                
-                let html = '';
-                result.records.forEach((row, index) => {
-                    const bal = parseFloat(row.balance_in_hand);
-                    const balDisplay = bal < 0 ? `(${Math.abs(bal).toFixed(2)})` : bal.toFixed(2);
-                    
-                    html += `
-                        <tr onclick="window.ItemsBelowReorder.selectRow(${index})" style="cursor: pointer; border-bottom: 1px solid #94a3b8;">
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center; width: 30px;">
-                                <i class="fas fa-caret-right row-indicator" style="font-size: 9px; color: transparent;"></i>
-                            </td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px;">${row.item_code}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px;">${row.item_name}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${row.unit || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.re_order_qty).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${balDisplay}</td>
-                        </tr>
-                    `;
-                });
-                tbody.innerHTML = html;
-                
-                // Select first row by default if exists
-                if (self.recordsCount > 0) {
-                    self.selectRow(0);
-                }
+                self.allRecords = Array.isArray(result.records) ? result.records : [];
+                self.applyFilterAndRender();
             } else {
                 throw new Error(result.error || 'Failed to fetch data');
             }
@@ -143,14 +152,98 @@ window.ItemsBelowReorder = {
             console.error('Items Below Reorder Error:', error);
         }
     },
-    
+
+    applyFilterAndRender: function() {
+        const self = window.ItemsBelowReorder;
+        const tbody = document.getElementById('ibr_tbody');
+        const empty = document.getElementById('ibr_empty');
+        if (!tbody || !empty) return;
+
+        const q = (document.getElementById('ibr_search_input')?.value || '').trim().toLowerCase();
+        self.filteredRecords = q
+            ? self.allRecords.filter(r =>
+                String(r.item_code || '').toLowerCase().includes(q) ||
+                String(r.item_name || '').toLowerCase().includes(q)
+            )
+            : self.allRecords;
+
+        self.selectedIndex = -1;
+
+        if (self.filteredRecords.length === 0) {
+            tbody.innerHTML = '';
+            empty.style.display = 'block';
+            return;
+        }
+
+        empty.style.display = 'none';
+        const rowsHtml = self.filteredRecords.map((row, index) => {
+            const ctnNeg = row.bal_ctn_bags !== null && parseFloat(row.bal_ctn_bags) < 0 ? 'color:#dc2626;' : '';
+            const pcsNeg = row.bal_pcs !== null && parseFloat(row.bal_pcs) < 0 ? 'color:#dc2626;' : '';
+            const kgNeg = row.bal_kg !== null && parseFloat(row.bal_kg) < 0 ? 'color:#dc2626;' : '';
+
+            return `<tr data-idx="${index}">
+                <td style="text-align: center;"><span class="ibr-row-pointer"></span></td>
+                <td>${self.escapeHtml(row.item_code)}</td>
+                <td title="${self.escapeHtml(row.item_name)}">${self.escapeHtml(row.item_name)}</td>
+                <td style="text-align: center;">${self.escapeHtml(row.unit)}</td>
+                <td style="text-align: right;">${self.formatVal(row.re_order_qty)}</td>
+                <td style="text-align: right; font-weight:600; ${ctnNeg}">${self.formatVal(row.bal_ctn_bags)}</td>
+                <td style="text-align: right; font-weight:600; ${pcsNeg}">${self.formatVal(row.bal_pcs)}</td>
+                <td style="text-align: right; font-weight:600; ${kgNeg}">${self.formatVal(row.bal_kg)}</td>
+            </tr>`;
+        });
+        tbody.innerHTML = rowsHtml.join('');
+
+        if (self.filteredRecords.length > 0) {
+            self.selectRow(0, false);
+        }
+    },
+
+    exportExcel: function() {
+        const self = window.ItemsBelowReorder;
+        if (!self.filteredRecords || self.filteredRecords.length === 0) {
+            alert('No data to export.');
+            return;
+        }
+
+        const headers = ['Item Code', 'Item Name', 'Unit', 'Re-Order Qty', 'Ctn / Bags', 'Pcs', 'Kg'];
+        const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+
+        const lines = [headers.map(csvEsc).join(',')];
+        self.filteredRecords.forEach(r => {
+            lines.push([
+                r.item_code || '',
+                r.item_name || '',
+                r.unit || '',
+                (parseFloat(r.re_order_qty) || 0).toFixed(2),
+                r.bal_ctn_bags !== null && r.bal_ctn_bags !== undefined ? (parseFloat(r.bal_ctn_bags) || 0).toFixed(2) : '-',
+                r.bal_pcs !== null && r.bal_pcs !== undefined ? (parseFloat(r.bal_pcs) || 0).toFixed(2) : '-',
+                r.bal_kg !== null && r.bal_kg !== undefined ? (parseFloat(r.bal_kg) || 0).toFixed(2) : '-'
+            ].map(csvEsc).join(','));
+        });
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Items_Below_Reorder_${self.getLocalDateStr()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    },
+
     printReport: async function() {
-        const table = document.getElementById('ibr_table');
-        if (!table) return;
-        
+        const self = window.ItemsBelowReorder;
+        if (!self.filteredRecords || self.filteredRecords.length === 0) {
+            alert('No data to print.');
+            return;
+        }
+
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
-        
+        const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0f4c5c';
+
         let companyInfo = { name: '', address: '', phone: '', email: '' };
         try {
             const res = await fetch(`api/admin.php?action=get_company&company_id=${companyId}&_cb=${Date.now()}`);
@@ -158,52 +251,98 @@ window.ItemsBelowReorder = {
                 const data = await res.json();
                 if (data && !data.error) {
                     companyInfo = {
-                        name:    (data.name    || '').trim(),
+                        name: (data.name || '').trim(),
                         address: (data.address || '').trim(),
-                        phone:   (data.phone   || '').trim(),
-                        email:   (data.email   || '').trim()
+                        phone: (data.phone || '').trim(),
+                        email: (data.email || '').trim()
                     };
                 }
             }
-        } catch(e) { console.error('Could not fetch company info for print:', e); }
+        } catch (e) {}
 
-        const companyName = companyInfo.name || session.company_name || 'Company';
-        const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
-        const logoImg = `<img src="${actualLogo}" style="max-height:60px; display:inline-block;">`;
+        const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
+        const actualLogo = (typeof window.getCompanyLogo === 'function')
+            ? window.getCompanyLogo()
+            : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
         const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
 
-        let contactParts = [];
-        if (companyInfo.address) contactParts.push(companyInfo.address);
-        if (companyInfo.phone)   contactParts.push('Phone: ' + companyInfo.phone);
-        if (companyInfo.email)   contactParts.push('Email: ' + companyInfo.email);
-        const contactLine = contactParts.length > 0
-            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${contactParts.join(' | ')}</div>`
-            : '';
+        const rowsHtml = self.filteredRecords.map(r => `
+            <tr>
+                <td>${self.escapeHtml(r.item_code)}</td>
+                <td>${self.escapeHtml(r.item_name)}</td>
+                <td style="text-align:center;">${self.escapeHtml(r.unit)}</td>
+                <td style="text-align:right;">${self.formatVal(r.re_order_qty)}</td>
+                <td style="text-align:right;">${self.formatVal(r.bal_ctn_bags)}</td>
+                <td style="text-align:right;">${self.formatVal(r.bal_pcs)}</td>
+                <td style="text-align:right;">${self.formatVal(r.bal_kg)}</td>
+            </tr>
+        `).join('');
 
-        const printContents = table.outerHTML;
-        const printWindow = window.open('', '', 'height=600,width=800');
-        
-        printWindow.document.write(`<!DOCTYPE html><html><head><title>Inventory Below Re-Order Quantity</title><base href="${baseUrl}">
-        <style>
-            @page { margin: 0; }
-            body{font-family:Arial,sans-serif;font-size:11px;padding:20px;margin:0}
-            .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #000}
-            .hdr-left{width:100px}
-            .hdr-center{flex:1;text-align:center}
-            .hdr-right{width:100px;text-align:right}
-            .hdr h1{margin:0;font-size:18px}.hdr h2{margin:4px 0 0;font-size:14px;color:#555}
-            table { width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 11px; } 
-            th, td { border: 1px solid #ccc; padding: 4px 6px; } 
-            th { background: #f0f0f0; font-weight:bold; }
-        </style></head><body>
-        <div class="hdr">
-            <div class="hdr-left" style="text-align: left;">${logoImg}</div>
-            <div class="hdr-center"><h1>${companyName}</h1>${contactLine}<h2>Inventory Below Re-Order Quantity</h2></div>
-            <div class="hdr-right"></div>
-        </div>
-        ${printContents}
-        <script>window.onload = () => { window.print(); }</script>
-        </body></html>`);
-        printWindow.document.close();
+        const printContent = `<!DOCTYPE html>
+        <html>
+        <head>
+            <title>Item Below Re-Order Level</title>
+            <base href="${baseUrl}">
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+            <style>
+                @page { margin: 0; size: A4 portrait; }
+                body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; color: #000; margin: 8mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid ${themeColor}; padding-bottom: 8px; margin-bottom: 10px; }
+                .logo-box { width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; }
+                .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+                .company-info { flex: 1; padding-left: 14px; display: flex; flex-direction: column; justify-content: center; }
+                .company-name { color: ${themeColor}; font-size: 17px; font-weight: bold; margin: 0 0 5px 0; text-transform: uppercase; }
+                .company-contacts { font-size: 9px; line-height: 1.5; }
+                .company-contacts i { color: ${themeColor}; width: 12px; text-align: center; margin-right: 3px; }
+                .invoice-badge-area { text-align: right; min-width: 170px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+                .invoice-title { color: ${themeColor}; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+                table { width: 100%; border-collapse: collapse; font-size: 9px; }
+                th, td { border: 1px solid #cbd5e1; padding: 3px 4px; }
+                th { background: ${themeColor}; color: #fff; font-weight: bold; text-transform: uppercase; }
+            </style>
+        </head>
+        <body>
+            <div class="header-area">
+                <div class="logo-box"><img src="${actualLogo}" alt="Logo" onerror="this.style.display='none'"></div>
+                <div class="company-info">
+                    <div class="company-name">${self.escapeHtml(companyName)}</div>
+                    <div class="company-contacts">
+                        <div><i class="fas fa-map-marker-alt"></i> ${self.escapeHtml(companyInfo.address)}</div>
+                        <div><i class="fas fa-phone-alt"></i> ${self.escapeHtml(companyInfo.phone)} &nbsp;&nbsp; <i class="fas fa-envelope"></i> ${self.escapeHtml(companyInfo.email)}</div>
+                    </div>
+                </div>
+                <div class="invoice-badge-area">
+                    <div class="invoice-title">Item Below Re-Order Level</div>
+                </div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="text-align:left;">Item Code</th>
+                        <th rowspan="2" style="text-align:left;">Item Name</th>
+                        <th rowspan="2" style="text-align:center;">Unit</th>
+                        <th rowspan="2" style="text-align:right;">Re-Order Qty</th>
+                        <th colspan="3" style="text-align:center;">Balance in Hand</th>
+                    </tr>
+                    <tr>
+                        <th style="text-align:right;">Ctn / Bags</th>
+                        <th style="text-align:right;">Pcs</th>
+                        <th style="text-align:right;">Kg</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; color:#64748b; font-size:9px; margin-top:12px; font-style:italic;">
+                <span>Printed by: ${self.escapeHtml(session.name || session.username || 'User')}</span>
+                <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
+            </div>
+            <script>window.onload = function() { window.print(); window.close(); }</script>
+        </body>
+        </html>`;
+
+        const win = window.open('', '_blank');
+        win.document.write(printContent);
+        win.document.close();
+        win.focus();
     }
 };
