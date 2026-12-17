@@ -261,17 +261,15 @@
                         <input type="radio" name="iwp_type" id="iwp_type_all" value="all" checked>
                         <span>All Inventory Items</span>
                     </label>
-                    <label class="iwp-radio-lbl" for="iwp_type_cat">
-                        <input type="radio" name="iwp_type" id="iwp_type_cat" value="category">
-                        <span>Select Category</span>
-                    </label>
                 </div>
 
                 <!-- 2-Column Filter Grid -->
                 <div class="iwp-filter-cols">
                     <!-- Col 1 Row 1: Main Category -->
                     <div class="iwp-filter-row">
-                        <span class="iwp-chk-lbl" style="cursor: default;">Main Category</span>
+                        <label class="iwp-chk-lbl" for="iwp_type_cat">
+                            <input type="radio" name="iwp_type" id="iwp_type_cat" value="category"> Main Category
+                        </label>
                         <div class="iwp-dd-wrap">
                             <input type="hidden" id="iwp_main_cat_val">
                             <input type="text" id="iwp_main_cat" class="iwp-input iwp-dd-input" placeholder="Select Main Category..." disabled autocomplete="off">
