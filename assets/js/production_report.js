@@ -361,16 +361,15 @@ window.ProductionReportModule = {
         const self = window.ProductionReportModule;
         const tbody = document.getElementById('pr_tbody');
 
-        let totCtn = 0, totPcs = 0, totKg = 0, totAmt = 0;
+        let totCtn = 0, totPcs = 0, totKg = 0;
 
         if (self.reportData.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:18px; color:#64748b;">No records found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:#64748b;">No records found</td></tr>';
         } else {
             const rowsHtml = self.reportData.map((r, idx) => {
                 if (r.ctn_bags !== null && r.ctn_bags !== undefined) totCtn += parseFloat(r.ctn_bags) || 0;
                 if (r.pcs !== null && r.pcs !== undefined) totPcs += parseFloat(r.pcs) || 0;
                 if (r.kg !== null && r.kg !== undefined) totKg += parseFloat(r.kg) || 0;
-                totAmt += parseFloat(r.total_amount) || 0;
 
                 return `<tr data-idx="${idx}">
                     <td style="text-align:center;"><span class="prod-row-pointer"></span></td>
@@ -381,8 +380,6 @@ window.ProductionReportModule = {
                     <td style="text-align:right; font-weight:600;">${self.formatVal(r.pcs)}</td>
                     <td style="text-align:right; font-weight:600;">${self.formatVal(r.kg)}</td>
                     <td style="text-align:center;">${self.escapeHtml(r.unit)}</td>
-                    <td style="text-align:right;">${self.formatVal(r.avg_rate)}</td>
-                    <td style="text-align:right; font-weight:600;">${self.formatVal(r.total_amount)}</td>
                 </tr>`;
             });
             tbody.innerHTML = rowsHtml.join('');
@@ -392,7 +389,6 @@ window.ProductionReportModule = {
         document.getElementById('pr_tot_ctn').textContent = self.formatVal(totCtn);
         document.getElementById('pr_tot_pcs').textContent = self.formatVal(totPcs);
         document.getElementById('pr_tot_kg').textContent = self.formatVal(totKg);
-        document.getElementById('pr_tot_amt').textContent = self.formatVal(totAmt);
     },
 
     selectRow: function(index, scroll = true) {
@@ -448,7 +444,7 @@ window.ProductionReportModule = {
             return;
         }
 
-        const headers = ['Item Code', 'HS Code', 'Item Name', 'Ctn / Bags', 'Pcs', 'Kg', 'Unit', 'Average Rate', 'Amount'];
+        const headers = ['Item Code', 'HS Code', 'Item Name', 'Ctn / Bags', 'Pcs', 'Kg', 'Unit'];
         const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
 
         const lines = [headers.map(csvEsc).join(',')];
@@ -460,9 +456,7 @@ window.ProductionReportModule = {
                 r.ctn_bags !== null && r.ctn_bags !== undefined ? (parseFloat(r.ctn_bags) || 0).toFixed(2) : '-',
                 r.pcs !== null && r.pcs !== undefined ? (parseFloat(r.pcs) || 0).toFixed(2) : '-',
                 r.kg !== null && r.kg !== undefined ? (parseFloat(r.kg) || 0).toFixed(2) : '-',
-                r.unit || '',
-                (parseFloat(r.avg_rate) || 0).toFixed(2),
-                (parseFloat(r.total_amount) || 0).toFixed(2)
+                r.unit || ''
             ].map(csvEsc).join(','));
         });
 
@@ -471,8 +465,7 @@ window.ProductionReportModule = {
             document.getElementById('pr_tot_ctn').textContent.replace(/,/g, ''),
             document.getElementById('pr_tot_pcs').textContent.replace(/,/g, ''),
             document.getElementById('pr_tot_kg').textContent.replace(/,/g, ''),
-            '', '',
-            document.getElementById('pr_tot_amt').textContent.replace(/,/g, '')
+            ''
         ].map(csvEsc).join(','));
 
         const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -543,8 +536,6 @@ window.ProductionReportModule = {
                 <td style="text-align:right;">${self.formatVal(r.pcs)}</td>
                 <td style="text-align:right;">${self.formatVal(r.kg)}</td>
                 <td style="text-align:center;">${self.escapeHtml(r.unit)}</td>
-                <td style="text-align:right;">${self.formatVal(r.avg_rate)}</td>
-                <td style="text-align:right; font-weight:bold;">${self.formatVal(r.total_amount)}</td>
             </tr>
         `).join('');
 
@@ -595,8 +586,6 @@ window.ProductionReportModule = {
                         <th rowspan="2" style="text-align:left;">Item Name</th>
                         <th colspan="3" style="text-align:center;">Produced Stock</th>
                         <th rowspan="2" style="text-align:center;">Unit</th>
-                        <th rowspan="2" style="text-align:right;">Avg. Rate</th>
-                        <th rowspan="2" style="text-align:right;">Amount</th>
                     </tr>
                     <tr>
                         <th style="text-align:right;">Ctn / Bags</th>
@@ -611,8 +600,7 @@ window.ProductionReportModule = {
                         <td style="text-align:right;">${document.getElementById('pr_tot_ctn').textContent}</td>
                         <td style="text-align:right;">${document.getElementById('pr_tot_pcs').textContent}</td>
                         <td style="text-align:right;">${document.getElementById('pr_tot_kg').textContent}</td>
-                        <td colspan="2"></td>
-                        <td style="text-align:right;">${document.getElementById('pr_tot_amt').textContent}</td>
+                        <td></td>
                     </tr>
                 </tbody>
             </table>
