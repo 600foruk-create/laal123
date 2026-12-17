@@ -139,12 +139,6 @@ window.ViewInventoryLedgersModule = {
         self.getEl('vil_btn_display').onclick = () => self.fetchLedger();
         self.getEl('vil_btn_print').onclick = () => self.printLedger();
         self.getEl('vil_btn_excel').onclick = () => self.exportExcel();
-        self.getEl('vil_btn_print_multiple').onclick = () => {
-            if (window.hideAllDropdowns) window.hideAllDropdowns();
-            window.openModularPopup('Navigation/Reports/print_inventory_ledgers.html', 'fa-layer-group', 'Print Inventory Ledgers', () => {
-                if (window.PrintInventoryLedgersModule) window.PrintInventoryLedgersModule.init();
-            }, 'Print Inventory Ledgers', true, true);
-        };
 
         const tbody = self.getEl('vil_tbody');
         if (tbody) {
