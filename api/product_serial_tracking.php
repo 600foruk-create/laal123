@@ -15,10 +15,11 @@ if ($action === 'search') {
 
     try {
         $queries = [];
+        $params = [];
 
         // 1. Purchase Invoices
         $queries[] = "
-            SELECT 
+            SELECT
                 CONCAT('PI-', p.serial_no) as tran_no,
                 p.invoice_date as date,
                 COALESCE(inv.code, coa_item.code, '') as item_code,
@@ -33,13 +34,15 @@ if ($action === 'search') {
             LEFT JOIN coa_list coa_party ON p.vendor_coa_id = coa_party.id
             LEFT JOIN vendors v ON coa_party.id = v.coa_list_id
             LEFT JOIN customers c ON coa_party.id = c.coa_list_id
-            WHERE p.company_id = :cid 
-              AND (i.description LIKE :serial OR p.remarks LIKE :serial)
+            WHERE p.company_id = ?
+              AND COALESCE(p.is_cancelled, 0) = 0
+              AND (i.description LIKE ? OR p.remarks LIKE ?)
         ";
+        array_push($params, $company_id, $searchTerm, $searchTerm);
 
         // 2. Purchase Returns
         $queries[] = "
-            SELECT 
+            SELECT
                 CONCAT('PR-', p.serial_no) as tran_no,
                 p.return_date as date,
                 COALESCE(inv.code, coa_item.code, '') as item_code,
@@ -54,13 +57,15 @@ if ($action === 'search') {
             LEFT JOIN coa_list coa_party ON p.vendor_coa_id = coa_party.id
             LEFT JOIN vendors v ON coa_party.id = v.coa_list_id
             LEFT JOIN customers c ON coa_party.id = c.coa_list_id
-            WHERE p.company_id = :cid 
-              AND (i.description LIKE :serial OR p.remarks LIKE :serial)
+            WHERE p.company_id = ?
+              AND COALESCE(p.is_cancelled, 0) = 0
+              AND (i.description LIKE ? OR p.remarks LIKE ?)
         ";
+        array_push($params, $company_id, $searchTerm, $searchTerm);
 
         // 3. Sale Invoices
         $queries[] = "
-            SELECT 
+            SELECT
                 CONCAT('SI-', s.serial_no) as tran_no,
                 s.invoice_date as date,
                 COALESCE(inv.code, coa_item.code, '') as item_code,
@@ -75,13 +80,15 @@ if ($action === 'search') {
             LEFT JOIN coa_list coa_party ON s.customer_coa_id = coa_party.id
             LEFT JOIN customers c ON coa_party.id = c.coa_list_id
             LEFT JOIN vendors v ON coa_party.id = v.coa_list_id
-            WHERE s.company_id = :cid 
-              AND (i.description LIKE :serial OR s.remarks LIKE :serial)
+            WHERE s.company_id = ?
+              AND COALESCE(s.is_cancelled, 0) = 0
+              AND (i.description LIKE ? OR s.remarks LIKE ?)
         ";
+        array_push($params, $company_id, $searchTerm, $searchTerm);
 
         // 4. Sale Returns
         $queries[] = "
-            SELECT 
+            SELECT
                 CONCAT('SR-', s.serial_no) as tran_no,
                 s.return_date as date,
                 COALESCE(inv.code, coa_item.code, '') as item_code,
@@ -96,24 +103,16 @@ if ($action === 'search') {
             LEFT JOIN coa_list coa_party ON s.customer_coa_id = coa_party.id
             LEFT JOIN customers c ON coa_party.id = c.coa_list_id
             LEFT JOIN vendors v ON coa_party.id = v.coa_list_id
-            WHERE s.company_id = :cid 
-              AND (i.description LIKE :serial OR s.remarks LIKE :serial)
+            WHERE s.company_id = ?
+              AND COALESCE(s.is_cancelled, 0) = 0
+              AND (i.description LIKE ? OR s.remarks LIKE ?)
         ";
+        array_push($params, $company_id, $searchTerm, $searchTerm);
 
         $finalQuery = implode(" UNION ALL ", $queries) . " ORDER BY date ASC";
 
         $stmt = $pdo->prepare($finalQuery);
-        // Bind the parameters manually because we have multiple placeholders with the same name
-        // PDO doesn't always allow reusing named parameters cleanly unless emulated prepares are on.
-        // It's safer to use indexed or distinct parameters, but since we repeated :cid and :serial,
-        // we can just use bindParam in a loop, or substitute them.
-
-        // Wait, standard PDO allows reusing named parameters!
-        $stmt->execute([
-            ':cid' => $company_id,
-            ':serial' => $searchTerm
-        ]);
-
+        $stmt->execute($params);
         $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         sendResponse(['status' => 'success', 'records' => $records]);
@@ -121,4 +120,3 @@ if ($action === 'search') {
         sendResponse(['error' => $e->getMessage()]);
     }
 }
-
