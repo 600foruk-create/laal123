@@ -1004,11 +1004,11 @@
                 </div>
                 <div style="padding:16px; font-size:12.5px; color:#1e293b;">
                     <p style="margin:0 0 10px; font-weight:600; color:#991b1b;">
-                        Kisi doosre system se aapke account par login karne ki koshish ki gayi hai (aur usay block kar diya gaya hai):
+                        A login attempt to your account from another system was detected and blocked:
                     </p>
                     ${rowsHtml}
                     <div style="font-size:11.5px; color:#475569; margin-top:8px;">
-                        Agar ye aap nahi the, to foran apna Password change kar len.
+                        If this was not you, please change your password immediately.
                     </div>
                     <div style="text-align:right; margin-top:14px;">
                         <button type="button" onclick="document.getElementById('secIntrusionAlertOverlay')?.remove()" style="background:#dc2626; color:#ffffff; border:none; padding:7px 18px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">OK, Got It</button>
