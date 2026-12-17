@@ -15,13 +15,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_report_data') {
     $dateTo = $_GET['date_to'] ?? '';
 
     // First, fetch all matching purchase invoices
-    $piWhere = "pi.company_id = ?";
+    $piWhere = "pi.company_id = ? AND COALESCE(pi.is_cancelled, 0) = 0";
     $params = [$company_id];
 
     if ($vendorId !== '') {
         $piWhere .= " AND pi.vendor_coa_id = ?";
         $params[] = $vendorId;
-    } elseif ($vendorTypeId !== '' && $vendorTypeId !== 'all') {
+    }
+    if ($vendorTypeId !== '' && $vendorTypeId !== 'all') {
         $piWhere .= " AND c.sub_id = ?";
         $params[] = $vendorTypeId;
     }

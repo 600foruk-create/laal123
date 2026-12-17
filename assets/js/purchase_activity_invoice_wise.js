@@ -3,465 +3,706 @@ window.PurchaseActivityInvoiceWiseModule = {
     allEmployees: [],
     mainData: [],
     detailData: [],
-    selectedInvoiceNo: null,
+    currentDetails: [],
     selectedIndex: -1,
     selectedDetailIndex: -1,
-    _lastKeyTime: 0,
+    ddState: {},
+
+    getLocalDateStr: function(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    },
+
+    escapeHtml: function(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    formatNumber: function(num) {
+        return parseFloat(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    formatDate: function(d) {
+        if (!d) return '';
+        const s = String(d).trim();
+        const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        const dt = new Date(s);
+        if (isNaN(dt.getTime())) return s;
+        return dt.toLocaleDateString('en-GB').replace(/\//g, '-');
+    },
 
     init: function() {
         const self = window.PurchaseActivityInvoiceWiseModule;
-        
-        // Filter Checkbox Listeners
+        const marker = document.getElementById('par_tbody');
+        if (marker && marker.dataset.parBound === '1') return;
+        if (marker) marker.dataset.parBound = '1';
+        self.initialized = true;
+
+        self.selectedIndex = -1;
+        self.selectedDetailIndex = -1;
+        self.mainData = [];
+        self.detailData = [];
+        self.currentDetails = [];
+        document.getElementById('par_tbody').innerHTML = '';
+        document.getElementById('par_detail_tbody').innerHTML = '';
+        self.updateMainTotals();
+        self.renderDetailGrid(null);
+
+        self.initCustomDropdowns();
+
+        // Bind Checkboxes
         document.getElementById('par_use_vendor_type').addEventListener('change', function() {
-            document.getElementById('par_vendor_type').disabled = !this.checked;
+            self.setDropdownDisabled('par_vendor_type', !this.checked);
         });
         document.getElementById('par_use_vendor').addEventListener('change', function() {
             document.getElementById('par_vendor_code').disabled = !this.checked;
             document.getElementById('par_vendor_name').disabled = !this.checked;
-            if(!this.checked) {
-                document.getElementById('par_vendor_id').value = '';
+            if (!this.checked) {
                 document.getElementById('par_vendor_code').value = '';
                 document.getElementById('par_vendor_name').value = '';
+                document.getElementById('par_vendor_id').value = '';
                 document.getElementById('par_vendor_suggest').style.display = 'none';
+            } else {
+                document.getElementById('par_vendor_code').focus();
             }
         });
         document.getElementById('par_use_employee').addEventListener('change', function() {
-            document.getElementById('par_employee').disabled = !this.checked;
+            self.setDropdownDisabled('par_employee', !this.checked);
         });
         document.getElementById('par_use_date').addEventListener('change', function() {
             document.getElementById('par_date_from').disabled = !this.checked;
             document.getElementById('par_date_to').disabled = !this.checked;
         });
 
-        // Set Default Dates to Today
-        const today = new Date().toISOString().split('T')[0];
+        // Set local dates
+        const today = self.getLocalDateStr();
         document.getElementById('par_date_from').value = today;
         document.getElementById('par_date_to').value = today;
 
-        // Button Listeners
+        // Bind Action Buttons
         document.getElementById('par_display').addEventListener('click', () => self.fetchData());
+        document.getElementById('par_excel').addEventListener('click', () => self.exportExcel());
         document.getElementById('par_print').addEventListener('click', () => self.printReport());
 
-        // Keyboard Navigation - bound globally at end of file
+        // Main table delegation
+        const mainTbody = document.getElementById('par_tbody');
+        mainTbody.addEventListener('click', (e) => {
+            const tr = e.target.closest('tr[data-index]');
+            if (!tr) return;
+            const idx = parseInt(tr.dataset.index, 10);
+            if (!isNaN(idx)) self.selectMainRow(idx);
+        });
 
-        self.loadLookups();
-        self.setupSmartSearch('par_vendor_code', 'par_vendor_name', 'par_vendor_suggest', 'par_vendor_id');
+        // Detail table delegation
+        const detailTbody = document.getElementById('par_detail_tbody');
+        detailTbody.addEventListener('click', (e) => {
+            const tr = e.target.closest('tr[data-didx]');
+            if (!tr) return;
+            const idx = parseInt(tr.dataset.didx, 10);
+            if (!isNaN(idx)) self.selectDetailRow(idx);
+        });
+        detailTbody.addEventListener('dblclick', (e) => {
+            const tr = e.target.closest('tr[data-didx]');
+            if (!tr) return;
+            const idx = parseInt(tr.dataset.didx, 10);
+            const row = self.currentDetails[idx];
+            if (row) self.drillDown(row);
+        });
+
+        if (window._globalParKeydownBound) {
+            window._globalParKeydownBound = false;
+        }
+
+        // Scoped keyboard navigation
+        const rootEl = document.getElementById('par_root');
+        if (rootEl) {
+            rootEl.addEventListener('keydown', (e) => {
+                if (e.target.closest('input, select, textarea, .par-dd-trigger')) return;
+                const navKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', 'Enter'];
+                if (!navKeys.includes(e.key)) return;
+                if (!self.mainData || self.mainData.length === 0) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                if (e.key === 'Enter') {
+                    if (self.selectedIndex >= 0 && self.mainData[self.selectedIndex]) {
+                        self.drillDown({ transaction_type: 'Purchase', voucher_no: self.mainData[self.selectedIndex].invoice_no });
+                    }
+                    return;
+                }
+
+                const container = document.getElementById('par_table_container');
+                const firstRow = mainTbody.querySelector('tr[data-index]');
+                const rowH = firstRow ? (firstRow.offsetHeight || 22) : 22;
+                const pageStep = container ? Math.max(10, Math.floor(container.clientHeight / rowH) - 1) : 12;
+
+                let targetIdx = self.selectedIndex;
+                if (e.key === 'ArrowDown') targetIdx = self.selectedIndex < 0 ? 0 : Math.min(self.mainData.length - 1, self.selectedIndex + 1);
+                else if (e.key === 'ArrowUp') targetIdx = self.selectedIndex < 0 ? 0 : Math.max(0, self.selectedIndex - 1);
+                else if (e.key === 'PageDown') targetIdx = self.selectedIndex < 0 ? Math.min(self.mainData.length - 1, pageStep) : Math.min(self.mainData.length - 1, self.selectedIndex + pageStep);
+                else if (e.key === 'PageUp') targetIdx = self.selectedIndex < 0 ? 0 : Math.max(0, self.selectedIndex - pageStep);
+                else if (e.key === 'Home') targetIdx = 0;
+                else if (e.key === 'End') targetIdx = self.mainData.length - 1;
+
+                self.selectMainRow(targetIdx);
+            });
+        }
+
+        // Load Lookups & Suggest
+        self.loadDropdowns();
+        self.setupVendorSuggest();
     },
 
-    setupSmartSearch: function(codeId, nameId, suggestId, hiddenId) {
+    initCustomDropdowns: function() {
+        const configs = [
+            { ddId: 'par_vendor_type_dd', hiddenId: 'par_vendor_type', placeholder: 'All', defaultValue: 'all' },
+            { ddId: 'par_employee_dd', hiddenId: 'par_employee', placeholder: 'Select Employee...', defaultValue: '' }
+        ];
+
+        configs.forEach(cfg => {
+            const root = document.getElementById(cfg.ddId);
+            if (!root) return;
+            const trigger = root.querySelector('.par-dd-trigger');
+            const search = root.querySelector('.par-dd-search');
+            const list = root.querySelector('.par-dd-list');
+            const hidden = document.getElementById(cfg.hiddenId);
+
+            this.ddState[cfg.hiddenId] = {
+                root, trigger, search, list, hidden,
+                placeholder: cfg.placeholder,
+                defaultValue: cfg.defaultValue,
+                items: []
+            };
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (root.classList.contains('disabled')) return;
+                const wasOpen = root.classList.contains('open');
+                this.closeAllDropdowns();
+                if (!wasOpen) {
+                    root.classList.add('open');
+                    search.value = '';
+                    this.renderDropdownList(cfg.hiddenId, '');
+                    setTimeout(() => search.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (root.classList.contains('disabled')) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!root.classList.contains('open')) trigger.click();
+                }
+            });
+
+            search.addEventListener('input', () => {
+                this.renderDropdownList(cfg.hiddenId, search.value);
+            });
+
+            search.addEventListener('keydown', (e) => {
+                const visibleItems = Array.from(list.querySelectorAll('.par-dd-item'));
+                if (!visibleItems.length) return;
+                let idx = visibleItems.findIndex(el => el.classList.contains('active'));
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    idx = (idx + 1) % visibleItems.length;
+                    visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                    visibleItems[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    idx = (idx - 1 + visibleItems.length) % visibleItems.length;
+                    visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                    visibleItems[idx].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const target = visibleItems[idx >= 0 ? idx : 0];
+                    if (target) target.click();
+                } else if (e.key === 'Escape') {
+                    root.classList.remove('open');
+                    trigger.focus();
+                }
+            });
+
+            list.addEventListener('click', (e) => {
+                const itemEl = e.target.closest('.par-dd-item');
+                if (!itemEl) return;
+                const val = itemEl.dataset.value ?? '';
+                const label = itemEl.dataset.label || cfg.placeholder;
+                hidden.value = val;
+                trigger.textContent = label;
+                root.classList.remove('open');
+                this.renderDropdownList(cfg.hiddenId, '');
+            });
+        });
+
+        if (!window._parDdGlobalClick) {
+            window._parDdGlobalClick = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.par-dd')) {
+                    document.querySelectorAll('.par-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+    },
+
+    closeAllDropdowns: function() {
+        document.querySelectorAll('#par_root .par-dd.open').forEach(dd => dd.classList.remove('open'));
+    },
+
+    setDropdownDisabled: function(hiddenId, disabled) {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        st.root.classList.toggle('disabled', !!disabled);
+        if (disabled) st.root.classList.remove('open');
+    },
+
+    populateCustomDropdown: function(hiddenId, items, defaultText, defaultValue = '') {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        st.placeholder = defaultText || st.placeholder;
+        st.defaultValue = defaultValue;
+        st.items = Array.isArray(items) ? items.map(item => ({
+            value: String(item.id ?? ''),
+            label: String(item.name || item.code || '')
+        })) : [];
+        st.hidden.value = defaultValue;
+        st.trigger.textContent = st.placeholder;
+        this.renderDropdownList(hiddenId, '');
+    },
+
+    renderDropdownList: function(hiddenId, query) {
+        const st = this.ddState[hiddenId];
+        if (!st) return;
+        const q = (query || '').trim().toLowerCase();
+        const curVal = st.hidden.value;
+        const filtered = q ? st.items.filter(it => it.label.toLowerCase().includes(q)) : st.items;
+
+        let html = `<div class="par-dd-item${curVal === st.defaultValue ? ' selected' : ''}" data-value="${this.escapeHtml(st.defaultValue)}" data-label="${this.escapeHtml(st.placeholder)}">${this.escapeHtml(st.placeholder)}</div>`;
+        for (let i = 0; i < filtered.length; i++) {
+            const it = filtered[i];
+            const sel = it.value === curVal ? ' selected' : '';
+            html += `<div class="par-dd-item${sel}" data-value="${this.escapeHtml(it.value)}" data-label="${this.escapeHtml(it.label)}">${this.escapeHtml(it.label)}</div>`;
+        }
+        st.list.innerHTML = html;
+    },
+
+    loadDropdowns: async function() {
         const self = window.PurchaseActivityInvoiceWiseModule;
-        const codeInput = document.getElementById(codeId);
-        const nameInput = document.getElementById(nameId);
-        const suggest = document.getElementById(suggestId);
-        const hiddenInput = document.getElementById(hiddenId);
-        
-        if (!codeInput || !nameInput || !suggest || !hiddenInput) return;
+        const companyId = window.selectedCompanyId || (JSON.parse(localStorage.getItem('softifyx_session') || '{}')).company_id || 1;
 
-        let suggestIndex = -1;
-
-        const handleSearch = (val) => {
-            if (!val || val.length < 1) { suggest.style.display = 'none'; return; }
-            val = val.toLowerCase();
-            
-            const dataSource = self.allVendors;
-            
-            const filtered = dataSource.filter(item => {
-                const code = String(item.account_code || item.code || item.item_code || '').toLowerCase();
-                const name = String(item.account_name || item.name || item.description || item.item_name || '').toLowerCase();
-                return code.includes(val) || name.includes(val);
-            }).slice(0, 20);
-
-            if (filtered.length > 0) {
-                suggestIndex = -1;
-                suggest.innerHTML = filtered.map((item, idx) => {
-                    const code = item.account_code || item.code || item.item_code || '';
-                    const name = item.account_name || item.name || item.description || item.item_name || '';
-                    const safeCode = String(code).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    return `
-                    <div class="ps-suggest-item" style="padding: 6px 10px; cursor: pointer; font-size: 12px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
-                         onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
-                         onclick="window.PurchaseActivityInvoiceWiseModule.selectSuggestion('${codeId}', '${nameId}', '${hiddenId}', '${suggestId}', ${item.id || item.coa_list_id || item.coa_id}, '${safeCode}', '${safeName}')">
-                         <b>${code}</b> &nbsp; ${name}
-                    </div>`;
-                }).join('');
-                suggest.style.display = 'block';
-            } else {
-                suggest.style.display = 'none';
+        const safeJson = async (url) => {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return [];
+                const data = await res.json();
+                return Array.isArray(data) ? data : [];
+            } catch (e) {
+                console.error('Lookup error:', url, e);
+                return [];
             }
         };
 
-        const onInput = (e) => {
-            hiddenInput.value = ''; // clear selection when typing
-            handleSearch(e.target.value.trim());
-        };
-        codeInput.addEventListener('input', onInput);
-        nameInput.addEventListener('input', onInput);
+        const [vendors, vendorTypes, employees] = await Promise.all([
+            safeJson(`api/maintain.php?action=get_vendors&company_id=${companyId}`),
+            safeJson(`api/payments_reports.php?action=get_vendor_categories&company_id=${companyId}`),
+            safeJson(`api/maintain.php?action=get_employees&company_id=${companyId}`)
+        ]);
 
-        codeInput.addEventListener('focus', function() { this.select(); });
-        nameInput.addEventListener('focus', function() { this.select(); });
+        self.allVendors = vendors;
+        self.allEmployees = employees;
+        self.populateCustomDropdown('par_vendor_type', vendorTypes, 'All', 'all');
+        self.populateCustomDropdown('par_employee', employees, 'Select Employee...', '');
+    },
 
-        const updateHighlight = (items) => {
+    setupVendorSuggest: function() {
+        const self = window.PurchaseActivityInvoiceWiseModule;
+        const codeInput = document.getElementById('par_vendor_code');
+        const nameInput = document.getElementById('par_vendor_name');
+        const idInput = document.getElementById('par_vendor_id');
+        const suggest = document.getElementById('par_vendor_suggest');
+
+        let currentFocus = -1;
+
+        const updateSuggestHighlight = (items) => {
             items.forEach((item, idx) => {
-                if (idx === suggestIndex) {
-                    item.classList.add('active');
-                    item.style.background = 'var(--theme-primary, #1F4E79)';
-                    item.style.color = '#fff';
-                    item.scrollIntoView({ block: 'nearest' });
-                } else {
-                    item.classList.remove('active');
-                    item.style.background = '#fff';
-                    item.style.color = '#333';
-                }
+                item.classList.toggle('active', idx === currentFocus);
+                if (idx === currentFocus) item.scrollIntoView({ block: 'nearest' });
             });
         };
 
+        const showSuggestions = (query) => {
+            if (!query || query.trim() === '') {
+                suggest.style.display = 'none';
+                return;
+            }
+            const q = query.toLowerCase();
+            const matches = self.allVendors.filter(v =>
+                (v.name && v.name.toLowerCase().includes(q)) ||
+                (v.code && v.code.toLowerCase().includes(q))
+            ).slice(0, 50);
+
+            if (matches.length === 0) {
+                suggest.style.display = 'none';
+                return;
+            }
+
+            suggest.innerHTML = matches.map((v, idx) =>
+                `<div data-idx="${idx}">${self.escapeHtml(v.code || '')} &nbsp; ${self.escapeHtml(v.name || '')}</div>`
+            ).join('');
+            suggest.querySelectorAll('div').forEach((div, idx) => {
+                div.addEventListener('click', () => {
+                    const v = matches[idx];
+                    codeInput.value = v.code || '';
+                    nameInput.value = v.name || '';
+                    idInput.value = v.coa_list_id || v.id;
+                    suggest.style.display = 'none';
+                });
+            });
+
+            suggest.style.display = 'block';
+            currentFocus = -1;
+        };
+
+        codeInput.addEventListener('input', (e) => { idInput.value = ''; showSuggestions(e.target.value); });
+        nameInput.addEventListener('input', (e) => { idInput.value = ''; showSuggestions(e.target.value); });
+
         const onKeydown = (e) => {
-            if (suggest.style.display === 'block') {
-                const items = suggest.querySelectorAll('div');
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    suggestIndex = Math.min(suggestIndex + 1, items.length - 1);
-                    updateHighlight(items);
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    suggestIndex = Math.max(suggestIndex - 1, 0);
-                    updateHighlight(items);
-                } else if (e.key === 'Enter' && suggestIndex > -1) {
-                    e.preventDefault();
-                    items[suggestIndex].click();
-                }
+            if (suggest.style.display !== 'block') return;
+            const items = suggest.querySelectorAll('div');
+            if (!items.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                currentFocus = (currentFocus + 1) % items.length;
+                updateSuggestHighlight(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                currentFocus = (currentFocus - 1 + items.length) % items.length;
+                updateSuggestHighlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = items[currentFocus >= 0 ? currentFocus : 0];
+                if (target) target.click();
+            } else if (e.key === 'Escape') {
+                suggest.style.display = 'none';
             }
         };
 
         codeInput.addEventListener('keydown', onKeydown);
         nameInput.addEventListener('keydown', onKeydown);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                suggestIndex = -1;
-            }
-        });
-    },
-
-    selectSuggestion: function(codeId, nameId, hiddenId, suggestId, id, code, name) {
-        document.getElementById(hiddenId).value = id;
-        document.getElementById(codeId).value = code;
-        document.getElementById(nameId).value = name;
-        document.getElementById(suggestId).style.display = 'none';
-    },
-
-    loadLookups: async function() {
-        const companyId = window.selectedCompanyId || 1;
-        
-        // Fetch Vendors
-        try {
-            const res = await fetch(`api/maintain.php?action=get_vendors&company_id=${companyId}`);
-            if(res.ok) this.allVendors = await res.json();
-        } catch (e) { console.error('Failed to load vendors', e); }
-
-        // Fetch Vendor Types
-        try {
-            const res = await fetch(`api/payments_reports.php?action=get_vendor_categories&company_id=${companyId}`);
-            if(res.ok) {
-                const types = await res.json();
-                const vtSelect = document.getElementById('par_vendor_type');
-                vtSelect.innerHTML = '<option value="all">All</option>';
-                types.forEach(t => {
-                    vtSelect.innerHTML += `<option value="${t.id}">${t.name}</option>`;
-                });
-            }
-        } catch(e) { console.error(e); }
-
-        // Fetch Employees
-        try {
-            const res = await fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`);
-            if(res.ok) {
-                const employees = await res.json();
-                const empSelect = document.getElementById('par_employee');
-                empSelect.innerHTML = '<option value="">Select Employee...</option>';
-                employees.forEach(e => {
-                    const displayStr = e.code ? `${e.code} - ${e.name}` : e.name;
-                    empSelect.innerHTML += `<option value="${e.id}">${displayStr}</option>`;
-                });
-            }
-        } catch(e) { console.error(e); }
+        if (!window._parDocClickBound) {
+            window._parDocClickBound = true;
+            document.addEventListener('click', (e) => {
+                const c = document.getElementById('par_vendor_code');
+                const n = document.getElementById('par_vendor_name');
+                const s = document.getElementById('par_vendor_suggest');
+                if (s && e.target !== c && e.target !== n && !s.contains(e.target)) {
+                    s.style.display = 'none';
+                }
+            });
+        }
     },
 
     fetchData: async function() {
-        const companyId = window.selectedCompanyId || 1;
-        let url = `api/purchase_activity_invoice_wise.php?action=get_report_data&company_id=${companyId}`;
+        const self = window.PurchaseActivityInvoiceWiseModule;
+        const companyId = window.selectedCompanyId || (JSON.parse(localStorage.getItem('softifyx_session') || '{}')).company_id || 1;
+        const tbody = document.getElementById('par_tbody');
 
-        if (document.getElementById('par_use_vendor_type').checked) {
-            url += `&vendor_type_id=${document.getElementById('par_vendor_type').value}`;
-        }
-        if (document.getElementById('par_use_vendor').checked) {
-            url += `&vendor_id=${document.getElementById('par_vendor_id').value}`;
-        }
-        if (document.getElementById('par_use_employee').checked) {
-            url += `&employee_id=${document.getElementById('par_employee').value}`;
-        }
-        if (document.getElementById('par_use_date').checked) {
-            url += `&date_from=${document.getElementById('par_date_from').value}`;
-            url += `&date_to=${document.getElementById('par_date_to').value}`;
-        }
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding:20px; color:#64748b;">Loading...</td></tr>';
+
+        const useVendorType = document.getElementById('par_use_vendor_type').checked;
+        const vendorTypeId = useVendorType ? document.getElementById('par_vendor_type').value : '';
+        const useVendor = document.getElementById('par_use_vendor').checked;
+        const vendorId = useVendor ? document.getElementById('par_vendor_id').value : '';
+        const useEmployee = document.getElementById('par_use_employee').checked;
+        const employeeId = useEmployee ? document.getElementById('par_employee').value : '';
+        const useDate = document.getElementById('par_use_date').checked;
+        const dateFrom = useDate ? document.getElementById('par_date_from').value : '';
+        const dateTo = useDate ? document.getElementById('par_date_to').value : '';
+
+        let url = `api/purchase_activity_invoice_wise.php?action=get_report_data&company_id=${companyId}`;
+        if (useVendorType && vendorTypeId && vendorTypeId !== 'all') url += `&vendor_type_id=${encodeURIComponent(vendorTypeId)}`;
+        if (vendorId) url += `&vendor_id=${encodeURIComponent(vendorId)}`;
+        if (employeeId) url += `&employee_id=${encodeURIComponent(employeeId)}`;
+        if (dateFrom) url += `&date_from=${encodeURIComponent(dateFrom)}`;
+        if (dateTo) url += `&date_to=${encodeURIComponent(dateTo)}`;
 
         try {
             const res = await fetch(url);
-            if (res.ok) {
-                const data = await res.json();
-                this.mainData = data.main_grid || [];
-                this.detailData = data.details || [];
-                this.renderMainGrid();
-                this.renderDetailGrid(null); // clear detail
-            } else {
-                alert("Failed to fetch report data.");
-            }
-        } catch(e) {
-            console.error("Fetch Error:", e);
+            const data = await res.json();
+            if (data.error) throw new Error(data.error);
+
+            self.mainData = Array.isArray(data.main_grid) ? data.main_grid : [];
+            self.detailData = Array.isArray(data.details) ? data.details : [];
+            self.selectedIndex = -1;
+            self.selectedDetailIndex = -1;
+            self.renderMainGrid();
+            self.renderDetailGrid(null);
+        } catch (e) {
+            console.error('Fetch error:', e);
+            tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:20px; color:red;">Error loading data: ${self.escapeHtml(e.message)}</td></tr>`;
         }
     },
 
     renderMainGrid: function() {
         const tbody = document.getElementById('par_tbody');
-        tbody.innerHTML = '';
-        this.selectedInvoiceNo = null;
-        this.selectedIndex = -1;
+        if (!this.mainData || this.mainData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding:12px; color:#64748b;">No records found</td></tr>';
+            this.updateMainTotals();
+            return;
+        }
 
         let totInv = 0, totPaid = 0, totRet = 0, totWht = 0, totFlood = 0, totSales = 0, totAdv = 0, totDisc = 0, totBal = 0;
+        const rowsHtml = new Array(this.mainData.length);
 
-        this.mainData.forEach((row, idx) => {
-            const tr = document.createElement('tr');
-            tr.onclick = () => this.selectMainRow(idx, row.id);
-            
-            const formatDate = d => d ? new Date(d).toLocaleDateString('en-GB').replace(/\//g, '-') : '';
+        for (let idx = 0; idx < this.mainData.length; idx++) {
+            const row = this.mainData[idx];
+            const inv = parseFloat(row.invoice_amount) || 0;
+            const paid = parseFloat(row.amt_paid) || 0;
+            const ret = parseFloat(row.pur_returns) || 0;
+            const wht = parseFloat(row.wh_tax) || 0;
+            const flood = parseFloat(row.flood_tax) || 0;
+            const sales = parseFloat(row.sales_tax) || 0;
+            const adv = parseFloat(row.adv_adj) || 0;
+            const disc = parseFloat(row.discount) || 0;
+            const bal = parseFloat(row.balance_amt) || 0;
 
-            tr.innerHTML = `
-                <td style="text-align: center; border: 1px solid #999;"><span class="par-row-pointer"></span></td>
-                <td style="text-align: left; padding-left: 5px;">${row.invoice_no}</td>
-                <td style="text-align: left;">${formatDate(row.invoice_date)}</td>
-                <td style="text-align: left;">${row.vendor_name || ''}</td>
-                <td style="text-align: right;">${parseFloat(row.invoice_amount).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.amt_paid).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.pur_returns).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.wh_tax).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.flood_tax).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.sales_tax).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.adv_adj).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.discount).toFixed(2)}</td>
-                <td style="text-align: right;">${parseFloat(row.balance_amt).toFixed(2)}</td>
+            totInv += inv; totPaid += paid; totRet += ret; totWht += wht;
+            totFlood += flood; totSales += sales; totAdv += adv; totDisc += disc; totBal += bal;
+
+            rowsHtml[idx] = `
+                <tr data-index="${idx}">
+                    <td style="text-align: center;"><span class="par-row-pointer"></span></td>
+                    <td style="text-align: center;">${this.escapeHtml(row.invoice_no || '')}</td>
+                    <td style="text-align: center;">${this.formatDate(row.invoice_date)}</td>
+                    <td style="text-align: left;" title="${this.escapeHtml(row.vendor_name || '')}">${this.escapeHtml(row.vendor_name || '')}</td>
+                    <td style="text-align: right;">${this.formatNumber(inv)}</td>
+                    <td style="text-align: right;">${this.formatNumber(paid)}</td>
+                    <td style="text-align: right;">${this.formatNumber(ret)}</td>
+                    <td style="text-align: right;">${this.formatNumber(wht)}</td>
+                    <td style="text-align: right;">${this.formatNumber(flood)}</td>
+                    <td style="text-align: right;">${this.formatNumber(sales)}</td>
+                    <td style="text-align: right;">${this.formatNumber(adv)}</td>
+                    <td style="text-align: right;">${this.formatNumber(disc)}</td>
+                    <td style="text-align: right;">${this.formatNumber(bal)}</td>
+                </tr>
             `;
-            tbody.appendChild(tr);
-
-            totInv += parseFloat(row.invoice_amount);
-            totPaid += parseFloat(row.amt_paid);
-            totRet += parseFloat(row.pur_returns);
-            totWht += parseFloat(row.wh_tax);
-            totFlood += parseFloat(row.flood_tax);
-            totSales += parseFloat(row.sales_tax);
-            totAdv += parseFloat(row.adv_adj);
-            totDisc += parseFloat(row.discount);
-            totBal += parseFloat(row.balance_amt);
-        });
-
-        document.getElementById('par_tot_inv').textContent = totInv.toFixed(2);
-        document.getElementById('par_tot_paid').textContent = totPaid.toFixed(2);
-        document.getElementById('par_tot_ret').textContent = totRet.toFixed(2);
-        document.getElementById('par_tot_wht').textContent = totWht.toFixed(2);
-        document.getElementById('par_tot_flood').textContent = totFlood.toFixed(2);
-        document.getElementById('par_tot_sales').textContent = totSales.toFixed(2);
-        document.getElementById('par_tot_adv').textContent = totAdv.toFixed(2);
-        document.getElementById('par_tot_disc').textContent = totDisc.toFixed(2);
-        document.getElementById('par_tot_bal').textContent = totBal.toFixed(2);
-    },
-
-    selectMainRow: function(idx, invoiceId) {
-        const tbody = document.getElementById('par_tbody');
-        Array.from(tbody.children).forEach(r => r.classList.remove('selected'));
-        if(tbody.children[idx]) {
-            tbody.children[idx].classList.add('selected');
         }
-        this.selectedIndex = idx;
-        this.selectedInvoiceNo = invoiceId;
-        this.selectedDetailIndex = -1;
-        this.renderDetailGrid(invoiceId);
+
+        tbody.innerHTML = rowsHtml.join('');
+        this.updateMainTotals(totInv, totPaid, totRet, totWht, totFlood, totSales, totAdv, totDisc, totBal);
     },
 
-    selectDetailRow: function(idx) {
-        const tbody = document.getElementById('par_detail_tbody');
-        Array.from(tbody.children).forEach(r => r.classList.remove('selected'));
-        if(tbody.children[idx]) {
-            tbody.children[idx].classList.add('selected');
-        }
-        this.selectedDetailIndex = idx;
+    updateMainTotals: function(inv = 0, paid = 0, ret = 0, wht = 0, flood = 0, sales = 0, adv = 0, disc = 0, bal = 0) {
+        document.getElementById('par_tot_inv').textContent = this.formatNumber(inv);
+        document.getElementById('par_tot_paid').textContent = this.formatNumber(paid);
+        document.getElementById('par_tot_ret').textContent = this.formatNumber(ret);
+        document.getElementById('par_tot_wht').textContent = this.formatNumber(wht);
+        document.getElementById('par_tot_flood').textContent = this.formatNumber(flood);
+        document.getElementById('par_tot_sales').textContent = this.formatNumber(sales);
+        document.getElementById('par_tot_adv').textContent = this.formatNumber(adv);
+        document.getElementById('par_tot_disc').textContent = this.formatNumber(disc);
+        document.getElementById('par_tot_bal').textContent = this.formatNumber(bal);
     },
 
-    handleKeyDown: function(e) {
-        const self = window.PurchaseActivityInvoiceWiseModule;
-        if (self.mainData.length === 0) return;
-
-        // Only fire if module table is visible
-        const tbl = document.getElementById('par_table');
-        if (!tbl || !tbl.offsetParent) return;
-        // Don't hijack typing in inputs
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-
-        if (e.key === 'ArrowDown' && self.selectedIndex === -1) {
-            e.preventDefault();
-            self.selectedIndex = 0;
-            self.updateRowHighlight();
-        }
-    },
-
-    updateRowHighlight: function() {
-        const self = window.PurchaseActivityInvoiceWiseModule;
+    selectMainRow: function(index) {
         const tbody = document.getElementById('par_tbody');
         if (!tbody) return;
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((row, index) => {
-            if (index === self.selectedIndex) {
-                row.classList.add('selected');
-                row.scrollIntoView({ block: 'nearest' });
-                // Also load detail for this row
-                const rowData = self.mainData[index];
-                if (rowData) self.renderDetailGrid(rowData.id);
-            } else {
-                row.classList.remove('selected');
-            }
-        });
+        const prev = tbody.querySelector('tr.selected');
+        if (prev) prev.classList.remove('selected');
+        const target = tbody.querySelector(`tr[data-index="${index}"]`);
+        if (target) {
+            target.classList.add('selected');
+            this.selectedIndex = index;
+            target.scrollIntoView({ block: 'nearest' });
+            const rootEl = document.getElementById('par_root');
+            if (rootEl && document.activeElement !== rootEl) rootEl.focus({ preventScroll: true });
+        }
+        const row = this.mainData[index];
+        if (row) this.renderDetailGrid(row.id);
     },
 
+    selectDetailRow: function(index) {
+        const tbody = document.getElementById('par_detail_tbody');
+        if (!tbody) return;
+        const prev = tbody.querySelector('tr.selected');
+        if (prev) prev.classList.remove('selected');
+        const target = tbody.querySelector(`tr[data-didx="${index}"]`);
+        if (target) {
+            target.classList.add('selected');
+            this.selectedDetailIndex = index;
+        }
+    },
 
     renderDetailGrid: function(invoiceId) {
         const tbody = document.getElementById('par_detail_tbody');
-        tbody.innerHTML = '';
-        
         let totInv = 0, totPaid = 0, totRet = 0, totWht = 0, totFlood = 0, totSales = 0, totAdv = 0, totDisc = 0;
 
-        if (invoiceId) {
-            const filteredDetails = this.detailData.filter(d => d.id == invoiceId);
-            
-            filteredDetails.forEach((row, idx) => {
-                const tr = document.createElement('tr');
-                tr.onclick = () => this.selectDetailRow(idx);
-                
-                tr.addEventListener('dblclick', () => {
-                    const docType = row.transaction_type;
-                    const sn = parseInt(row.voucher_no);
-                    const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-                    const companyId = window.selectedCompanyId || session.company_id || 1;
-                    
-                    if (docType === 'Purchase') {
-                        const initCb = async () => {
-                            try {
-                                if (window.PIModule && window.PIModule.init) await window.PIModule.init();
-                                const invoiceRes = await fetch(`api/purchases.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}`);
-                                if(invoiceRes.ok) {
-                                    const invData = await invoiceRes.json();
-                                    if(invData && !invData.error && window.PIModule && window.PIModule.loadInvoiceData) {
-                                        window.PIModule.loadInvoiceData(invData);
-                                    }
-                                }
-                            } catch(e) { console.error('Error auto-loading Purchase Invoice:', e); }
-                        };
-                        window.openModularPopup('Navigation/Purchases/purchase_invoice.html', 'fa-file-invoice-dollar', 'Purchase Invoice', initCb, 'Purchase Invoice', true, true);
-                    } else if (docType === 'Purchase Return') {
-                        const initCb = async () => {
-                            try {
-                                if (window.PRetModule && window.PRetModule.init) await window.PRetModule.init();
-                                const res = await fetch(`api/purchases.php?action=get_return&serial_no=${sn}&company_id=${companyId}`);
-                                if(res.ok) {
-                                    const data = await res.json();
-                                    if(data && !data.error && window.PRetModule && window.PRetModule.loadReturnData) {
-                                        window.PRetModule.loadReturnData(data);
-                                    }
-                                }
-                            } catch(e) { console.error('Error auto-loading Purchase Return:', e); }
-                        };
-                        window.openModularPopup('Navigation/Purchases/purchase_return.html', 'fa-undo', 'Purchase Return', initCb, 'Purchase Return', true, true);
-                    } else if (docType === 'Cash Payment') {
-                        const initCb = async () => {
-                            try {
-                                if (window.CPModule && window.CPModule.init) await window.CPModule.init();
-                                const cpRes = await fetch(`api/cash_payments.php?action=get&serial_no=${sn}&company_id=${companyId}`);
-                                if(cpRes.ok) {
-                                    const cpData = await cpRes.json();
-                                    if(cpData && !cpData.error && window.CPModule && window.CPModule.loadData) {
-                                        window.CPModule.loadData(cpData);
-                                    }
-                                }
-                            } catch(e) { console.error('Error auto-loading CPV:', e); }
-                        };
-                        window.openModularPopup('Navigation/Purchases/cash_payments.html', 'fa-money-bill-wave', 'Cash Payments', initCb, 'Cash Payments', true, true);
-                    } else if (docType === 'Bank Payment') {
-                        const initCb = async () => {
-                            try {
-                                if (window.BPModule && window.BPModule.init) await window.BPModule.init();
-                                const bpRes = await fetch(`api/bank_payments.php?action=get&serial_no=${sn}&company_id=${companyId}`);
-                                if(bpRes.ok) {
-                                    const bpData = await bpRes.json();
-                                    if(bpData && !bpData.error && window.BPModule && window.BPModule.loadData) {
-                                        window.BPModule.loadData(bpData);
-                                    }
-                                }
-                            } catch(e) { console.error('Error auto-loading BPV:', e); }
-                        };
-                        window.openModularPopup('Navigation/Purchases/bank_payments.html', 'fa-university', 'Bank Payments', initCb, 'Bank Payments', true, true);
-                    }
-                });
+        if (!invoiceId) {
+            this.currentDetails = [];
+            tbody.innerHTML = '';
+        } else {
+            this.currentDetails = this.detailData.filter(d => d.id == invoiceId);
+            if (this.currentDetails.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:10px; color:#64748b;">No details found</td></tr>';
+            } else {
+                const rowsHtml = new Array(this.currentDetails.length);
+                for (let idx = 0; idx < this.currentDetails.length; idx++) {
+                    const row = this.currentDetails[idx];
+                    const inv = parseFloat(row.invoice_amount) || 0;
+                    const paid = parseFloat(row.amt_paid) || 0;
+                    const ret = parseFloat(row.pur_returns) || 0;
+                    const wht = parseFloat(row.wh_tax) || 0;
+                    const flood = parseFloat(row.flood_tax) || 0;
+                    const sales = parseFloat(row.sales_tax) || 0;
+                    const adv = parseFloat(row.adv_adj) || 0;
+                    const disc = parseFloat(row.discount) || 0;
 
-                const formatDate = d => d ? new Date(d).toLocaleDateString('en-GB').replace(/\//g, '-') : '';
+                    totInv += inv; totPaid += paid; totRet += ret; totWht += wht;
+                    totFlood += flood; totSales += sales; totAdv += adv; totDisc += disc;
 
-                tr.innerHTML = `
-                    <td style="text-align: center; border: 1px solid #999;"><span class="par-row-pointer"></span></td>
-                    <td style="text-align: left; padding-left: 5px;">${row.transaction_type}</td>
-                    <td style="text-align: left;">${row.voucher_no || ''}</td>
-                    <td style="text-align: left;">${formatDate(row.date)}</td>
-                    <td style="text-align: right;">${parseFloat(row.invoice_amount).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.amt_paid).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.pur_returns).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.wh_tax).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.flood_tax).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.sales_tax).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.adv_adj).toFixed(2)}</td>
-                    <td style="text-align: right;">${parseFloat(row.discount).toFixed(2)}</td>
-                `;
-                tbody.appendChild(tr);
-
-                totInv += parseFloat(row.invoice_amount);
-                totPaid += parseFloat(row.amt_paid);
-                totRet += parseFloat(row.pur_returns);
-                totWht += parseFloat(row.wh_tax);
-                totFlood += parseFloat(row.flood_tax);
-                totSales += parseFloat(row.sales_tax);
-                totAdv += parseFloat(row.adv_adj);
-                totDisc += parseFloat(row.discount);
-            });
+                    rowsHtml[idx] = `
+                        <tr data-didx="${idx}">
+                            <td style="text-align: center;"><span class="par-row-pointer"></span></td>
+                            <td style="text-align: left;">${this.escapeHtml(row.transaction_type || '')}</td>
+                            <td style="text-align: center;">${this.escapeHtml(row.voucher_no || '')}</td>
+                            <td style="text-align: center;">${this.formatDate(row.date)}</td>
+                            <td style="text-align: right;">${this.formatNumber(inv)}</td>
+                            <td style="text-align: right;">${this.formatNumber(paid)}</td>
+                            <td style="text-align: right;">${this.formatNumber(ret)}</td>
+                            <td style="text-align: right;">${this.formatNumber(wht)}</td>
+                            <td style="text-align: right;">${this.formatNumber(flood)}</td>
+                            <td style="text-align: right;">${this.formatNumber(sales)}</td>
+                            <td style="text-align: right;">${this.formatNumber(adv)}</td>
+                            <td style="text-align: right;">${this.formatNumber(disc)}</td>
+                        </tr>
+                    `;
+                }
+                tbody.innerHTML = rowsHtml.join('');
+            }
         }
 
-        document.getElementById('par_det_tot_inv').textContent = totInv.toFixed(2);
-        document.getElementById('par_det_tot_paid').textContent = totPaid.toFixed(2);
-        document.getElementById('par_det_tot_ret').textContent = totRet.toFixed(2);
-        document.getElementById('par_det_tot_wht').textContent = totWht.toFixed(2);
-        document.getElementById('par_det_tot_flood').textContent = totFlood.toFixed(2);
-        document.getElementById('par_det_tot_sales').textContent = totSales.toFixed(2);
-        document.getElementById('par_det_tot_adv').textContent = totAdv.toFixed(2);
-        document.getElementById('par_det_tot_disc').textContent = totDisc.toFixed(2);
+        document.getElementById('par_det_tot_inv').textContent = this.formatNumber(totInv);
+        document.getElementById('par_det_tot_paid').textContent = this.formatNumber(totPaid);
+        document.getElementById('par_det_tot_ret').textContent = this.formatNumber(totRet);
+        document.getElementById('par_det_tot_wht').textContent = this.formatNumber(totWht);
+        document.getElementById('par_det_tot_flood').textContent = this.formatNumber(totFlood);
+        document.getElementById('par_det_tot_sales').textContent = this.formatNumber(totSales);
+        document.getElementById('par_det_tot_adv').textContent = this.formatNumber(totAdv);
+        document.getElementById('par_det_tot_disc').textContent = this.formatNumber(totDisc);
+    },
+
+    drillDown: function(row) {
+        if (!row) return;
+        const docType = row.transaction_type;
+        const sn = parseInt(row.voucher_no, 10);
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+
+        if (docType === 'Purchase') {
+            window.openModularPopup('Navigation/Purchases/purchase_invoice.html', 'fa-file-invoice-dollar', 'Purchase Invoice', async () => {
+                try {
+                    if (window.PIModule && window.PIModule.init) await window.PIModule.init();
+                    const res = await fetch(`api/purchases.php?action=get_invoice&serial_no=${sn}&company_id=${companyId}`);
+                    if (res.ok) {
+                        const d = await res.json();
+                        if (d && !d.error && window.PIModule && window.PIModule.loadInvoiceData) window.PIModule.loadInvoiceData(d);
+                    }
+                } catch (e) { console.error(e); }
+            }, 'Purchase Invoice', true, true);
+        } else if (docType === 'Purchase Return') {
+            window.openModularPopup('Navigation/Purchases/purchase_return.html', 'fa-undo', 'Purchase Return', async () => {
+                try {
+                    if (window.PRetModule && window.PRetModule.init) await window.PRetModule.init();
+                    const res = await fetch(`api/purchases.php?action=get_return&serial_no=${sn}&company_id=${companyId}`);
+                    if (res.ok) {
+                        const d = await res.json();
+                        if (d && !d.error && window.PRetModule && window.PRetModule.loadReturnData) window.PRetModule.loadReturnData(d);
+                    }
+                } catch (e) { console.error(e); }
+            }, 'Purchase Return', true, true);
+        } else if (docType === 'Cash Payment') {
+            window.openModularPopup('Navigation/Purchases/cash_payments.html', 'fa-money-bill-wave', 'Cash Payments', async () => {
+                try {
+                    if (window.CPModule && window.CPModule.init) await window.CPModule.init();
+                    const res = await fetch(`api/cash_payments.php?action=get&serial_no=${sn}&company_id=${companyId}`);
+                    if (res.ok) {
+                        const d = await res.json();
+                        if (d && !d.error && window.CPModule && window.CPModule.loadData) window.CPModule.loadData(d);
+                    }
+                } catch (e) { console.error(e); }
+            }, 'Cash Payments', true, true);
+        } else if (docType === 'Bank Payment') {
+            window.openModularPopup('Navigation/Purchases/bank_payments.html', 'fa-university', 'Bank Payments', async () => {
+                try {
+                    if (window.BPModule && window.BPModule.init) await window.BPModule.init();
+                    const res = await fetch(`api/bank_payments.php?action=get&serial_no=${sn}&company_id=${companyId}`);
+                    if (res.ok) {
+                        const d = await res.json();
+                        if (d && !d.error && window.BPModule && window.BPModule.loadData) window.BPModule.loadData(d);
+                    }
+                } catch (e) { console.error(e); }
+            }, 'Bank Payments', true, true);
+        }
+    },
+
+    exportExcel: function() {
+        if (!this.mainData || this.mainData.length === 0) {
+            alert('No data to export.');
+            return;
+        }
+
+        let csv = 'Invoice No.,Invoice Date,Vendor,Invoice Amount,Amt. Paid,Pur. Returns,W.H.Tax,Flood Tax,Sales Tax,Adv. Adj.,Discount,Balance Amt.\n';
+        let tInv = 0, tPaid = 0, tRet = 0, tWht = 0, tFlood = 0, tSales = 0, tAdv = 0, tDisc = 0, tBal = 0;
+
+        this.mainData.forEach(row => {
+            const inv = parseFloat(row.invoice_amount) || 0;
+            const paid = parseFloat(row.amt_paid) || 0;
+            const ret = parseFloat(row.pur_returns) || 0;
+            const wht = parseFloat(row.wh_tax) || 0;
+            const flood = parseFloat(row.flood_tax) || 0;
+            const sales = parseFloat(row.sales_tax) || 0;
+            const adv = parseFloat(row.adv_adj) || 0;
+            const disc = parseFloat(row.discount) || 0;
+            const bal = parseFloat(row.balance_amt) || 0;
+
+            tInv += inv; tPaid += paid; tRet += ret; tWht += wht;
+            tFlood += flood; tSales += sales; tAdv += adv; tDisc += disc; tBal += bal;
+
+            const safeVendor = String(row.vendor_name || '').replace(/"/g, '""');
+            csv += `"${row.invoice_no || ''}","${this.formatDate(row.invoice_date)}","${safeVendor}",${inv.toFixed(2)},${paid.toFixed(2)},${ret.toFixed(2)},${wht.toFixed(2)},${flood.toFixed(2)},${sales.toFixed(2)},${adv.toFixed(2)},${disc.toFixed(2)},${bal.toFixed(2)}\n`;
+        });
+
+        csv += `,,"Totals",${tInv.toFixed(2)},${tPaid.toFixed(2)},${tRet.toFixed(2)},${tWht.toFixed(2)},${tFlood.toFixed(2)},${tSales.toFixed(2)},${tAdv.toFixed(2)},${tDisc.toFixed(2)},${tBal.toFixed(2)}\n`;
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `Purchase_Activity_Invoice_Wise_${this.getLocalDateStr()}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     },
 
     printReport: async function() {
         if (!this.mainData || this.mainData.length === 0) {
-            alert("No data to print.");
+            alert('No data to print.');
             return;
         }
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
         const userName = session.name || session.username || 'User';
-        
-        // Fetch fresh company data directly from API
+        const themePrimary = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#1F4E79';
+
         let companyInfo = { name: '', address: '', phone: '', email: '' };
         try {
             const res = await fetch(`api/admin.php?action=get_company&company_id=${companyId}&_cb=${Date.now()}`);
@@ -476,154 +717,137 @@ window.PurchaseActivityInvoiceWiseModule = {
                     };
                 }
             }
-        } catch(e) { console.error('Could not fetch company info for print:', e); }
+        } catch (e) { }
 
         const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
         const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
         const logoImg = `<img src="${actualLogo}" style="max-height:60px; display:inline-block;">`;
-        const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
 
         let contactParts = [];
         if (companyInfo.address) contactParts.push(companyInfo.address);
         if (companyInfo.phone)   contactParts.push('Phone: ' + companyInfo.phone);
         if (companyInfo.email)   contactParts.push('Email: ' + companyInfo.email);
         const contactLine = contactParts.length > 0
-            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${contactParts.join(' | ')}</div>`
+            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${this.escapeHtml(contactParts.join(' | '))}</div>`
             : '';
 
-        let filtersHtml = "";
-        if (document.getElementById('par_use_vendor').checked) {
-            filtersHtml += `Vendor: ${document.getElementById('par_vendor_name').value} | `;
-        }
+        let periodStr = 'All Dates';
         if (document.getElementById('par_use_date').checked) {
-            filtersHtml += `Period: ${document.getElementById('par_date_from').value} To ${document.getElementById('par_date_to').value}`;
+            const f = document.getElementById('par_date_from').value;
+            const t = document.getElementById('par_date_to').value;
+            if (f || t) periodStr = `${f || 'Start'} to ${t || 'End'}`;
         }
 
-        const tableClone = document.getElementById('par_table').cloneNode(true);
-        
-        // Clean up cloned table for print
-        // 1. Header has spacer at the end
-        const theadTr = tableClone.querySelector('thead tr');
-        if (theadTr && theadTr.children.length > 0) {
-            theadTr.removeChild(theadTr.children[0]); // Pointer column
-            if (theadTr.lastElementChild && theadTr.lastElementChild.innerHTML.trim() === '') {
-                theadTr.removeChild(theadTr.lastElementChild); // Spacer column
-            }
-        }
-        
-        // 2. Body only has pointer column (no spacer at end)
-        tableClone.querySelectorAll('tbody tr').forEach(tr => {
-            if(tr.children.length > 0) tr.removeChild(tr.children[0]);
-        });
+        let tInv = 0, tPaid = 0, tRet = 0, tWht = 0, tFlood = 0, tSales = 0, tAdv = 0, tDisc = 0, tBal = 0;
+        const rowsHtml = this.mainData.map(row => {
+            const inv = parseFloat(row.invoice_amount) || 0;
+            const paid = parseFloat(row.amt_paid) || 0;
+            const ret = parseFloat(row.pur_returns) || 0;
+            const wht = parseFloat(row.wh_tax) || 0;
+            const flood = parseFloat(row.flood_tax) || 0;
+            const sales = parseFloat(row.sales_tax) || 0;
+            const adv = parseFloat(row.adv_adj) || 0;
+            const disc = parseFloat(row.discount) || 0;
+            const bal = parseFloat(row.balance_amt) || 0;
 
-        // 3. Remove inline widths and fix borders for print
-        if (tableClone.querySelector('thead')) tableClone.querySelector('thead').removeAttribute('style');
-        tableClone.removeAttribute('class');
-        tableClone.querySelectorAll('*').forEach(el => {
-            if (el.style.width) el.style.width = '';
-            if (el.tagName === 'TH' || el.tagName === 'TD') {
-                el.style.border = '1px solid #000';
-            }
-        });
+            tInv += inv; tPaid += paid; tRet += ret; tWht += wht;
+            tFlood += flood; tSales += sales; tAdv += adv; tDisc += disc; tBal += bal;
 
-        const cloneTbody = tableClone.querySelector('tbody');
-        
-        const totInv = document.getElementById('par_tot_inv').textContent;
-        const totPaid = document.getElementById('par_tot_paid').textContent;
-        const totRet = document.getElementById('par_tot_ret').textContent;
-        const totWht = document.getElementById('par_tot_wht').textContent;
-        const totFlood = document.getElementById('par_tot_flood').textContent;
-        const totSales = document.getElementById('par_tot_sales').textContent;
-        const totAdv = document.getElementById('par_tot_adv').textContent;
-        const totDisc = document.getElementById('par_tot_disc').textContent;
-        const totBal = document.getElementById('par_tot_bal').textContent;
+            return `
+                <tr>
+                    <td style="text-align:center;">${this.escapeHtml(row.invoice_no || '')}</td>
+                    <td style="text-align:center;">${this.formatDate(row.invoice_date)}</td>
+                    <td style="text-align:left;">${this.escapeHtml(row.vendor_name || '')}</td>
+                    <td style="text-align:right;">${this.formatNumber(inv)}</td>
+                    <td style="text-align:right;">${this.formatNumber(paid)}</td>
+                    <td style="text-align:right;">${this.formatNumber(ret)}</td>
+                    <td style="text-align:right;">${this.formatNumber(wht)}</td>
+                    <td style="text-align:right;">${this.formatNumber(flood)}</td>
+                    <td style="text-align:right;">${this.formatNumber(sales)}</td>
+                    <td style="text-align:right;">${this.formatNumber(adv)}</td>
+                    <td style="text-align:right;">${this.formatNumber(disc)}</td>
+                    <td style="text-align:right;">${this.formatNumber(bal)}</td>
+                </tr>
+            `;
+        }).join('');
 
-        const tRow = document.createElement('tr');
-        tRow.style.fontWeight = 'bold';
-        tRow.style.background = '#f0f0f0';
-        tRow.innerHTML = `
-            <td colspan="3" style="text-align:right; padding:4px; border: 1px solid #000;">Totals Rs.</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totInv}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totPaid}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totRet}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totWht}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totFlood}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totSales}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totAdv}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totDisc}</td>
-            <td style="text-align:right; padding:4px; border: 1px solid #000;">${totBal}</td>
-        `;
-        cloneTbody.appendChild(tRow);
-
-        const printContent = `<!DOCTYPE html>
-        <html>
-        <head>
-            <title>Purchase Activity Report - Invoice Wise</title>
-            <base href="${baseUrl}">
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-            <style>
-                @page { margin: 0; size: A4 landscape; }
-                body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; color: #000; margin: 8mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                .page-container { padding: 0; position: relative; box-sizing: border-box; }
-                .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 8px; margin-bottom: 12px; }
-                .logo-box { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; }
-                .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
-                .company-info { flex: 1; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
-                .company-name { color: #1F4E79; font-size: 18px; font-weight: bold; margin: 0 0 8px 0; text-transform: uppercase; }
-                .company-contacts { font-size: 9px; line-height: 1.6; }
-                .company-contacts i { color: #1F4E79; width: 12px; text-align: center; margin-right: 3px; }
-                .contact-row { display: flex; align-items: center; gap: 15px; margin-bottom: 3px; }
-                .invoice-badge-area { text-align: right; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-                .invoice-title { color: #1F4E79; font-size: 12px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; }
-                table { width: 100%; border-collapse: collapse; font-size: 9px; }
-                th, td { border: 1px solid #000; padding: 2px 3px; }
-                th { background: #f0f0f0; font-weight: bold; }
-                .par-row-pointer { display: none !important; }
-            </style>
-        </head>
-        <body>
-        <div class="page-container">
-            <div class="header-area">
-                <div class="logo-box">
-                    <img src="${actualLogo}" alt="Logo" onerror="this.style.display='none'">
-                </div>
-                <div class="company-info">
-                    <div class="company-name">${companyName}</div>
-                    <div class="company-contacts">
-                        <div class="contact-row"><span><i class="fas fa-map-marker-alt"></i> ${companyInfo.address || ''}</span></div>
-                        <div class="contact-row">
-                            <span><i class="fas fa-phone-alt"></i> ${companyInfo.phone || ''}</span>
-                            <span><i class="fas fa-envelope"></i> ${companyInfo.email || ''}</span>
-                        </div>
+        const printWin = window.open('', '_blank');
+        printWin.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Purchase Activity Report - Invoice Wise</title>
+                <style>
+                    body { font-family: Arial, sans-serif; font-size: 9.5px; margin: 14px; }
+                    @page { size: landscape; margin: 8mm; }
+                    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid ${themePrimary}; }
+                    .hdr-left { width: 110px; text-align: left; }
+                    .hdr-center { flex: 1; text-align: center; }
+                    .hdr-right { width: 110px; text-align: right; }
+                    .hdr h1 { margin: 0; font-size: 16px; color: ${themePrimary}; }
+                    .hdr h2 { margin: 4px 0 0; font-size: 12.5px; color: #444; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 3px 4px; }
+                    th { background-color: ${themePrimary}; color: #ffffff; text-align: center; font-size: 9px; }
+                    .tot-row { font-weight: bold; background-color: #f1f5f9; }
+                </style>
+            </head>
+            <body>
+                <div class="hdr">
+                    <div class="hdr-left">${logoImg}</div>
+                    <div class="hdr-center">
+                        <h1>${this.escapeHtml(companyName)}</h1>
+                        ${contactLine}
+                        <h2>Purchase Activity Report - Invoice Wise</h2>
+                        <div style="font-size:11px; color:#555; margin-top:2px;">Period: ${this.escapeHtml(periodStr)}</div>
                     </div>
+                    <div class="hdr-right"></div>
                 </div>
-                <div class="invoice-badge-area">
-                    <div class="invoice-title">PURCHASE ACTIVITY REPORT<br>INVOICE WISE</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Invoice No.</th>
+                            <th>Invoice Date</th>
+                            <th style="text-align:left;">Vendor</th>
+                            <th style="text-align:right;">Invoice Amt.</th>
+                            <th style="text-align:right;">Amt. Paid</th>
+                            <th style="text-align:right;">Pur. Returns</th>
+                            <th style="text-align:right;">W.H.Tax</th>
+                            <th style="text-align:right;">Flood Tax</th>
+                            <th style="text-align:right;">Sales Tax</th>
+                            <th style="text-align:right;">Adv. Adj.</th>
+                            <th style="text-align:right;">Discount</th>
+                            <th style="text-align:right;">Balance Amt.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="tot-row">
+                            <td colspan="3" style="text-align:right;">Totals</td>
+                            <td style="text-align:right;">${this.formatNumber(tInv)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tPaid)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tRet)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tWht)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tFlood)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tSales)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tAdv)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tDisc)}</td>
+                            <td style="text-align:right;">${this.formatNumber(tBal)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <div style="display:flex; justify-content:space-between; color:#777; font-size:9px; margin-top:14px; font-style:italic;">
+                    <span>Printed by: ${this.escapeHtml(userName)}</span>
+                    <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
                 </div>
-            </div>
-        ${filtersHtml ? `<div style="margin-bottom:8px; font-size:9px; font-weight:bold;">${filtersHtml}</div>` : ''}
-        ${tableClone.outerHTML}
-        <div style="display:flex; justify-content:space-between; color:#777; font-size:8px; margin-top:12px; font-style:italic;">
-            <span>Printed by: ${userName}</span>
-            <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
-        </div>
-        </div>
-        <script>window.onload = function() { window.print(); window.close(); }</script>
-        </body></html>`;
-
-        const printWindow = window.open('', '_blank');
-        printWindow.document.write(printContent);
-        printWindow.document.close();
+                <script>
+                    window.onload = function() { window.print(); window.close(); }
+                </script>
+            </body>
+            </html>
+        `);
+        printWin.document.close();
     }
 };
-
-// Bind keyboard navigation globally ONCE to avoid double-jump from re-registering listeners
-if (!window._globalParKeydownBound) {
-    document.addEventListener('keydown', function(e) {
-        if (window.PurchaseActivityInvoiceWiseModule &&
-            typeof window.PurchaseActivityInvoiceWiseModule.handleKeyDown === 'function') {
-            window.PurchaseActivityInvoiceWiseModule.handleKeyDown(e);
-        }
-    });
-    window._globalParKeydownBound = true;
-}
