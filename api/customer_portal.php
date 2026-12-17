@@ -532,63 +532,52 @@ try {
         }
 
         if ($action === 'portal_my_ledger') {
-            $fromDate = $_GET['from_date'] ?? date('Y-m-01');
-            $toDate = $_GET['to_date'] ?? date('Y-m-d');
+            $fromDate = trim((string)($_GET['from_date'] ?? ''));
+            $toDate = trim((string)($_GET['to_date'] ?? ''));
 
-            // Opening balance before $fromDate
-            $obStmt = $pdo->prepare("SELECT COALESCE(SUM(debit - credit), 0) FROM coa_opening_balances WHERE coa_id = ? AND company_id = ?");
-            $obStmt->execute([$cpCoaId, $cpCompId]);
-            $opening = floatval($obStmt->fetchColumn());
+            require_once __DIR__ . '/account_ledger.php';
+            $txs = fetchLedgerTransactions($pdo, $cpCompId, $cpCoaId, $fromDate, $toDate, '', '');
 
-            // Pre-period movements
-            $preQueries = [
-                ["SELECT COALESCE(SUM(net_total),0) FROM sale_invoices WHERE customer_coa_id = ? AND company_id = ? AND invoice_date < ? AND is_cancelled = 0", 1],
-                ["SELECT COALESCE(SUM(net_total),0) FROM sale_returns WHERE customer_coa_id = ? AND company_id = ? AND return_date < ? AND is_cancelled = 0", -1],
-                ["SELECT COALESCE(SUM(total_credited),0) FROM cash_receipt_items i INNER JOIN cash_receipts r ON i.receipt_id = r.id WHERE i.coa_id = ? AND r.company_id = ? AND r.receipt_date < ? AND r.is_cancelled = 0", -1],
-                ["SELECT COALESCE(SUM(total_credited),0) FROM bank_receipt_items i INNER JOIN bank_receipts r ON i.receipt_id = r.id WHERE i.coa_id = ? AND r.company_id = ? AND r.receipt_date < ? AND r.is_cancelled = 0", -1],
-                ["SELECT COALESCE(SUM(i.debit - i.credit),0) FROM general_journal_voucher_items i INNER JOIN general_journal_vouchers v ON i.voucher_id = v.id WHERE i.coa_id = ? AND v.company_id = ? AND v.voucher_date < ? AND v.is_cancelled = 0", 1]
-            ];
-            foreach ($preQueries as $pq) {
-                try {
-                    $st = $pdo->prepare($pq[0]);
-                    $st->execute([$cpCoaId, $cpCompId, $fromDate]);
-                    $opening += floatval($st->fetchColumn()) * $pq[1];
-                } catch (Exception $e) {}
-            }
-
-            // Period transactions
+            $opening = 0.0;
+            $running = 0.0;
+            $totDebit = 0.0;
+            $totCredit = 0.0;
             $rows = [];
-            $periodSqls = [
-                "SELECT invoice_date as tx_date, CONCAT('SI-', serial_no) as ref_no, COALESCE(remarks, 'Sale Invoice') as description, net_total as debit, 0 as credit FROM sale_invoices WHERE customer_coa_id = ? AND company_id = ? AND invoice_date BETWEEN ? AND ? AND is_cancelled = 0",
-                "SELECT return_date as tx_date, CONCAT('SR-', serial_no) as ref_no, COALESCE(remarks, 'Sale Return') as description, 0 as debit, net_total as credit FROM sale_returns WHERE customer_coa_id = ? AND company_id = ? AND return_date BETWEEN ? AND ? AND is_cancelled = 0",
-                "SELECT r.receipt_date as tx_date, CONCAT('CR-', r.serial_no) as ref_no, COALESCE(NULLIF(TRIM(i.description),''), r.remarks, 'Cash Receipt') as description, 0 as debit, i.total_credited as credit FROM cash_receipt_items i INNER JOIN cash_receipts r ON i.receipt_id = r.id WHERE i.coa_id = ? AND r.company_id = ? AND r.receipt_date BETWEEN ? AND ? AND r.is_cancelled = 0",
-                "SELECT r.receipt_date as tx_date, CONCAT('BR-', r.serial_no) as ref_no, COALESCE(NULLIF(TRIM(i.description),''), r.remarks, 'Bank Receipt') as description, 0 as debit, i.total_credited as credit FROM bank_receipt_items i INNER JOIN bank_receipts r ON i.receipt_id = r.id WHERE i.coa_id = ? AND r.company_id = ? AND r.receipt_date BETWEEN ? AND ? AND r.is_cancelled = 0",
-                "SELECT v.voucher_date as tx_date, CONCAT('JV-', v.serial_no) as ref_no, COALESCE(NULLIF(TRIM(i.description),''), v.description, 'Journal Voucher') as description, i.debit, i.credit FROM general_journal_voucher_items i INNER JOIN general_journal_vouchers v ON i.voucher_id = v.id WHERE i.coa_id = ? AND v.company_id = ? AND v.voucher_date BETWEEN ? AND ? AND v.is_cancelled = 0"
-            ];
-            foreach ($periodSqls as $sql) {
-                try {
-                    $st = $pdo->prepare($sql);
-                    $st->execute([$cpCoaId, $cpCompId, $fromDate, $toDate]);
-                    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                        $rows[] = $r;
+
+            foreach ($txs as $tx) {
+                $d = floatval($tx['debit'] ?? 0);
+                $c = floatval($tx['credit'] ?? 0);
+                if (!empty($tx['is_ob'])) {
+                    $opening = $d - $c;
+                    $running = $opening;
+                    // Only include OB row if non-zero or no transactions
+                    if (abs($opening) > 0.001 || count($txs) === 1) {
+                        $rows[] = [
+                            'tx_date' => $tx['date'] ?? '',
+                            'ref_no' => $tx['tran_no'] ?? 'OB',
+                            'reference' => $tx['reference'] ?? '',
+                            'description' => $tx['description'] ?? 'Balance Brought Forward',
+                            'debit' => $d,
+                            'credit' => $c,
+                            'balance' => abs($running),
+                            'status' => $running >= 0 ? 'Debit' : 'Credit'
+                        ];
                     }
-                } catch (Exception $e) {}
-            }
-
-            usort($rows, function($a, $b) {
-                $c = strcmp($a['tx_date'] ?? '', $b['tx_date'] ?? '');
-                return $c !== 0 ? $c : strcmp($a['ref_no'] ?? '', $b['ref_no'] ?? '');
-            });
-
-            $running = $opening;
-            $totDebit = 0; $totCredit = 0;
-            foreach ($rows as &$r) {
-                $d = floatval($r['debit'] ?? 0);
-                $c = floatval($r['credit'] ?? 0);
+                    continue;
+                }
                 $totDebit += $d;
                 $totCredit += $c;
                 $running += ($d - $c);
-                $r['balance'] = $running;
+                $rows[] = [
+                    'tx_date' => $tx['date'] ?? '',
+                    'ref_no' => $tx['tran_no'] ?? '',
+                    'reference' => $tx['reference'] ?? '',
+                    'description' => $tx['description'] ?? '',
+                    'debit' => $d,
+                    'credit' => $c,
+                    'balance' => abs($running),
+                    'status' => $running >= 0 ? 'Debit' : 'Credit'
+                ];
             }
 
             echo json_encode([
@@ -596,7 +585,9 @@ try {
                 'opening_balance' => $opening,
                 'total_debit' => $totDebit,
                 'total_credit' => $totCredit,
-                'closing_balance' => $running,
+                'closing_balance' => abs($running),
+                'closing_raw' => $running,
+                'closing_status' => $running >= 0 ? 'Debit' : 'Credit',
                 'rows' => $rows
             ]);
             exit;

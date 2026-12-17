@@ -552,9 +552,13 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     </div>
 
                     <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                        <input type="date" id="cpLedFrom" class="cp-input" style="width:140px; height:34px; font-size:12.5px;">
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:12.5px; color:#334155; cursor:pointer;">
+                            <input type="checkbox" id="cpLedChkPeriod" onchange="window.cpToggleLedgerPeriod(this.checked)" style="width:15px; height:15px; cursor:pointer;">
+                            <span>Period From</span>
+                        </label>
+                        <input type="date" id="cpLedFrom" class="cp-input" style="width:140px; height:34px; font-size:12.5px;" disabled>
                         <span style="font-weight:600; color:var(--cp-muted);">to</span>
-                        <input type="date" id="cpLedTo" class="cp-input" style="width:140px; height:34px; font-size:12.5px;">
+                        <input type="date" id="cpLedTo" class="cp-input" style="width:140px; height:34px; font-size:12.5px;" disabled>
                         <button type="button" onclick="window.cpLoadLedger()" style="background:var(--cp-primary); color:#fff; border:none; height:34px; padding:0 14px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">
                             Display
                         </button>
@@ -572,15 +576,17 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                             <thead>
                                 <tr>
                                     <th>Date</th>
-                                    <th>Ref No.</th>
+                                    <th>Tran. No.</th>
+                                    <th>Ref. No.</th>
                                     <th>Description</th>
                                     <th style="text-align:right;">Debit</th>
                                     <th style="text-align:right;">Credit</th>
                                     <th style="text-align:right;">Balance</th>
+                                    <th style="text-align:center;">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="cpLedgerTbody">
-                                <tr><td colspan="6" style="text-align:center; padding:20px; color:var(--cp-muted);">Loading ledger...</td></tr>
+                                <tr><td colspan="8" style="text-align:center; padding:20px; color:var(--cp-muted);">Loading ledger...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -904,11 +910,20 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         } catch (e) {}
     };
 
+    window.cpToggleLedgerPeriod = function(checked) {
+        var f = document.getElementById('cpLedFrom');
+        var t = document.getElementById('cpLedTo');
+        if (f) f.disabled = !checked;
+        if (t) t.disabled = !checked;
+        window.cpLoadLedger();
+    };
+
     window.cpLoadLedger = async function() {
-        var f = document.getElementById('cpLedFrom').value;
-        var t = document.getElementById('cpLedTo').value;
+        var usePeriod = document.getElementById('cpLedChkPeriod')?.checked;
+        var f = usePeriod ? (document.getElementById('cpLedFrom').value || '') : '';
+        var t = usePeriod ? (document.getElementById('cpLedTo').value || '') : '';
         var tbody = document.getElementById('cpLedgerTbody');
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">Loading...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:#64748b;">Loading...</td></tr>';
         try {
             var res = await fetch(`api/customer_portal.php?action=portal_my_ledger&from_date=${encodeURIComponent(f)}&to_date=${encodeURIComponent(t)}&_t=${Date.now()}`, { credentials: 'same-origin' });
             var json = await res.json();
@@ -917,22 +932,27 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             document.getElementById('cpLedOpen').textContent = 'Rs. ' + fmtAmt(json.opening_balance);
             document.getElementById('cpLedDeb').textContent = 'Rs. ' + fmtAmt(json.total_debit);
             document.getElementById('cpLedCred').textContent = 'Rs. ' + fmtAmt(json.total_credit);
-            document.getElementById('cpLedClose').textContent = 'Rs. ' + fmtAmt(json.closing_balance);
+            document.getElementById('cpLedClose').textContent = 'Rs. ' + fmtAmt(json.closing_balance) + ' ' + (json.closing_status || '');
             document.getElementById('cpKpiBalance').textContent = 'Rs. ' + fmtAmt(json.closing_balance);
 
             var rows = json.rows || [];
             if (!rows.length) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">No transactions in this period.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:#64748b;">No transactions in this period.</td></tr>';
                 return;
             }
-            tbody.innerHTML = rows.map(r => `<tr>
-                <td style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
-                <td style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
-                <td>${esc(r.description)}</td>
-                <td style="text-align:right;">${parseFloat(r.debit||0) > 0 ? fmtAmt(r.debit) : ''}</td>
-                <td style="text-align:right; color:#15803d;">${parseFloat(r.credit||0) > 0 ? fmtAmt(r.credit) : ''}</td>
-                <td style="text-align:right; font-weight:700;">${fmtAmt(r.balance)}</td>
-            </tr>`).join('');
+            tbody.innerHTML = rows.map(r => {
+                var stColor = r.status === 'Credit' ? '#15803d' : '#dc2626';
+                return `<tr>
+                    <td style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
+                    <td style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
+                    <td style="white-space:nowrap;">${esc(r.reference || '')}</td>
+                    <td>${esc(r.description)}</td>
+                    <td style="text-align:right;">${parseFloat(r.debit||0) > 0 ? fmtAmt(r.debit) : ''}</td>
+                    <td style="text-align:right; color:#15803d;">${parseFloat(r.credit||0) > 0 ? fmtAmt(r.credit) : ''}</td>
+                    <td style="text-align:right; font-weight:700;">${fmtAmt(r.balance)}</td>
+                    <td style="text-align:center; font-weight:700; color:${stColor};">${esc(r.status || 'Debit')}</td>
+                </tr>`;
+            }).join('');
         } catch (e) {}
     };
 
