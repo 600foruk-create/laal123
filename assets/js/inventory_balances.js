@@ -156,10 +156,10 @@ window.InventoryBalancesModule = {
     },
 
     setDefaultDates: function() {
-        const today = new Date().toISOString().split('T')[0];
-        const d = new Date();
-        d.setDate(1); // 1st of current month
-        const firstOfMonth = d.toISOString().split('T')[0];
+        const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const now = new Date();
+        const today = fmt(now);
+        const firstOfMonth = fmt(new Date(now.getFullYear(), now.getMonth(), 1));
 
         const asOfEl = document.getElementById('ib_as_of_date');
         const fromEl = document.getElementById('ib_from_date');
