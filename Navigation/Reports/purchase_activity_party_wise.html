@@ -1,160 +1,383 @@
-<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 2px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden;">
-    
-    <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            min-width: 60px;
-        }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
+<div id="papw_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden; box-sizing: border-box;">
 
-        .papw-tbl { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 11px; }
-        .papw-tbl th { background: #e2e8f0 !important; border: 1px solid #94a3b8 !important; font-size: 9px !important; font-weight: 700 !important; color: #334155 !important; padding: 2px !important; text-transform: uppercase; text-align: center; height: 22px; font-style: normal !important; white-space: normal; line-height: 1.1; }
-        .papw-tbl tbody td {
+    <style>
+        #papw_root .papw-filter-card {
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+        #papw_root .papw-filter-layout {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        #papw_root .papw-filter-cols {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(290px, 1fr));
+            gap: 8px 18px;
+            flex: 1;
+        }
+        #papw_root .papw-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        #papw_root .papw-chk-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            width: 104px;
+            flex-shrink: 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            user-select: none;
+        }
+        #papw_root .papw-chk-label input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
+        }
+        #papw_root .papw-input {
+            height: 28px;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        #papw_root .papw-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #papw_root .papw-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Custom Searchable Dropdown */
+        #papw_root .papw-dd {
+            position: relative;
+            flex: 1;
+            min-width: 160px;
+        }
+        #papw_root .papw-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 0 26px 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            border: 1px solid #ddd;
-            padding: 1px 4px;
+            position: relative;
+            box-sizing: border-box;
         }
-        #papw_tbody tr.selected td {
-            background-color: var(--theme-primary, #1F4E79) !important;
-            color: white;
+        #papw_root .papw-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 8px;
+            font-size: 9px;
+            color: #64748b;
+            pointer-events: none;
         }
-        .par-row-pointer {
+        #papw_root .papw-dd.disabled .papw-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #papw_root .papw-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1050;
+            overflow: hidden;
+        }
+        #papw_root .papw-dd.open .papw-dd-menu {
+            display: block;
+        }
+        #papw_root .papw-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+            outline: none;
+        }
+        #papw_root .papw-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        #papw_root .papw-dd-opt {
+            padding: 5px 9px;
+            font-size: 12px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #papw_root .papw-dd-opt:hover,
+        #papw_root .papw-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+
+        /* Action Buttons */
+        #papw_root .papw-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        #papw_root .papw-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+        }
+        #papw_root #papw_display {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+        #papw_root #papw_display:hover {
+            filter: brightness(1.08);
+        }
+        #papw_root #papw_excel {
+            background: #ffffff;
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #papw_root #papw_excel:hover {
+            background: #f0fdf4;
+        }
+        #papw_root #papw_print {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+        #papw_root #papw_print:hover {
+            background: #f8fafc;
+        }
+
+        /* Grid Card */
+        #papw_root .papw-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        }
+        #papw_root .papw-tbl {
+            table-layout: fixed;
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        #papw_root .papw-tbl thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            padding: 6px 5px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            white-space: normal;
+            line-height: 1.15;
+        }
+        #papw_root .papw-tbl tbody td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            padding: 4px 6px;
+            color: #1e293b;
+        }
+        #papw_root #papw_tbody tr:hover td {
+            background: #f0f9ff;
+        }
+        #papw_root #papw_tbody tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #papw_root .papw-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
             border-top: 4px solid transparent;
             border-bottom: 4px solid transparent;
             border-left: 6px solid transparent;
-            margin-left: 2px;
         }
-        #papw_tbody tr.selected .par-row-pointer {
-            border-left-color: white;
+        #papw_root #papw_tbody tr.selected .papw-row-pointer {
+            border-left-color: #ffffff;
+        }
+        #papw_root .papw-totals-bar {
+            background: #f1f5f9;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            align-items: stretch;
+            height: 28px;
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        #papw_root .papw-tot-cell {
+            border-right: 1px solid #cbd5e1;
+            padding: 2px 6px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: #ffffff;
+            box-sizing: border-box;
         }
     </style>
 
-    <!-- Filters Section -->
-    <div style="background-color: #f8f9fa; border: 1px solid #e2e8f0; border-radius: 4px; padding: 5px 8px; margin-bottom: 5px; position: relative;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            
-            <!-- Left Filters -->
-            <div style="flex: 1;">
-
-                <!-- Vendor Type -->
-                <div style="display: flex; align-items: center; margin-bottom: 4px;">
-                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; width: 120px; font-size: 13px; font-style: italic; color: #333; font-weight: 500;">
-                        <input type="checkbox" id="papw_use_vendor_type" style="margin-right: 5px;"> Vendor Type
+    <!-- Filters Card -->
+    <div class="papw-filter-card">
+        <div class="papw-filter-layout">
+            <div class="papw-filter-cols">
+                <!-- Col 1 Row 1: Vendor Type -->
+                <div class="papw-filter-row">
+                    <label class="papw-chk-label">
+                        <input type="checkbox" id="papw_use_vendor_type"> Vendor Type
                     </label>
-                    <select id="papw_vendor_type" style="flex: 1; max-width: 400px; padding: 2px 6px; border: 1px solid #999; border-radius: 2px; font-size: 13px; background-color: #fff; height: 24px;" disabled>
-                        <option value="all">All</option>
-                    </select>
-                </div>
-
-                <!-- Vendor -->
-                <div style="display: flex; align-items: center; margin-bottom: 4px; position: relative;">
-                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; width: 120px; font-size: 13px; font-style: italic; color: #333; font-weight: 500;">
-                        <input type="checkbox" id="papw_use_vendor" style="margin-right: 5px;"> Vendor
-                    </label>
-                    <input type="hidden" id="papw_vendor_id">
-                    <input type="text" id="papw_vendor_code" style="width: 100px; padding: 2px 6px; border: 1px solid #999; border-radius: 2px; font-size: 13px; height: 24px; margin-right: 4px;" disabled autocomplete="off">
-                    <input type="text" id="papw_vendor_name" style="flex: 1; max-width: 296px; padding: 2px 6px; border: 1px solid #999; border-radius: 2px; font-size: 13px; height: 24px;" disabled autocomplete="off">
-                    <div id="papw_vendor_suggest" style="display: none; position: absolute; top: 24px; left: 125px; width: 450px; background: #fff; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 999; box-shadow: 2px 2px 5px rgba(0,0,0,0.2);">
-                        <table style="width: 100%; border-collapse: collapse;">
-                            <tbody id="papw_vendor_suggest_tbody"></tbody>
-                        </table>
+                    <div class="papw-dd disabled" id="papw_dd_vendor_type" data-value="all">
+                        <button type="button" class="papw-dd-trigger" disabled>All</button>
+                        <div class="papw-dd-menu">
+                            <input type="text" class="papw-dd-search" placeholder="Search vendor type...">
+                            <div class="papw-dd-list"></div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Employee -->
-                <div style="display: flex; align-items: center; margin-bottom: 4px;">
-                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; width: 120px; font-size: 13px; font-style: italic; color: #333; font-weight: 500;">
-                        <input type="checkbox" id="papw_use_employee" style="margin-right: 5px;"> Employee
+                <!-- Col 2 Row 1: Employee -->
+                <div class="papw-filter-row">
+                    <label class="papw-chk-label">
+                        <input type="checkbox" id="papw_use_employee"> Employee
                     </label>
-                    <select id="papw_employee" style="flex: 1; max-width: 400px; padding: 2px 6px; border: 1px solid #999; border-radius: 2px; font-size: 13px; background-color: #fff; height: 24px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
+                    <div class="papw-dd disabled" id="papw_dd_employee" data-value="">
+                        <button type="button" class="papw-dd-trigger" disabled>Select Employee...</button>
+                        <div class="papw-dd-menu">
+                            <input type="text" class="papw-dd-search" placeholder="Search employee...">
+                            <div class="papw-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Period From -->
-                <div style="display: flex; align-items: center; margin-bottom: 4px;">
-                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; width: 120px; font-size: 13px; font-style: italic; color: #333; font-weight: 500;">
-                        <input type="checkbox" id="papw_use_date" style="margin-right: 5px;"> Period From
+                <!-- Col 1 Row 2: Vendor -->
+                <div class="papw-filter-row">
+                    <label class="papw-chk-label">
+                        <input type="checkbox" id="papw_use_vendor"> Vendor
                     </label>
-                    <input type="date" id="papw_date_from" style="width: 130px; padding: 1px 4px; border: 1px solid #999; border-radius: 2px; font-size: 13px; background-color: #fff; height: 24px;" disabled>
-                    <span style="margin: 0 10px; font-weight: bold; font-size: 11px;">To</span>
-                    <input type="date" id="papw_date_to" style="width: 130px; padding: 1px 4px; border: 1px solid #999; border-radius: 2px; font-size: 13px; background-color: #fff; height: 24px;" disabled>
+                    <input type="hidden" id="papw_vendor_id">
+                    <input type="text" id="papw_vendor_code" class="papw-input" style="width: 90px; flex-shrink: 0;" placeholder="Code" disabled autocomplete="off">
+                    <input type="text" id="papw_vendor_name" class="papw-input" style="flex: 1; min-width: 120px;" placeholder="Vendor Name..." disabled autocomplete="off">
+                    <div id="papw_vendor_suggest" style="display: none; position: absolute; top: 30px; left: 112px; right: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; max-height: 210px; overflow-y: auto; z-index: 1060; box-shadow: 0 6px 16px rgba(0,0,0,0.12);"></div>
                 </div>
 
+                <!-- Col 2 Row 2: Period From / To -->
+                <div class="papw-filter-row">
+                    <label class="papw-chk-label">
+                        <input type="checkbox" id="papw_use_date"> Period From
+                    </label>
+                    <input type="date" id="papw_date_from" class="papw-input" style="flex: 1; min-width: 115px;" disabled>
+                    <span style="font-weight: 600; font-size: 11px; color: #475569;">To</span>
+                    <input type="date" id="papw_date_to" class="papw-input" style="flex: 1; min-width: 115px;" disabled>
+                </div>
             </div>
 
-            <!-- Buttons -->
-            <div style="display: flex; gap: 10px; align-items: flex-end;">
-                <button id="papw_btn_display" class="gj-tool-btn gj-btn-info">Display</button>
-                <button id="papw_btn_print" class="gj-tool-btn gj-btn-info"><i class="fas fa-print" style="margin-right: 5px;"></i> Print</button>
+            <!-- Action Buttons -->
+            <div class="papw-actions">
+                <button type="button" id="papw_display" class="papw-btn"><i class="fas fa-search"></i> Display</button>
+                <button type="button" id="papw_excel" class="papw-btn"><i class="fas fa-file-excel"></i> Excel</button>
+                <button type="button" id="papw_print" class="papw-btn"><i class="fas fa-print"></i> Print</button>
             </div>
-
         </div>
     </div>
 
-    <!-- Main Data Grid -->
-    <div style="flex: 1; display: flex; flex-direction: column; background: #fff; border: 1px solid #999; position: relative; margin-bottom: 2px; overflow: hidden;">
+    <!-- Main Data Grid Card -->
+    <div class="papw-grid-card">
         <div style="flex: 1; overflow-y: auto; overflow-x: hidden;">
             <table id="papw_table" class="papw-tbl">
-                <thead style="position: sticky; top: 0; background-color: #e2e8f0; z-index: 10;">
+                <thead>
                     <tr>
-                        <th style="width: 25px;"></th>
+                        <th style="width: 26px;"></th>
                         <th style="width: auto; text-align: left;">Vendor</th>
-                        <th style="width: 90px; text-align: left;">Employee</th>
-                        <th style="width: 75px; text-align: right;">Total Purchase</th>
-                        <th style="width: 75px; text-align: right;">Amt. Paid</th>
-                        <th style="width: 65px; text-align: right;">Pur. Return</th>
-                        <th style="width: 60px; text-align: right;">W.H.Tax</th>
-                        <th style="width: 60px; text-align: right;">Flood Tax</th>
-                        <th style="width: 60px; text-align: right;">Sales Tax</th>
-                        <th style="width: 60px; text-align: right;">Adv. Adj.</th>
-                        <th style="width: 60px; text-align: right;">Discount</th>
-                        <th style="width: 75px; text-align: right;">Total Realized</th>
-                        <th style="width: 75px; text-align: right;">Balance</th>
+                        <th style="width: 105px; text-align: left;">Employee</th>
+                        <th style="width: 88px; text-align: right;">Total Purchase</th>
+                        <th style="width: 82px; text-align: right;">Amt. Paid</th>
+                        <th style="width: 78px; text-align: right;">Pur. Return</th>
+                        <th style="width: 72px; text-align: right;">W.H.Tax</th>
+                        <th style="width: 72px; text-align: right;">Flood Tax</th>
+                        <th style="width: 72px; text-align: right;">Sales Tax</th>
+                        <th style="width: 72px; text-align: right;">Adv. Adj.</th>
+                        <th style="width: 72px; text-align: right;">Discount</th>
+                        <th style="width: 88px; text-align: right;">Total Realized</th>
+                        <th style="width: 88px; text-align: right;">Balance</th>
                     </tr>
                 </thead>
-                <tbody id="papw_tbody" style="font-size: 11px; cursor: default;">
-                </tbody>
+                <tbody id="papw_tbody" style="cursor: default;"></tbody>
             </table>
         </div>
+
         <!-- Totals Footer -->
-        <div style="background: #e2e8f0; border-top: 1px solid #94a3b8; display: flex; font-size: 11px; font-weight: bold; align-items: stretch; height: 22px; flex-shrink: 0;">
-            <div style="width: 25px; border-right: 1px solid #94a3b8;"></div>
-            <div style="flex: 1; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-style: italic; color: #334155; display: flex; align-items: center; justify-content: flex-end;">Totals</div>
-            <div style="width: 90px; border-right: 1px solid #94a3b8;"></div>
-            <div id="papw_tot_pur"      style="width: 75px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_paid"     style="width: 75px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_ret"      style="width: 65px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_wht"      style="width: 60px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_flood"    style="width: 60px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_sales"    style="width: 60px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_adv"      style="width: 60px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_disc"     style="width: 60px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_realized" style="width: 75px; border-right: 1px solid #94a3b8; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
-            <div id="papw_tot_bal"      style="width: 75px; padding: 2px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; background:#fff;">0.00</div>
+        <div class="papw-totals-bar">
+            <div style="width: 26px; border-right: 1px solid #cbd5e1;"></div>
+            <div style="flex: 1; border-right: 1px solid #cbd5e1; padding: 2px 8px; display: flex; align-items: center; justify-content: flex-end; font-style: italic; color: #334155;">Totals</div>
+            <div style="width: 105px; border-right: 1px solid #cbd5e1;"></div>
+            <div id="papw_tot_pur"      class="papw-tot-cell" style="width: 88px;">0.00</div>
+            <div id="papw_tot_paid"     class="papw-tot-cell" style="width: 82px;">0.00</div>
+            <div id="papw_tot_ret"      class="papw-tot-cell" style="width: 78px;">0.00</div>
+            <div id="papw_tot_wht"      class="papw-tot-cell" style="width: 72px;">0.00</div>
+            <div id="papw_tot_flood"    class="papw-tot-cell" style="width: 72px;">0.00</div>
+            <div id="papw_tot_sales"    class="papw-tot-cell" style="width: 72px;">0.00</div>
+            <div id="papw_tot_adv"      class="papw-tot-cell" style="width: 72px;">0.00</div>
+            <div id="papw_tot_disc"     class="papw-tot-cell" style="width: 72px;">0.00</div>
+            <div id="papw_tot_realized" class="papw-tot-cell" style="width: 88px;">0.00</div>
+            <div id="papw_tot_bal"      class="papw-tot-cell" style="width: 88px; border-right: none;">0.00</div>
         </div>
     </div>
-</div>
 
+</div>
