@@ -1,198 +1,394 @@
 window.PurchaseOrderTracker = {
-    recordsCount: 0,
-    selectedIndex: -1,
-    isKeydownBound: false,
-    vendorsLoaded: false,
-    itemsLoaded: false,
+    vendors: [],
+    items: [],
+    ordersList: [],
     masterData: [],
+    selectedIndex: -1,
+    recordsCount: 0,
+    expandedOrders: {},
+    allExpanded: false,
+    ddState: null,
 
-    init: function() {
+    escapeHtml: function(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    formatSafeDate: function(dStr) {
+        if (!dStr) return '-';
+        const s = String(dStr).trim();
+        const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+        const d = new Date(s);
+        if (isNaN(d.getTime())) return '-';
+        return d.toLocaleDateString('en-GB');
+    },
+
+    formatNum: function(num) {
+        return parseFloat(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    init: async function() {
         const self = window.PurchaseOrderTracker;
-        
-        // Reset state
-        self.recordsCount = 0;
-        self.selectedIndex = -1;
-        self.masterData = [];
-        document.getElementById('pot_master_tbody').innerHTML = '';
-        document.getElementById('pot_detail_tbody').innerHTML = '';
+        const marker = document.getElementById('pot_master_tbody');
+        if (marker && marker.dataset.potBound === '1') return;
+        if (marker) marker.dataset.potBound = '1';
 
-        // Bind keyboard navigation
-        if (!self.isKeydownBound) {
-            document.addEventListener('keydown', self.handleKeydown);
-            self.isKeydownBound = true;
+        self.initOrderDropdown();
+        self.bindEvents();
+        self.toggleFilters();
+        await self.loadDropdownData();
+        self.setupSuggest('pot_vendor_code', 'pot_vendor_name', 'pot_vendor_id', 'pot_vendor_suggest', () => self.vendors, 'code', 'name');
+        self.setupSuggest('pot_item_code', 'pot_item_name', 'pot_item_id', 'pot_item_suggest', () => self.items, 'code', 'name');
+    },
+
+    initOrderDropdown: function() {
+        const root = document.getElementById('pot_order_dd');
+        if (!root) return;
+        const trigger = root.querySelector('.pot-dd-trigger');
+        const search = root.querySelector('.pot-dd-search');
+        const list = root.querySelector('.pot-dd-list');
+        const hidden = document.getElementById('pot_order_no');
+
+        this.ddState = { root, trigger, search, list, hidden, items: [] };
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (root.classList.contains('disabled')) return;
+            const wasOpen = root.classList.contains('open');
+            root.classList.toggle('open', !wasOpen);
+            if (!wasOpen) {
+                search.value = '';
+                this.renderOrderDropdownList('');
+                setTimeout(() => search.focus(), 10);
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (root.classList.contains('disabled')) return;
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!root.classList.contains('open')) trigger.click();
+            }
+        });
+
+        search.addEventListener('input', () => {
+            this.renderOrderDropdownList(search.value);
+        });
+
+        search.addEventListener('keydown', (e) => {
+            const visibleItems = Array.from(list.querySelectorAll('.pot-dd-item'));
+            if (!visibleItems.length) return;
+            let idx = visibleItems.findIndex(el => el.classList.contains('active'));
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                idx = (idx + 1) % visibleItems.length;
+                visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                visibleItems[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                idx = (idx - 1 + visibleItems.length) % visibleItems.length;
+                visibleItems.forEach((el, i) => el.classList.toggle('active', i === idx));
+                visibleItems[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = visibleItems[idx >= 0 ? idx : 0];
+                if (target) target.click();
+            } else if (e.key === 'Escape') {
+                root.classList.remove('open');
+                trigger.focus();
+            }
+        });
+
+        list.addEventListener('click', (e) => {
+            const itemEl = e.target.closest('.pot-dd-item');
+            if (!itemEl) return;
+            hidden.value = itemEl.dataset.value || '';
+            trigger.textContent = itemEl.dataset.label || 'ALL (All Orders / Items)';
+            root.classList.remove('open');
+            this.renderOrderDropdownList('');
+        });
+
+        if (!window._potDdGlobalClick) {
+            window._potDdGlobalClick = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.pot-dd')) {
+                    document.querySelectorAll('.pot-dd.open').forEach(dd => dd.classList.remove('open'));
+                }
+            });
+        }
+    },
+
+    renderOrderDropdownList: function(query) {
+        const st = this.ddState;
+        if (!st) return;
+        const q = (query || '').trim().toLowerCase();
+        const curVal = st.hidden.value;
+        const filtered = q ? st.items.filter(it => it.label.toLowerCase().includes(q)) : st.items;
+
+        let html = `<div class="pot-dd-item${curVal === '' ? ' selected' : ''}" data-value="" data-label="ALL (All Orders / Items)">ALL (All Orders / Items)</div>`;
+        for (let i = 0; i < filtered.length; i++) {
+            const it = filtered[i];
+            const sel = it.value === curVal ? ' selected' : '';
+            html += `<div class="pot-dd-item${sel}" data-value="${this.escapeHtml(it.value)}" data-label="${this.escapeHtml(it.label)}">${this.escapeHtml(it.label)}</div>`;
+        }
+        st.list.innerHTML = html;
+    },
+
+    bindEvents: function() {
+        const self = window.PurchaseOrderTracker;
+        if (self.handleKeydown) {
+            document.removeEventListener('keydown', self.handleKeydown);
         }
 
-        // Initialize Smart Searches locally
-        self.allVendors = [];
-        self.allItems = [];
-        self.loadData();
+        document.getElementById('chk_pot_order').addEventListener('change', () => self.toggleFilters());
+        document.getElementById('chk_pot_vendor').addEventListener('change', () => self.toggleFilters());
+        document.getElementById('chk_pot_item').addEventListener('change', () => self.toggleFilters());
+
+        document.getElementById('pot_sort_asc').addEventListener('change', async () => {
+            await self.reloadOrdersDropdown();
+            if (self.masterData.length > 0) self.search();
+        });
+        document.getElementById('pot_show_completed').addEventListener('change', async () => {
+            await self.reloadOrdersDropdown();
+            self.search();
+        });
+        document.getElementById('pot_group_mode').addEventListener('change', (e) => {
+            const btn = document.getElementById('pot_btn_toggle_all');
+            if (btn) btn.style.display = e.target.checked ? 'inline-block' : 'none';
+            self.renderMasterGrid();
+        });
+        document.getElementById('pot_btn_toggle_all').addEventListener('click', () => {
+            self.allExpanded = !self.allExpanded;
+            const btn = document.getElementById('pot_btn_toggle_all');
+            if (btn) btn.textContent = self.allExpanded ? 'Collapse All' : 'Expand All';
+            self.expandedOrders = {};
+            if (self.allExpanded) {
+                self.masterData.forEach(r => { self.expandedOrders[String(r.order_no)] = true; });
+            }
+            self.renderMasterGrid();
+        });
+
+        // Master grid click & dblclick
+        const masterTbody = document.getElementById('pot_master_tbody');
+        masterTbody.addEventListener('click', (e) => {
+            const grpTr = e.target.closest('tr.pot-group-row');
+            if (grpTr) {
+                const ord = grpTr.dataset.order;
+                self.expandedOrders[ord] = !self.expandedOrders[ord];
+                self.renderMasterGrid();
+                return;
+            }
+            const tr = e.target.closest('tr[data-idx]');
+            if (!tr) return;
+            const idx = parseInt(tr.dataset.idx, 10);
+            if (!isNaN(idx)) self.selectRow(idx);
+        });
+
+        // Detail grid dblclick
+        const detailTbody = document.getElementById('pot_detail_tbody');
+        detailTbody.addEventListener('dblclick', (e) => {
+            const tr = e.target.closest('tr[data-voucher]');
+            if (!tr) return;
+            const vNo = tr.dataset.voucher;
+            if (vNo) self.openInvoice(vNo);
+        });
+
+        // Scoped keyboard navigation
+        const rootEl = document.getElementById('pot_root');
+        if (rootEl) {
+            rootEl.addEventListener('keydown', (e) => {
+                if (e.target.closest('input, select, textarea, .pot-dd-trigger')) return;
+                const navKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+                if (!navKeys.includes(e.key)) return;
+
+                const rows = Array.from(masterTbody.querySelectorAll('tr[data-idx]'));
+                if (!rows.length) return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                const curPos = rows.findIndex(r => r.classList.contains('selected'));
+                const container = document.getElementById('pot_master_scroll');
+                const rowH = rows[0] ? (rows[0].offsetHeight || 22) : 22;
+                const pageStep = container ? Math.max(10, Math.floor(container.clientHeight / rowH) - 1) : 12;
+
+                let targetPos = curPos;
+                if (e.key === 'ArrowDown') targetPos = curPos < 0 ? 0 : Math.min(rows.length - 1, curPos + 1);
+                else if (e.key === 'ArrowUp') targetPos = curPos < 0 ? 0 : Math.max(0, curPos - 1);
+                else if (e.key === 'PageDown') targetPos = curPos < 0 ? Math.min(rows.length - 1, pageStep) : Math.min(rows.length - 1, curPos + pageStep);
+                else if (e.key === 'PageUp') targetPos = curPos < 0 ? 0 : Math.max(0, curPos - pageStep);
+                else if (e.key === 'Home') targetPos = 0;
+                else if (e.key === 'End') targetPos = rows.length - 1;
+
+                const idx = parseInt(rows[targetPos].dataset.idx, 10);
+                if (!isNaN(idx)) self.selectRow(idx);
+            });
+        }
     },
 
-    loadData: async function() {
+    loadDropdownData: async function() {
         const self = window.PurchaseOrderTracker;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
+        const companyId = window.selectedCompanyId || session.company_id || 1;
 
-        try {
-            const res = await fetch(`api/maintain.php?action=get_vendors&company_id=${companyId}`);
-            if(res.ok) self.allVendors = await res.json();
-        } catch (e) {}
-
-        try {
-            const res = await fetch(`api/sale_order.php?action=get_all_items&company_id=${companyId}`);
-            if(res.ok) self.allItems = await res.json();
-        } catch (e) {}
-
-        try {
-            const res = await fetch(`api/purchase_order_tracker.php?action=get_orders&company_id=${companyId}`);
-            if(res.ok) {
-                const data = await res.json();
-                if (data.status === 'success' && data.records) {
-                    const select = document.getElementById('pot_order_no');
-                    select.innerHTML = '<option value="">Select Purchase Order...</option>';
-                    data.records.forEach(order => {
-                        const dateStr = order.date ? new Date(order.date).toLocaleDateString('en-GB') : '';
-                        const vendor = order.vendor_name || '';
-                        const optionText = `${order.order_no} (Dated ${dateStr}) ${vendor}`.trim();
-                        select.innerHTML += `<option value="${order.order_no}">${optionText}</option>`;
-                    });
-                }
+        const safeJson = async (url) => {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) {
+                console.error('Lookup error:', url, e);
+                return null;
             }
-        } catch (e) {}
+        };
 
-        self.setupSmartSearch('pot_vendor_code', 'pot_vendor_name', 'pot_vendor_suggest', 'pot_vendor_id', 'vendor');
-        self.setupSmartSearch('pot_item_code', 'pot_item_name', 'pot_item_suggest', 'pot_item_id', 'item');
-        
-        // Ensure filters are in correct initial state
-        self.toggleFilters();
+        const showCompleted = document.getElementById('pot_show_completed').checked ? '1' : '0';
+        const sortOrder = document.getElementById('pot_sort_asc').checked ? 'asc' : 'desc';
+
+        const [vendors, items, ordersResp] = await Promise.all([
+            safeJson(`api/maintain.php?action=get_vendors&company_id=${companyId}`),
+            safeJson(`api/sale_order.php?action=get_all_items&company_id=${companyId}`),
+            safeJson(`api/purchase_order_tracker.php?action=get_orders&company_id=${companyId}&show_completed=${showCompleted}&sort_order=${sortOrder}`)
+        ]);
+
+        if (Array.isArray(vendors)) self.vendors = vendors;
+        if (Array.isArray(items)) self.items = items;
+        if (ordersResp && ordersResp.status === 'success') {
+            self.populateOrdersDropdown(ordersResp.records || []);
+        }
     },
 
-    setupSmartSearch: function(codeId, nameId, suggestId, hiddenId, type) {
-        const self = window.PurchaseOrderTracker;
+    reloadOrdersDropdown: async function() {
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+        const showCompleted = document.getElementById('pot_show_completed').checked ? '1' : '0';
+        const sortOrder = document.getElementById('pot_sort_asc').checked ? 'asc' : 'desc';
+        try {
+            const res = await fetch(`api/purchase_order_tracker.php?action=get_orders&company_id=${companyId}&show_completed=${showCompleted}&sort_order=${sortOrder}`);
+            if (res.ok) {
+                const d = await res.json();
+                if (d.status === 'success') this.populateOrdersDropdown(d.records || []);
+            }
+        } catch (e) { console.error(e); }
+    },
+
+    populateOrdersDropdown: function(records) {
+        if (!this.ddState) return;
+        this.ddState.items = (records || []).map(ord => {
+            const dateStr = this.formatSafeDate(ord.date);
+            const label = `${ord.order_no} (Dated ${dateStr}) ${ord.vendor_name || ''}`.trim();
+            return { value: String(ord.order_no), label };
+        });
+        this.ddState.hidden.value = '';
+        this.ddState.trigger.textContent = 'ALL (All Orders / Items)';
+        this.renderOrderDropdownList('');
+    },
+
+    setupSuggest: function(codeId, nameId, hiddenId, suggestId, getDataFn, codeField, nameField) {
         const codeInput = document.getElementById(codeId);
         const nameInput = document.getElementById(nameId);
-        const suggest = document.getElementById(suggestId);
         const hiddenInput = document.getElementById(hiddenId);
-        
-        if (!codeInput || !nameInput || !suggest || !hiddenInput) return;
+        const suggest = document.getElementById(suggestId);
+        if (!codeInput || !nameInput || !suggest) return;
 
-        let suggestIndex = -1;
-        let isFetching = false;
+        let activeIdx = -1;
 
-        const handleSearch = (val) => {
-            if (!val || val.length < 1) { suggest.style.display = 'none'; return; }
-            val = val.toLowerCase();
-            
-            const dataSource = type === 'vendor' ? self.allVendors : self.allItems;
-            
-            const filtered = dataSource.filter(item => {
-                const code = (item.account_code || item.code || item.item_code || '').toLowerCase();
-                const name = (item.account_name || item.name || item.description || item.item_name || '').toLowerCase();
-                return code.includes(val) || name.includes(val);
-            }).slice(0, 20); // limit to 20
-
-            if (filtered.length > 0) {
-                suggestIndex = -1;
-                suggest.innerHTML = filtered.map((item, idx) => {
-                    const code = item.account_code || item.code || item.item_code || '';
-                    const name = item.account_name || item.name || item.description || item.item_name || '';
-                    const safeCode = String(code).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    return `
-                    <div class="pot-suggest-item" style="padding: 2px 6px; cursor: pointer; font-size: 12px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background='#004080'; this.style.color='#fff';" 
-                         onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
-                         onclick="window.PurchaseOrderTracker.selectSuggestion('${codeId}', '${nameId}', '${hiddenId}', '${suggestId}', ${item.id || item.coa_list_id || item.coa_id}, '${safeCode}', '${safeName}')">
-                         <b>${code}</b> &nbsp; ${name}
-                    </div>`;
-                }).join('');
-                suggest.style.display = 'block';
-            } else {
-                suggest.style.display = 'none';
-            }
-        };
-
-        const onInput = (e) => {
-            hiddenInput.value = ''; // clear selection when typing
-            handleSearch(e.target.value.trim());
-        };
-        codeInput.addEventListener('input', onInput);
-        nameInput.addEventListener('input', onInput);
-
-        codeInput.addEventListener('focus', function() { this.select(); });
-        nameInput.addEventListener('focus', function() { this.select(); });
-
-        const updateHighlight = (items) => {
-            items.forEach((item, idx) => {
-                if (idx === suggestIndex) {
-                    item.classList.add('active');
-                    item.style.background = '#004080';
-                    item.style.color = '#fff';
-                    item.scrollIntoView({ block: 'nearest' });
-                } else {
-                    item.classList.remove('active');
-                    item.style.background = '#fff';
-                    item.style.color = '#333';
-                }
+        const highlight = (items) => {
+            items.forEach((it, i) => {
+                it.classList.toggle('active', i === activeIdx);
+                if (i === activeIdx) it.scrollIntoView({ block: 'nearest' });
             });
         };
 
+        const showSuggest = (val) => {
+            const q = (val || '').trim().toLowerCase();
+            if (!q) { suggest.style.display = 'none'; return; }
+            const data = getDataFn() || [];
+            const matches = data.filter(item =>
+                (item[codeField] && String(item[codeField]).toLowerCase().includes(q)) ||
+                (item[nameField] && String(item[nameField]).toLowerCase().includes(q))
+            ).slice(0, 30);
+
+            if (!matches.length) { suggest.style.display = 'none'; return; }
+            suggest.innerHTML = matches.map((m, idx) =>
+                `<div data-idx="${idx}">${this.escapeHtml(m[codeField] || '')} - ${this.escapeHtml(m[nameField] || '')}</div>`
+            ).join('');
+            suggest.querySelectorAll('div').forEach((div, idx) => {
+                div.addEventListener('click', () => {
+                    const m = matches[idx];
+                    codeInput.value = m[codeField] || '';
+                    nameInput.value = m[nameField] || '';
+                    hiddenInput.value = m.coa_list_id || m.id;
+                    suggest.style.display = 'none';
+                });
+            });
+            suggest.style.display = 'block';
+            activeIdx = -1;
+        };
+
         const onKeydown = (e) => {
-            if (suggest.style.display === 'block') {
-                const items = suggest.querySelectorAll('div');
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    suggestIndex = Math.min(suggestIndex + 1, items.length - 1);
-                    updateHighlight(items);
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    suggestIndex = Math.max(suggestIndex - 1, 0);
-                    updateHighlight(items);
-                } else if (e.key === 'Enter' && suggestIndex > -1) {
-                    e.preventDefault();
-                    items[suggestIndex].click();
-                }
+            if (suggest.style.display !== 'block') return;
+            const items = suggest.querySelectorAll('div');
+            if (!items.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIdx = (activeIdx + 1) % items.length;
+                highlight(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIdx = (activeIdx - 1 + items.length) % items.length;
+                highlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = items[activeIdx >= 0 ? activeIdx : 0];
+                if (target) target.click();
+            } else if (e.key === 'Escape') {
+                suggest.style.display = 'none';
             }
         };
 
+        codeInput.addEventListener('input', (e) => { hiddenInput.value = ''; showSuggest(e.target.value); });
+        nameInput.addEventListener('input', (e) => { hiddenInput.value = ''; showSuggest(e.target.value); });
         codeInput.addEventListener('keydown', onKeydown);
         nameInput.addEventListener('keydown', onKeydown);
 
-        document.addEventListener('click', (e) => {
-            if (!nameInput.contains(e.target) && !codeInput.contains(e.target) && !suggest.contains(e.target)) {
-                suggest.style.display = 'none';
-                suggestIndex = -1;
-            }
-        });
-    },
-
-    selectSuggestion: function(codeId, nameId, hiddenId, suggestId, id, code, name) {
-        document.getElementById(hiddenId).value = id;
-        document.getElementById(codeId).value = code;
-        document.getElementById(nameId).value = name;
-        document.getElementById(suggestId).style.display = 'none';
+        if (!window[`_potSug_${suggestId}`]) {
+            window[`_potSug_${suggestId}`] = true;
+            document.addEventListener('click', (e) => {
+                const c = document.getElementById(codeId);
+                const n = document.getElementById(nameId);
+                const s = document.getElementById(suggestId);
+                if (s && e.target !== c && e.target !== n && !s.contains(e.target)) {
+                    s.style.display = 'none';
+                }
+            });
+        }
     },
 
     toggleFilters: function() {
-        const orderChecked = document.getElementById('chk_pot_order').checked;
-        document.getElementById('pot_order_no').disabled = !orderChecked;
-        if (!orderChecked) {
-            document.getElementById('pot_order_no').value = '';
+        const chkOrder = document.getElementById('chk_pot_order').checked;
+        if (this.ddState) {
+            this.ddState.root.classList.toggle('disabled', !chkOrder);
+            if (!chkOrder) this.ddState.root.classList.remove('open');
         }
 
-        const vendorChecked = document.getElementById('chk_pot_vendor').checked;
-        document.getElementById('pot_vendor_code').disabled = !vendorChecked;
-        document.getElementById('pot_vendor_name').disabled = !vendorChecked;
-        if (!vendorChecked) {
+        const chkVendor = document.getElementById('chk_pot_vendor').checked;
+        document.getElementById('pot_vendor_code').disabled = !chkVendor;
+        document.getElementById('pot_vendor_name').disabled = !chkVendor;
+        if (!chkVendor) {
             document.getElementById('pot_vendor_id').value = '';
             document.getElementById('pot_vendor_code').value = '';
             document.getElementById('pot_vendor_name').value = '';
         }
 
-        const itemChecked = document.getElementById('chk_pot_item').checked;
-        document.getElementById('pot_item_code').disabled = !itemChecked;
-        document.getElementById('pot_item_name').disabled = !itemChecked;
-        if (!itemChecked) {
+        const chkItem = document.getElementById('chk_pot_item').checked;
+        document.getElementById('pot_item_code').disabled = !chkItem;
+        document.getElementById('pot_item_name').disabled = !chkItem;
+        if (!chkItem) {
             document.getElementById('pot_item_id').value = '';
             document.getElementById('pot_item_code').value = '';
             document.getElementById('pot_item_name').value = '';
@@ -202,36 +398,37 @@ window.PurchaseOrderTracker = {
     search: async function() {
         const self = window.PurchaseOrderTracker;
         const masterTbody = document.getElementById('pot_master_tbody');
+        const detailTbody = document.getElementById('pot_detail_tbody');
         const loading = document.getElementById('pot_master_loading');
-        
+
         masterTbody.innerHTML = '';
-        document.getElementById('pot_detail_tbody').innerHTML = '';
+        detailTbody.innerHTML = '';
         loading.style.display = 'block';
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+        const showCompleted = document.getElementById('pot_show_completed').checked ? '1' : '0';
+        const sortOrder = document.getElementById('pot_sort_asc').checked ? 'asc' : 'desc';
 
-        let url = `api/purchase_order_tracker.php?action=get_master&company_id=${companyId}`;
+        let url = `api/purchase_order_tracker.php?action=get_master&company_id=${companyId}&show_completed=${showCompleted}&sort_order=${sortOrder}`;
 
         if (document.getElementById('chk_pot_order').checked) {
-            const orderNo = document.getElementById('pot_order_no').value.trim();
-            if (orderNo) url += `&order_no=${encodeURIComponent(orderNo)}`;
+            const ordNo = document.getElementById('pot_order_no').value;
+            if (ordNo) url += `&order_no=${encodeURIComponent(ordNo)}`;
         }
-        
         if (document.getElementById('chk_pot_vendor').checked) {
             const vendorId = document.getElementById('pot_vendor_id').value;
             if (!vendorId) {
-                alert("Please select a valid Vendor from the dropdown list.");
+                alert('Please select a valid Vendor from the dropdown list.');
                 loading.style.display = 'none';
                 return;
             }
             url += `&vendor_id=${encodeURIComponent(vendorId)}`;
         }
-
         if (document.getElementById('chk_pot_item').checked) {
             const itemId = document.getElementById('pot_item_id').value;
             if (!itemId) {
-                alert("Please select a valid Inventory Item from the dropdown list.");
+                alert('Please select a valid Inventory Item from the dropdown list.');
                 loading.style.display = 'none';
                 return;
             }
@@ -244,35 +441,10 @@ window.PurchaseOrderTracker = {
             loading.style.display = 'none';
 
             if (result.status === 'success') {
-                self.masterData = result.records;
+                self.masterData = result.records || [];
                 self.recordsCount = self.masterData.length;
                 self.selectedIndex = -1;
-                
-                let html = '';
-                self.masterData.forEach((row, index) => {
-                    const dateStr = row.date ? new Date(row.date).toLocaleDateString('en-GB') : '';
-                    const qtyOrdered = parseFloat(row.qty_ordered) || 0;
-                    const qtySupplied = parseFloat(row.qty_supplied) || 0;
-                    const balance = parseFloat(row.balance) || 0;
-                    
-                    html += `
-                        <tr onclick="window.PurchaseOrderTracker.selectRow(${index})" style="cursor: pointer; border-bottom: 1px solid #94a3b8;">
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">
-                                <i class="fas fa-caret-right row-indicator" style="font-size: 9px; color: transparent;"></i>
-                            </td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${row.order_no || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${dateStr}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px;">${row.party || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${row.item_code || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px;">${row.item_name || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${qtyOrdered.toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${qtySupplied.toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${balance.toFixed(2)}</td>
-                        </tr>
-                    `;
-                });
-                masterTbody.innerHTML = html;
-
+                self.renderMasterGrid();
                 if (self.recordsCount > 0) {
                     self.selectRow(0);
                 }
@@ -281,48 +453,128 @@ window.PurchaseOrderTracker = {
             }
         } catch (err) {
             loading.style.display = 'none';
-            alert("Error fetching master data: " + err.message);
+            alert('Error fetching master data: ' + err.message);
         }
+    },
+
+    renderMasterGrid: function() {
+        const masterTbody = document.getElementById('pot_master_tbody');
+        if (!masterTbody) return;
+
+        if (!this.masterData || this.masterData.length === 0) {
+            masterTbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:12px; color:#64748b;">No records found</td></tr>';
+            return;
+        }
+
+        const isGrouped = document.getElementById('pot_group_mode') && document.getElementById('pot_group_mode').checked;
+
+        if (!isGrouped) {
+            const rowsHtml = new Array(this.masterData.length);
+            for (let i = 0; i < this.masterData.length; i++) {
+                const row = this.masterData[i];
+                rowsHtml[i] = `
+                    <tr data-idx="${i}">
+                        <td style="text-align: center;">${i + 1}</td>
+                        <td style="text-align: center;">${this.escapeHtml(row.order_no || '')}</td>
+                        <td style="text-align: center;">${this.formatSafeDate(row.date)}</td>
+                        <td title="${this.escapeHtml(row.party || '')}">${this.escapeHtml(row.party || '')}</td>
+                        <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
+                        <td title="${this.escapeHtml(row.item_name || '')}">${this.escapeHtml(row.item_name || '')}</td>
+                        <td style="text-align: right;">${this.formatNum(row.qty_ordered)}</td>
+                        <td style="text-align: right;">${this.formatNum(row.qty_supplied)}</td>
+                        <td style="text-align: right;">${this.formatNum(row.balance)}</td>
+                    </tr>
+                `;
+            }
+            masterTbody.innerHTML = rowsHtml.join('');
+            return;
+        }
+
+        // Grouped by order_no
+        const groups = [];
+        const groupMap = {};
+        this.masterData.forEach((row, idx) => {
+            const key = String(row.order_no || '');
+            if (!groupMap[key]) {
+                groupMap[key] = { order_no: key, date: row.date, party: row.party, ord: 0, sup: 0, bal: 0, rows: [] };
+                groups.push(groupMap[key]);
+            }
+            groupMap[key].ord += parseFloat(row.qty_ordered) || 0;
+            groupMap[key].sup += parseFloat(row.qty_supplied) || 0;
+            groupMap[key].bal += parseFloat(row.balance) || 0;
+            groupMap[key].rows.push({ row, idx });
+        });
+
+        let html = '';
+        groups.forEach(g => {
+            const isOpen = !!this.expandedOrders[g.order_no];
+            html += `
+                <tr class="pot-group-row" data-order="${this.escapeHtml(g.order_no)}">
+                    <td style="text-align: center;">${isOpen ? '[-]' : '[+]'}</td>
+                    <td style="text-align: center;">#${this.escapeHtml(g.order_no)}</td>
+                    <td style="text-align: center;">${this.formatSafeDate(g.date)}</td>
+                    <td colspan="3">${this.escapeHtml(g.party || '')} <span style="font-weight:normal; color:#64748b;">(${g.rows.length} items)</span></td>
+                    <td style="text-align: right;">${this.formatNum(g.ord)}</td>
+                    <td style="text-align: right;">${this.formatNum(g.sup)}</td>
+                    <td style="text-align: right;">${this.formatNum(g.bal)}</td>
+                </tr>
+            `;
+            if (isOpen) {
+                g.rows.forEach(({ row, idx }) => {
+                    html += `
+                        <tr data-idx="${idx}">
+                            <td style="text-align: center;">${idx + 1}</td>
+                            <td style="text-align: center;">${this.escapeHtml(row.order_no || '')}</td>
+                            <td style="text-align: center;">${this.formatSafeDate(row.date)}</td>
+                            <td title="${this.escapeHtml(row.party || '')}">${this.escapeHtml(row.party || '')}</td>
+                            <td style="text-align: center;">${this.escapeHtml(row.item_code || '')}</td>
+                            <td title="${this.escapeHtml(row.item_name || '')}">${this.escapeHtml(row.item_name || '')}</td>
+                            <td style="text-align: right;">${this.formatNum(row.qty_ordered)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.qty_supplied)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.balance)}</td>
+                        </tr>
+                    `;
+                });
+            }
+        });
+        masterTbody.innerHTML = html;
     },
 
     selectRow: function(index) {
         const self = window.PurchaseOrderTracker;
         if (index < 0 || index >= self.recordsCount) return;
         self.selectedIndex = index;
-        
+
         const tbody = document.getElementById('pot_master_tbody');
         if (!tbody) return;
-        
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((row, idx) => {
-            const firstTd = row.querySelector('td:first-child');
-            if (idx === index) {
-                row.style.backgroundColor = 'var(--theme-primary, #1F4E79)'; // Dark blue highlight
-                row.style.color = '#ffffff';
-                if (firstTd) firstTd.innerHTML = '<i class="fas fa-caret-right" style="color:#fff;"></i>';
-                row.scrollIntoView({ block: 'nearest' });
-            } else {
-                row.style.backgroundColor = '';
-                row.style.color = '';
-                if (firstTd) firstTd.innerHTML = '';
-            }
-        });
 
-        // Trigger detail load
+        const prev = tbody.querySelector('tr.selected');
+        if (prev) prev.classList.remove('selected');
+        const target = tbody.querySelector(`tr[data-idx="${index}"]`);
+        if (target) {
+            target.classList.add('selected');
+            target.scrollIntoView({ block: 'nearest' });
+            const rootEl = document.getElementById('pot_root');
+            if (rootEl && document.activeElement !== rootEl) {
+                rootEl.focus({ preventScroll: true });
+            }
+        }
+
         const selectedRecord = self.masterData[index];
-        self.loadDetails(selectedRecord.order_no, selectedRecord.item_coa_id);
+        if (selectedRecord) {
+            self.loadDetails(selectedRecord.order_no, selectedRecord.item_coa_id);
+        }
     },
 
     loadDetails: async function(orderNo, itemId) {
         const detailTbody = document.getElementById('pot_detail_tbody');
         const loading = document.getElementById('pot_detail_loading');
-        
+
         detailTbody.innerHTML = '';
         loading.style.display = 'block';
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
-
+        const companyId = window.selectedCompanyId || session.company_id || 1;
         const url = `api/purchase_order_tracker.php?action=get_detail&company_id=${companyId}&order_no=${encodeURIComponent(orderNo)}&item_id=${encodeURIComponent(itemId)}`;
 
         try {
@@ -331,79 +583,68 @@ window.PurchaseOrderTracker = {
             loading.style.display = 'none';
 
             if (result.status === 'success') {
-                let html = '';
-                result.records.forEach(row => {
-                    const dateStr = row.date ? new Date(row.date).toLocaleDateString('en-GB') : '';
+                const recs = result.records || [];
+                if (!recs.length) {
+                    detailTbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:10px; color:#64748b;">No supply invoices found for this item</td></tr>';
+                    return;
+                }
+                const html = recs.map(row => {
                     const prefix = (row.is_tax_invoice == 1) ? 'PtV ' : 'PV ';
                     const displayVoucher = row.voucher_no ? prefix + row.voucher_no : '';
-                    html += `
-                        <tr style="border-bottom: 1px solid #94a3b8; cursor: pointer;" ondblclick="window.PurchaseOrderTracker.openInvoice(${row.voucher_no})">
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">
-                                <i class="fas fa-caret-right row-indicator" style="font-size: 9px; color: transparent;"></i>
-                            </td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${displayVoucher}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${dateStr}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.quantity || 0).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: center;">${row.unit || ''}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.rate || 0).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.value_excl_tax || 0).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.gst_rate || 0).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.gst_amount || 0).toFixed(2)}</td>
-                            <td style="border: 1px solid #94a3b8; padding: 0 4px; height: 22px; text-align: right;">${parseFloat(row.value_incl_tax || 0).toFixed(2)}</td>
+                    return `
+                        <tr data-voucher="${this.escapeHtml(row.voucher_no || '')}">
+                            <td style="text-align: center;">&bull;</td>
+                            <td style="text-align: center;">${this.escapeHtml(displayVoucher)}</td>
+                            <td style="text-align: center;">${this.formatSafeDate(row.date)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.quantity)}</td>
+                            <td style="text-align: center;">${this.escapeHtml(row.unit || '')}</td>
+                            <td style="text-align: right;">${this.formatNum(row.rate)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.value_excl_tax)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.gst_rate)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.gst_amount)}</td>
+                            <td style="text-align: right;">${this.formatNum(row.value_incl_tax)}</td>
                         </tr>
                     `;
-                });
+                }).join('');
                 detailTbody.innerHTML = html;
             }
         } catch (err) {
             loading.style.display = 'none';
-            console.error("Error fetching detail data:", err);
+            console.error('Error fetching detail data:', err);
         }
     },
 
     openInvoice: function(voucherNo) {
         if (!voucherNo) return;
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
-        
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+
         const initCb = async () => {
             try {
                 if (window.PIModule && window.PIModule.init) await window.PIModule.init();
                 const invoiceRes = await fetch(`api/purchases.php?action=get_invoice&serial_no=${voucherNo}&company_id=${companyId}`);
-                if(invoiceRes.ok) {
+                if (invoiceRes.ok) {
                     const invData = await invoiceRes.json();
-                    if(invData && !invData.error && window.PIModule && window.PIModule.loadInvoiceData) {
+                    if (invData && !invData.error && window.PIModule && window.PIModule.loadInvoiceData) {
                         window.PIModule.loadInvoiceData(invData);
                     }
                 }
-            } catch(e) { console.error('Error auto-loading Purchase Invoice:', e); }
+            } catch (e) { console.error('Error auto-loading Purchase Invoice:', e); }
         };
         window.openModularPopup('Navigation/Purchases/purchase_invoice.html', 'fa-file-invoice-dollar', 'Purchase Invoice', initCb, 'Purchase Invoice', true, true);
     },
 
-    handleKeydown: function(e) {
-        const self = window.PurchaseOrderTracker;
-        const tbody = document.getElementById('pot_master_tbody');
-        if (!tbody) return;
-        
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-        
-        if (e.key === 'ArrowDown' || e.keyCode === 40) {
-            e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) + 1);
-        } else if (e.key === 'ArrowUp' || e.keyCode === 38) {
-            e.preventDefault();
-            self.selectRow(Number(self.selectedIndex) - 1);
-        }
-    },
-
     printReport: async function() {
-        const self = window.PurchaseOrderTracker;
-        if (!self.masterData || self.masterData.length === 0) return;
-        
+        if (!this.masterData || this.masterData.length === 0) {
+            alert('No data to print!');
+            return;
+        }
+
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
-        
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+        const userName = session.name || session.username || 'User';
+        const themePrimary = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#1F4E79';
+
         let companyInfo = { name: '', address: '', phone: '', email: '' };
         try {
             const res = await fetch(`api/admin.php?action=get_company&company_id=${companyId}&_cb=${Date.now()}`);
@@ -414,98 +655,113 @@ window.PurchaseOrderTracker = {
                         name:    (data.name    || '').trim(),
                         address: (data.address || '').trim(),
                         phone:   (data.phone   || '').trim(),
-                        email:   (data.email   || '').trim()
+                        email:   (data.email   || '').trim(),
                     };
                 }
             }
-        } catch(e) { console.error('Could not fetch company info for print:', e); }
+        } catch (e) { }
 
-        const companyName = companyInfo.name || session.company_name || 'Company';
+        const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
         const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
         const logoImg = `<img src="${actualLogo}" style="max-height:60px; display:inline-block;">`;
-        const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
 
-        let contactLineText = '';
         let contactParts = [];
         if (companyInfo.address) contactParts.push(companyInfo.address);
         if (companyInfo.phone)   contactParts.push('Phone: ' + companyInfo.phone);
         if (companyInfo.email)   contactParts.push('Email: ' + companyInfo.email);
-        if (contactParts.length > 0) {
-            contactLineText = contactParts.join(' | ');
-        }
+        const contactLine = contactParts.length > 0
+            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${this.escapeHtml(contactParts.join(' | '))}</div>`
+            : '';
 
-        const formatNum = (num) => {
-            if (!num || parseFloat(num) === 0) return '0.00';
-            return parseFloat(num).toFixed(2);
-        };
+        let tOrd = 0, tSup = 0, tBal = 0;
+        const rowsHtml = this.masterData.map((row, idx) => {
+            const ord = parseFloat(row.qty_ordered) || 0;
+            const sup = parseFloat(row.qty_supplied) || 0;
+            const bal = parseFloat(row.balance) || 0;
+            tOrd += ord; tSup += sup; tBal += bal;
 
-        let rowsHtml = '';
-        self.masterData.forEach(row => {
-            const trDate = row.date ? new Date(row.date).toLocaleDateString('en-GB') : '';
-            const qtyOrdered = parseFloat(row.qty_ordered) || 0;
-            const qtySupplied = parseFloat(row.qty_supplied) || 0;
-            const balance = qtyOrdered - qtySupplied;
+            return `
+                <tr>
+                    <td style="text-align:center;">${idx + 1}</td>
+                    <td style="text-align:center;">${this.escapeHtml(row.order_no || '')}</td>
+                    <td style="text-align:center;">${this.formatSafeDate(row.date)}</td>
+                    <td style="text-align:left;">${this.escapeHtml(row.party || '')}</td>
+                    <td style="text-align:center;">${this.escapeHtml(row.item_code || '')}</td>
+                    <td style="text-align:left;">${this.escapeHtml(row.item_name || '')}</td>
+                    <td style="text-align:right;">${this.formatNum(ord)}</td>
+                    <td style="text-align:right;">${this.formatNum(sup)}</td>
+                    <td style="text-align:right;">${this.formatNum(bal)}</td>
+                </tr>
+            `;
+        }).join('');
 
-            rowsHtml += `<tr>
-                <td style="text-align:center;">${row.order_no || ''}</td>
-                <td style="text-align:center;">${trDate}</td>
-                <td>${row.party || ''}</td>
-                <td style="text-align:center;">${row.item_code || ''}</td>
-                <td>${row.item_name || ''}</td>
-                <td style="text-align:right;">${formatNum(qtyOrdered)}</td>
-                <td style="text-align:right;">${formatNum(qtySupplied)}</td>
-                <td style="text-align:right;">${formatNum(balance)}</td>
-            </tr>`;
-        });
-
-        const masterHtml = `
-            <table>
-                <thead>
-                    <tr>
-                        <th>ORDER NO.</th>
-                        <th>DATE</th>
-                        <th>PARTY</th>
-                        <th>ITEM CODE</th>
-                        <th>ITEM NAME</th>
-                        <th>QUANTITY ORDERED</th>
-                        <th>QUANTITY SUPPLIED</th>
-                        <th>BALANCE</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rowsHtml}
-                </tbody>
-            </table>
-        `;
-
-        const printWindow = window.open('', '', 'height=600,width=800');
-        
-        printWindow.document.write(`<!DOCTYPE html><html><head><title>Purchase Order Tracking</title><base href="${baseUrl}">
-        <style>
-            @page { margin: 0.5cm; }
-            body{font-family:Arial,sans-serif;font-size:11px;padding:20px;margin:0}
-            .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; position: relative; }
-            .company-name { font-family: "Times New Roman", Times, serif; font-size: 28px; font-weight: bold; font-style: italic; margin-bottom: 4px; display: block; text-transform: uppercase; }
-            .company-info { font-size: 11px; margin-bottom: 2px; display: block; }
-            .title-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px; }
-            .voucher-title { border: 1px solid #333; padding: 5px 20px; font-weight: bold; font-style: italic; font-size: 16px; min-width: 250px; text-align: center; text-transform: uppercase; }
-            table { width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 11px; margin-bottom: 15px; } 
-            th, td { border: 1px solid #ccc; padding: 4px 6px; } 
-            th { background: #f0f0f0; font-weight:bold; }
-        </style></head><body>
-        <div class="header">
-            <div style="position: absolute; left: 0; top: 0;">${logoImg}</div>
-            <span class="company-name">${companyName}</span>
-            <span class="company-info">${contactLineText}</span>
-        </div>
-        <div class="title-row">
-            <div></div>
-            <div class="voucher-title">Purchase Order Tracking</div>
-            <div></div>
-        </div>
-        ${masterHtml}
-        <script>window.onload = () => { window.print(); }</script>
-        </body></html>`);
-        printWindow.document.close();
+        const win = window.open('', '_blank');
+        win.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Purchase Order Tracking</title>
+                <style>
+                    body { font-family: Arial, sans-serif; font-size: 10px; margin: 14px; }
+                    @page { size: landscape; margin: 8mm; }
+                    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid ${themePrimary}; }
+                    .hdr-left { width: 110px; text-align: left; }
+                    .hdr-center { flex: 1; text-align: center; }
+                    .hdr-right { width: 110px; text-align: right; }
+                    .hdr h1 { margin: 0; font-size: 16px; color: ${themePrimary}; }
+                    .hdr h2 { margin: 4px 0 0; font-size: 12.5px; color: #444; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 3px 5px; }
+                    th { background-color: ${themePrimary}; color: #ffffff; text-align: center; font-size: 9.5px; }
+                    .tot-row { font-weight: bold; background-color: #f1f5f9; }
+                </style>
+            </head>
+            <body>
+                <div class="hdr">
+                    <div class="hdr-left">${logoImg}</div>
+                    <div class="hdr-center">
+                        <h1>${this.escapeHtml(companyName)}</h1>
+                        ${contactLine}
+                        <h2>Purchase Order Tracking</h2>
+                    </div>
+                    <div class="hdr-right"></div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Order No.</th>
+                            <th>Date</th>
+                            <th style="text-align:left;">Party</th>
+                            <th>Item Code</th>
+                            <th style="text-align:left;">Item Name</th>
+                            <th style="text-align:right;">Qty Ordered</th>
+                            <th style="text-align:right;">Qty Supplied</th>
+                            <th style="text-align:right;">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="tot-row">
+                            <td colspan="6" style="text-align:right;">Totals</td>
+                            <td style="text-align:right;">${this.formatNum(tOrd)}</td>
+                            <td style="text-align:right;">${this.formatNum(tSup)}</td>
+                            <td style="text-align:right;">${this.formatNum(tBal)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <div style="display:flex; justify-content:space-between; color:#777; font-size:9px; margin-top:14px; font-style:italic;">
+                    <span>Printed by: ${this.escapeHtml(userName)}</span>
+                    <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
+                </div>
+                <script>
+                    window.onload = function() { window.print(); window.close(); }
+                </script>
+            </body>
+            </html>
+        `);
+        win.document.close();
     }
 };

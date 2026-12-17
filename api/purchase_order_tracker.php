@@ -14,12 +14,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $to_date = $_GET['to_date'] ?? '';
         $vendor_id = $_GET['vendor_id'] ?? '';
         $item_id = $_GET['item_id'] ?? '';
+        $show_completed = $_GET['show_completed'] ?? '0';
+        $sort_order = $_GET['sort_order'] ?? 'desc';
 
         $query = "
             SELECT 
+                po.id as po_id,
                 po.serial_no as order_no, 
                 po.po_date as date, 
-                c.name as party,
+                COALESCE(NULLIF(po.vendor_name, ''), c.name, '') as party,
                 i.code as item_code, 
                 poi.description as item_name,
                 poi.quantity as qty_ordered, 
@@ -37,10 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             INNER JOIN purchase_order_items poi ON po.id = poi.po_id
             LEFT JOIN coa_list c ON po.vendor_coa_id = c.id
             LEFT JOIN inv_items i ON poi.item_coa_id = i.id
-            WHERE po.company_id = :company_id
+            WHERE po.company_id = :company_id AND COALESCE(po.is_cancelled, 0) = 0
         ";
         
         $params = [':company_id' => $company_id];
+
+        if ($show_completed !== '1' && empty($order_no)) {
+            $query .= " AND COALESCE(po.converted_to_igp, 0) = 0 AND COALESCE(po.converted_to_pi_tax, 0) = 0 AND COALESCE(po.converted_to_pi_nontax, 0) = 0";
+        }
 
         if (!empty($order_no)) {
             $query .= " AND po.serial_no = :order_no";
@@ -67,19 +74,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $params[':item_id'] = $item_id;
         }
 
-        $query .= " ORDER BY po.po_date DESC, po.serial_no DESC";
+        if ($sort_order === 'asc') {
+            $query .= " ORDER BY po.serial_no ASC, poi.id ASC";
+        } else {
+            $query .= " ORDER BY po.po_date DESC, po.serial_no DESC, poi.id ASC";
+        }
 
         try {
             $stmt = $pdo->prepare($query);
             $stmt->execute($params);
             $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            // Calculate balance
-            foreach ($records as &$rec) {
+            $filtered = [];
+            foreach ($records as $rec) {
                 $rec['balance'] = floatval($rec['qty_ordered']) - floatval($rec['qty_supplied']);
+                if ($show_completed !== '1' && empty($order_no) && $rec['balance'] <= 0.0001) {
+                    continue;
+                }
+                $filtered[] = $rec;
             }
 
-            echo json_encode(['status' => 'success', 'records' => $records]);
+            echo json_encode(['status' => 'success', 'records' => $filtered]);
         } catch (PDOException $e) {
             echo json_encode(['status' => 'error', 'error' => $e->getMessage()]);
         }
@@ -130,15 +145,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     // Purchase Orders Dropdown Data
     if ($action === 'get_orders') {
+        $show_completed = $_GET['show_completed'] ?? '0';
+        $sort_order = $_GET['sort_order'] ?? 'desc';
+        $where = "po.company_id = :company_id AND COALESCE(po.is_cancelled, 0) = 0";
+        if ($show_completed !== '1') {
+            $where .= " AND COALESCE(po.converted_to_igp, 0) = 0 AND COALESCE(po.converted_to_pi_tax, 0) = 0 AND COALESCE(po.converted_to_pi_nontax, 0) = 0";
+        }
+        $orderSql = ($sort_order === 'asc') ? "po.serial_no ASC" : "po.serial_no DESC";
+
         $query = "
             SELECT 
                 po.serial_no as order_no, 
                 po.po_date as date, 
-                c.name as vendor_name
+                COALESCE(NULLIF(po.vendor_name, ''), c.name, '') as vendor_name
             FROM purchase_orders po
             LEFT JOIN coa_list c ON po.vendor_coa_id = c.id
-            WHERE po.company_id = :company_id
-            ORDER BY po.serial_no DESC
+            WHERE $where
+            ORDER BY $orderSql
         ";
 
         try {
