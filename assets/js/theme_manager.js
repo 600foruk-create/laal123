@@ -3450,4 +3450,272 @@
             });
         }
     };
+
+    // =========================================================================
+    // GLOBAL ACTION BUTTON COLORS & USER PASSWORD PROTECTION
+    // =========================================================================
+    const BTN_CFG_KEY = 'softifyx_button_action_config';
+    const BTN_ACTION_DEFS = [
+        { key: 'save',     label: 'Save / Update',    defaultColor: '#0f766e' },
+        { key: 'delete',   label: 'Delete / Remove',  defaultColor: '#dc2626' },
+        { key: 'print',    label: 'Print / PDF',      defaultColor: '#1F4E79' },
+        { key: 'whatsapp', label: 'WhatsApp',         defaultColor: '#25D366' },
+        { key: 'add',      label: 'Add / New',        defaultColor: '#0284c7' },
+        { key: 'find',     label: 'Find / Display',   defaultColor: '#0f4c5c' },
+        { key: 'cancel',   label: 'Cancel / Reset',   defaultColor: '#64748b' }
+    ];
+
+    function getDefaultBtnConfig() {
+        const out = {};
+        BTN_ACTION_DEFS.forEach(d => {
+            out[d.key] = { useTheme: true, color: d.defaultColor, requirePassword: false };
+        });
+        return out;
+    }
+
+    function getBtnConfig() {
+        const def = getDefaultBtnConfig();
+        try {
+            const raw = localStorage.getItem(BTN_CFG_KEY);
+            if (!raw) return def;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return def;
+            Object.keys(def).forEach(k => {
+                if (parsed[k] && typeof parsed[k] === 'object') {
+                    def[k] = Object.assign({}, def[k], parsed[k]);
+                }
+            });
+        } catch (e) {}
+        return def;
+    }
+
+    function detectButtonAction(btn) {
+        if (!btn) return null;
+        if (
+            btn.closest('#systemSettingsContainer') ||
+            btn.closest('#userActionPwdOverlay') ||
+            btn.closest('#masterPinGateOverlay') ||
+            btn.closest('#secIntrusionAlertOverlay') ||
+            btn.closest('.modal-controls') ||
+            btn.closest('.nav-menu') ||
+            btn.classList.contains('pc-dd-trigger') ||
+            btn.classList.contains('jl-dd-trigger') ||
+            btn.classList.contains('sys-dd-trigger') ||
+            btn.classList.contains('sys-top-tab') ||
+            btn.classList.contains('uprof-tab-btn') ||
+            btn.classList.contains('pc-tab-btn') ||
+            btn.classList.contains('btn-close')
+        ) {
+            return null;
+        }
+
+        const txt = (btn.textContent || '').trim().toLowerCase();
+        const oc = (btn.getAttribute('onclick') || '').toLowerCase();
+        const id = (btn.id || '').toLowerCase();
+        const iconHtml = btn.innerHTML.toLowerCase();
+
+        if (!txt && !iconHtml.includes('fa-')) return null;
+
+        if (iconHtml.includes('fa-whatsapp') || txt.includes('whatsapp') || oc.includes('whatsapp')) return 'whatsapp';
+        if (iconHtml.includes('fa-trash') || /\b(delete|remove)\b/.test(txt) || btn.classList.contains('btn-danger') || btn.classList.contains('ob-delete')) return 'delete';
+        if (iconHtml.includes('fa-print') || /\bprint\b/.test(txt) || oc.includes('print')) return 'print';
+        if (iconHtml.includes('fa-save') || /\b(save|update)\b/.test(txt) || btn.classList.contains('btn-save')) return 'save';
+        if (iconHtml.includes('fa-search') || /\b(find|search|display|generate)\b/.test(txt)) return 'find';
+        if (iconHtml.includes('fa-plus') || /\b(add|new)\b/.test(txt)) return 'add';
+        if (iconHtml.includes('fa-times') || iconHtml.includes('fa-ban') || iconHtml.includes('fa-undo') || /\b(cancel|close|reset|clear)\b/.test(txt)) return 'cancel';
+        return null;
+    }
+
+    window.applyGlobalButtonColors = function() {
+        const cfg = getBtnConfig();
+        const targets = document.querySelectorAll('#window-manager .modal-body button, #window-manager .modal-body .btn');
+        targets.forEach(btn => {
+            const action = detectButtonAction(btn);
+            if (!action || !cfg[action]) return;
+            const rule = cfg[action];
+            if (!rule.useTheme && rule.color) {
+                btn.dataset.btnStyledAction = action;
+                btn.style.setProperty('background', rule.color, 'important');
+                btn.style.setProperty('background-color', rule.color, 'important');
+                btn.style.setProperty('border-color', rule.color, 'important');
+                btn.style.setProperty('color', '#ffffff', 'important');
+            } else if (btn.dataset.btnStyledAction) {
+                delete btn.dataset.btnStyledAction;
+                btn.style.removeProperty('background');
+                btn.style.removeProperty('background-color');
+                btn.style.removeProperty('border-color');
+                btn.style.removeProperty('color');
+            }
+        });
+    };
+
+    window.syncButtonActionConfigFromServer = async function() {
+        try {
+            const res = await fetch('api/settings.php?action=get_global_setting&key=button_action_config&_t=' + Date.now(), { credentials: 'same-origin' });
+            if (res && res.ok) {
+                const data = await res.json();
+                if (data && data.value) {
+                    localStorage.setItem(BTN_CFG_KEY, typeof data.value === 'string' ? data.value : JSON.stringify(data.value));
+                    window.applyGlobalButtonColors();
+                    if (typeof window.initButtonActionSettingsUI === 'function') window.initButtonActionSettingsUI();
+                }
+            }
+        } catch (e) {}
+    };
+
+    window.saveGlobalButtonActionConfig = async function(cfgObj) {
+        const jsonStr = JSON.stringify(cfgObj);
+        localStorage.setItem(BTN_CFG_KEY, jsonStr);
+        window.applyGlobalButtonColors();
+        try {
+            await fetch('api/settings.php?action=save_global_setting', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'button_action_config', value: jsonStr })
+            });
+        } catch (e) {}
+    };
+
+    window.ButtonActionDefs = BTN_ACTION_DEFS;
+    window.getGlobalButtonActionConfig = getBtnConfig;
+    window.getDefaultButtonActionConfig = getDefaultBtnConfig;
+
+    function promptUserPasswordForButton(actionLabel) {
+        return new Promise((resolve) => {
+            const existing = document.getElementById('userActionPwdOverlay');
+            if (existing) existing.remove();
+
+            const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const uId = sess.user_id || sess.id || 0;
+            const uName = sess.username || 'User';
+
+            const overlay = document.createElement('div');
+            overlay.id = 'userActionPwdOverlay';
+            overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:999999; display:flex; align-items:center; justify-content:center; padding:16px;';
+            overlay.innerHTML = `
+                <div style="width:100%; max-width:380px; background:#fff; border-radius:10px; box-shadow:0 20px 50px rgba(0,0,0,0.4); overflow:hidden; border:1px solid #cbd5e1;">
+                    <div style="background:var(--theme-primary, #1F4E79); color:#fff; padding:13px 16px; display:flex; align-items:center; justify-content:space-between;">
+                        <div style="font-size:13.5px; font-weight:700;"><i class="fas fa-key" style="margin-right:6px;"></i> Password Confirmation</div>
+                        <button type="button" id="uapCancelX" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer; line-height:1;">&times;</button>
+                    </div>
+                    <div style="padding:16px; font-size:12.5px; color:#1e293b;">
+                        <div style="margin-bottom:10px; font-weight:600;">
+                            Enter login password for <strong>${String(uName).replace(/</g, '&lt;')}</strong> to continue with <strong>${String(actionLabel).replace(/</g, '&lt;')}</strong>:
+                        </div>
+                        <input type="password" id="uapPwdInput" autocomplete="current-password" placeholder="Enter your password..." style="width:100%; box-sizing:border-box; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:6px; font-size:13px; outline:none;">
+                        <div id="uapErr" style="display:none; color:#dc2626; font-size:11.5px; font-weight:700; margin-top:7px;"></div>
+                        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+                            <button type="button" id="uapCancelBtn" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">Cancel</button>
+                            <button type="button" id="uapVerifyBtn" style="background:var(--theme-primary, #1F4E79); color:#fff; border:none; padding:7px 16px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fas fa-check"></i> Confirm</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const inp = document.getElementById('uapPwdInput');
+            const errEl = document.getElementById('uapErr');
+            const verifyBtn = document.getElementById('uapVerifyBtn');
+
+            const done = (ok) => {
+                overlay.remove();
+                resolve(ok);
+            };
+
+            document.getElementById('uapCancelX').onclick = () => done(false);
+            document.getElementById('uapCancelBtn').onclick = () => done(false);
+
+            const submit = async () => {
+                const pwd = inp ? inp.value : '';
+                if (!pwd) {
+                    errEl.textContent = 'Please enter your password.';
+                    errEl.style.display = 'block';
+                    inp.focus();
+                    return;
+                }
+                verifyBtn.disabled = true;
+                verifyBtn.textContent = 'Verifying...';
+                try {
+                    const res = await fetch('api/auth.php?action=verify_user_password', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: uId, password: pwd })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.status === 'success') {
+                        done(true);
+                    } else {
+                        errEl.textContent = data.error || 'Incorrect password.';
+                        errEl.style.display = 'block';
+                        verifyBtn.disabled = false;
+                        verifyBtn.innerHTML = '<i class="fas fa-check"></i> Confirm';
+                        inp.select();
+                    }
+                } catch (err) {
+                    errEl.textContent = 'Verification failed: ' + err.message;
+                    errEl.style.display = 'block';
+                    verifyBtn.disabled = false;
+                    verifyBtn.innerHTML = '<i class="fas fa-check"></i> Confirm';
+                }
+            };
+
+            verifyBtn.onclick = submit;
+            if (inp) {
+                inp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+                    else if (e.key === 'Escape') { e.preventDefault(); done(false); }
+                });
+                setTimeout(() => inp.focus(), 20);
+            }
+        });
+    }
+
+    // Global capture-phase click guard for password-protected action buttons
+    if (!window._globalBtnPwdGuardBound) {
+        window._globalBtnPwdGuardBound = true;
+        document.addEventListener('click', async function(e) {
+            if (!e.isTrusted) return;
+            const btn = e.target && e.target.closest ? e.target.closest('#window-manager .modal-body button, #window-manager .modal-body .btn') : null;
+            if (!btn || btn.disabled) return;
+            if (btn._pwdVerifiedBypass) {
+                btn._pwdVerifiedBypass = false;
+                return;
+            }
+            const action = detectButtonAction(btn);
+            if (!action) return;
+            const cfg = getBtnConfig();
+            if (!cfg[action] || !cfg[action].requirePassword) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            const def = BTN_ACTION_DEFS.find(d => d.key === action);
+            const ok = await promptUserPasswordForButton(def ? def.label : action);
+            if (ok) {
+                btn._pwdVerifiedBypass = true;
+                btn.click();
+            }
+        }, true);
+    }
+
+    // Observe #window-manager to style newly opened forms automatically
+    let _btnColorTimer = null;
+    function scheduleApplyBtnColors() {
+        if (_btnColorTimer) clearTimeout(_btnColorTimer);
+        _btnColorTimer = setTimeout(() => window.applyGlobalButtonColors(), 100);
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        window.applyGlobalButtonColors();
+        window.syncUserProfilePhotoFromServer && window.syncUserProfilePhotoFromServer();
+        setTimeout(() => window.syncButtonActionConfigFromServer(), 700);
+        const wm = document.getElementById('window-manager');
+        if (wm && !wm._btnObserverBound) {
+            wm._btnObserverBound = true;
+            const obs = new MutationObserver(scheduleApplyBtnColors);
+            obs.observe(wm, { childList: true, subtree: true });
+        }
+    });
 })();

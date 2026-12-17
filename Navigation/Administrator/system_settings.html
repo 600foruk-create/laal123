@@ -579,6 +579,43 @@
                             </button>
                         </div>
                     </div>
+
+                    <!-- Global Action Button Colors & Password Protection Card -->
+                    <div id="button_action_settings_section" class="sys-card" style="margin-top: 14px;">
+                        <div class="sys-card-header">
+                            <div class="sys-card-title">
+                                <i class="fas fa-sliders-h" style="color: var(--theme-primary, #1F4E79);"></i>
+                                <span>Action Button Colors &amp; Password Protection</span>
+                                <span class="sys-card-subtitle">Customize global button colors &amp; require user password confirmation across all forms</span>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary" onclick="window.resetButtonActionSettingsUI()" style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid #cbd5e0; background: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                <i class="fas fa-undo"></i> Reset Buttons to Theme
+                            </button>
+                        </div>
+
+                        <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 1.5px solid #cbd5e1; color: #334155; text-align: left;">
+                                        <th style="padding: 7px 10px;">Button Action</th>
+                                        <th style="padding: 7px 10px; text-align: center;">Follow Theme</th>
+                                        <th style="padding: 7px 10px;">Custom Color</th>
+                                        <th style="padding: 7px 10px; text-align: center;">Require User Password</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="btn_action_cfg_tbody">
+                                    <!-- Populated dynamically via initButtonActionSettingsUI() -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div style="margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-primary" onclick="window.saveButtonActionSettingsUI()" style="padding: 5px 16px; font-weight: 700; font-size: 12px;">
+                                <i class="fas fa-save"></i> Save Button Settings
+                            </button>
+                            <span id="btn_action_cfg_status" style="font-size: 11.5px; color: #16a34a; font-weight: 700; display: none;"></span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- SUB-PANE 1.2: ITEM SEARCH DROPDOWN -->
@@ -4327,6 +4364,101 @@
         if (window.syncSystemSettingsTabVisibility) window.syncSystemSettingsTabVisibility();
         if (window.initSysCustomDropdowns) window.initSysCustomDropdowns();
     }, 600);
+
+    window.initButtonActionSettingsUI = function() {
+        const tbody = document.getElementById('btn_action_cfg_tbody');
+        if (!tbody || !window.ButtonActionDefs || !window.getGlobalButtonActionConfig) return;
+        const cfg = window.getGlobalButtonActionConfig();
+        tbody.innerHTML = window.ButtonActionDefs.map(def => {
+            const item = cfg[def.key] || { useTheme: true, color: def.defaultColor, requirePassword: false };
+            const dis = item.useTheme ? 'disabled' : '';
+            const op = item.useTheme ? '0.45' : '1';
+            return `
+                <tr data-btn-key="${def.key}" style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 6px 10px; font-weight: 700; color: #0f172a;">
+                        <span class="btn-cfg-pill" style="display:inline-block; padding:2px 9px; border-radius:4px; font-size:11px; color:#fff; background:${item.useTheme ? 'var(--theme-primary, #1F4E79)' : item.color};">${def.label}</span>
+                    </td>
+                    <td style="padding: 6px 10px; text-align: center;">
+                        <input type="checkbox" class="btn-cfg-theme" ${item.useTheme ? 'checked' : ''} onchange="window.onBtnCfgRowThemeToggle(this)" style="cursor:pointer; width:15px; height:15px;">
+                    </td>
+                    <td style="padding: 6px 10px;">
+                        <div style="display:flex; align-items:center; gap:6px; opacity:${op};" class="btn-cfg-color-wrap">
+                            <input type="color" class="btn-cfg-picker" value="${item.color}" ${dis} oninput="window.onBtnCfgColorSync(this, 'picker')" style="width:28px; height:24px; padding:1px; border:1px solid #cbd5e1; border-radius:3px; cursor:pointer;">
+                            <input type="text" class="btn-cfg-hex" value="${item.color}" ${dis} oninput="window.onBtnCfgColorSync(this, 'hex')" style="width:74px; height:24px; font-size:11.5px; font-family:monospace; border:1px solid #cbd5e1; border-radius:3px; padding:0 5px;">
+                        </div>
+                    </td>
+                    <td style="padding: 6px 10px; text-align: center;">
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:11.5px; font-weight:600; color:#334155;">
+                            <input type="checkbox" class="btn-cfg-pwd" ${item.requirePassword ? 'checked' : ''} style="cursor:pointer; width:15px; height:15px;">
+                            <span>Password</span>
+                        </label>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    };
+
+    window.onBtnCfgRowThemeToggle = function(chk) {
+        const tr = chk.closest('tr');
+        if (!tr) return;
+        const useTheme = chk.checked;
+        const wrap = tr.querySelector('.btn-cfg-color-wrap');
+        const picker = tr.querySelector('.btn-cfg-picker');
+        const hex = tr.querySelector('.btn-cfg-hex');
+        const pill = tr.querySelector('.btn-cfg-pill');
+        if (wrap) wrap.style.opacity = useTheme ? '0.45' : '1';
+        if (picker) picker.disabled = useTheme;
+        if (hex) hex.disabled = useTheme;
+        if (pill) pill.style.background = useTheme ? 'var(--theme-primary, #1F4E79)' : (picker ? picker.value : '#1F4E79');
+    };
+
+    window.onBtnCfgColorSync = function(el, src) {
+        const tr = el.closest('tr');
+        if (!tr) return;
+        const picker = tr.querySelector('.btn-cfg-picker');
+        const hex = tr.querySelector('.btn-cfg-hex');
+        const pill = tr.querySelector('.btn-cfg-pill');
+        if (src === 'picker' && hex) {
+            hex.value = el.value.toUpperCase();
+            if (pill) pill.style.background = el.value;
+        } else if (src === 'hex' && /^#[0-9A-Fa-f]{6}$/.test(el.value.trim())) {
+            if (picker) picker.value = el.value.trim();
+            if (pill) pill.style.background = el.value.trim();
+        }
+    };
+
+    window.saveButtonActionSettingsUI = async function() {
+        const tbody = document.getElementById('btn_action_cfg_tbody');
+        if (!tbody || !window.saveGlobalButtonActionConfig) return;
+        const cfg = {};
+        tbody.querySelectorAll('tr[data-btn-key]').forEach(tr => {
+            const key = tr.dataset.btnKey;
+            const useTheme = !!tr.querySelector('.btn-cfg-theme')?.checked;
+            const color = (tr.querySelector('.btn-cfg-picker')?.value || '#1F4E79').trim();
+            const requirePassword = !!tr.querySelector('.btn-cfg-pwd')?.checked;
+            cfg[key] = { useTheme, color, requirePassword };
+        });
+        await window.saveGlobalButtonActionConfig(cfg);
+        const st = document.getElementById('btn_action_cfg_status');
+        if (st) {
+            st.textContent = 'Button settings saved & applied globally!';
+            st.style.display = 'inline';
+            setTimeout(() => { st.style.display = 'none'; }, 3000);
+        }
+    };
+
+    window.resetButtonActionSettingsUI = async function() {
+        if (!window.getDefaultButtonActionConfig || !window.saveGlobalButtonActionConfig) return;
+        const def = window.getDefaultButtonActionConfig();
+        await window.saveGlobalButtonActionConfig(def);
+        window.initButtonActionSettingsUI();
+        const st = document.getElementById('btn_action_cfg_status');
+        if (st) {
+            st.textContent = 'Buttons reset to default theme!';
+            st.style.display = 'inline';
+            setTimeout(() => { st.style.display = 'none'; }, 3000);
+        }
+    };
 })();
 </script>
 
@@ -4342,7 +4474,8 @@
     setTimeout(function(){ if(window.syncLoginSettingsFromStorage) window.syncLoginSettingsFromStorage(); }, 5);
     setTimeout(function(){ if(window.initLoginSettingsUI) window.initLoginSettingsUI(); }, 20);
     setTimeout(function(){ 
-        if(window.initThemeSettingsInputs) window.initThemeSettingsInputs(); 
+        if(window.initThemeSettingsInputs) window.initThemeSettingsInputs();
+        if(window.initButtonActionSettingsUI) window.initButtonActionSettingsUI(); 
         if(window.initGridDropdownSettingsInputs) window.initGridDropdownSettingsInputs();
         if(window.initRegionLabelsInputs) window.initRegionLabelsInputs();
         if(window.initFormSizeSettingsUI) window.initFormSizeSettingsUI();

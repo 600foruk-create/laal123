@@ -611,6 +611,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'verify_user_password') {
+        $uid = intval($_SESSION['user_id'] ?? ($data['user_id'] ?? 0));
+        $pass = (string)($data['password'] ?? '');
+        if ($uid <= 0 || $pass === '') {
+            sendResponse(['status' => 'error', 'error' => 'Password is required.'], 400);
+        }
+        $uStmt = $pdo->prepare("SELECT id, password FROM users WHERE id = ? LIMIT 1");
+        $uStmt->execute([$uid]);
+        $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$uRow) {
+            sendResponse(['status' => 'error', 'error' => 'User account not found.'], 404);
+        }
+        $valid = password_verify($pass, $uRow['password']) || $uRow['password'] === $pass || trim($uRow['password']) === $pass;
+        if (!$valid) {
+            sendResponse(['status' => 'error', 'error' => 'Incorrect password. Please try again.'], 401);
+        }
+        sendResponse(['status' => 'success']);
+    }
+
     if ($action === 'change_my_password') {
         checkAuth(false);
         $userId = intval($_SESSION['user_id'] ?? 0);
