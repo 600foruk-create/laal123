@@ -24,6 +24,7 @@
             }
 
             this.setDefaultDates();
+            this.initCustomDropdowns();
 
             // Load company profile in background
             this.loadCompanyProfile().catch(e => console.warn("Company profile load:", e));
@@ -149,7 +150,10 @@
 
         onDateInputChange: function() {
             const presetSel = document.getElementById('rmfDatePreset');
-            if (presetSel) presetSel.value = 'custom';
+            if (presetSel) {
+                presetSel.value = 'custom';
+                this.syncCustomDropdown('rmfDatePreset');
+            }
             this.loadReport();
         },
 
@@ -183,6 +187,7 @@
                         opt.textContent = `${rm.name} (${rm.code || rm.unit || 'Pcs'})`;
                         rmSel.appendChild(opt);
                     });
+                    this.syncCustomDropdown('rmfRawMaterial');
                 }
 
                 // 2. Populate Categories
@@ -195,6 +200,7 @@
                         opt.textContent = c.name;
                         catSel.appendChild(opt);
                     });
+                    this.syncCustomDropdown('rmfCategory');
                 }
 
                 // 3. Populate Suppliers
@@ -207,6 +213,7 @@
                         opt.textContent = s.name;
                         supSel.appendChild(opt);
                     });
+                    this.syncCustomDropdown('rmfSupplier');
                 }
 
             } catch (err) {
@@ -225,7 +232,7 @@
             const thItemCol = document.getElementById('rmfThItemCol');
             const isRaw = catId !== 'all' && (catText.includes('RAW') || catText.includes('MATERIAL') || catText.includes('RESIN') || catText.includes('CHEMICAL'));
 
-            if (itemLabel) itemLabel.textContent = 'Item / Product:';
+            if (itemLabel) itemLabel.textContent = 'Item:';
             if (thItemCol) thItemCol.textContent = isRaw ? 'Raw Material' : 'Item / Description';
 
             if (rmSel) {
@@ -250,6 +257,7 @@
                     opt.textContent = `${it.name} (${it.code || it.unit || 'Pcs'})`;
                     rmSel.appendChild(opt);
                 });
+                this.syncCustomDropdown('rmfRawMaterial');
             }
 
             this.loadReport();
@@ -1060,6 +1068,7 @@
 
         resetFilters: function() {
             this.setDefaultDates();
+            this.initCustomDropdowns();
 
             const presetSel = document.getElementById('rmfDatePreset');
             const rmSel = document.getElementById('rmfRawMaterial');
@@ -1077,7 +1086,142 @@
             if (unitSel) unitSel.value = 'base';
             if (costSel) costSel.value = 'average_cost';
 
+            ['rmfDatePreset', 'rmfCategory', 'rmfRawMaterial', 'rmfSupplier', 'rmfViewUnit', 'rmfCostingMethod'].forEach(id => this.syncCustomDropdown(id));
             this.onCategoryChange();
+        },
+
+        initCustomDropdowns: function() {
+            const self = this;
+            const root = document.getElementById('rmFlowContainer');
+            if (!root) return;
+
+            root.querySelectorAll('.rmf-dd').forEach(dd => {
+                if (dd.dataset.bound) return;
+                dd.dataset.bound = '1';
+                const trigger = dd.querySelector('.rmf-dd-trigger');
+                const search = dd.querySelector('.rmf-dd-search');
+                const list = dd.querySelector('.rmf-dd-list');
+                const selectId = dd.dataset.for;
+
+                const getVisibleOpts = () => Array.from(list.querySelectorAll('.rmf-dd-opt')).filter(o => o.style.display !== 'none');
+                const moveHighlight = (dir) => {
+                    const opts = getVisibleOpts();
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('active'));
+                    if (idx === -1) idx = dir > 0 ? 0 : opts.length - 1;
+                    else idx = Math.max(0, Math.min(opts.length - 1, idx + dir));
+                    list.querySelectorAll('.rmf-dd-opt').forEach(o => o.classList.remove('active'));
+                    opts[idx].classList.add('active');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                };
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    root.querySelectorAll('.rmf-dd.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) {
+                        dd.classList.add('open');
+                        if (search) {
+                            search.value = '';
+                            list.querySelectorAll('.rmf-dd-opt').forEach(opt => opt.style.display = '');
+                            setTimeout(() => search.focus(), 10);
+                        }
+                    }
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!dd.classList.contains('open')) {
+                            root.querySelectorAll('.rmf-dd.open').forEach(o => o.classList.remove('open'));
+                            dd.classList.add('open');
+                            if (search) {
+                                search.value = '';
+                                list.querySelectorAll('.rmf-dd-opt').forEach(opt => opt.style.display = '');
+                                setTimeout(() => search.focus(), 10);
+                            }
+                        } else {
+                            moveHighlight(e.key === 'ArrowDown' ? 1 : -1);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+
+                if (search) {
+                    search.addEventListener('input', () => {
+                        const q = search.value.trim().toLowerCase();
+                        list.querySelectorAll('.rmf-dd-opt').forEach(opt => {
+                            opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                        });
+                        const vis = getVisibleOpts();
+                        if (vis.length && !vis.some(o => o.classList.contains('active'))) {
+                            list.querySelectorAll('.rmf-dd-opt').forEach(o => o.classList.remove('active'));
+                            vis[0].classList.add('active');
+                        }
+                    });
+                    search.addEventListener('keydown', (e) => {
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault(); e.stopPropagation(); moveHighlight(1);
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault(); e.stopPropagation(); moveHighlight(-1);
+                        } else if (e.key === 'Enter') {
+                            e.preventDefault(); e.stopPropagation();
+                            const vis = getVisibleOpts();
+                            const act = vis.find(o => o.classList.contains('active')) || vis[0];
+                            if (act) act.click();
+                            trigger.focus();
+                        } else if (e.key === 'Escape') {
+                            e.preventDefault(); dd.classList.remove('open'); trigger.focus();
+                        }
+                    });
+                    search.addEventListener('click', (e) => e.stopPropagation());
+                }
+
+                list.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.rmf-dd-opt');
+                    if (!opt) return;
+                    const sel = document.getElementById(selectId);
+                    if (sel) {
+                        sel.value = opt.dataset.value || '';
+                        sel.dispatchEvent(new Event('change'));
+                    }
+                    trigger.textContent = opt.textContent;
+                    list.querySelectorAll('.rmf-dd-opt').forEach(o => o.classList.remove('active'));
+                    opt.classList.add('active');
+                    dd.classList.remove('open');
+                });
+
+                self.syncCustomDropdown(selectId);
+            });
+
+            if (!self._rmfOutsideBound) {
+                self._rmfOutsideBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#rmFlowContainer .rmf-dd')) {
+                        document.querySelectorAll('#rmFlowContainer .rmf-dd.open').forEach(o => o.classList.remove('open'));
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdown: function(selectId) {
+            const sel = document.getElementById(selectId);
+            const dd = document.querySelector(`#rmFlowContainer .rmf-dd[data-for="${selectId}"]`);
+            if (!sel || !dd) return;
+            const list = dd.querySelector('.rmf-dd-list');
+            const trigger = dd.querySelector('.rmf-dd-trigger');
+            const curVal = sel.value;
+            const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+            list.innerHTML = Array.from(sel.options).map(opt => {
+                const isAct = opt.value === curVal;
+                return `<div class="rmf-dd-opt${isAct ? ' active' : ''}" data-value="${esc(opt.value)}">${esc(opt.text)}</div>`;
+            }).join('');
+
+            const activeOpt = sel.options[sel.selectedIndex] || sel.options[0];
+            if (activeOpt) trigger.textContent = activeOpt.text;
         },
 
         formatQty: function(num) {

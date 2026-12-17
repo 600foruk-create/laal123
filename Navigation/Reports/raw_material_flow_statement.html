@@ -41,13 +41,20 @@
             <!-- Date Preset Dropdown -->
             <div style="display: flex; align-items: center; gap: 5px;">
                 <label class="rmf-label">Preset:</label>
-                <select id="rmfDatePreset" class="rmf-input" style="width: 115px; font-weight: 600;" onchange="window.RawMaterialFlowModule.applyDatePreset()">
+                <select id="rmfDatePreset" style="display:none;" onchange="window.RawMaterialFlowModule.applyDatePreset()">
                     <option value="this_month" selected>This Month</option>
                     <option value="last_month">Last Month</option>
                     <option value="this_quarter">This Quarter</option>
                     <option value="this_year">This Year (FY)</option>
                     <option value="custom">Custom Date</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfDatePreset" style="width: 118px;">
+                    <button type="button" class="rmf-dd-trigger" style="font-weight: 600;">This Month</button>
+                    <div class="rmf-dd-menu">
+                        <input type="text" class="rmf-dd-search" placeholder="Search...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
             <!-- Action Buttons -->
@@ -82,48 +89,76 @@
         </div>
 
         <!-- Row 2: Secondary Filters + Unit Conversion + Extended Costing Methods -->
-        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 4px; border-top: 1px dashed #e2e8f0;">
-            <div style="display: flex; align-items: center; gap: 5px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding-top: 5px; border-top: 1px dashed #e2e8f0; overflow: visible;">
+            <div style="display: flex; align-items: center; gap: 4px;">
                 <label class="rmf-label">Category:</label>
-                <select id="rmfCategory" class="rmf-input" style="width: 155px;" onchange="window.RawMaterialFlowModule.onCategoryChange()">
+                <select id="rmfCategory" style="display:none;" onchange="window.RawMaterialFlowModule.onCategoryChange()">
                     <option value="all">All</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfCategory" style="width: 125px;">
+                    <button type="button" class="rmf-dd-trigger">All</button>
+                    <div class="rmf-dd-menu">
+                        <input type="text" class="rmf-dd-search" placeholder="Search category...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 5px;">
-                <label class="rmf-label" id="rmfItemLabel">Item / Product:</label>
-                <select id="rmfRawMaterial" class="rmf-input" style="width: 165px;" onchange="window.RawMaterialFlowModule.loadReport()">
+            <div style="display: flex; align-items: center; gap: 4px;">
+                <label class="rmf-label" id="rmfItemLabel">Item:</label>
+                <select id="rmfRawMaterial" style="display:none;" onchange="window.RawMaterialFlowModule.loadReport()">
                     <option value="all">All</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfRawMaterial" style="width: 145px;">
+                    <button type="button" class="rmf-dd-trigger">All</button>
+                    <div class="rmf-dd-menu">
+                        <input type="text" class="rmf-dd-search" placeholder="Search item...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 5px;">
+            <div style="display: flex; align-items: center; gap: 4px;">
                 <label class="rmf-label">Supplier:</label>
-                <select id="rmfSupplier" class="rmf-input" style="width: 140px;" onchange="window.RawMaterialFlowModule.loadReport()">
+                <select id="rmfSupplier" style="display:none;" onchange="window.RawMaterialFlowModule.loadReport()">
                     <option value="all">All</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfSupplier" style="width: 120px;">
+                    <button type="button" class="rmf-dd-trigger">All</button>
+                    <div class="rmf-dd-menu">
+                        <input type="text" class="rmf-dd-search" placeholder="Search supplier...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
             <!-- Unit Conversion Selector -->
-            <div style="display: flex; align-items: center; gap: 5px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 1px 6px;">
+            <div style="display: flex; align-items: center; gap: 4px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 1px 5px;">
                 <label class="rmf-label" style="font-weight: 700; color: #166534;"><i class="fas fa-balance-scale"></i> Unit:</label>
-                <select id="rmfViewUnit" class="rmf-input" style="width: 120px; font-weight: 700; border-color: #16a34a; color: #166534; height: 24px;" onchange="window.RawMaterialFlowModule.loadReport()">
+                <select id="rmfViewUnit" style="display:none;" onchange="window.RawMaterialFlowModule.loadReport()">
                     <option value="base" selected>Base Unit (Default)</option>
                     <option value="bags">Bags (Auto Convert)</option>
                     <option value="kg">Kg (Kilograms)</option>
                     <option value="ltr">Ltr (Liters)</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfViewUnit" style="width: 138px;">
+                    <button type="button" class="rmf-dd-trigger" style="font-weight: 700; border-color: #16a34a; color: #166534; height: 24px;">Base Unit (Default)</button>
+                    <div class="rmf-dd-menu">
+                        <input type="text" class="rmf-dd-search" placeholder="Search unit...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <input type="checkbox" id="rmfShowZeroBalance" style="cursor: pointer; width: 14px; height: 14px;" onchange="window.RawMaterialFlowModule.loadReport()">
+            <div style="display: flex; align-items: center; gap: 4px; white-space: nowrap;">
+                <input type="checkbox" id="rmfShowZeroBalance" style="cursor: pointer; width: 14px; height: 14px; accent-color: var(--theme-primary, #0f4c5c);" onchange="window.RawMaterialFlowModule.loadReport()">
                 <label for="rmfShowZeroBalance" class="rmf-label" style="cursor: pointer;">Show Zero</label>
             </div>
 
             <!-- Extended Costing Methods Selector -->
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 5px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 6px;">
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 4px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 5px;">
                 <label class="rmf-label" style="font-weight: 700; color: var(--theme-primary, #1F4E79);"><i class="fas fa-calculator"></i> Costing:</label>
-                <select id="rmfCostingMethod" class="rmf-input" style="width: 175px; font-weight: 700; border-color: var(--theme-primary, #1F4E79); color: var(--theme-primary, #1F4E79); height: 24px;" onchange="window.RawMaterialFlowModule.loadReport()">
+                <select id="rmfCostingMethod" style="display:none;" onchange="window.RawMaterialFlowModule.loadReport()">
                     <option value="average_cost" selected>Weighted Average Cost</option>
                     <option value="last_purchase">Last Purchase Price</option>
                     <option value="max_purchase">Highest / Max Purchase Price</option>
@@ -131,8 +166,45 @@
                     <option value="master_rate">Standard / Master Rate</option>
                     <option value="fifo">FIFO Costing</option>
                 </select>
+                <div class="rmf-dd" data-for="rmfCostingMethod" style="width: 162px;">
+                    <button type="button" class="rmf-dd-trigger" style="font-weight: 700; border-color: var(--theme-primary, #1F4E79); color: var(--theme-primary, #1F4E79); height: 24px;">Weighted Average Cost</button>
+                    <div class="rmf-dd-menu" style="left: auto; right: 0;">
+                        <input type="text" class="rmf-dd-search" placeholder="Search costing...">
+                        <div class="rmf-dd-list"></div>
+                    </div>
+                </div>
             </div>
         </div>
+        <style>
+            #rmFlowContainer .rmf-dd { position: relative; display: inline-block; }
+            #rmFlowContainer .rmf-dd-trigger {
+                width: 100%; height: 25px; padding: 0 20px 0 7px;
+                border: 1px solid #cbd5e1; border-radius: 4px; background: #fff;
+                color: #1e293b; font-size: 11px; text-align: left; cursor: pointer;
+                display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                position: relative; box-sizing: border-box;
+            }
+            #rmFlowContainer .rmf-dd-trigger::after {
+                content: '\25BC'; position: absolute; right: 6px; font-size: 8px; color: #64748b; pointer-events: none;
+            }
+            #rmFlowContainer .rmf-dd.open .rmf-dd-trigger { border-color: var(--theme-primary, #0f4c5c); }
+            #rmFlowContainer .rmf-dd-menu {
+                display: none; position: absolute; top: calc(100% + 2px); left: 0; min-width: 195px; width: 100%;
+                background: #fff; border: 1px solid var(--theme-primary, #0f4c5c); border-radius: 5px;
+                box-shadow: 0 6px 16px rgba(0,0,0,0.14); z-index: 1080; overflow: hidden;
+            }
+            #rmFlowContainer .rmf-dd.open .rmf-dd-menu { display: block; }
+            #rmFlowContainer .rmf-dd-search {
+                width: 100%; box-sizing: border-box; padding: 4px 7px; border: none; border-bottom: 1px solid #e2e8f0; font-size: 11px; outline: none;
+            }
+            #rmFlowContainer .rmf-dd-list { max-height: 200px; overflow-y: auto; }
+            #rmFlowContainer .rmf-dd-opt {
+                padding: 5px 8px; font-size: 11px; color: #1e293b; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            #rmFlowContainer .rmf-dd-opt:hover, #rmFlowContainer .rmf-dd-opt.active {
+                background: var(--theme-primary, #0f4c5c); color: #fff;
+            }
+        </style>
     </div>
 
     <!-- Main Report Table Section -->
@@ -168,8 +240,8 @@
                         </th>
 
                         <!-- Closing Stock (Green Accent #dcfce7) -->
-                        <th colspan="2" style="padding: 4px 6px; text-align: center; border: 1px solid #cbd5e1; background: #dcfce7; color: #15803d; font-weight: 700;" id="rmfThClosingHeader">
-                            Closing Stock <span id="rmfThClosingPeriod" style="font-size: 9.5px; font-weight: 600; display: block;">(Closing Stock)</span>
+                        <th colspan="2" style="padding: 4px 6px; text-align: center; border: 1px solid #cbd5e1; background: #dcfce7; color: #15803d; font-weight: 700; min-width: 175px;" id="rmfThClosingHeader">
+                            Closing Stock <span id="rmfThClosingPeriod" style="font-size: 9px; font-weight: 600; display: block; white-space: nowrap;">(Closing Stock)</span>
                         </th>
 
                         <!-- Average Cost / Valuation Rate -->
