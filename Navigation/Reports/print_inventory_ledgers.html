@@ -1,127 +1,262 @@
-<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px;">
-    
-    <!-- Top Bar with Print Button -->
-    <div style="background: #F9F9F9; padding: 10px; border: 1px solid #999; margin-bottom: 5px; display: flex; justify-content: flex-end; align-items: center; position: relative;">
-        <button id="pil_btn_print" style="background: #2D5881; color: #fff; border: 1px solid #1A3C5C; padding: 6px 20px; font-size: 12px; font-weight: bold; cursor: pointer; box-shadow: inset 1px 1px 0 rgba(255,255,255,0.2); border-radius: 2px;">
-            Print
-        </button>
-    </div>
-
-    <!-- Main Content Area -->
-    <div style="flex: 1;">
-        <!-- Inset Border Box -->
-        <div style="background: #F9F9F9; border: 1px solid #999; padding: 20px 30px; position: relative; height: 100%; box-sizing: border-box;">
-            
-            <div style="display: flex; flex-direction: column; gap: 20px;">
-                
-                <!-- All Inventory Items -->
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <input type="radio" name="pil_type" id="pil_type_all" value="all" checked style="margin: 0;">
-                    <label for="pil_type_all" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">All Inventory Items</label>
-                </div>
-                
-                <!-- Inventory Category -->
-                <div style="display: flex; align-items: flex-start; gap: 10px;">
-                    <input type="radio" name="pil_type" id="pil_type_cat" value="category" style="margin: 0; margin-top: 4px;">
-                    <label for="pil_type_cat" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer; width: 130px; margin-top: 2px;">Inventory Category</label>
-                    <div style="display: flex; flex-direction: column; gap: 5px; flex: 1; max-width: 400px;">
-                        <div style="position: relative; width: 100%;">
-                            <input type="hidden" id="pil_main_cat_val">
-                            <input type="text" id="pil_main_cat" style="width: 100%; border: 1px solid #999; padding: 2px; background: #fff; cursor: pointer; box-sizing: border-box;" placeholder="Select Main Category..." readonly disabled>
-                            <div id="pil_main_cat_suggest" class="pil-suggest" style="width: 100%;"></div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 5px;">
-                            <input type="checkbox" id="pil_use_subcat" style="margin: 0;" disabled>
-                            <label for="pil_use_subcat" style="font-style: italic; color: #888; cursor: pointer; width: 110px;">Sub Category</label>
-                            <div style="position: relative; flex: 1;">
-                                <input type="hidden" id="pil_sub_cat_val">
-                                <input type="text" id="pil_sub_cat" style="width: 100%; border: 1px solid #999; padding: 2px; background: #fff; cursor: pointer; box-sizing: border-box;" placeholder="Select Sub Category..." readonly disabled>
-                                <div id="pil_sub_cat_suggest" class="pil-suggest" style="width: 100%;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Range -->
-                <div style="display: flex; align-items: flex-start; gap: 10px;">
-                    <input type="radio" name="pil_type" id="pil_type_range" value="range" style="margin: 0; margin-top: 4px;">
-                    <label for="pil_type_range" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer; width: 60px; margin-top: 2px;">Range</label>
-                    
-                    <div style="display: flex; flex-direction: column; gap: 5px; flex: 1; max-width: 500px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="font-weight: bold; font-style: italic; color: #555; width: 35px; text-align: right;">From</span>
-                            <div style="position: relative; display: flex; flex: 1; gap: 5px;">
-                                <input type="text" id="pil_from_code" style="width: 120px; border: 1px solid #999; padding: 2px;" autocomplete="off" disabled>
-                                <input type="text" id="pil_from_name" style="flex: 1; border: 1px solid #ccc; padding: 2px; background: #f9f9f9;" disabled>
-                                <div id="pil_from_suggest" class="pil-suggest" style="width: 100%;"></div>
-                            </div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="font-weight: bold; font-style: italic; color: #555; width: 35px; text-align: right;">To</span>
-                            <div style="position: relative; display: flex; flex: 1; gap: 5px;">
-                                <input type="text" id="pil_to_code" style="width: 120px; border: 1px solid #999; padding: 2px;" autocomplete="off" disabled>
-                                <input type="text" id="pil_to_name" style="flex: 1; border: 1px solid #ccc; padding: 2px; background: #f9f9f9;" disabled>
-                                <div id="pil_to_suggest" class="pil-suggest" style="width: 100%;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Space before bottom checkboxes -->
-                <div style="height: 10px;"></div>
-                
-                <!-- Period From -->
-                <div style="display: flex; align-items: center; gap: 10px; margin-left: 170px;">
-                    <input type="checkbox" id="pil_use_period" style="margin: 0;">
-                    <label for="pil_use_period" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer; width: 90px;">For Period From</label>
-                    <input type="date" id="pil_from_date" style="width: 110px; border: 1px solid #999; padding: 2px; background: #fff;" disabled>
-                    <span style="font-weight: bold; font-style: italic; color: #555;">To</span>
-                    <input type="date" id="pil_to_date" style="width: 110px; border: 1px solid #999; padding: 2px; background: #fff;" disabled>
-                </div>
-                
-                <div style="height: 10px;"></div>
-
-                <!-- New Page -->
-                <div style="display: flex; align-items: center; gap: 10px; margin-left: 170px;">
-                    <input type="checkbox" id="pil_new_page" style="margin: 0;">
-                    <label for="pil_new_page" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Start Printing of Every Ledger on New Page</label>
-                </div>
-
-            </div>
-
-        </div>
-    </div>
+<div id="pil_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; box-sizing: border-box;">
 
     <style>
-        .pil-suggest {
+        #pil_root .pil-top-card {
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        #pil_root .pil-top-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--theme-primary, #0f4c5c);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #pil_root #pil_btn_print {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 18px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            transition: filter 0.15s;
+        }
+        #pil_root #pil_btn_print:hover {
+            filter: brightness(1.08);
+        }
+        #pil_root #pil_btn_print:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        #pil_root .pil-body-card {
+            flex: 1;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 20px 26px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            overflow-y: auto;
+        }
+        #pil_root .pil-group {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-width: 680px;
+        }
+        #pil_root .pil-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #pil_root .pil-row-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        #pil_root .pil-radio-lbl,
+        #pil_root .pil-chk-lbl {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            user-select: none;
+        }
+        #pil_root input[type="radio"],
+        #pil_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
+        }
+        #pil_root .pil-input {
+            height: 30px;
+            padding: 4px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        #pil_root .pil-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #pil_root .pil-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #pil_root .pil-dd-wrap {
+            position: relative;
+            width: 100%;
+        }
+        #pil_root .pil-dd-wrap::after {
+            content: '\25BC';
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 9px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #pil_root .pil-dd-input {
+            padding-right: 26px;
+            cursor: pointer;
+        }
+        #pil_root .pil-divider {
+            border-top: 1px solid #e2e8f0;
+            margin: 4px 0;
+        }
+        #pil_root .pil-suggest {
             display: none;
             position: absolute;
-            top: 100%;
+            top: calc(100% + 2px);
             left: 0;
             width: 100%;
-            max-height: 150px;
+            max-height: 190px;
             overflow-y: auto;
-            background: #fff;
-            border: 1px solid #000;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
             z-index: 10000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
-            font-size: 11px;
-            margin-top: 1px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 12px;
         }
-        .pil-suggest div { 
-            padding: 3px 6px; 
-            cursor: pointer; 
-            color: #000; 
-            border-bottom: 1px solid #eee;
+        #pil_root .pil-suggest div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .pil-suggest div:hover, .pil-suggest div.active { 
-            background-color: #1F4E79; 
-            color: white; 
+        #pil_root .pil-suggest div:hover,
+        #pil_root .pil-suggest div.active {
+            background-color: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
         }
     </style>
+
+    <!-- Top Action Bar -->
+    <div class="pil-top-card">
+        <div class="pil-top-title">
+            <i class="fas fa-layer-group"></i>
+            <span>Print Multiple Inventory Ledgers</span>
+        </div>
+        <button type="button" id="pil_btn_print">
+            <i class="fas fa-print"></i> Print Ledgers
+        </button>
+    </div>
+
+    <!-- Options Card -->
+    <div class="pil-body-card">
+        <div class="pil-group">
+
+            <!-- All Inventory Items -->
+            <div class="pil-row">
+                <label class="pil-radio-lbl" for="pil_type_all">
+                    <input type="radio" name="pil_type" id="pil_type_all" value="all" checked>
+                    <span>All Inventory Items</span>
+                </label>
+            </div>
+
+            <!-- Inventory Category -->
+            <div class="pil-row-top">
+                <label class="pil-radio-lbl" for="pil_type_cat" style="width: 150px; flex-shrink: 0; margin-top: 5px;">
+                    <input type="radio" name="pil_type" id="pil_type_cat" value="category">
+                    <span>Inventory Category</span>
+                </label>
+                <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                    <div class="pil-dd-wrap">
+                        <input type="hidden" id="pil_main_cat_val">
+                        <input type="text" id="pil_main_cat" class="pil-input pil-dd-input" style="width: 100%;" placeholder="Select Main Category..." autocomplete="off" disabled>
+                        <div id="pil_main_cat_suggest" class="pil-suggest"></div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <label class="pil-chk-lbl" for="pil_use_subcat" style="width: 115px; flex-shrink: 0; font-size: 12px; color: #475569;">
+                            <input type="checkbox" id="pil_use_subcat" disabled>
+                            <span>Sub Category</span>
+                        </label>
+                        <div class="pil-dd-wrap" style="flex: 1;">
+                            <input type="hidden" id="pil_sub_cat_val">
+                            <input type="text" id="pil_sub_cat" class="pil-input pil-dd-input" style="width: 100%;" placeholder="Select Sub Category..." autocomplete="off" disabled>
+                            <div id="pil_sub_cat_suggest" class="pil-suggest"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Range -->
+            <div class="pil-row-top">
+                <label class="pil-radio-lbl" for="pil_type_range" style="width: 150px; flex-shrink: 0; margin-top: 5px;">
+                    <input type="radio" name="pil_type" id="pil_type_range" value="range">
+                    <span>Item Range</span>
+                </label>
+                <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-weight: 600; color: #475569; width: 38px; text-align: right;">From</span>
+                        <div style="position: relative; display: flex; flex: 1; gap: 6px;">
+                            <input type="text" id="pil_from_code" class="pil-input" style="width: 120px;" placeholder="Code" autocomplete="off" disabled>
+                            <input type="text" id="pil_from_name" class="pil-input" style="flex: 1; background: #f8fafc;" placeholder="Item Name..." disabled>
+                            <div id="pil_from_suggest" class="pil-suggest"></div>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-weight: 600; color: #475569; width: 38px; text-align: right;">To</span>
+                        <div style="position: relative; display: flex; flex: 1; gap: 6px;">
+                            <input type="text" id="pil_to_code" class="pil-input" style="width: 120px;" placeholder="Code" autocomplete="off" disabled>
+                            <input type="text" id="pil_to_name" class="pil-input" style="flex: 1; background: #f8fafc;" placeholder="Item Name..." disabled>
+                            <div id="pil_to_suggest" class="pil-suggest"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pil-divider"></div>
+
+            <!-- Period From -->
+            <div class="pil-row" style="padding-left: 160px;">
+                <label class="pil-chk-lbl" for="pil_use_period" style="width: 125px; flex-shrink: 0;">
+                    <input type="checkbox" id="pil_use_period">
+                    <span>For Period From</span>
+                </label>
+                <input type="date" id="pil_from_date" class="pil-input" style="width: 135px;" disabled>
+                <span style="font-weight: 600; color: #475569;">To</span>
+                <input type="date" id="pil_to_date" class="pil-input" style="width: 135px;" disabled>
+            </div>
+
+            <!-- New Page -->
+            <div class="pil-row" style="padding-left: 160px;">
+                <label class="pil-chk-lbl" for="pil_new_page">
+                    <input type="checkbox" id="pil_new_page">
+                    <span>Start Printing of Every Ledger on New Page</span>
+                </label>
+            </div>
+
+        </div>
+    </div>
 </div>
 <!-- Auto-Loader for detached modal injection -->
 <img src="x_pil_loader" style="display:none;" onerror="
