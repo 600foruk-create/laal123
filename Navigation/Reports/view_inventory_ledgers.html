@@ -1,220 +1,385 @@
-<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px;">
-    
-    <!-- Filter Section -->
-    <div style="background: #F9F9F9; padding: 10px; border: 1px solid #999; margin-bottom: 5px; position: relative;">
-        <div style="display: flex; gap: 20px; align-items: flex-start; justify-content: center;">
-            <div style="display: flex; flex-direction: column; gap: 5px; align-items: flex-start;">
-                <!-- Row 1 -->
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <div style="width: 130px; display: flex; justify-content: flex-end; align-items: center;">
-                        <span style="font-weight: bold; font-style: italic; color: #444;">Select Item</span>
-                    </div>
-                    <div style="position: relative; display: flex; gap: 5px; width: 430px;">
-                        <input type="text" id="vil_item_code" style="width: 140px; border: 1px solid #888; padding: 2px; outline: none; height: 22px; box-sizing: border-box;" autocomplete="off" placeholder="" onfocus="this.select()">
-                        <input type="text" id="vil_item_name" style="width: 285px; border: 1px solid #888; padding: 2px; background: #fff; outline: none; height: 22px; box-sizing: border-box;" disabled>
-                        <div id="vil_item_suggest_code" class="vil-suggest-box" style="width: 100%;"></div>
-                    </div>
-                    <div id="vil_item_suggest_name" style="display:none;"></div>
-                </div>
-
-                <!-- Inventory Location -->
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <div style="width: 130px;"></div>
-                    <div style="display: flex; gap: 5px; width: 430px;">
-                        <div style="width: 140px; display: flex; justify-content: flex-start; align-items: center;">
-                            <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: bold; font-style: italic; color: #444; margin: 0; white-space: nowrap; font-size: 11px;">
-                                <input type="checkbox" id="vil_use_location" style="margin: 0;">
-                                <span>Inventory Location</span>
-                            </label>
-                        </div>
-                        <select id="vil_location_id" style="width: 285px; border: 1px solid #888; padding: 0 2px; outline: none; height: 22px; box-sizing: border-box;" disabled>
-                            <option value="">Select Location...</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Period Filter -->
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <div style="width: 130px;"></div>
-                    <div style="display: flex; gap: 5px; width: 430px;">
-                        <div style="width: 140px; display: flex; justify-content: flex-start; align-items: center;">
-                            <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: bold; font-style: italic; color: #444; margin: 0; white-space: nowrap; font-size: 11px;">
-                                <input type="checkbox" id="vil_use_period" style="margin: 0;">
-                                <span>Period From</span>
-                            </label>
-                        </div>
-                        <div style="width: 285px; display: flex; justify-content: space-between; align-items: center;">
-                            <input type="date" id="vil_from_date" style="width: 125px; border: 1px solid #888; outline: none; height: 22px; box-sizing: border-box; text-align: center;" disabled>
-                            <span style="font-weight: bold; font-style: italic; color: #444;">To</span>
-                            <input type="date" id="vil_to_date" style="width: 125px; border: 1px solid #888; outline: none; height: 22px; box-sizing: border-box; text-align: center;" disabled>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div style="display: flex; gap: 5px; margin-left: auto; margin-top: 2px; align-items: center;">
-                <button id="vil_btn_display" class="gj-tool-btn gj-btn-info">Display</button>
-                <button id="vil_btn_print" class="gj-tool-btn gj-btn-info">Print</button>
-                <button id="vil_btn_excel" class="gj-tool-btn gj-btn-info">Excel</button>
-                <button id="vil_btn_print_multiple" class="gj-tool-btn gj-btn-info" style="font-size: 10px; line-height: 1.1;">Print Multiple<br>Ledgers</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Grid -->
-    <div id="vil_table_container" style="flex: 1; border: 1px solid #999; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="vil_table">
-                <thead>
-                    <tr>
-                        <th style="width: 20px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;"></th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Date</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Tran. No.</th>
-                        <th style="width: 120px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Party Name</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Description</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Qty In</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Qty Out</th>
-                        <th style="width: 40px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Unit</th>
-                        <th style="width: 50px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Rate</th>
-                        <th style="width: 50px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Discount</th>
-                        <th style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Sales Tax</th>
-                        <th style="width: 50px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Fur. Tax</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Amt. Incl. Tax</th>
-                        <th style="width: 70px; padding: 2px; text-align: center; white-space: nowrap; overflow: hidden;">Balance Qty</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="vil_tbody_table">
-                <tbody id="vil_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <tfoot>
-                    <tr>
-                        <td style="width: 20px; border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 120px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff;" id="vil_tot_qty_in">0.00</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff;" id="vil_tot_qty_out">0.00</td>
-                        <td style="width: 40px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 50px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 50px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 60px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 50px; border-right: 1px solid #999; padding: 2px; background: transparent;">&nbsp;</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; background: transparent;">Balance</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff;" id="vil_tot_bal">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
+<div id="vil_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden; box-sizing: border-box;">
 
     <style>
-        .gj-tool-btn {
+        #vil_root .vil-filter-card {
             background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+        #vil_root .vil-filter-layout {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        #vil_root .vil-filter-cols {
+            display: grid;
+            grid-template-columns: minmax(340px, 470px) minmax(260px, 340px);
+            gap: 8px 18px;
+            flex: 1;
+        }
+        #vil_root .vil-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        #vil_root .vil-lbl {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 118px;
+            flex-shrink: 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            user-select: none;
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
-            min-width: 75px;
-            word-wrap: break-word;
         }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-        
-        #vil_tbody tr {
-            border-bottom: 1px solid #e0e0e0;
-            cursor: default;
+        #vil_root .vil-lbl input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
         }
-        #vil_tbody tr:focus { outline: none; }
-        #vil_tbody tr:hover {
-            background-color: #FFFFCC;
+        #vil_root .vil-input {
+            height: 28px;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
         }
-        #vil_tbody tr.selected {
-            background-color: var(--theme-primary, #1F4E79) !important;
-            color: white !important;
+        #vil_root .vil-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
         }
-        #vil_tbody td {
-            border-right: 1px solid #e0e0e0;
-            padding: 2px 4px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+        #vil_root .vil-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
         }
-        
-        .vil-suggest-box {
+
+        /* Suggest Box */
+        #vil_root .vil-suggest-box {
             display: none;
             position: absolute;
-            top: 100%;
+            top: 30px;
             left: 0;
-            width: 450px;
+            right: 0;
             max-height: 200px;
             overflow-y: auto;
-            background: #fff;
-            border: 1px solid #000;
-            z-index: 10000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
-            font-size: 11px;
-            margin-top: 1px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1060;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 12px;
         }
-        .vil-suggest-box div { 
-            padding: 3px 6px; 
-            cursor: pointer; 
-            color: #000; 
-            border-bottom: 1px solid #eee;
+        #vil_root .vil-suggest-item {
+            padding: 5px 8px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #1e293b;
+            background: #ffffff;
+        }
+        #vil_root .vil-suggest-item:hover,
+        #vil_root .vil-suggest-item.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+
+        /* Custom Searchable Dropdown */
+        #vil_root .vil-dd {
+            position: relative;
+            flex: 1;
+            min-width: 140px;
+        }
+        #vil_root .vil-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 0 24px 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #vil_root .vil-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 8px;
+            font-size: 9px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #vil_root .vil-dd.disabled .vil-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #vil_root .vil-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1050;
+            overflow: hidden;
+        }
+        #vil_root .vil-dd.open .vil-dd-menu {
+            display: block;
+        }
+        #vil_root .vil-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+            outline: none;
+        }
+        #vil_root .vil-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        #vil_root .vil-dd-opt {
+            padding: 5px 9px;
+            font-size: 12px;
+            color: #1e293b;
+            cursor: pointer;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .vil-suggest-box div:hover, .vil-suggest-box div.active { 
-            background-color: #1F4E79; 
-            color: white; 
+        #vil_root .vil-dd-opt:hover,
+        #vil_root .vil-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
         }
-        
-        .vil-row-pointer {
+
+        /* Action Buttons */
+        #vil_root .vil-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        #vil_root .vil-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        #vil_root #vil_btn_display {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+        #vil_root #vil_btn_display:hover { filter: brightness(1.08); }
+        #vil_root #vil_btn_excel {
+            background: #ffffff;
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #vil_root #vil_btn_excel:hover { background: #f0fdf4; }
+        #vil_root #vil_btn_print {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+        #vil_root #vil_btn_print:hover { background: #f8fafc; }
+        #vil_root #vil_btn_print_multiple {
+            background: #f8fafc;
+            color: var(--theme-primary, #0f4c5c);
+            border-color: #cbd5e1;
+        }
+        #vil_root #vil_btn_print_multiple:hover { background: #e2e8f0; }
+
+        /* Grid Card */
+        #vil_root .vil-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        }
+        #vil_root .vil-tbl-scroll {
+            flex: 1;
+            overflow: auto;
+        }
+        #vil_root .vil-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            table-layout: fixed;
+        }
+        #vil_root .vil-tbl thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+            padding: 5px 4px;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 6;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #vil_root .vil-tbl thead tr.vil-sub-hdr th {
+            top: 24px;
+            background: #163c5e;
+            background: color-mix(in srgb, var(--theme-primary, #0f4c5c) 82%, #000000);
+            font-size: 9.5px;
+            padding: 4px 3px;
+            z-index: 5;
+        }
+        #vil_root .vil-tbl tbody td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            padding: 4px 5px;
+            color: #1e293b;
+        }
+        #vil_root #vil_tbody tr { cursor: pointer; }
+        #vil_root #vil_tbody tr:hover td { background: #f0f9ff; }
+        #vil_root #vil_tbody tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #vil_root .vil-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
             border-top: 4px solid transparent;
             border-bottom: 4px solid transparent;
             border-left: 6px solid transparent;
-            margin-left: 2px;
         }
-        
-        #vil_tbody tr.selected .vil-row-pointer {
-            border-left-color: white;
+        #vil_root #vil_tbody tr.selected .vil-row-pointer {
+            border-left-color: #ffffff;
+        }
+        #vil_root .vil-tbl tfoot td {
+            position: sticky;
+            bottom: 0;
+            background: #f1f5f9;
+            border-top: 1px solid #cbd5e1;
+            border-right: 1px solid #cbd5e1;
+            padding: 5px 5px;
+            font-weight: 700;
+            font-size: 11px;
+            color: #0f172a;
+            z-index: 5;
         }
     </style>
-    
-    <!-- HACK TO BYPASS CACHED INDEX.HTML: Force load the JS if it's missing -->
-    <img src="x" style="display:none;" onerror="
-        if(!window.ViewInventoryLedgersModule) {
-            let s = document.createElement('script');
-            s.src = 'assets/js/view_inventory_ledgers.js?v=' + Date.now();
-            s.onload = () => { if(window.ViewInventoryLedgersModule) window.ViewInventoryLedgersModule.init(); };
-            document.head.appendChild(s);
-        } else {
-            if(window.ViewInventoryLedgersModule.init) {
-                window.ViewInventoryLedgersModule.isInitialized = false; 
-                window.ViewInventoryLedgersModule.init();
-            }
-        }
-    ">
+
+    <!-- Filter Card -->
+    <div class="vil-filter-card">
+        <div class="vil-filter-layout">
+            <div class="vil-filter-cols">
+                <!-- Col 1 Row 1: Select Item -->
+                <div class="vil-filter-row" style="grid-column: 1 / 2;">
+                    <span class="vil-lbl" style="cursor: default;">Select Item</span>
+                    <div style="position: relative; display: flex; gap: 6px; flex: 1;">
+                        <input type="text" id="vil_item_code" class="vil-input" style="width: 110px; flex-shrink: 0;" autocomplete="off" placeholder="Code">
+                        <input type="text" id="vil_item_name" class="vil-input" style="flex: 1;" placeholder="Item Name..." disabled>
+                        <div id="vil_item_suggest_code" class="vil-suggest-box"></div>
+                        <div id="vil_item_suggest_name" style="display:none;"></div>
+                    </div>
+                </div>
+
+                <!-- Col 2 Row 1: Inventory Location -->
+                <div class="vil-filter-row">
+                    <label class="vil-lbl">
+                        <input type="checkbox" id="vil_use_location"> Location
+                    </label>
+                    <select id="vil_location_id" style="display:none;" disabled>
+                        <option value="">Select Location...</option>
+                    </select>
+                    <div class="vil-dd disabled" id="vil_dd_location" data-value="">
+                        <button type="button" class="vil-dd-trigger" disabled>Select Location...</button>
+                        <div class="vil-dd-menu">
+                            <input type="text" class="vil-dd-search" placeholder="Search location...">
+                            <div class="vil-dd-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Col 1 Row 2: Period From / To -->
+                <div class="vil-filter-row">
+                    <label class="vil-lbl">
+                        <input type="checkbox" id="vil_use_period"> Period From
+                    </label>
+                    <input type="date" id="vil_from_date" class="vil-input" style="flex: 1; min-width: 115px;" disabled>
+                    <span style="font-weight: 600; font-size: 11px; color: #475569;">To</span>
+                    <input type="date" id="vil_to_date" class="vil-input" style="flex: 1; min-width: 115px;" disabled>
+                </div>
+
+                <!-- Col 2 Row 2: Item Group Badge -->
+                <div class="vil-filter-row">
+                    <span id="vil_item_badge" style="display:none; font-size:11px; font-weight:600; color: var(--theme-primary, #0f4c5c); background:#e0f2fe; padding:3px 10px; border-radius:6px;"></span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="vil-actions">
+                <button type="button" id="vil_btn_display" class="vil-btn"><i class="fas fa-search"></i> Display</button>
+                <button type="button" id="vil_btn_excel" class="vil-btn"><i class="fas fa-file-excel"></i> Excel</button>
+                <button type="button" id="vil_btn_print" class="vil-btn"><i class="fas fa-print"></i> Print</button>
+                <button type="button" id="vil_btn_print_multiple" class="vil-btn"><i class="fas fa-layer-group"></i> Print Multiple</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Grid Card -->
+    <div class="vil-grid-card" id="vil_table_container">
+        <div class="vil-tbl-scroll">
+            <table class="vil-tbl" id="vil_table">
+                <thead id="vil_thead"></thead>
+                <tbody id="vil_tbody"></tbody>
+                <tfoot id="vil_tfoot"></tfoot>
+            </table>
+        </div>
+    </div>
+
 </div>
