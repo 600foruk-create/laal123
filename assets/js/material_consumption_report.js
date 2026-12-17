@@ -384,7 +384,6 @@ window.MaterialConsumptionReportModule = {
                 </tr>`;
             });
             tbody.innerHTML = rowsHtml.join('');
-            self.selectRow(0, false);
         }
 
         document.getElementById('mcr_tot_bags').textContent = self.formatVal(totBags);
