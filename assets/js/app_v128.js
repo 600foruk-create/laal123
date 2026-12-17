@@ -1328,6 +1328,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 activityLogBtn.style.display = isAuthAdmin ? 'flex' : 'none';
             }
         }
+        window.updateNames = updateNames;
 
         let _nestedCloseTimer = null;
         let _nestedSwitchTimer = null;

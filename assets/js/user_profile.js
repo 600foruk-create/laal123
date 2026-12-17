@@ -70,11 +70,39 @@
         return null;
     };
 
+    window.syncUserProfilePhotoFromServer = async function() {
+        try {
+            const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const uId = sess.user_id || sess.id || '';
+            if (!uId) return null;
+            const res = await fetch(`api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(uId)}&_t=${Date.now()}`, { credentials: 'same-origin' });
+            if (res && res.ok) {
+                const data = await res.json();
+                if (data && data.profile_photo) {
+                    window.userProfilePhoto = data.profile_photo;
+                    if (typeof window.updateNames === 'function') {
+                        window.updateNames();
+                    } else {
+                        const welcomeEl = document.getElementById('welcomeUserDisplay');
+                        if (welcomeEl) {
+                            const span = welcomeEl.querySelector('span');
+                            const labelHtml = span ? span.outerHTML : `<span>Welcome ${sess.username || 'User'}</span>`;
+                            welcomeEl.innerHTML = `<img src="${data.profile_photo}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3);"> ${labelHtml}`;
+                        }
+                    }
+                    return data.profile_photo;
+                }
+            }
+        } catch (e) {}
+        return null;
+    };
+
     // Run initial timer check & server sync
     setTimeout(() => {
         window.resetUserAutoLogoutTimer();
         window.syncUserLogoutTimeoutFromServer();
-    }, 1000);
+        window.syncUserProfilePhotoFromServer();
+    }, 800);
 
     // --- USER PROFILE MODAL ---
     window.openUserProfileModal = function(initialTab = 'tab_password') {
