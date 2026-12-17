@@ -1306,8 +1306,9 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
             const welcomeEl = document.getElementById('welcomeUserDisplay');
             if (welcomeEl) {
-                const iconHtml = userProfilePhoto 
-                    ? `<img src="${userProfilePhoto}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3);">`
+                const activePhoto = (typeof window.userProfilePhoto !== 'undefined') ? window.userProfilePhoto : userProfilePhoto;
+                const iconHtml = activePhoto 
+                    ? `<img src="${activePhoto}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3);">`
                     : '<i class="fas fa-user-circle"></i>';
                 welcomeEl.innerHTML = `${iconHtml} <span>Welcome ${displayName}</span>`;
             }
