@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_payments_report') {
                 CONCAT('BPV ', bp.serial_no) as tran_no,
                 bp.serial_no,
                 bp.paid_to_coa_id as vendor_id,
-                vcl.name as vendor_name,
+                COALESCE(NULLIF(vcl.name, ''), NULLIF(MAX(bpi.description), ''), '') as vendor_name,
                 vcl.sub_id as vendor_sub_id,
                 bcl.name as cash_bank_name,
                 bp.cheque_no,
@@ -64,9 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_payments_report') {
                 COALESCE(SUM(bpi.advance_adjusted), 0) as advance_adj,
                 COALESCE(SUM(bpi.discount_received), 0) as discount
             FROM bank_payments bp
-            INNER JOIN coa_list vcl ON bp.paid_to_coa_id = vcl.id
-            LEFT JOIN coa_list bcl ON bp.cash_account_coa_id = bcl.id
             LEFT JOIN bank_payment_items bpi ON bp.id = bpi.payment_id
+            LEFT JOIN coa_list vcl ON vcl.id = COALESCE(NULLIF(bp.paid_to_coa_id, 0), bpi.coa_id)
+            LEFT JOIN coa_list bcl ON bp.cash_account_coa_id = bcl.id
             WHERE $whereClause
             GROUP BY bp.id
         ";
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_payments_report') {
                 CONCAT('CPV ', cp.serial_no) as tran_no,
                 cp.serial_no,
                 cp.paid_to_coa_id as vendor_id,
-                vcl.name as vendor_name,
+                COALESCE(NULLIF(vcl.name, ''), NULLIF(MAX(cpi.description), ''), '') as vendor_name,
                 vcl.sub_id as vendor_sub_id,
                 ccl.name as cash_bank_name,
                 '' as cheque_no,
@@ -103,9 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'get_payments_report') {
                 COALESCE(SUM(cpi.advance_adjusted), 0) as advance_adj,
                 COALESCE(SUM(cpi.discount_received), 0) as discount
             FROM cash_payments cp
-            INNER JOIN coa_list vcl ON cp.paid_to_coa_id = vcl.id
-            LEFT JOIN coa_list ccl ON cp.cash_account_coa_id = ccl.id
             LEFT JOIN cash_payment_items cpi ON cp.id = cpi.payment_id
+            LEFT JOIN coa_list vcl ON vcl.id = COALESCE(NULLIF(cp.paid_to_coa_id, 0), cpi.coa_id)
+            LEFT JOIN coa_list ccl ON cp.cash_account_coa_id = ccl.id
             WHERE $whereClause
             GROUP BY cp.id
         ";
