@@ -83,11 +83,14 @@
                 <img id="fbCompanyLogoImg" src="" alt="Company Logo" style="display: none; height: 100%; width: auto; max-width: 110px; object-fit: contain; background: #ffffff; padding: 4px 8px; box-sizing: border-box;">
             </div>
             <div>
-                <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px;">SEASTONE PVC PIPE INDUSTRIES</h1>
-                <p style="margin: 4px 0 0; font-size: 13.5px; color: #a7f3d0; font-weight: 500;">Premium uPVC Pipes &amp; Fittings | BSS 3505 &amp; PSI 3051 Technical Catalog</p>
+                <h1 id="fbHeaderTitle" style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px;">SEASTONE PVC PIPE INDUSTRIES</h1>
+                <p id="fbHeaderSubtitle" style="margin: 4px 0 0; font-size: 13.5px; color: #a7f3d0; font-weight: 500;">Premium uPVC Pipes &amp; Fittings | BSS 3505 &amp; PSI 3051 Technical Catalog</p>
             </div>
         </div>
-        <div class="no-print" style="display: flex; gap: 10px;">
+        <div class="no-print" style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" onclick="window.openFactoryBrochureEditor && window.openFactoryBrochureEditor()" style="background: rgba(255,255,255,0.16); color: white; border: 1px solid rgba(255,255,255,0.35); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.26)'" onmouseout="this.style.background='rgba(255,255,255,0.16)'">
+                <i class="fas fa-edit"></i> Edit Content
+            </button>
             <button type="button" onclick="window.printFactoryBrochure ? window.printFactoryBrochure() : window.print()" style="background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); transition: 0.2s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'">
                 <i class="fas fa-print"></i> Print Brochure / Save PDF
             </button>
@@ -100,11 +103,11 @@
             <h3 style="margin-top: 0; color: #065f46; font-size: 16.5px; border-left: 4px solid #10b981; padding-left: 10px;">
                 Company Profile
             </h3>
-            <p style="font-size: 13.5px; line-height: 1.65; color: #334155; margin-bottom: 10px;">
+            <p id="fbProfileText" style="font-size: 13.5px; line-height: 1.65; color: #334155; margin-bottom: 10px;">
                 <strong>SEASTONE PVC PIPE INDUSTRIES</strong> is a trusted manufacturer of high-grade uPVC pressure pipes, agricultural &amp; tube-well casing pipes, and sewerage lines in Pakistan. Backed by automated high-output extrusion lines and strict in-house laboratory testing, every pipe delivers consistent wall uniformity, high pressure endurance, and long-term field reliability.
             </p>
             <p style="font-size: 12.5px; color: #475569; margin: 0; font-weight: 600;">
-                <i class="fas fa-check-circle" style="color: #10b981; margin-right: 4px;"></i> Manufactured from 100% Virgin PVC Resin | Chemical, Corrosion &amp; Scale Resistant
+                <i class="fas fa-check-circle" style="color: #10b981; margin-right: 4px;"></i> <span id="fbProfileHighlight">Manufactured from 100% Virgin PVC Resin | Chemical, Corrosion &amp; Scale Resistant</span>
             </p>
         </div>
 
@@ -112,22 +115,22 @@
             <div style="display: flex; align-items: center; gap: 12px;">
                 <i class="fas fa-certificate" style="font-size: 22px; color: #059669;"></i>
                 <div>
-                    <strong style="font-size: 14px; color: #065f46;">Certified Quality Standards</strong>
-                    <div style="font-size: 12px; color: #047857;">BSS 3505 / PSI 3051 / PSQCA Compliant</div>
+                    <strong id="fbBadge1Title" style="font-size: 14px; color: #065f46;">Certified Quality Standards</strong>
+                    <div id="fbBadge1Sub" style="font-size: 12px; color: #047857;">BSS 3505 / PSI 3051 / PSQCA Compliant</div>
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 12px;">
                 <i class="fas fa-tint-slash" style="font-size: 22px; color: #059669;"></i>
                 <div>
-                    <strong style="font-size: 14px; color: #065f46;">Lab-Tested Leak Proof</strong>
-                    <div style="font-size: 12px; color: #047857;">Hydrostatic Pressure Tested at 20 &deg;C</div>
+                    <strong id="fbBadge2Title" style="font-size: 14px; color: #065f46;">Lab-Tested Leak Proof</strong>
+                    <div id="fbBadge2Sub" style="font-size: 12px; color: #047857;">Hydrostatic Pressure Tested at 20 &deg;C</div>
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 12px;">
                 <i class="fas fa-shield-alt" style="font-size: 22px; color: #059669;"></i>
                 <div>
-                    <strong style="font-size: 14px; color: #065f46;">50+ Years Service Life</strong>
-                    <div style="font-size: 12px; color: #047857;">Rust-Free &amp; Maintenance-Free Durability</div>
+                    <strong id="fbBadge3Title" style="font-size: 14px; color: #065f46;">50+ Years Service Life</strong>
+                    <div id="fbBadge3Sub" style="font-size: 12px; color: #047857;">Rust-Free &amp; Maintenance-Free Durability</div>
                 </div>
             </div>
         </div>
@@ -142,52 +145,52 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 24px;">
         <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                <span style="background: #065f46; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">FG-1</span>
-                <h4 style="margin: 0; font-size: 15.5px; color: #0f172a;">SEASTONE U-PVC PIPE</h4>
+                <span id="fbCard1Code" style="background: #065f46; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">FG-1</span>
+                <h4 id="fbCard1Title" style="margin: 0; font-size: 15px; color: #0f172a;">SEASTONE U-PVC PIPE</h4>
             </div>
-            <p style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
+            <p id="fbCard1Desc" style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
                 Prime quality pressure pipes engineered for potable water networks, high-pressure municipal supply, and underground distribution mains.
             </p>
-            <div style="font-size: 12px; color: #047857; font-weight: 700;">
+            <div id="fbCard1Meta" style="font-size: 12px; color: #047857; font-weight: 700;">
                 Classes: B Class, C Class, D Class, E Class
             </div>
         </div>
 
         <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                <span style="background: #0284c7; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">FG-2</span>
-                <h4 style="margin: 0; font-size: 15.5px; color: #0f172a;">SEASTONE PLAST U-PVC</h4>
+                <span id="fbCard2Code" style="background: #0284c7; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">FG-2</span>
+                <h4 id="fbCard2Title" style="margin: 0; font-size: 15px; color: #0f172a;">SEASTONE PLAST U-PVC</h4>
             </div>
-            <p style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
+            <p id="fbCard2Desc" style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
                 High-strength rigid uPVC pipes designed for agricultural tube wells, submersible pump delivery lines, and industrial process water.
             </p>
-            <div style="font-size: 12px; color: #0284c7; font-weight: 700;">
+            <div id="fbCard2Meta" style="font-size: 12px; color: #0284c7; font-weight: 700;">
                 Lengths: 10ft, 13ft, 20ft (Socketed &amp; Plain)
             </div>
         </div>
 
         <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                <span style="background: #7c3aed; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">FG-3</span>
-                <h4 style="margin: 0; font-size: 15.5px; color: #0f172a;">ECOFLEX &amp; MASTER PIPES</h4>
+                <span id="fbCard3Code" style="background: #7c3aed; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">FG-3</span>
+                <h4 id="fbCard3Title" style="margin: 0; font-size: 15px; color: #0f172a;">ECOFLEX &amp; MASTER PIPES</h4>
             </div>
-            <p style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
+            <p id="fbCard3Desc" style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
                 Cost-effective, durable pipes built for building drainage, sewerage lines, rainwater downspouts, and commercial sanitary installations.
             </p>
-            <div style="font-size: 12px; color: #7c3aed; font-weight: 700;">
+            <div id="fbCard3Meta" style="font-size: 12px; color: #7c3aed; font-weight: 700;">
                 Sizes: Available from 3/8&quot; up to 14&quot;
             </div>
         </div>
 
         <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                <span style="background: #b45309; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">FG-4</span>
-                <h4 style="margin: 0; font-size: 15.5px; color: #0f172a;">SEASTONE &amp; LASANI FITTINGS</h4>
+                <span id="fbCard4Code" style="background: #b45309; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">FG-4</span>
+                <h4 id="fbCard4Title" style="margin: 0; font-size: 15px; color: #0f172a;">SEASTONE &amp; LASANI FITTINGS</h4>
             </div>
-            <p style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
+            <p id="fbCard4Desc" style="font-size: 12.5px; color: #64748b; line-height: 1.55; margin: 0 0 10px;">
                 Precision injection-molded uPVC fittings including 45&deg;/90&deg; Elbows, Tees, Sockets, Reducers, P-Traps, Wye, Plug Elbows &amp; Main Holes.
             </p>
-            <div style="font-size: 12px; color: #b45309; font-weight: 700;">
+            <div id="fbCard4Meta" style="font-size: 12px; color: #b45309; font-weight: 700;">
                 Sizes: 1/2&quot; to 12&quot; (S&amp;D / Pressure)
             </div>
         </div>
@@ -318,15 +321,243 @@
     <!-- Factory Contact & Ordering Info -->
     <div style="background: #f1f5f9; border-radius: 10px; border: 1px solid #cbd5e1; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
         <div>
-            <h4 style="margin: 0 0 5px; color: #064e3b; font-size: 15px;"><i class="fas fa-map-marker-alt" style="color: #059669; margin-right: 4px;"></i> Factory Head Office &amp; Order Booking</h4>
-            <p style="margin: 0; font-size: 13px; color: #475569;">
+            <h4 style="margin: 0 0 5px; color: #064e3b; font-size: 15px;"><i class="fas fa-map-marker-alt" style="color: #059669; margin-right: 4px;"></i> <span id="fbFooterTitle">Factory Head Office &amp; Order Booking</span></h4>
+            <p id="fbFooterDesc" style="margin: 0; font-size: 13px; color: #475569;">
                 SEASTONE PVC PIPE INDUSTRIES — Contact our Sales Counter for wholesale supply, dealership inquiries, and custom specifications.
             </p>
         </div>
         <div style="font-size: 13px; color: #1e293b; font-weight: 600; text-align: right;">
-            <div><i class="fas fa-phone-alt" style="color: #059669; margin-right: 4px;"></i> Direct Contact: Sales Counter</div>
-            <div style="color: #64748b; font-weight: normal; margin-top: 3px;">GST / NTN Registered Industry</div>
+            <div><i class="fas fa-phone-alt" style="color: #059669; margin-right: 4px;"></i> <span id="fbFooterPhone">Direct Contact: Sales Counter</span></div>
+            <div id="fbFooterTax" style="color: #64748b; font-weight: normal; margin-top: 3px;">GST / NTN Registered Industry</div>
         </div>
     </div>
 
+    <!-- Edit Brochure Content Modal -->
+    <div id="fbEditModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #ffffff; width: 100%; max-width: 780px; max-height: 88vh; border-radius: 10px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); display: flex; flex-direction: column; overflow: hidden;">
+            <div style="background: #065f46; color: #ffffff; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-size: 14px; font-weight: 700;"><i class="fas fa-edit" style="margin-right: 6px;"></i> Edit Factory Brochure Content</div>
+                <button type="button" onclick="window.closeFactoryBrochureEditor && window.closeFactoryBrochureEditor()" style="background: none; border: none; color: #ffffff; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="padding: 16px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; font-size: 12px;">
+                <!-- Header & Profile -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc;">
+                    <div style="font-weight: 700; color: #065f46; margin-bottom: 8px;">1. Header &amp; Company Profile</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                        <div>
+                            <label style="display: block; font-weight: 600; margin-bottom: 3px;">Company / Brochure Title</label>
+                            <input type="text" id="fbe_header_title" style="width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-weight: 600; margin-bottom: 3px;">Header Subtitle</label>
+                            <input type="text" id="fbe_header_subtitle" style="width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 8px;">
+                        <label style="display: block; font-weight: 600; margin-bottom: 3px;">Company Profile Description</label>
+                        <textarea id="fbe_profile_text" rows="3" style="width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit;"></textarea>
+                    </div>
+                    <div>
+                        <label style="display: block; font-weight: 600; margin-bottom: 3px;">Profile Highlight Line</label>
+                        <input type="text" id="fbe_profile_highlight" style="width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                    </div>
+                </div>
+
+                <!-- Product Series Cards -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc;">
+                    <div style="font-weight: 700; color: #065f46; margin-bottom: 8px;">2. Product Series Cards (FG-1 to FG-4)</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px;">
+                            <div style="font-weight: 700; color: #065f46; margin-bottom: 5px;">Card 1</div>
+                            <input type="text" id="fbe_c1_code" placeholder="Code (e.g. FG-1)" style="width: 80px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <input type="text" id="fbe_c1_title" placeholder="Card Title" style="width: calc(100% - 88px); box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <textarea id="fbe_c1_desc" rows="2" placeholder="Description" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px; font-family: inherit;"></textarea>
+                            <input type="text" id="fbe_c1_meta" placeholder="Bottom line (Classes / Sizes)" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                        <div style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px;">
+                            <div style="font-weight: 700; color: #0284c7; margin-bottom: 5px;">Card 2</div>
+                            <input type="text" id="fbe_c2_code" placeholder="Code (e.g. FG-2)" style="width: 80px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <input type="text" id="fbe_c2_title" placeholder="Card Title" style="width: calc(100% - 88px); box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <textarea id="fbe_c2_desc" rows="2" placeholder="Description" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px; font-family: inherit;"></textarea>
+                            <input type="text" id="fbe_c2_meta" placeholder="Bottom line" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                        <div style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px;">
+                            <div style="font-weight: 700; color: #7c3aed; margin-bottom: 5px;">Card 3</div>
+                            <input type="text" id="fbe_c3_code" placeholder="Code (e.g. FG-3)" style="width: 80px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <input type="text" id="fbe_c3_title" placeholder="Card Title" style="width: calc(100% - 88px); box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <textarea id="fbe_c3_desc" rows="2" placeholder="Description" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px; font-family: inherit;"></textarea>
+                            <input type="text" id="fbe_c3_meta" placeholder="Bottom line" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                        <div style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px;">
+                            <div style="font-weight: 700; color: #b45309; margin-bottom: 5px;">Card 4</div>
+                            <input type="text" id="fbe_c4_code" placeholder="Code (e.g. FG-4)" style="width: 80px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <input type="text" id="fbe_c4_title" placeholder="Card Title" style="width: calc(100% - 88px); box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px;">
+                            <textarea id="fbe_c4_desc" rows="2" placeholder="Description" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 5px; font-family: inherit;"></textarea>
+                            <input type="text" id="fbe_c4_meta" placeholder="Bottom line" style="width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quality Badges & Footer -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc;">
+                    <div style="font-weight: 700; color: #065f46; margin-bottom: 8px;">3. Quality Highlights &amp; Footer Contact</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                        <input type="text" id="fbe_b1_title" placeholder="Badge 1 Title" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_b1_sub" placeholder="Badge 1 Subtitle" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_b2_title" placeholder="Badge 2 Title" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_b2_sub" placeholder="Badge 2 Subtitle" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_b3_title" placeholder="Badge 3 Title" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_b3_sub" placeholder="Badge 3 Subtitle" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <input type="text" id="fbe_footer_title" placeholder="Footer Heading" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_footer_phone" placeholder="Contact / Phone" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_footer_desc" placeholder="Footer Address / Note" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                        <input type="text" id="fbe_footer_tax" placeholder="Tax / Registration Note" style="padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                    </div>
+                </div>
+            </div>
+            <div style="padding: 10px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+                <button type="button" onclick="window.resetFactoryBrochureContent && window.resetFactoryBrochureContent()" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                    <i class="fas fa-undo"></i> Reset to Default
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="window.closeFactoryBrochureEditor && window.closeFactoryBrochureEditor()" style="background: #e2e8f0; color: #334155; border: none; padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Cancel</button>
+                    <button type="button" onclick="window.saveFactoryBrochureContent && window.saveFactoryBrochureContent()" style="background: #065f46; color: #ffffff; border: none; padding: 7px 18px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                        <i class="fas fa-save"></i> Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+<script>
+(function() {
+    var FIELD_MAP = [
+        ['header_title', 'fbHeaderTitle', 'fbe_header_title'],
+        ['header_subtitle', 'fbHeaderSubtitle', 'fbe_header_subtitle'],
+        ['profile_text', 'fbProfileText', 'fbe_profile_text'],
+        ['profile_highlight', 'fbProfileHighlight', 'fbe_profile_highlight'],
+        ['b1_title', 'fbBadge1Title', 'fbe_b1_title'],
+        ['b1_sub', 'fbBadge1Sub', 'fbe_b1_sub'],
+        ['b2_title', 'fbBadge2Title', 'fbe_b2_title'],
+        ['b2_sub', 'fbBadge2Sub', 'fbe_b2_sub'],
+        ['b3_title', 'fbBadge3Title', 'fbe_b3_title'],
+        ['b3_sub', 'fbBadge3Sub', 'fbe_b3_sub'],
+        ['c1_code', 'fbCard1Code', 'fbe_c1_code'],
+        ['c1_title', 'fbCard1Title', 'fbe_c1_title'],
+        ['c1_desc', 'fbCard1Desc', 'fbe_c1_desc'],
+        ['c1_meta', 'fbCard1Meta', 'fbe_c1_meta'],
+        ['c2_code', 'fbCard2Code', 'fbe_c2_code'],
+        ['c2_title', 'fbCard2Title', 'fbe_c2_title'],
+        ['c2_desc', 'fbCard2Desc', 'fbe_c2_desc'],
+        ['c2_meta', 'fbCard2Meta', 'fbe_c2_meta'],
+        ['c3_code', 'fbCard3Code', 'fbe_c3_code'],
+        ['c3_title', 'fbCard3Title', 'fbe_c3_title'],
+        ['c3_desc', 'fbCard3Desc', 'fbe_c3_desc'],
+        ['c3_meta', 'fbCard3Meta', 'fbe_c3_meta'],
+        ['c4_code', 'fbCard4Code', 'fbe_c4_code'],
+        ['c4_title', 'fbCard4Title', 'fbe_c4_title'],
+        ['c4_desc', 'fbCard4Desc', 'fbe_c4_desc'],
+        ['c4_meta', 'fbCard4Meta', 'fbe_c4_meta'],
+        ['footer_title', 'fbFooterTitle', 'fbe_footer_title'],
+        ['footer_desc', 'fbFooterDesc', 'fbe_footer_desc'],
+        ['footer_phone', 'fbFooterPhone', 'fbe_footer_phone'],
+        ['footer_tax', 'fbFooterTax', 'fbe_footer_tax']
+    ];
+
+    function getCompanyId() {
+        try {
+            var sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            return window.selectedCompanyId || window.currentCompanyId || sess.company_id || 1;
+        } catch (e) { return 1; }
+    }
+
+    function readFromDom() {
+        var obj = {};
+        FIELD_MAP.forEach(function(m) {
+            var el = document.getElementById(m[1]);
+            obj[m[0]] = el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+        });
+        return obj;
+    }
+
+    var DEFAULT_DATA = readFromDom();
+
+    function applyToDom(data) {
+        if (!data) return;
+        FIELD_MAP.forEach(function(m) {
+            var el = document.getElementById(m[1]);
+            if (el && data[m[0]] !== undefined && data[m[0]] !== null && String(data[m[0]]).trim() !== '') {
+                el.textContent = data[m[0]];
+            }
+        });
+    }
+
+    window.openFactoryBrochureEditor = function() {
+        var cur = readFromDom();
+        FIELD_MAP.forEach(function(m) {
+            var inp = document.getElementById(m[2]);
+            if (inp) inp.value = cur[m[0]] || '';
+        });
+        var modal = document.getElementById('fbEditModal');
+        if (modal) modal.style.display = 'flex';
+    };
+
+    window.closeFactoryBrochureEditor = function() {
+        var modal = document.getElementById('fbEditModal');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.saveFactoryBrochureContent = function() {
+        var payload = {};
+        FIELD_MAP.forEach(function(m) {
+            var inp = document.getElementById(m[2]);
+            if (inp) payload[m[0]] = inp.value.trim();
+        });
+        fetch('api/factory_brochure.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save', company_id: getCompanyId(), content: payload })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res.status === 'success') {
+                applyToDom(payload);
+                window.closeFactoryBrochureEditor();
+            } else {
+                alert('Error saving brochure: ' + (res.error || 'Unknown error'));
+            }
+        })
+        .catch(function(err) { alert('Save failed: ' + err.message); });
+    };
+
+    window.resetFactoryBrochureContent = function() {
+        if (!confirm('Reset brochure text back to default?')) return;
+        fetch('api/factory_brochure.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reset', company_id: getCompanyId() })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res.status === 'success') {
+                applyToDom(DEFAULT_DATA);
+                window.closeFactoryBrochureEditor();
+            } else {
+                alert('Reset failed: ' + (res.error || 'Unknown error'));
+            }
+        })
+        .catch(function(err) { alert('Reset failed: ' + err.message); });
+    };
+
+    fetch('api/factory_brochure.php?action=get&company_id=' + getCompanyId())
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res && res.status === 'success' && res.data) {
+                applyToDom(res.data);
+            }
+        })
+        .catch(function() {});
+})();
+</script>
