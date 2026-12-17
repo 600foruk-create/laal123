@@ -1,10 +1,12 @@
 window.ItemsBelowReorder = {
     allRecords: [],
     filteredRecords: [],
+    lookups: { mains: [], subs: [], brands: [] },
     showAll: false,
     hideZero: false,
     selectedIndex: -1,
     isKeydownBound: false,
+    _outsideClickBound: false,
 
     getLocalDateStr: function() {
         const d = new Date();
@@ -46,11 +48,146 @@ window.ItemsBelowReorder = {
             });
         }
 
+        self.initCustomDropdowns();
+        self.setDropdownOptions('ibr_dd_status', [
+            { value: 'negative', label: 'Negative Stock Only (< 0)' },
+            { value: 'zero', label: 'Zero Stock Only (= 0)' },
+            { value: 'positive', label: 'Positive Stock (> 0)' }
+        ], 'all', 'All Stock Status');
+
+        self.loadLookups();
         self.loadData();
         if (!self.isKeydownBound) {
             document.addEventListener('keydown', self.handleKeydown);
             self.isKeydownBound = true;
         }
+    },
+
+    initCustomDropdowns: function() {
+        const self = window.ItemsBelowReorder;
+        const root = document.getElementById('ibr_root');
+        if (!root) return;
+
+        root.querySelectorAll('.ibr-dd').forEach(dd => {
+            if (dd.dataset.bound) return;
+            dd.dataset.bound = '1';
+            const trigger = dd.querySelector('.ibr-dd-trigger');
+            const search = dd.querySelector('.ibr-dd-search');
+            const list = dd.querySelector('.ibr-dd-list');
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                root.querySelectorAll('.ibr-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    dd.classList.add('open');
+                    if (search) {
+                        search.value = '';
+                        list.querySelectorAll('.ibr-dd-opt').forEach(opt => opt.style.display = '');
+                        setTimeout(() => search.focus(), 10);
+                    }
+                }
+            });
+
+            if (search) {
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    list.querySelectorAll('.ibr-dd-opt').forEach(opt => {
+                        opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+                search.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') dd.classList.remove('open');
+                });
+                search.addEventListener('click', (e) => e.stopPropagation());
+            }
+
+            list.addEventListener('click', (e) => {
+                const opt = e.target.closest('.ibr-dd-opt');
+                if (!opt) return;
+                const val = opt.dataset.value || '';
+                dd.dataset.value = val;
+                trigger.textContent = opt.textContent;
+                list.querySelectorAll('.ibr-dd-opt').forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                dd.classList.remove('open');
+
+                if (dd.id === 'ibr_dd_cat') {
+                    self.populateSubCategories(val);
+                }
+                self.applyFilterAndRender();
+            });
+        });
+
+        if (!self._outsideClickBound) {
+            self._outsideClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#ibr_root .ibr-dd')) {
+                    document.querySelectorAll('#ibr_root .ibr-dd.open').forEach(o => o.classList.remove('open'));
+                }
+            });
+        }
+    },
+
+    setDropdownOptions: function(ddId, options, defaultVal, defaultLabel) {
+        const self = window.ItemsBelowReorder;
+        const dd = document.getElementById(ddId);
+        if (!dd) return;
+        const list = dd.querySelector('.ibr-dd-list');
+        const trigger = dd.querySelector('.ibr-dd-trigger');
+
+        let html = `<div class="ibr-dd-opt active" data-value="${self.escapeHtml(defaultVal)}">${self.escapeHtml(defaultLabel)}</div>`;
+        (options || []).forEach(o => {
+            html += `<div class="ibr-dd-opt" data-value="${self.escapeHtml(o.value)}">${self.escapeHtml(o.label)}</div>`;
+        });
+        list.innerHTML = html;
+        dd.dataset.value = defaultVal;
+        trigger.textContent = defaultLabel;
+    },
+
+    loadLookups: async function() {
+        const self = window.ItemsBelowReorder;
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = window.selectedCompanyId || session.company_id || 1;
+        try {
+            const res = await fetch(`api/inventory_balances.php?action=get_lookups&company_id=${companyId}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.status === 'success') {
+                self.lookups.mains = data.mains || [];
+                self.lookups.subs = data.subs || [];
+                self.lookups.brands = data.brands || [];
+
+                self.setDropdownOptions(
+                    'ibr_dd_cat',
+                    self.lookups.mains.map(m => ({ value: String(m.id), label: m.name })),
+                    '',
+                    'All Categories'
+                );
+                self.populateSubCategories('');
+                self.setDropdownOptions(
+                    'ibr_dd_brand',
+                    self.lookups.brands.map(b => ({ value: String(b.id), label: b.name })),
+                    '',
+                    'All Brands'
+                );
+            }
+        } catch (e) {
+            console.error('Reorder lookups error:', e);
+        }
+    },
+
+    populateSubCategories: function(mainId) {
+        const self = window.ItemsBelowReorder;
+        const filtered = mainId
+            ? self.lookups.subs.filter(s => String(s.main_id) === String(mainId))
+            : self.lookups.subs;
+        self.setDropdownOptions(
+            'ibr_dd_subcat',
+            filtered.map(s => ({ value: String(s.id), label: s.name })),
+            '',
+            'All Sub Categories'
+        );
     },
 
     toggleShowAll: function() {
@@ -160,12 +297,27 @@ window.ItemsBelowReorder = {
         if (!tbody || !empty) return;
 
         const q = (document.getElementById('ibr_search_input')?.value || '').trim().toLowerCase();
-        self.filteredRecords = q
-            ? self.allRecords.filter(r =>
+        const catId = document.getElementById('ibr_dd_cat')?.dataset.value || '';
+        const subCatId = document.getElementById('ibr_dd_subcat')?.dataset.value || '';
+        const brandId = document.getElementById('ibr_dd_brand')?.dataset.value || '';
+        const statusVal = document.getElementById('ibr_dd_status')?.dataset.value || 'all';
+
+        self.filteredRecords = self.allRecords.filter(r => {
+            if (q && !(
                 String(r.item_code || '').toLowerCase().includes(q) ||
                 String(r.item_name || '').toLowerCase().includes(q)
-            )
-            : self.allRecords;
+            )) return false;
+            if (catId && String(r.main_category_id) !== String(catId)) return false;
+            if (subCatId && String(r.sub_category_id) !== String(subCatId)) return false;
+            if (brandId && String(r.brand_id) !== String(brandId)) return false;
+
+            const bal = parseFloat(r.balance_in_hand) || 0;
+            if (statusVal === 'negative' && !(bal < 0)) return false;
+            if (statusVal === 'zero' && bal !== 0) return false;
+            if (statusVal === 'positive' && !(bal > 0)) return false;
+
+            return true;
+        });
 
         self.selectedIndex = -1;
 
@@ -278,6 +430,17 @@ window.ItemsBelowReorder = {
             </tr>
         `).join('');
 
+        const filterParts = [];
+        const catLbl = document.querySelector('#ibr_dd_cat .ibr-dd-trigger')?.textContent;
+        const subLbl = document.querySelector('#ibr_dd_subcat .ibr-dd-trigger')?.textContent;
+        const brandLbl = document.querySelector('#ibr_dd_brand .ibr-dd-trigger')?.textContent;
+        const statusLbl = document.querySelector('#ibr_dd_status .ibr-dd-trigger')?.textContent;
+        if (document.getElementById('ibr_dd_cat')?.dataset.value) filterParts.push(`Category: ${catLbl}`);
+        if (document.getElementById('ibr_dd_subcat')?.dataset.value) filterParts.push(`Sub Category: ${subLbl}`);
+        if (document.getElementById('ibr_dd_brand')?.dataset.value) filterParts.push(`Brand: ${brandLbl}`);
+        if (document.getElementById('ibr_dd_status')?.dataset.value !== 'all') filterParts.push(`Status: ${statusLbl}`);
+        const filtersHtml = filterParts.join(' | ');
+
         const printContent = `<!DOCTYPE html>
         <html>
         <head>
@@ -315,6 +478,7 @@ window.ItemsBelowReorder = {
                     <div class="invoice-title">Item Below Re-Order Level</div>
                 </div>
             </div>
+            ${filtersHtml ? `<div style="margin-bottom:8px; font-weight:bold; font-size:10px; color:#334155;">${self.escapeHtml(filtersHtml)}</div>` : ''}
             <table>
                 <thead>
                     <tr>

@@ -8,11 +8,115 @@
             margin-bottom: 10px;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
             display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        #ibr_root .ibr-top-row {
+            display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
             flex-wrap: wrap;
+        }
+        #ibr_root .ibr-filters-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(170px, 1fr));
+            gap: 8px 12px;
+            padding-top: 6px;
+            border-top: 1px solid #eef2f6;
+        }
+        #ibr_root .ibr-filter-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        #ibr_root .ibr-filter-lbl {
+            font-size: 11px;
+            font-weight: 600;
+            color: #475569;
+            white-space: nowrap;
             flex-shrink: 0;
+        }
+        #ibr_root .ibr-dd {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+        #ibr_root .ibr-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 0 22px 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 11.5px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #ibr_root .ibr-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 7px;
+            font-size: 8.5px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #ibr_root .ibr-dd.open .ibr-dd-trigger {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ibr_root .ibr-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            min-width: 190px;
+            background: #ffffff;
+            border: 1px solid var(--theme-primary, #0f4c5c);
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1060;
+            overflow: hidden;
+        }
+        #ibr_root .ibr-dd.open .ibr-dd-menu {
+            display: block;
+        }
+        #ibr_root .ibr-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 11.5px;
+            outline: none;
+        }
+        #ibr_root .ibr-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        #ibr_root .ibr-dd-opt {
+            padding: 5px 9px;
+            font-size: 11.5px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #ibr_root .ibr-dd-opt:hover,
+        #ibr_root .ibr-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
         }
         #ibr_root .ibr-search-box {
             display: flex;
@@ -169,24 +273,69 @@
 
     <!-- Top Header Bar -->
     <div class="ibr-top-card">
-        <div class="ibr-search-box">
-            <i class="fas fa-search ibr-search-icon"></i>
-            <input type="text" id="ibr_search_input" class="ibr-search-input" placeholder="Search by Item Code or Name..." autocomplete="off">
+        <div class="ibr-top-row">
+            <div class="ibr-search-box">
+                <i class="fas fa-search ibr-search-icon"></i>
+                <input type="text" id="ibr_search_input" class="ibr-search-input" placeholder="Search by Item Code or Name..." autocomplete="off">
+            </div>
+
+            <div class="ibr-actions">
+                <button type="button" onclick="window.ItemsBelowReorder.toggleShowAll()" id="btn_ibr_show_all" class="ibr-btn">
+                    <i class="fas fa-list"></i> Show All Items
+                </button>
+                <button type="button" onclick="window.ItemsBelowReorder.toggleHideZero()" id="btn_ibr_hide_zero" class="ibr-btn">
+                    <i class="fas fa-filter"></i> Hide Zero Re-Order
+                </button>
+                <button type="button" onclick="window.ItemsBelowReorder.exportExcel()" id="ibr_btn_excel" class="ibr-btn">
+                    <i class="fas fa-file-excel"></i> Excel
+                </button>
+                <button type="button" onclick="window.ItemsBelowReorder.printReport()" id="ibr_btn_print" class="ibr-btn">
+                    <i class="fas fa-print"></i> Print
+                </button>
+            </div>
         </div>
 
-        <div class="ibr-actions">
-            <button type="button" onclick="window.ItemsBelowReorder.toggleShowAll()" id="btn_ibr_show_all" class="ibr-btn">
-                <i class="fas fa-list"></i> Show All Items
-            </button>
-            <button type="button" onclick="window.ItemsBelowReorder.toggleHideZero()" id="btn_ibr_hide_zero" class="ibr-btn">
-                <i class="fas fa-filter"></i> Hide Zero Re-Order
-            </button>
-            <button type="button" onclick="window.ItemsBelowReorder.exportExcel()" id="ibr_btn_excel" class="ibr-btn">
-                <i class="fas fa-file-excel"></i> Excel
-            </button>
-            <button type="button" onclick="window.ItemsBelowReorder.printReport()" id="ibr_btn_print" class="ibr-btn">
-                <i class="fas fa-print"></i> Print
-            </button>
+        <div class="ibr-filters-row">
+            <div class="ibr-filter-item">
+                <span class="ibr-filter-lbl">Category</span>
+                <div class="ibr-dd" id="ibr_dd_cat" data-value="">
+                    <button type="button" class="ibr-dd-trigger">All Categories</button>
+                    <div class="ibr-dd-menu">
+                        <input type="text" class="ibr-dd-search" placeholder="Search category...">
+                        <div class="ibr-dd-list"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ibr-filter-item">
+                <span class="ibr-filter-lbl">Sub Category</span>
+                <div class="ibr-dd" id="ibr_dd_subcat" data-value="">
+                    <button type="button" class="ibr-dd-trigger">All Sub Categories</button>
+                    <div class="ibr-dd-menu">
+                        <input type="text" class="ibr-dd-search" placeholder="Search sub category...">
+                        <div class="ibr-dd-list"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ibr-filter-item">
+                <span class="ibr-filter-lbl">Brand</span>
+                <div class="ibr-dd" id="ibr_dd_brand" data-value="">
+                    <button type="button" class="ibr-dd-trigger">All Brands</button>
+                    <div class="ibr-dd-menu">
+                        <input type="text" class="ibr-dd-search" placeholder="Search brand...">
+                        <div class="ibr-dd-list"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ibr-filter-item">
+                <span class="ibr-filter-lbl">Stock Status</span>
+                <div class="ibr-dd" id="ibr_dd_status" data-value="all">
+                    <button type="button" class="ibr-dd-trigger">All Stock Status</button>
+                    <div class="ibr-dd-menu">
+                        <input type="text" class="ibr-dd-search" placeholder="Search status...">
+                        <div class="ibr-dd-list"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

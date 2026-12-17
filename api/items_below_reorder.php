@@ -577,6 +577,9 @@ if ($action === 'get_report') {
                     COALESCE(i.unit_weight, 0) as unit_weight,
                     COALESCE(i.qty_per_piece, 0) as qty_per_piece,
                     COALESCE(i.carton, 0) as carton,
+                    sc.main_id as main_category_id,
+                    i.sub_id as sub_category_id,
+                    i.brand_id as brand_id,
                     sc.name as sub_category_name,
                     mc.name as main_category_name,
                     mc.category_type as main_category_type,
@@ -664,6 +667,9 @@ if ($action === 'get_report') {
                 $pcs = round($balQty, 2);
             }
 
+            $row['main_category_id'] = $row['main_category_id'] ? (int)$row['main_category_id'] : 0;
+            $row['sub_category_id'] = $row['sub_category_id'] ? (int)$row['sub_category_id'] : 0;
+            $row['brand_id'] = $row['brand_id'] ? (int)$row['brand_id'] : 0;
             $row['item_group'] = $grp;
             $row['re_order_qty'] = number_format((float)$row['re_order_qty'], 2, '.', '');
             $row['balance_in_hand'] = number_format($balQty, 2, '.', '');
