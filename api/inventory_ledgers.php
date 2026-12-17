@@ -46,7 +46,7 @@ if ($action === 'get_ledger') {
     ");
     $stmtItemInfo->execute([(int)$item_id, (int)$company_id]);
     $itemInfo = $stmtItemInfo->fetch(PDO::FETCH_ASSOC) ?: [];
-    $unitDef = InventoryCostingHelper::getUnitDefinition($itemInfo);
+    $unitDef = resolveItemCategoryAndUnits($itemInfo);
 
     $queries = [];
     $params = [];
