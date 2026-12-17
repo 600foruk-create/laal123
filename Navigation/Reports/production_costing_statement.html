@@ -23,13 +23,20 @@
 
             <div style="display: flex; align-items: center; gap: 3px; flex-shrink: 0;">
                 <label class="pc-label">Preset:</label>
-                <select id="pcDatePreset" class="pc-input" style="width: 95px; font-weight: 600;" onchange="window.ProductionCostingModule.applyDatePreset()">
+                <select id="pcDatePreset" style="display:none;" onchange="window.ProductionCostingModule.applyDatePreset()">
                     <option value="this_month" selected>This Month</option>
                     <option value="last_month">Last Month</option>
                     <option value="this_quarter">Quarter</option>
                     <option value="this_year">Year</option>
                     <option value="custom">Custom</option>
                 </select>
+                <div class="pc-dd" data-for="pcDatePreset" style="width: 98px;">
+                    <button type="button" class="pc-dd-trigger" style="font-weight: 600;">This Month</button>
+                    <div class="pc-dd-menu">
+                        <input type="text" class="pc-dd-search" placeholder="Search...">
+                        <div class="pc-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
             <!-- View Mode Switch -->
@@ -45,9 +52,16 @@
             <!-- Category / Brand Filter -->
             <div style="display: flex; align-items: center; gap: 3px; flex-shrink: 0;">
                 <label class="pc-label"><i class="fas fa-tags" style="color: var(--theme-primary, #1F4E79);"></i> Brand / Category:</label>
-                <select id="pcProductFilter" class="pc-input" style="width: 165px; font-weight: 600;" onchange="window.ProductionCostingModule.loadReport()">
+                <select id="pcProductFilter" style="display:none;" onchange="window.ProductionCostingModule.loadReport()">
                     <option value="all">All Categories / Brands</option>
                 </select>
+                <div class="pc-dd" data-for="pcProductFilter" style="width: 165px;">
+                    <button type="button" class="pc-dd-trigger" style="font-weight: 600;">All Categories / Brands</button>
+                    <div class="pc-dd-menu">
+                        <input type="text" class="pc-dd-search" placeholder="Search category...">
+                        <div class="pc-dd-list"></div>
+                    </div>
+                </div>
             </div>
 
             <!-- Action Buttons on Right -->
@@ -76,11 +90,48 @@
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; padding-top: 4px; border-top: 1px dashed #e2e8f0; font-size: 10px;">
             <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
                 <label class="pc-label" style="color: var(--theme-primary, #1F4E79);"><i class="fas fa-sliders-h"></i> Overheads:</label>
-                <select id="pcExpenseMode" class="pc-input" style="width: 125px; font-weight: 600;" onchange="window.ProductionCostingModule.onExpenseModeChange()">
+                <select id="pcExpenseMode" style="display:none;" onchange="window.ProductionCostingModule.onExpenseModeChange()">
                     <option value="manual" selected>Manual Input</option>
                     <option value="auto">Auto-Fetch Accounts</option>
                 </select>
+                <div class="pc-dd" data-for="pcExpenseMode" style="width: 132px;">
+                    <button type="button" class="pc-dd-trigger" style="font-weight: 600;">Manual Input</button>
+                    <div class="pc-dd-menu">
+                        <input type="text" class="pc-dd-search" placeholder="Search...">
+                        <div class="pc-dd-list"></div>
+                    </div>
+                </div>
             </div>
+            <style>
+                #pcMainContainer .pc-dd { position: relative; display: inline-block; }
+                #pcMainContainer .pc-dd-trigger {
+                    width: 100%; height: 22px; padding: 0 18px 0 6px;
+                    border: 1px solid #cbd5e1; border-radius: 3px; background: #fff;
+                    color: #1e293b; font-size: 10.5px; text-align: left; cursor: pointer;
+                    display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                    position: relative; box-sizing: border-box;
+                }
+                #pcMainContainer .pc-dd-trigger::after {
+                    content: '\25BC'; position: absolute; right: 5px; font-size: 7.5px; color: #64748b; pointer-events: none;
+                }
+                #pcMainContainer .pc-dd.open .pc-dd-trigger { border-color: var(--theme-primary, #0f4c5c); }
+                #pcMainContainer .pc-dd-menu {
+                    display: none; position: absolute; top: calc(100% + 2px); left: 0; min-width: 185px; width: 100%;
+                    background: #fff; border: 1px solid var(--theme-primary, #0f4c5c); border-radius: 4px;
+                    box-shadow: 0 6px 16px rgba(0,0,0,0.14); z-index: 1080; overflow: hidden;
+                }
+                #pcMainContainer .pc-dd.open .pc-dd-menu { display: block; }
+                #pcMainContainer .pc-dd-search {
+                    width: 100%; box-sizing: border-box; padding: 4px 7px; border: none; border-bottom: 1px solid #e2e8f0; font-size: 10.5px; outline: none;
+                }
+                #pcMainContainer .pc-dd-list { max-height: 200px; overflow-y: auto; }
+                #pcMainContainer .pc-dd-opt {
+                    padding: 4px 8px; font-size: 10.5px; color: #1e293b; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                }
+                #pcMainContainer .pc-dd-opt:hover, #pcMainContainer .pc-dd-opt.active {
+                    background: var(--theme-primary, #0f4c5c); color: #fff;
+                }
+            </style>
 
             <!-- Live Overheads Inputs -->
             <div id="pcExpenseInputsRow" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">

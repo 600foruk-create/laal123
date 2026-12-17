@@ -26,6 +26,7 @@
             }
 
             this.setDefaultDates();
+            this.initCustomDropdowns();
             this.bindEvents();
             this.loadCompanyProfile().catch(e => console.warn(e));
 
@@ -232,7 +233,10 @@
 
         onDateInputChange: function() {
             const presetSel = document.getElementById('pcDatePreset');
-            if (presetSel) presetSel.value = 'custom';
+            if (presetSel) {
+                presetSel.value = 'custom';
+                this.syncCustomDropdown('pcDatePreset');
+            }
             this.loadReport();
         },
 
@@ -353,6 +357,11 @@
                             const opt = document.createElement('option');
                             opt.value = it.id;
                             opt.textContent = `${it.name}`;
+                            pSel.appendChild(opt);
+                        });
+                    }
+                    if (curVal) pSel.value = curVal;
+                    this.syncCustomDropdown('pcProductFilter');
                             pSel.appendChild(opt);
                         });
                     }
@@ -574,7 +583,7 @@
                                 <td style="text-align: right;">Rs. ${this.formatCurrency(totOvh)}</td>
                                 <td style="text-align: right; background: #dcfce7; color: #15803d;">Rs. ${this.formatCurrency(totCost)}</td>
                                 <td style="text-align: right;">-</td>
-                                <td style="text-align: right; background: #dbeafe; color: #1e40af;">Rs. ${this.formatDecimal(avgPerKg, 2)} / KG</td>
+                                <td style="text-align: right; background: #dbeafe; color: #1e40af; white-space: nowrap;">Rs. ${this.formatDecimal(avgPerKg, 2)} / KG</td>
                             </tr>
                         `;
                     }
@@ -1294,8 +1303,142 @@
             if (pSel) pSel.value = 'all';
             if (expSel) expSel.value = 'auto';
 
+            ['pcDatePreset', 'pcProductFilter', 'pcExpenseMode'].forEach(id => this.syncCustomDropdown(id));
             this.switchViewMode('monthly');
             this.loadReport();
+        },
+
+        initCustomDropdowns: function() {
+            const self = this;
+            const root = document.getElementById('pcMainContainer');
+            if (!root) return;
+
+            root.querySelectorAll('.pc-dd').forEach(dd => {
+                if (dd.dataset.bound) return;
+                dd.dataset.bound = '1';
+                const trigger = dd.querySelector('.pc-dd-trigger');
+                const search = dd.querySelector('.pc-dd-search');
+                const list = dd.querySelector('.pc-dd-list');
+                const selectId = dd.dataset.for;
+
+                const getVisibleOpts = () => Array.from(list.querySelectorAll('.pc-dd-opt')).filter(o => o.style.display !== 'none');
+                const moveHighlight = (dir) => {
+                    const opts = getVisibleOpts();
+                    if (!opts.length) return;
+                    let idx = opts.findIndex(o => o.classList.contains('active'));
+                    if (idx === -1) idx = dir > 0 ? 0 : opts.length - 1;
+                    else idx = Math.max(0, Math.min(opts.length - 1, idx + dir));
+                    list.querySelectorAll('.pc-dd-opt').forEach(o => o.classList.remove('active'));
+                    opts[idx].classList.add('active');
+                    opts[idx].scrollIntoView({ block: 'nearest' });
+                };
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const wasOpen = dd.classList.contains('open');
+                    root.querySelectorAll('.pc-dd.open').forEach(o => o.classList.remove('open'));
+                    if (!wasOpen) {
+                        dd.classList.add('open');
+                        if (search) {
+                            search.value = '';
+                            list.querySelectorAll('.pc-dd-opt').forEach(opt => opt.style.display = '');
+                            setTimeout(() => search.focus(), 10);
+                        }
+                    }
+                });
+
+                trigger.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault(); e.stopPropagation();
+                        if (!dd.classList.contains('open')) {
+                            root.querySelectorAll('.pc-dd.open').forEach(o => o.classList.remove('open'));
+                            dd.classList.add('open');
+                            if (search) {
+                                search.value = '';
+                                list.querySelectorAll('.pc-dd-opt').forEach(opt => opt.style.display = '');
+                                setTimeout(() => search.focus(), 10);
+                            }
+                        } else {
+                            moveHighlight(e.key === 'ArrowDown' ? 1 : -1);
+                        }
+                    } else if (e.key === 'Escape') {
+                        dd.classList.remove('open');
+                    }
+                });
+
+                if (search) {
+                    search.addEventListener('input', () => {
+                        const q = search.value.trim().toLowerCase();
+                        list.querySelectorAll('.pc-dd-opt').forEach(opt => {
+                            opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                        });
+                        const vis = getVisibleOpts();
+                        if (vis.length && !vis.some(o => o.classList.contains('active'))) {
+                            list.querySelectorAll('.pc-dd-opt').forEach(o => o.classList.remove('active'));
+                            vis[0].classList.add('active');
+                        }
+                    });
+                    search.addEventListener('keydown', (e) => {
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault(); e.stopPropagation(); moveHighlight(1);
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault(); e.stopPropagation(); moveHighlight(-1);
+                        } else if (e.key === 'Enter') {
+                            e.preventDefault(); e.stopPropagation();
+                            const vis = getVisibleOpts();
+                            const act = vis.find(o => o.classList.contains('active')) || vis[0];
+                            if (act) act.click();
+                            trigger.focus();
+                        } else if (e.key === 'Escape') {
+                            e.preventDefault(); dd.classList.remove('open'); trigger.focus();
+                        }
+                    });
+                    search.addEventListener('click', (e) => e.stopPropagation());
+                }
+
+                list.addEventListener('click', (e) => {
+                    const opt = e.target.closest('.pc-dd-opt');
+                    if (!opt) return;
+                    const sel = document.getElementById(selectId);
+                    if (sel) {
+                        sel.value = opt.dataset.value || '';
+                        sel.dispatchEvent(new Event('change'));
+                    }
+                    trigger.textContent = opt.textContent;
+                    list.querySelectorAll('.pc-dd-opt').forEach(o => o.classList.remove('active'));
+                    opt.classList.add('active');
+                    dd.classList.remove('open');
+                });
+
+                self.syncCustomDropdown(selectId);
+            });
+
+            if (!self._pcOutsideBound) {
+                self._pcOutsideBound = true;
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#pcMainContainer .pc-dd')) {
+                        document.querySelectorAll('#pcMainContainer .pc-dd.open').forEach(o => o.classList.remove('open'));
+                    }
+                });
+            }
+        },
+
+        syncCustomDropdown: function(selectId) {
+            const sel = document.getElementById(selectId);
+            const dd = document.querySelector(`#pcMainContainer .pc-dd[data-for="${selectId}"]`);
+            if (!sel || !dd) return;
+            const list = dd.querySelector('.pc-dd-list');
+            const trigger = dd.querySelector('.pc-dd-trigger');
+            const curVal = sel.value;
+            const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+            list.innerHTML = Array.from(sel.options).map(opt => {
+                const isAct = opt.value === curVal;
+                return `<div class="pc-dd-opt${isAct ? ' active' : ''}" data-value="${esc(opt.value)}">${esc(opt.text)}</div>`;
+            }).join('');
+
+            const activeOpt = sel.options[sel.selectedIndex] || sel.options[0];
+            if (activeOpt) trigger.textContent = activeOpt.text;
         },
 
         formatQty: function(num) {
