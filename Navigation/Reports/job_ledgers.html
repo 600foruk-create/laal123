@@ -1,130 +1,234 @@
-<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; box-sizing: border-box;">
-    
-    <!-- Filter Section -->
-    <div style="background: #E0E0E0; border: 1px solid #999; padding: 10px; display: flex; flex-direction: column; gap: 5px;">
-        
-        <div style="display: flex; justify-content: space-between;">
-            
-            <!-- Left Info Area -->
-            <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
-                
-                <!-- Row 1 -->
-                <div style="display: flex; align-items: center; gap: 5px;">
-                    <div style="width: 150px; font-weight: bold; font-style: italic; color: #555;">Job No. & Description</div>
-                    <div style="flex: 1; max-width: 500px;">
-                        <select id="jl_job" style="width: 100%; border: 1px solid #999; padding: 1px 2px; height: 20px; font-size: 11px; box-sizing: border-box; background: #fff; cursor: pointer;">
-                            <option value="">Select Job...</option>
-                        </select>
-                    </div>
-                </div>
+<div id="jl_root" tabindex="-1" style="display: flex; flex-direction: column; height: 100%; background: #f8fafc; padding: 10px 12px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 11px; box-sizing: border-box; gap: 8px; outline: none;">
 
-                <!-- Row 2 -->
-                <div style="display: flex; align-items: center; gap: 5px;">
-                    <div style="width: 150px; font-weight: bold; font-style: italic; color: #555;">Customer Name</div>
-                    <div style="flex: 1; max-width: 500px;">
-                        <input type="text" id="jl_customer" style="width: 100%; border: 1px solid #999; padding: 1px 2px; height: 20px; font-size: 11px; box-sizing: border-box; background: #fff;" readonly>
-                    </div>
-                </div>
+    <!-- Filter Card -->
+    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); flex-shrink: 0;">
 
-                <!-- Row 3 -->
-                <div style="display: flex; align-items: center; gap: 5px;">
-                    <div style="width: 150px; font-weight: bold; font-style: italic; color: #555;">Job Incharge</div>
-                    <div style="flex: 1; max-width: 500px;">
-                        <input type="text" id="jl_incharge" style="width: 100%; border: 1px solid #999; padding: 1px 2px; height: 20px; font-size: 11px; box-sizing: border-box; background: #fff;" readonly>
-                    </div>
-                </div>
+        <!-- Left Compact 2-Column Info & Filter Grid -->
+        <div style="display: grid; grid-template-columns: minmax(340px, 460px) minmax(300px, 380px); gap: 7px 22px; flex: 1; align-items: center;">
 
-                <!-- Row 4 -->
-                <div style="display: flex; align-items: center; gap: 5px;">
-                    <div style="width: 150px; font-weight: bold; font-style: italic; color: #555;">Estimated Cost of Job</div>
-                    <div style="width: 130px;">
-                        <input type="text" id="jl_est_cost" style="width: 100%; border: 1px solid #999; padding: 1px 2px; height: 20px; font-size: 11px; box-sizing: border-box; background: #fff; text-align: right;" readonly>
-                    </div>
-                    <div style="width: 100px; font-weight: bold; font-style: italic; color: #555; text-align: center;">Value of Job</div>
-                    <div style="width: 130px;">
-                        <input type="text" id="jl_val_job" style="width: 100%; border: 1px solid #999; padding: 1px 2px; height: 20px; font-size: 11px; box-sizing: border-box; background: #fff; text-align: right;" readonly>
+            <!-- Col 1 Row 1: Job No. & Description -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <label style="width: 128px; font-weight: 600; color: #334155; flex-shrink: 0;">Job No. &amp; Description</label>
+                <select id="jl_job" style="display: none;">
+                    <option value="">Select Job...</option>
+                </select>
+                <div class="jl-dd" data-for="jl_job" style="flex: 1; min-width: 0;">
+                    <button type="button" class="jl-dd-trigger">Select Job...</button>
+                    <div class="jl-dd-menu">
+                        <input type="text" class="jl-dd-search" placeholder="Search job...">
+                        <div class="jl-dd-list"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Buttons Area -->
-            <div style="display: flex; gap: 5px; align-items: flex-start; margin-left: 20px; margin-top: 10px;">
-                <button id="jl_btn_display" class="jl-btn">Display</button>
-                <button id="jl_btn_print" class="jl-btn">Print</button>
+            <!-- Col 2 Row 1: Period From -->
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <label style="display: flex; align-items: center; gap: 5px; width: 96px; font-weight: 600; color: #334155; cursor: pointer; flex-shrink: 0;">
+                    <input type="checkbox" id="jl_chk_period" style="cursor: pointer; margin: 0;">
+                    <span>Period From</span>
+                </label>
+                <input type="date" id="jl_from_date" class="jl-input" style="width: 118px;" disabled>
+                <span style="color: #64748b; font-weight: 600;">To</span>
+                <input type="date" id="jl_to_date" class="jl-input" style="width: 118px;" disabled>
             </div>
-            
+
+            <!-- Col 1 Row 2: Customer Name -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <label style="width: 128px; font-weight: 600; color: #334155; flex-shrink: 0;">Customer Name</label>
+                <input type="text" id="jl_customer" class="jl-ro-input" placeholder="-" readonly>
+            </div>
+
+            <!-- Col 2 Row 2: Estimated Cost & Value of Job -->
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <label style="width: 96px; font-weight: 600; color: #334155; flex-shrink: 0;">Est. Cost</label>
+                <input type="text" id="jl_est_cost" class="jl-ro-input" style="width: 105px; flex: none; text-align: right; font-weight: 600;" value="0.00" readonly>
+                <label style="width: 68px; font-weight: 600; color: #334155; text-align: right; flex-shrink: 0;">Job Value</label>
+                <input type="text" id="jl_val_job" class="jl-ro-input" style="width: 105px; flex: none; text-align: right; font-weight: 600;" value="0.00" readonly>
+            </div>
+
+            <!-- Col 1 Row 3: Job Incharge -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <label style="width: 128px; font-weight: 600; color: #334155; flex-shrink: 0;">Job Incharge</label>
+                <input type="text" id="jl_incharge" class="jl-ro-input" placeholder="-" readonly>
+            </div>
+        </div>
+
+        <!-- Right Action Buttons -->
+        <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+            <button type="button" id="jl_btn_display" class="jl-btn">
+                <i class="fas fa-search"></i> Display
+            </button>
+            <button type="button" id="jl_btn_excel" class="jl-btn">
+                <i class="fas fa-file-excel"></i> Excel
+            </button>
+            <button type="button" id="jl_btn_print" class="jl-btn">
+                <i class="fas fa-print"></i> Print
+            </button>
         </div>
     </div>
 
-    <!-- Data Grid Area -->
-    <div style="flex: 1; border: 1px solid #000; display: flex; flex-direction: column; margin-top: 5px; background: #fff; overflow: hidden;">
-        <div style="overflow-y: auto; flex: 1;">
-            <table id="jl_table" style="width: 100%; border-collapse: collapse; font-size: 11px;">
-                <thead style="position: sticky; top: 0; background: #fff; z-index: 1;">
-                    <tr style="border-bottom: 2px solid #000; font-size: 10px;">
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: left; width: 70px; white-space: nowrap; font-style: italic;">Date</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: left; width: 70px; white-space: nowrap; font-style: italic;">Tran. No.</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: left; width: 80px; white-space: nowrap; font-style: italic;">Account Code</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: left; width: 200px; white-space: nowrap; font-style: italic;">Account Name</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: left; white-space: nowrap; font-style: italic;">Description</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: right; width: 80px; white-space: nowrap; font-style: italic;">Debit</th>
-                        <th style="border-right: 1px solid #ccc; padding: 2px; text-align: right; width: 80px; white-space: nowrap; font-style: italic;">Credit</th>
-                        <th style="padding: 2px; text-align: right; width: 90px; white-space: nowrap; font-style: italic;">Profit / (Loss)</th>
+    <!-- Data Grid Card -->
+    <div style="flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; display: flex; flex-direction: column; background: #ffffff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div id="jl_table_scroll" style="overflow-y: auto; flex: 1;">
+            <table id="jl_table" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px;">
+                <thead>
+                    <tr>
+                        <th style="width: 82px; text-align: left;">Date</th>
+                        <th style="width: 82px; text-align: left;">Tran. No.</th>
+                        <th style="width: 92px; text-align: left;">Account Code</th>
+                        <th style="width: 210px; text-align: left;">Account Name</th>
+                        <th style="text-align: left;">Description</th>
+                        <th style="width: 100px; text-align: right;">Debit</th>
+                        <th style="width: 100px; text-align: right;">Credit</th>
+                        <th style="width: 115px; text-align: right;">Profit / (Loss)</th>
                     </tr>
                 </thead>
                 <tbody id="jl_tbody">
-                    <!-- Data rows injected here -->
+                    <tr><td colspan="8" style="text-align: center; padding: 24px; color: #64748b; font-style: italic;">Select a job to view ledger transactions.</td></tr>
                 </tbody>
+                <tfoot id="jl_tfoot">
+                    <tr>
+                        <td colspan="5" style="text-align: right; font-weight: 700; color: #334155; font-style: italic; padding-right: 10px;">Totals</td>
+                        <td id="jl_tot_debit" style="text-align: right; font-weight: 700; color: #0f172a;">0.00</td>
+                        <td id="jl_tot_credit" style="text-align: right; font-weight: 700; color: #0f172a;">0.00</td>
+                        <td id="jl_tot_pl" style="text-align: right; font-weight: 700; color: #0f172a;">0.00</td>
+                    </tr>
+                </tfoot>
             </table>
-        </div>
-        
-        <!-- Totals Row -->
-        <div style="border-top: 1px solid #000; background: #E0E0E0; padding: 4px 0; display: flex; align-items: center; font-size: 11px; font-weight: bold; justify-content: flex-start;">
-            <div id="jl_tot_label" style="text-align: right; padding-right: 5px; box-sizing: border-box; font-style: italic;">Totals</div>
-            <div id="jl_tot_debit_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="jl_tot_debit" style="background: #fff; border: 1px solid #999; padding: 2px 4px;">0.00</div></div>
-            <div id="jl_tot_credit_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="jl_tot_credit" style="background: #fff; border: 1px solid #999; padding: 2px 4px;">0.00</div></div>
-            <div id="jl_tot_pl_wrap" style="box-sizing: border-box; text-align: right; padding: 0 1px;"><div id="jl_tot_pl" style="background: #fff; border: 1px solid #999; padding: 2px 4px;">0.00</div></div>
         </div>
     </div>
 
     <style>
-
-        .jl-btn {
-            background: #4a789c;
-            border: 1px solid #4a789c;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
+        #jl_root .jl-input,
+        #jl_root .jl-ro-input {
+            height: 24px;
+            padding: 2px 7px;
+            border: 1px solid #cbd5e1;
             border-radius: 4px;
+            font-size: 11px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            flex: 1;
+            min-width: 0;
+        }
+        #jl_root .jl-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #jl_root .jl-ro-input {
+            background: #f8fafc;
+            color: #0f172a;
+        }
+
+        /* Action Buttons */
+        #jl_root .jl-btn {
+            background: var(--theme-primary, #1F4E79);
+            border: 1px solid var(--theme-primary, #1F4E79);
             color: #ffffff;
-            transition: all 0.2s;
-            height: 38px;
+            padding: 0 12px;
+            height: 32px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1.1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 5px;
+            transition: opacity 0.15s, transform 0.1s;
+            white-space: nowrap;
         }
-        .jl-btn:hover { background: #3b6998; border-color: #3b6998; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        #jl_root .jl-btn:hover { opacity: 0.9; }
+        #jl_root .jl-btn:active { transform: translateY(1px); }
+
+        /* Custom Searchable Dropdown */
+        #jl_root .jl-dd { position: relative; display: block; }
+        #jl_root .jl-dd-trigger {
+            width: 100%; height: 24px; padding: 0 22px 0 8px;
+            border: 1px solid #cbd5e1; border-radius: 4px; background: #fff;
+            color: #1e293b; font-size: 11px; text-align: left; cursor: pointer;
+            display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            position: relative; box-sizing: border-box;
+        }
+        #jl_root .jl-dd-trigger::after {
+            content: '\25BC'; position: absolute; right: 7px; font-size: 8px; color: #64748b; pointer-events: none;
+        }
+        #jl_root .jl-dd.open .jl-dd-trigger { border-color: var(--theme-primary, #1F4E79); }
+        #jl_root .jl-dd-menu {
+            display: none; position: absolute; top: calc(100% + 2px); left: 0; width: 100%; min-width: 240px;
+            background: #fff; border: 1px solid var(--theme-primary, #1F4E79); border-radius: 4px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.14); z-index: 1080; overflow: hidden;
+        }
+        #jl_root .jl-dd.open .jl-dd-menu { display: block; }
+        #jl_root .jl-dd-search {
+            width: 100%; box-sizing: border-box; padding: 5px 8px; border: none; border-bottom: 1px solid #e2e8f0;
+            font-size: 11px; outline: none;
+        }
+        #jl_root .jl-dd-list { max-height: 220px; overflow-y: auto; }
+        #jl_root .jl-dd-opt {
+            padding: 5px 9px; font-size: 11px; color: #1e293b; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #jl_root .jl-dd-opt:hover,
+        #jl_root .jl-dd-opt.active {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+        }
+
+        /* Table Styles */
+        #jl_table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            padding: 6px 8px;
+            font-weight: 700;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            border-right: 1px solid rgba(255,255,255,0.16);
+            border-bottom: 1px solid var(--theme-primary, #1F4E79);
+            white-space: nowrap;
+        }
+        #jl_table thead th:last-child { border-right: none; }
+
         #jl_tbody td {
-            border-bottom: 1px solid #eee;
-            border-right: 1px solid #eee;
-            padding: 2px;
+            padding: 5px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #f1f5f9;
+            color: #1e293b;
         }
-        #jl_tbody td:last-child {
-            border-right: none;
+        #jl_tbody td:last-child { border-right: none; }
+        #jl_tbody tr:hover { background: #f1f5f9; cursor: pointer; }
+        #jl_tbody tr.selected-row {
+            background: var(--theme-primary, #1F4E79) !important;
+            color: #ffffff !important;
         }
+        #jl_tbody tr.selected-row td {
+            color: #ffffff !important;
+            border-right-color: rgba(255,255,255,0.15) !important;
+        }
+
+        #jl_tfoot td {
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+            background: #f1f5f9;
+            border-top: 2px solid #cbd5e1;
+            border-right: 1px solid #e2e8f0;
+            padding: 6px 8px;
+            font-size: 11px;
+        }
+        #jl_tfoot td:last-child { border-right: none; }
     </style>
-    
+
     <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
-        if(!window.JobLedgersModule) {
+        if(!window.JobLedgersModule || !window.JobLedgersModule._v2) {
             let s = document.createElement('script');
-            s.src = 'assets/js/job_ledgers.js?v=' + Date.now();
+            s.src = 'assets/js/job_ledgers.js?v=2-modern';
             s.onload = () => {
                 const checkDOM = setInterval(() => {
                     if (document.getElementById('jl_job')) {
