@@ -1881,6 +1881,14 @@ function enforceApiSecurityFirewall() {
         return;
     }
 
+    if ($scriptBase === 'customer_portal.php') {
+        if (strpos($action, 'portal_') === 0) {
+            return; // customer_portal.php enforces $_SESSION['cp_customer_id'] for customer actions
+        }
+        checkAuth(false);
+        return;
+    }
+
     // 7. All remaining /api/*.php endpoints require an authenticated user session
     checkAuth(false);
 }
