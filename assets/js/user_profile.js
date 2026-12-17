@@ -978,21 +978,69 @@
     setTimeout(window.checkUserRejectionNotifications, 3000);
     setInterval(window.checkUserRejectionNotifications, 60000);
 
-    // Session Live Heartbeat (Pings every 45s to maintain active login status & detect disconnects)
+    window.showSecurityIntrusionAlert = function(alerts) {
+        if (!Array.isArray(alerts) || !alerts.length) return;
+        const existing = document.getElementById('secIntrusionAlertOverlay');
+        if (existing) existing.remove();
+
+        const rowsHtml = alerts.map(a => {
+            const ip = String(a.attempt_ip || 'Unknown IP').replace(/</g, '&lt;');
+            const tm = String(a.attempted_at_fmt || '').replace(/</g, '&lt;');
+            const ag = String(a.attempt_agent || '').substring(0, 80).replace(/</g, '&lt;');
+            return `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:8px 10px; margin-bottom:6px; font-size:12px;">
+                <div><strong><i class="fas fa-network-wired" style="color:#dc2626;"></i> IP:</strong> ${ip} &nbsp;|&nbsp; <strong>Time:</strong> ${tm}</div>
+                <div style="color:#64748b; font-size:11px; margin-top:2px; word-break:break-all;">${ag}</div>
+            </div>`;
+        }).join('');
+
+        const overlay = document.createElement('div');
+        overlay.id = 'secIntrusionAlertOverlay';
+        overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:999999; display:flex; align-items:center; justify-content:center; padding:16px;';
+        overlay.innerHTML = `
+            <div style="width:100%; max-width:460px; background:#ffffff; border-radius:10px; box-shadow:0 20px 50px rgba(0,0,0,0.4); overflow:hidden; border:2px solid #dc2626;">
+                <div style="background:#dc2626; color:#ffffff; padding:13px 16px; display:flex; align-items:center; justify-content:space-between;">
+                    <div style="font-size:14px; font-weight:800;"><i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i> Security Alert: Unauthorized Login Attempt</div>
+                    <button type="button" onclick="document.getElementById('secIntrusionAlertOverlay')?.remove()" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer; line-height:1;">&times;</button>
+                </div>
+                <div style="padding:16px; font-size:12.5px; color:#1e293b;">
+                    <p style="margin:0 0 10px; font-weight:600; color:#991b1b;">
+                        Kisi doosre system se aapke account par login karne ki koshish ki gayi hai (aur usay block kar diya gaya hai):
+                    </p>
+                    ${rowsHtml}
+                    <div style="font-size:11.5px; color:#475569; margin-top:8px;">
+                        Agar ye aap nahi the, to foran apna Password change kar len.
+                    </div>
+                    <div style="text-align:right; margin-top:14px;">
+                        <button type="button" onclick="document.getElementById('secIntrusionAlertOverlay')?.remove()" style="background:#dc2626; color:#ffffff; border:none; padding:7px 18px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">OK, Got It</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    };
+
+    // Session Live Heartbeat (Pings every 15s to maintain active login status & receive intrusion alerts)
     window.sendUserSessionHeartbeat = async function() {
         try {
             const sessionStr = localStorage.getItem('softifyx_session');
             if (!sessionStr) return;
             const sess = JSON.parse(sessionStr);
-            if (!sess.user_id) return;
-            await fetch('api/auth.php?action=heartbeat', {
+            const uId = sess.user_id || sess.id || 0;
+            if (!uId) return;
+            const res = await fetch('api/auth.php?action=heartbeat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user_id: sess.user_id })
+                body: JSON.stringify({ user_id: uId, session_id: sess.session_id || 0 })
             });
+            if (res && res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (data && Array.isArray(data.intrusion_alerts) && data.intrusion_alerts.length > 0) {
+                    window.showSecurityIntrusionAlert(data.intrusion_alerts);
+                }
+            }
         } catch(e) {}
     };
     setTimeout(window.sendUserSessionHeartbeat, 2000);
-    setInterval(window.sendUserSessionHeartbeat, 45000);
+    setInterval(window.sendUserSessionHeartbeat, 15000);
 
 })(window);

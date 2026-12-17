@@ -434,6 +434,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            // Single Active Session Lock: block concurrent login if another system has an active heartbeat within 120s
+            try {
+                $pdo->exec("
+                    CREATE TABLE IF NOT EXISTS user_intrusion_alerts (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        username VARCHAR(100) NOT NULL,
+                        attempt_ip VARCHAR(64) NOT NULL,
+                        attempt_agent VARCHAR(255) DEFAULT '',
+                        attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        is_read TINYINT(1) NOT NULL DEFAULT 0,
+                        INDEX (user_id, is_read)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                ");
+
+                // Auto-expire stale sessions older than 120 seconds without heartbeat
+                $pdo->prepare("
+                    UPDATE user_login_sessions
+                    SET logout_time = NOW(),
+                        duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
+                        logout_reason = 'Timeout / Browser Closed',
+                        status = 'ended'
+                    WHERE user_id = ? AND status = 'active'
+                      AND COALESCE(last_heartbeat, login_time) < DATE_SUB(NOW(), INTERVAL 120 SECOND)
+                ")->execute([$user['id']]);
+
+                // Check if an active live session still exists
+                $actStmt = $pdo->prepare("
+                    SELECT id, ip_address, user_agent, login_time
+                    FROM user_login_sessions
+                    WHERE user_id = ? AND status = 'active'
+                    ORDER BY id DESC LIMIT 1
+                ");
+                $actStmt->execute([$user['id']]);
+                $activeSess = $actStmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($activeSess) {
+                    $uaShort = substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown Browser', 0, 240);
+                    $pdo->prepare("INSERT INTO user_intrusion_alerts (user_id, username, attempt_ip, attempt_agent) VALUES (?, ?, ?, ?)")
+                        ->execute([$user['id'], $user['username'], $clientIp, $uaShort]);
+
+                    $activeIp = $activeSess['ip_address'] ?: 'Another System';
+                    sendResponse([
+                        'status' => 'error',
+                        'session_locked' => true,
+                        'error' => "Security Block: User '{$user['username']}' is already logged in on another system (IP: {$activeIp}).\nPlease logout from that system first, or wait 2 minutes if its browser was closed."
+                    ], 409);
+                }
+            } catch (Exception $e) {
+                error_log("Single session check error: " . $e->getMessage());
+            }
+
             $isMainAdmin = (intval($user['id']) === 1 || strcasecmp(trim((string)($user['username'] ?? '')), 'Administrator') === 0);
             $pinCfg = getSecurityPinSettings($pdo);
             if ($isMainAdmin && !empty($pinCfg['pin_on_login'])) {
@@ -637,15 +689,29 @@ if ($action === 'heartbeat') {
     $hUserId = intval($_SESSION['user_id'] ?? ($data['user_id'] ?? ($_GET['user_id'] ?? 0)));
     if ($hUserId > 0) {
         try {
-            $sessId = intval($_SESSION['login_session_id'] ?? 0);
+            $sessId = intval($_SESSION['login_session_id'] ?? ($data['session_id'] ?? 0));
             if ($sessId > 0) {
-                $hbStmt = $pdo->prepare("UPDATE user_login_sessions SET last_heartbeat = NOW() WHERE id = ?");
+                $hbStmt = $pdo->prepare("UPDATE user_login_sessions SET last_heartbeat = NOW() WHERE id = ? AND status = 'active'");
                 $hbStmt->execute([$sessId]);
             } else {
                 $hbStmt = $pdo->prepare("UPDATE user_login_sessions SET last_heartbeat = NOW() WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1");
                 $hbStmt->execute([$hUserId]);
             }
-            sendResponse(['status' => 'success']);
+
+            // Fetch & mark any unread intrusion alerts for this logged-in user
+            $alerts = [];
+            try {
+                $aStmt = $pdo->prepare("SELECT id, attempt_ip, attempt_agent, DATE_FORMAT(attempted_at, '%d-%b-%Y %h:%i:%s %p') as attempted_at_fmt FROM user_intrusion_alerts WHERE user_id = ? AND is_read = 0 ORDER BY id DESC LIMIT 5");
+                $aStmt->execute([$hUserId]);
+                $alerts = $aStmt->fetchAll(PDO::FETCH_ASSOC);
+                if (!empty($alerts)) {
+                    $ids = array_map(function($a) { return intval($a['id']); }, $alerts);
+                    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+                    $pdo->prepare("UPDATE user_intrusion_alerts SET is_read = 1 WHERE id IN ($placeholders)")->execute($ids);
+                }
+            } catch (Exception $eA) {}
+
+            sendResponse(['status' => 'success', 'intrusion_alerts' => $alerts]);
         } catch (Exception $e) {
             sendResponse(['error' => $e->getMessage()], 500);
         }
