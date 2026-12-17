@@ -357,6 +357,78 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         .cp-b-completed { background: #065f46; color: #ffffff; }
         .cp-b-rejected { background: #fee2e2; color: #b91c1c; }
 
+        /* TCS / LCS STYLE TRACKING STEPPER */
+        .cp-tracker {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            position: relative;
+            margin: 14px 4px 12px;
+            padding: 0;
+        }
+        .cp-tracker-line {
+            position: absolute;
+            top: 16px;
+            left: 12%;
+            right: 12%;
+            height: 3px;
+            background: #e2e8f0;
+            z-index: 1;
+            border-radius: 3px;
+        }
+        .cp-tracker-line-fill {
+            height: 100%;
+            background: #10b981;
+            border-radius: 3px;
+            transition: width 0.35s ease;
+        }
+        .cp-step {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            z-index: 2;
+        }
+        .cp-step-dot {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid #cbd5e1;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            transition: all 0.25s ease;
+        }
+        .cp-step.done .cp-step-dot {
+            background: #10b981;
+            border-color: #10b981;
+            color: #ffffff;
+        }
+        .cp-step.current .cp-step-dot {
+            background: var(--cp-primary);
+            border-color: var(--cp-primary);
+            color: #ffffff;
+            box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.2);
+        }
+        .cp-step-lbl {
+            margin-top: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+        }
+        .cp-step.done .cp-step-lbl { color: #047857; }
+        .cp-step.current .cp-step-lbl { color: var(--cp-primary); }
+        .cp-step-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            margin-top: 1px;
+        }
+
         /* LEDGER TABLE */
         .cp-table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
         .cp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -876,26 +948,57 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             document.getElementById('cpKpiProgress').textContent = iCnt;
             document.getElementById('cpKpiDelivered').textContent = dCnt;
 
+            var renderTracker = (o, st) => {
+                if (st === 'Rejected') {
+                    return `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:6px; padding:8px 10px; margin:8px 0; font-size:12px; font-weight:600;">
+                        <i class="fas fa-times-circle"></i> Order Rejected${o.rejected_reason ? ': ' + esc(o.rejected_reason) : ''}
+                    </div>`;
+                }
+                var stageIdx = 0;
+                if (st === 'In Progress') stageIdx = 1;
+                else if (st === 'Delivered') stageIdx = 2;
+                else if (st === 'Completed') stageIdx = 3;
+
+                var fillPct = stageIdx === 0 ? '0%' : (stageIdx === 1 ? '33%' : (stageIdx === 2 ? '66%' : '100%'));
+                var steps = [
+                    { icon: 'fa-clipboard-check', lbl: 'Pending',     sub: fmtDate(o.order_date) },
+                    { icon: 'fa-cogs',            lbl: 'In Progress', sub: o.approved_at ? fmtDate(o.approved_at) : 'Approval' },
+                    { icon: 'fa-truck',           lbl: 'Delivered',   sub: o.delivered_at ? fmtDate(o.delivered_at) : 'Dispatch' },
+                    { icon: 'fa-check-double',    lbl: 'Completed',   sub: st === 'Completed' ? 'Done' : '24h after Del.' }
+                ];
+                return `<div class="cp-tracker">
+                    <div class="cp-tracker-line"><div class="cp-tracker-line-fill" style="width:${fillPct};"></div></div>
+                    ${steps.map((sp, i) => {
+                        var cls = i < stageIdx ? 'done' : (i === stageIdx ? 'current' : '');
+                        return `<div class="cp-step ${cls}">
+                            <div class="cp-step-dot"><i class="fas ${sp.icon}"></i></div>
+                            <div class="cp-step-lbl">${sp.lbl}</div>
+                            <div class="cp-step-sub">${esc(sp.sub)}</div>
+                        </div>`;
+                    }).join('')}
+                </div>`;
+            };
+
             var renderOrderCards = (arr) => {
                 if (!arr.length) return '<div style="text-align:center; padding:20px; color:#64748b;">No orders placed yet.</div>';
                 return arr.map(o => {
                     var st = o.display_status || o.status;
-                    var itemsHtml = (o.items || []).map(it => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0; border-bottom:1px dashed #e2e8f0;">
+                    var itemsHtml = (o.items || []).map(it => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px dashed #e2e8f0;">
                         <span>${esc(it.item_name)} (${it.qty} ${esc(it.unit||'')} | ${parseFloat(it.weight_kg||0).toFixed(2)} KG)</span>
                         <strong>Rs. ${fmtAmt(it.amount)}</strong>
                     </div>`).join('');
-                    return `<div class="cp-cart-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    return `<div class="cp-cart-card" style="background:#ffffff; border:1px solid #cbd5e1; padding:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
                             <div>
-                                <strong style="font-size:14px; color:var(--cp-primary);">${esc(o.order_no)}</strong>
+                                <strong style="font-size:15px; color:var(--cp-primary);">${esc(o.order_no)}</strong>
                                 <span style="font-size:12px; color:#64748b; margin-left:6px;">${fmtDate(o.order_date)}</span>
                             </div>
                             ${statusBadge(st)}
                         </div>
-                        <div style="font-size:12.5px; color:#334155; margin-bottom:6px;">
-                            Qty: <strong>${parseFloat(o.total_qty||0)}</strong> &nbsp;|&nbsp;
-                            Weight: <strong>${parseFloat(o.total_weight||0).toFixed(2)} KG</strong> &nbsp;|&nbsp;
-                            Amount: <strong>Rs. ${fmtAmt(o.total_amount)}</strong>
+                        ${renderTracker(o, st)}
+                        <div style="font-size:12.5px; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:7px 10px; margin-bottom:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                            <span>Qty: <strong>${parseFloat(o.total_qty||0)}</strong> &nbsp;|&nbsp; Weight: <strong>${parseFloat(o.total_weight||0).toFixed(2)} KG</strong></span>
+                            <span>Total: <strong style="color:var(--cp-primary);">Rs. ${fmtAmt(o.total_amount)}</strong></span>
                         </div>
                         <details style="font-size:12px; color:#475569;">
                             <summary style="cursor:pointer; font-weight:600; color:var(--cp-primary);">View Items (${(o.items||[]).length})</summary>

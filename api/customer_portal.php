@@ -161,6 +161,7 @@ try {
     // =========================================================================
     $syncDeliveredFromSaleOrders = function($compId) use ($pdo) {
         try {
+            // 1. Sync via sale_orders conversion flags
             $pdo->prepare("
                 UPDATE customer_portal_orders o
                 INNER JOIN sale_orders so ON o.sale_order_id = so.id
@@ -169,6 +170,29 @@ try {
                 WHERE o.company_id = ?
                   AND o.status = 'In Progress'
                   AND (COALESCE(so.converted_to_invtax, 0) = 1 OR COALESCE(so.converted_to_invnontax, 0) = 1)
+            ")->execute([$compId]);
+
+            // 2. Also sync directly from sale_invoices matching customer_order_no (PO-..., SO-..., or SO serial)
+            $pdo->prepare("
+                UPDATE customer_portal_orders o
+                INNER JOIN customers c ON o.customer_id = c.id
+                LEFT JOIN sale_orders so ON o.sale_order_id = so.id
+                INNER JOIN sale_invoices si
+                    ON si.company_id = o.company_id
+                   AND si.customer_coa_id = c.coa_list_id
+                   AND si.is_cancelled = 0
+                   AND (
+                        TRIM(si.customer_order_no) = o.order_no
+                        OR (so.id IS NOT NULL AND (
+                            TRIM(si.customer_order_no) = CAST(so.serial_no AS CHAR)
+                            OR TRIM(si.customer_order_no) = CONCAT('SO-', so.serial_no)
+                        ))
+                   )
+                SET o.status = 'Delivered',
+                    o.sale_invoice_id = si.id,
+                    o.delivered_at = COALESCE(o.delivered_at, si.created_at, NOW())
+                WHERE o.company_id = ?
+                  AND o.status = 'In Progress'
             ")->execute([$compId]);
         } catch (Exception $e) {}
     };
