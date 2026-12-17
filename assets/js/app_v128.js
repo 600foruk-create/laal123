@@ -625,7 +625,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 const primaryRequests = [
                     { key: 'company', url: `api/admin.php?action=get_company&company_id=${companyId}&${cb}` },
                     { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&${cb}` },
-                    { key: 'profile', url: `api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(sessionObj.user_id || sessionObj.id || '')}&${cb}` },
+                    { key: 'profile', url: `api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(currentUserId || '')}&${cb}` },
                     { key: 'note', url: `api/journal_notes.php?action=get_notes&company_id=${companyId}&from_date=2000-01-01&to_date=${new Date().toISOString().split('T')[0]}&${cb}` },
                     { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` },
                     { key: 'rights', url: `api/admin.php?action=get_rights&user_id=${currentUserId}&${cb}` }
