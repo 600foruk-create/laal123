@@ -421,17 +421,41 @@ try {
 
         if ($action === 'portal_items') {
             $stmt = $pdo->prepare("
-                SELECT i.id, i.code, i.name, i.unit,
+                SELECT i.id, i.code, i.name, i.unit, i.sub_id,
+                       COALESCE(sc.main_id, 0) as main_cat_id,
+                       COALESCE(mc.name, '') as main_cat_name,
+                       COALESCE(sc.name, '') as sub_cat_name,
                        COALESCE(i.qty_per_piece, 0) as qty_per_piece,
                        COALESCE(NULLIF(cip.custom_price, 0), i.selling_price, 0) as rate
                 FROM inv_items i
+                LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
+                LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
                 LEFT JOIN customer_item_prices cip
                     ON cip.item_id = i.id AND cip.customer_id = ? AND cip.company_id = ?
                 WHERE i.company_id = ?
                 ORDER BY i.name ASC
             ");
             $stmt->execute([$cpCustId, $cpCompId, $cpCompId]);
-            echo json_encode(['status' => 'success', 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+            $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $mCats = [];
+            $sCats = [];
+            try {
+                $mcSt = $pdo->prepare("SELECT id, name FROM inv_main_categories WHERE company_id = ? ORDER BY name ASC");
+                $mcSt->execute([$cpCompId]);
+                $mCats = $mcSt->fetchAll(PDO::FETCH_ASSOC);
+
+                $scSt = $pdo->prepare("SELECT id, main_id, name FROM inv_sub_categories WHERE company_id = ? ORDER BY name ASC");
+                $scSt->execute([$cpCompId]);
+                $sCats = $scSt->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Exception $e) {}
+
+            echo json_encode([
+                'status' => 'success',
+                'data' => $items,
+                'main_categories' => $mCats,
+                'sub_categories' => $sCats
+            ]);
             exit;
         }
 

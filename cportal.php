@@ -572,8 +572,24 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                         <span style="font-size:11.5px; color:var(--cp-muted); font-weight:500;">Rates are auto-loaded for your account</span>
                     </div>
 
+                    <!-- Category Filter (Checkbox + Main/Sub Category Dropdowns) -->
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:13px; color:#334155; cursor:pointer;">
+                            <input type="checkbox" id="cpChkCatFilter" onchange="window.cpToggleCatFilter(this.checked)" style="width:16px; height:16px; cursor:pointer;">
+                            <span>Filter by Category (Pipes / Fittings)</span>
+                        </label>
+                        <div id="cpCatSelectWrap" style="display:none; flex:1; min-width:220px; gap:8px; flex-wrap:wrap;">
+                            <select id="cpMainCatSel" class="cp-input" onchange="window.cpOnMainCatChange()" style="flex:1; min-width:140px; height:36px; font-size:13px;">
+                                <option value="">All Categories (Pipes / Fittings)</option>
+                            </select>
+                            <select id="cpSubCatSel" class="cp-input" onchange="window.cpFilterItems(document.getElementById('cpItemSearch').value)" style="flex:1; min-width:140px; height:36px; font-size:13px;">
+                                <option value="">All Sub-Categories</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="cp-item-search-wrap">
-                        <input type="text" id="cpItemSearch" class="cp-input" placeholder="Search item by name or code to add..." oninput="window.cpFilterItems(this.value)" onfocus="window.cpFilterItems(this.value)">
+                        <input type="text" id="cpItemSearch" class="cp-input" placeholder="Search item (e.g. 2m for 2&quot; Master, elbow, pipe)..." oninput="window.cpFilterItems(this.value)" onfocus="window.cpFilterItems(this.value)">
                         <div id="cpItemResults" class="cp-item-results"></div>
                     </div>
 
@@ -678,6 +694,8 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
 <script>
 (function() {
     var cpItems = [];
+    var cpMainCats = [];
+    var cpSubCats = [];
     var cpCart = [];
 
     function fmtAmt(v) {
@@ -768,14 +786,72 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         try {
             var res = await fetch('api/customer_portal.php?action=portal_items&_t=' + Date.now(), { credentials: 'same-origin' });
             var json = await res.json();
-            if (json.status === 'success') cpItems = json.data || [];
+            if (json.status === 'success') {
+                cpItems = json.data || [];
+                cpMainCats = json.main_categories || [];
+                cpSubCats = json.sub_categories || [];
+                var mSel = document.getElementById('cpMainCatSel');
+                if (mSel) {
+                    mSel.innerHTML = '<option value="">All Categories (Pipes / Fittings)</option>' +
+                        cpMainCats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                }
+                window.cpOnMainCatChange();
+            }
         } catch (e) {}
     };
 
+    window.cpToggleCatFilter = function(checked) {
+        var wrap = document.getElementById('cpCatSelectWrap');
+        if (wrap) wrap.style.display = checked ? 'flex' : 'none';
+        if (!checked) {
+            var mSel = document.getElementById('cpMainCatSel');
+            var sSel = document.getElementById('cpSubCatSel');
+            if (mSel) mSel.value = '';
+            if (sSel) sSel.value = '';
+        }
+        window.cpFilterItems(document.getElementById('cpItemSearch')?.value || '');
+    };
+
+    window.cpOnMainCatChange = function() {
+        var mVal = document.getElementById('cpMainCatSel')?.value || '';
+        var sSel = document.getElementById('cpSubCatSel');
+        if (sSel) {
+            var subs = cpSubCats.filter(s => !mVal || String(s.main_id) === String(mVal));
+            sSel.innerHTML = '<option value="">All Sub-Categories</option>' +
+                subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+        }
+        if (document.getElementById('cpChkCatFilter')?.checked) {
+            window.cpFilterItems(document.getElementById('cpItemSearch')?.value || '');
+        }
+    };
+
+    function smartMatchItem(it, term) {
+        if (!term) return true;
+        var hay = (String(it.code || '') + ' ' + String(it.name || '')).toLowerCase();
+        // Split spaces AND split digit/letter boundaries like "2m" -> ["2", "m"]
+        var rawTokens = term.toLowerCase().trim().split(/\s+/);
+        var tokens = [];
+        rawTokens.forEach(t => {
+            var parts = t.match(/[0-9]+|[a-z]+|[^0-9a-z]+/gi) || [t];
+            parts.forEach(p => { if (p) tokens.push(p); });
+        });
+        // Check that all tokens appear in order or anywhere in hay
+        return tokens.every(tok => hay.indexOf(tok) !== -1);
+    }
+
     window.cpFilterItems = function(q) {
         var box = document.getElementById('cpItemResults');
-        var term = (q || '').trim().toLowerCase();
-        var matches = cpItems.filter(it => !term || String(it.name).toLowerCase().includes(term) || String(it.code).toLowerCase().includes(term)).slice(0, 30);
+        var term = (q || '').trim();
+        var useCat = document.getElementById('cpChkCatFilter')?.checked;
+        var mVal = useCat ? (document.getElementById('cpMainCatSel')?.value || '') : '';
+        var sVal = useCat ? (document.getElementById('cpSubCatSel')?.value || '') : '';
+
+        var matches = cpItems.filter(it => {
+            if (mVal && String(it.main_cat_id) !== String(mVal)) return false;
+            if (sVal && String(it.sub_id) !== String(sVal)) return false;
+            return smartMatchItem(it, term);
+        }).slice(0, 40);
+
         if (!matches.length) {
             box.innerHTML = '<div style="padding:10px; color:#64748b; text-align:center;">No items found</div>';
         } else {
@@ -783,7 +859,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 return `<div class="cp-item-opt" onclick="window.cpAddCartItem(${it.id})">
                     <div>
                         <div style="font-weight:700; color:#0f172a;">${esc(it.name)}</div>
-                        <div style="font-size:11.5px; color:#64748b;">${esc(it.code)} | ${esc(it.unit || 'Pcs')} | Wt: ${parseFloat(it.qty_per_piece||0).toFixed(2)} KG</div>
+                        <div style="font-size:11.5px; color:#64748b;">${esc(it.code)} | ${esc(it.main_cat_name || '')}${it.sub_cat_name ? ' &rsaquo; ' + esc(it.sub_cat_name) : ''} | Wt: ${parseFloat(it.qty_per_piece||0).toFixed(2)} KG</div>
                     </div>
                     <div style="font-weight:800; color:var(--cp-primary); white-space:nowrap;">Rs. ${fmtAmt(it.rate)}</div>
                 </div>`;
@@ -852,19 +928,26 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
                         <div>
                             <div style="font-weight:700; color:#0f172a;">${esc(c.name)}</div>
-                            <div style="font-size:11.5px; color:#64748b;">${esc(c.code)} | Rate: <strong>Rs. ${fmtAmt(c.rate)}</strong></div>
+                            <div style="font-size:11.5px; color:#64748b;">${esc(c.code)} (${esc(c.unit)})</div>
                         </div>
-                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:5px; padding:4px 8px; cursor:pointer;"><i class="fas fa-trash"></i></button>
+                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:5px; padding:5px 9px; cursor:pointer;"><i class="fas fa-trash"></i></button>
                     </div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="font-size:12px; font-weight:600;">Qty:</span>
-                            <input type="number" min="0" step="any" class="cp-qty-input" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
-                            <span style="font-size:12px; color:#64748b;">${esc(c.unit)}</span>
+                    <div style="display:grid; grid-template-columns:repeat(4, minmax(68px, 1fr)); gap:8px; align-items:end;">
+                        <div>
+                            <label style="display:block; font-size:11px; font-weight:700; color:var(--cp-primary); margin-bottom:3px;">Quantity</label>
+                            <input type="number" min="0" step="any" class="cp-qty-input" style="width:100%;" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
                         </div>
-                        <div style="text-align:right; font-size:12.5px;">
-                            <span style="color:#64748b;">Wt: <strong id="cpWt_${idx}">${wt.toFixed(2)} KG</strong></span> &nbsp;|&nbsp;
-                            <span style="color:var(--cp-primary); font-weight:800;" id="cpAmt_${idx}">Rs. ${fmtAmt(amt)}</span>
+                        <div>
+                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Weight (KG)</label>
+                            <input type="text" id="cpWt_${idx}" value="${wt.toFixed(2)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:#334155; font-weight:600;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Rate</label>
+                            <input type="text" value="${fmtAmt(c.rate)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:#334155; font-weight:600;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Amount</label>
+                            <input type="text" id="cpAmt_${idx}" value="Rs. ${fmtAmt(amt)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:var(--cp-primary); font-weight:800;">
                         </div>
                     </div>
                 </div>`;
@@ -876,8 +959,8 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 totQ += c.qty; totW += wt; totA += amt;
                 var wEl = document.getElementById('cpWt_' + idx);
                 var aEl = document.getElementById('cpAmt_' + idx);
-                if (wEl) wEl.textContent = wt.toFixed(2) + ' KG';
-                if (aEl) aEl.textContent = 'Rs. ' + fmtAmt(amt);
+                if (wEl) wEl.value = wt.toFixed(2);
+                if (aEl) aEl.value = 'Rs. ' + fmtAmt(amt);
             });
         }
         document.getElementById('cpCartTotQty').textContent = totQ.toLocaleString('en-US', { maximumFractionDigits: 2 });
