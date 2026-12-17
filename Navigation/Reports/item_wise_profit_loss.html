@@ -1,195 +1,386 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; box-sizing: border-box;">
-    
-    <!-- Filter Section -->
-    <div style="background: #F0F0F0; border: 1px solid #000; padding: 15px; display: flex; gap: 20px; align-items: flex-start;">
-        
-        <!-- Left Side: Filters -->
-        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-            
-            <!-- Type Options -->
-            <div style="display: flex; gap: 20px; align-items: center; margin-left: 130px; margin-bottom: 2px;">
-                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: bold; font-style: italic; color: #555;">
-                    <input type="radio" name="iwp_type" id="iwp_type_all" value="all" checked style="margin: 0;"> All Inventory Items
-                </label>
-            </div>
-            
-            <!-- Category row -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="radio" name="iwp_type" id="iwp_type_cat" value="category" style="margin: 0;">
-                    <label for="iwp_type_cat" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Select Category</label>
-                </div>
-                <div style="position: relative; flex: 1; max-width: 450px;">
-                    <input type="hidden" id="iwp_main_cat_val">
-                    <input type="text" id="iwp_main_cat" style="width: 100%; border: 1px solid #000; padding: 2px; background: #fff; cursor: text;" placeholder="Select Main Category..." disabled autocomplete="off">
-                    <div id="iwp_main_cat_suggest" class="iwp-suggest"></div>
-                </div>
-            </div>
-            
-            <!-- Sub Category -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="checkbox" id="iwp_use_subcat" disabled>
-                    <label for="iwp_use_subcat" style="font-weight: bold; font-style: italic; color: #888; cursor: pointer;">Sub Category</label>
-                </div>
-                <div style="position: relative; flex: 1; max-width: 450px;">
-                    <input type="hidden" id="iwp_sub_cat_val">
-                    <input type="text" id="iwp_sub_cat" style="width: 100%; border: 1px solid #000; padding: 2px; background: #fff; cursor: text;" placeholder="Select Sub Category..." disabled autocomplete="off">
-                    <div id="iwp_sub_cat_suggest" class="iwp-suggest"></div>
-                </div>
-            </div>
-            
-            <!-- Customer -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="checkbox" id="iwp_use_customer">
-                    <label for="iwp_use_customer" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Customer</label>
-                </div>
-                <div style="position: relative; display: flex; flex: 1; gap: 5px; max-width: 450px;">
-                    <input type="hidden" id="iwp_customer_val">
-                    <input type="text" id="iwp_customer_code" style="width: 120px; border: 1px solid #000; padding: 2px; background: #fff;" autocomplete="off" placeholder="Code..." disabled>
-                    <input type="text" id="iwp_customer_name" style="flex: 1; border: 1px solid #000; padding: 2px; background: #f9f9f9;" placeholder="Name..." readonly disabled>
-                    <div id="iwp_customer_suggest" class="iwp-suggest" style="width: 100%;"></div>
-                </div>
-            </div>
-            
-            <!-- Brand Name -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="checkbox" id="iwp_use_brand">
-                    <label for="iwp_use_brand" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Brand Name</label>
-                </div>
-                <div style="position: relative; flex: 1; max-width: 450px;">
-                    <input type="hidden" id="iwp_brand_val">
-                    <input type="text" id="iwp_brand" style="width: 100%; border: 1px solid #000; padding: 2px; background: #fff; cursor: text;" placeholder="Select Brand..." disabled autocomplete="off">
-                    <div id="iwp_brand_suggest" class="iwp-suggest"></div>
-                </div>
-            </div>
-            
-            <!-- Employee -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="checkbox" id="iwp_use_employee">
-                    <label for="iwp_use_employee" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Employee</label>
-                </div>
-                <div style="position: relative; flex: 1; max-width: 450px;">
-                    <input type="hidden" id="iwp_employee_val">
-                    <input type="text" id="iwp_employee" style="width: 100%; border: 1px solid #000; padding: 2px; background: #fff; cursor: text;" placeholder="Select Employee..." disabled autocomplete="off">
-                    <div id="iwp_employee_suggest" class="iwp-suggest"></div>
-                </div>
-            </div>
-            
-            <!-- Period From -->
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 120px; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    <input type="checkbox" id="iwp_use_period">
-                    <label for="iwp_use_period" style="font-weight: bold; font-style: italic; color: #555; cursor: pointer;">Period From</label>
-                </div>
-                <div style="display: flex; gap: 5px; align-items: center;">
-                    <input type="date" id="iwp_from_date" style="width: 120px; border: 1px solid #000; padding: 2px;" disabled>
-                    <span style="font-weight: bold; font-style: italic; color: #555; width: 30px; text-align: center;">To</span>
-                    <input type="date" id="iwp_to_date" style="width: 120px; border: 1px solid #000; padding: 2px;" disabled>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Right Side: Buttons -->
-        <div style="display: flex; gap: 5px; margin-top: 10px;">
-            <button id="iwp_btn_display" class="iwp-btn">Display</button>
-            <button id="iwp_btn_print" class="iwp-btn">Print</button>
-        </div>
-        
-    </div>
-
-    <!-- Data Grid Area -->
-    <div style="flex: 1; border: 1px solid #000; display: flex; flex-direction: column; margin-top: 5px; background: #fff; overflow: hidden;">
-        <div style="overflow-y: auto; flex: 1;">
-            <table id="iwp_table" style="width: 100%; border-collapse: collapse; font-size: 11px;">
-                <thead style="position: sticky; top: 0; background: #fff; z-index: 1;">
-                    <tr style="border-bottom: 2px solid #000;">
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: left; width: 120px;">Item Code</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: left; width: 120px;">HS Code</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: left;">Item Name</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: right; width: 80px;">Quantity</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: center; width: 60px;">Unit</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: right; width: 80px;">Unit Cost</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: right; width: 90px;">Total Cost</th>
-                        <th style="border-right: 1px solid #000; padding: 4px; text-align: right; width: 90px;">Sales Value</th>
-                        <th style="padding: 4px; text-align: right; width: 100px;">Profit / (Loss)</th>
-                    </tr>
-                </thead>
-                <tbody id="iwp_tbody_v2">
-                    <!-- Data rows injected here -->
-                </tbody>
-            </table>
-        </div>
-        
-        <!-- Totals Row -->
-        <div style="border-top: 1px solid #000; background: #E0E0E0; padding: 4px; display: flex; align-items: center; font-size: 11px; font-weight: bold;">
-            <div style="flex: 1; text-align: right; padding-right: 10px;">Totals Rs.</div>
-            <div id="iwp_tot_cost" style="width: 90px; text-align: right; background: #fff; border: 1px solid #000; padding: 2px 4px; margin-right: 4px;">0.00</div>
-            <div id="iwp_tot_sales" style="width: 90px; text-align: right; background: #fff; border: 1px solid #000; padding: 2px 4px; margin-right: 4px;">0.00</div>
-            <div id="iwp_tot_profit" style="width: 100px; text-align: right; background: #fff; border: 1px solid #000; padding: 2px 4px;">0.00</div>
-        </div>
-    </div>
+﻿<div id="iwp_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; box-sizing: border-box; overflow: hidden;">
 
     <style>
-        .iwp-suggest {
+        #iwp_root .iwp-filter-card {
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+        #iwp_root .iwp-filter-layout {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        #iwp_root .iwp-filter-left {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            min-width: 580px;
+        }
+        #iwp_root .iwp-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #eef2f6;
+        }
+        #iwp_root .iwp-radio-lbl,
+        #iwp_root .iwp-chk-lbl {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            user-select: none;
+        }
+        #iwp_root .iwp-chk-lbl {
+            width: 106px;
+            flex-shrink: 0;
+        }
+        #iwp_root input[type="radio"],
+        #iwp_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
+        }
+        #iwp_root .iwp-filter-cols {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(270px, 1fr));
+            gap: 7px 16px;
+        }
+        #iwp_root .iwp-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: relative;
+        }
+        #iwp_root .iwp-input {
+            height: 28px;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        #iwp_root .iwp-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #iwp_root .iwp-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #iwp_root .iwp-dd-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 140px;
+        }
+        #iwp_root .iwp-dd-wrap::after {
+            content: '\25BC';
+            position: absolute;
+            right: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 8.5px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #iwp_root .iwp-dd-input {
+            width: 100%;
+            padding-right: 24px;
+            cursor: pointer;
+        }
+        #iwp_root .iwp-suggest {
             display: none;
             position: absolute;
-            top: 100%;
+            top: calc(100% + 2px);
             left: 0;
             width: 100%;
-            max-height: 150px;
+            max-height: 190px;
             overflow-y: auto;
-            background: #fff;
-            border: 1px solid #000;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
             z-index: 10000;
-            font-size: 11px;
-            margin-top: 1px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 12px;
         }
-        .iwp-suggest div { 
-            padding: 3px 6px; 
-            cursor: pointer; 
-            color: #000; 
-            border-bottom: 1px solid #eee;
+        #iwp_root .iwp-suggest div {
+            padding: 5px 9px;
+            cursor: pointer;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .iwp-suggest div:hover, .iwp-suggest div.active { 
-            background-color: #1F4E79; 
-            color: white; 
-        }
-        #iwp_tbody_v2 tr { cursor: pointer; border-bottom: 1px solid #eee; }
-        #iwp_tbody_v2 tr:hover { background: #eef; }
-        #iwp_tbody_v2 tr.selected { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #iwp_tbody_v2 td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #000; }
-        #iwp_tbody_v2 td:last-child { border-right: none; }
-        .iwp-btn {
-            background: #4a789c;
-            border: 1px solid #4a789c;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            border-radius: 4px;
+        #iwp_root .iwp-suggest div:hover,
+        #iwp_root .iwp-suggest div.active {
+            background-color: var(--theme-primary, #0f4c5c);
             color: #ffffff;
-            transition: all 0.2s;
-            height: 38px;
+        }
+
+        /* Action Buttons */
+        #iwp_root .iwp-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        #iwp_root .iwp-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1.1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
+            gap: 6px;
+            height: 34px;
+            padding: 0 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            transition: all 0.15s;
         }
-        .iwp-btn:hover { background: #3b6998; border-color: #3b6998; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        #iwp_root #iwp_btn_display {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+        #iwp_root #iwp_btn_display:hover { filter: brightness(1.08); }
+        #iwp_root #iwp_btn_excel {
+            background: #ffffff;
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #iwp_root #iwp_btn_excel:hover { background: #f0fdf4; }
+        #iwp_root #iwp_btn_print {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+        #iwp_root #iwp_btn_print:hover { background: #f8fafc; }
+
+        /* Grid Card */
+        #iwp_root .iwp-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        }
+        #iwp_root #iwp_table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+            table-layout: fixed;
+        }
+        #iwp_root #iwp_table thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.25px;
+            padding: 6px 6px;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            white-space: nowrap;
+        }
+        #iwp_root #iwp_tbody_v2 tr { cursor: pointer; }
+        #iwp_root #iwp_tbody_v2 tr:hover td { background: #f0f9ff; }
+        #iwp_root #iwp_tbody_v2 tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #iwp_root #iwp_tbody_v2 td {
+            padding: 4px 6px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            color: #1e293b;
+        }
+        #iwp_root .iwp-row-pointer {
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            border-left: 6px solid transparent;
+        }
+        #iwp_root #iwp_tbody_v2 tr.selected .iwp-row-pointer {
+            border-left-color: #ffffff;
+        }
+        #iwp_root .iwp-totals-bar {
+            background: #f1f5f9;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            align-items: stretch;
+            height: 28px;
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        #iwp_root .iwp-tot-cell {
+            border-right: 1px solid #cbd5e1;
+            padding: 2px 6px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: #ffffff;
+            box-sizing: border-box;
+        }
     </style>
-    
+
+    <!-- Filter Card -->
+    <div class="iwp-filter-card">
+        <div class="iwp-filter-layout">
+            <div class="iwp-filter-left">
+                <!-- Mode Radio Bar -->
+                <div class="iwp-mode-bar">
+                    <label class="iwp-radio-lbl" for="iwp_type_all">
+                        <input type="radio" name="iwp_type" id="iwp_type_all" value="all" checked>
+                        <span>All Inventory Items</span>
+                    </label>
+                    <label class="iwp-radio-lbl" for="iwp_type_cat">
+                        <input type="radio" name="iwp_type" id="iwp_type_cat" value="category">
+                        <span>Select Category</span>
+                    </label>
+                </div>
+
+                <!-- 2-Column Filter Grid -->
+                <div class="iwp-filter-cols">
+                    <!-- Col 1 Row 1: Main Category -->
+                    <div class="iwp-filter-row">
+                        <span class="iwp-chk-lbl" style="cursor: default;">Main Category</span>
+                        <div class="iwp-dd-wrap">
+                            <input type="hidden" id="iwp_main_cat_val">
+                            <input type="text" id="iwp_main_cat" class="iwp-input iwp-dd-input" placeholder="Select Main Category..." disabled autocomplete="off">
+                            <div id="iwp_main_cat_suggest" class="iwp-suggest"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 2 Row 1: Brand Name -->
+                    <div class="iwp-filter-row">
+                        <label class="iwp-chk-lbl" for="iwp_use_brand">
+                            <input type="checkbox" id="iwp_use_brand"> Brand Name
+                        </label>
+                        <div class="iwp-dd-wrap">
+                            <input type="hidden" id="iwp_brand_val">
+                            <input type="text" id="iwp_brand" class="iwp-input iwp-dd-input" placeholder="Select Brand..." disabled autocomplete="off">
+                            <div id="iwp_brand_suggest" class="iwp-suggest"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 1 Row 2: Sub Category -->
+                    <div class="iwp-filter-row">
+                        <label class="iwp-chk-lbl" for="iwp_use_subcat">
+                            <input type="checkbox" id="iwp_use_subcat" disabled> Sub Category
+                        </label>
+                        <div class="iwp-dd-wrap">
+                            <input type="hidden" id="iwp_sub_cat_val">
+                            <input type="text" id="iwp_sub_cat" class="iwp-input iwp-dd-input" placeholder="Select Sub Category..." disabled autocomplete="off">
+                            <div id="iwp_sub_cat_suggest" class="iwp-suggest"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 2 Row 2: Employee -->
+                    <div class="iwp-filter-row">
+                        <label class="iwp-chk-lbl" for="iwp_use_employee">
+                            <input type="checkbox" id="iwp_use_employee"> Employee
+                        </label>
+                        <div class="iwp-dd-wrap">
+                            <input type="hidden" id="iwp_employee_val">
+                            <input type="text" id="iwp_employee" class="iwp-input iwp-dd-input" placeholder="Select Employee..." disabled autocomplete="off">
+                            <div id="iwp_employee_suggest" class="iwp-suggest"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 1 Row 3: Customer -->
+                    <div class="iwp-filter-row">
+                        <label class="iwp-chk-lbl" for="iwp_use_customer">
+                            <input type="checkbox" id="iwp_use_customer"> Customer
+                        </label>
+                        <div style="position: relative; display: flex; flex: 1; gap: 5px;">
+                            <input type="hidden" id="iwp_customer_val">
+                            <input type="text" id="iwp_customer_code" class="iwp-input" style="width: 90px; flex-shrink: 0;" autocomplete="off" placeholder="Code..." disabled>
+                            <input type="text" id="iwp_customer_name" class="iwp-input" style="flex: 1; background: #f8fafc;" placeholder="Customer Name..." readonly disabled>
+                            <div id="iwp_customer_suggest" class="iwp-suggest"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 2 Row 3: Period From / To -->
+                    <div class="iwp-filter-row">
+                        <label class="iwp-chk-lbl" for="iwp_use_period">
+                            <input type="checkbox" id="iwp_use_period"> Period From
+                        </label>
+                        <input type="date" id="iwp_from_date" class="iwp-input" style="flex: 1; min-width: 112px;" disabled>
+                        <span style="font-weight: 600; font-size: 11px; color: #475569;">To</span>
+                        <input type="date" id="iwp_to_date" class="iwp-input" style="flex: 1; min-width: 112px;" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="iwp-actions">
+                <button type="button" id="iwp_btn_display" class="iwp-btn"><i class="fas fa-search"></i> Display</button>
+                <button type="button" id="iwp_btn_excel" class="iwp-btn"><i class="fas fa-file-excel"></i> Excel</button>
+                <button type="button" id="iwp_btn_print" class="iwp-btn"><i class="fas fa-print"></i> Print</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Grid Card -->
+    <div class="iwp-grid-card">
+        <div style="overflow-y: auto; flex: 1;">
+            <table id="iwp_table">
+                <thead>
+                    <tr>
+                        <th style="width: 24px;"></th>
+                        <th style="text-align: left; width: 100px;">Item Code</th>
+                        <th style="text-align: left; width: 95px;">HS Code</th>
+                        <th style="text-align: left;">Item Name</th>
+                        <th style="text-align: right; width: 88px;">Quantity</th>
+                        <th style="text-align: center; width: 58px;">Unit</th>
+                        <th style="text-align: right; width: 88px;">Unit Cost</th>
+                        <th style="text-align: right; width: 105px;">Total Cost</th>
+                        <th style="text-align: right; width: 105px;">Sales Value</th>
+                        <th style="text-align: right; width: 110px;">Profit / (Loss)</th>
+                    </tr>
+                </thead>
+                <tbody id="iwp_tbody_v2"></tbody>
+            </table>
+        </div>
+
+        <!-- Totals Row -->
+        <div class="iwp-totals-bar">
+            <div style="flex: 1; border-right: 1px solid #cbd5e1; padding: 2px 10px; display: flex; align-items: center; justify-content: flex-end; font-style: italic; color: #334155;">Totals Rs.</div>
+            <div id="iwp_tot_cost" class="iwp-tot-cell" style="width: 105px;">0.00</div>
+            <div id="iwp_tot_sales" class="iwp-tot-cell" style="width: 105px;">0.00</div>
+            <div id="iwp_tot_profit" class="iwp-tot-cell" style="width: 110px;">0.00</div>
+            <div style="width: 17px; flex-shrink: 0; background: #f1f5f9;"></div>
+        </div>
+    </div>
+
     <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
         if(!window.ItemWiseProfitsModule) {
             let s = document.createElement('script');

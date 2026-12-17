@@ -72,12 +72,12 @@ if ($action === 'get_profits') {
                 MAX(sii.unit) as unit,
                 SUM(COALESCE(sii.quantity, 0)) as quantity,
                 SUM(COALESCE(sii.net_amount, 0)) as sales_value,
-                MAX(COALESCE(itm.valuation_cost, itm.purchase_price, 0)) as unit_cost
+                MAX(COALESCE(NULLIF(itm.valuation_cost, 0), NULLIF(itm.purchase_price, 0), 0)) as unit_cost
             FROM sale_invoices si
             INNER JOIN sale_invoice_items sii ON si.id = sii.invoice_id
             INNER JOIN inv_items itm ON sii.item_coa_id = itm.id
-            LEFT JOIN customers c ON c.coa_list_id = si.customer_coa_id
-            WHERE si.company_id = ? AND si.is_cancelled = 0
+            LEFT JOIN customers c ON (c.coa_list_id = si.customer_coa_id OR c.id = si.customer_coa_id)
+            WHERE si.company_id = ? AND COALESCE(si.is_cancelled, 0) = 0 AND si.is_posted = 1
         ";
         $params = [$company_id];
 
@@ -92,7 +92,8 @@ if ($action === 'get_profits') {
         }
         
         if ($customer_id) {
-            $sql .= " AND si.customer_coa_id = ?";
+            $sql .= " AND (si.customer_coa_id = ? OR c.id = ?)";
+            $params[] = $customer_id;
             $params[] = $customer_id;
         }
         
@@ -102,7 +103,8 @@ if ($action === 'get_profits') {
         }
         
         if ($employee_id) {
-            $sql .= " AND c.sales_officer_id = ?";
+            $sql .= " AND (si.employee_ref = ? OR c.sales_officer_id = ?)";
+            $params[] = $employee_id;
             $params[] = $employee_id;
         }
         

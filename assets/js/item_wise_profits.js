@@ -1,33 +1,56 @@
 window.ItemWiseProfitsModule = {
     isInitialized: false,
+    reportData: [],
+    selectedIndex: -1,
+    isKeydownBound: false,
     customers: [],
     brands: [],
     employees: [],
     mains: [],
     subs: [],
-    
+
+    getLocalDateStr: function() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
+    formatNumber: function(val) {
+        const num = parseFloat(val) || 0;
+        return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    escapeHtml: function(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    },
+
     init: async function() {
         const marker = this.getEl('iwp_from_date');
         if (marker && marker.dataset.iwpBound === '1') return;
         if (marker) marker.dataset.iwpBound = '1';
         this.isInitialized = true;
+        this.reportData = [];
+        this.selectedIndex = -1;
         this.bindEvents();
         this.setDefaultDates();
         await this.fetchLookupData();
         this.setupSmartSearch();
     },
-    
+
     getEl: function(id) {
         const els = document.querySelectorAll('#' + id);
         return els.length > 0 ? els[els.length - 1] : null;
     },
-    
+
     setDefaultDates: function() {
         try {
-            const today = new Date().toISOString().split('T')[0];
+            const today = this.getLocalDateStr();
             this.getEl('iwp_from_date').value = today;
             this.getEl('iwp_to_date').value = today;
-        } catch(e) {}
+        } catch (e) {}
     },
     
     handleTypeChange: function(val) {
@@ -102,8 +125,69 @@ window.ItemWiseProfitsModule = {
         
         const displayBtn = self.getEl('iwp_btn_display');
         if (displayBtn) displayBtn.onclick = () => self.displayData();
+        const excelBtn = self.getEl('iwp_btn_excel');
+        if (excelBtn) excelBtn.onclick = () => self.exportExcel();
         const printBtn = self.getEl('iwp_btn_print');
         if (printBtn) printBtn.onclick = () => self.printData();
+
+        const tbody = self.getEl('iwp_tbody_v2');
+        if (tbody && !tbody.dataset.bound) {
+            tbody.dataset.bound = '1';
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-idx]');
+                if (tr) self.selectRow(parseInt(tr.dataset.idx, 10));
+            });
+        }
+
+        if (!self.isKeydownBound) {
+            self.isKeydownBound = true;
+            document.addEventListener('keydown', self.handleKeyDown);
+        }
+    },
+
+    selectRow: function(index, scroll = true) {
+        const self = this;
+        if (index < 0 || index >= self.reportData.length) return;
+        self.selectedIndex = index;
+        const tbody = self.getEl('iwp_tbody_v2');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr[data-idx]').forEach((r, idx) => {
+            if (idx === index) {
+                r.classList.add('selected');
+                if (scroll) r.scrollIntoView({ block: 'nearest' });
+            } else {
+                r.classList.remove('selected');
+            }
+        });
+    },
+
+    handleKeyDown: function(e) {
+        const self = window.ItemWiseProfitsModule;
+        const root = document.getElementById('iwp_root');
+        if (!root || !root.offsetParent || !self.reportData || self.reportData.length === 0) return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+        const maxIdx = self.reportData.length - 1;
+        let nextIdx = self.selectedIndex;
+
+        if (e.key === 'ArrowDown') {
+            nextIdx = self.selectedIndex < maxIdx ? self.selectedIndex + 1 : maxIdx;
+        } else if (e.key === 'ArrowUp') {
+            nextIdx = self.selectedIndex > 0 ? self.selectedIndex - 1 : 0;
+        } else if (e.key === 'PageDown') {
+            nextIdx = Math.min(maxIdx, (self.selectedIndex === -1 ? 0 : self.selectedIndex) + 12);
+        } else if (e.key === 'PageUp') {
+            nextIdx = Math.max(0, (self.selectedIndex === -1 ? 0 : self.selectedIndex) - 12);
+        } else if (e.key === 'Home') {
+            nextIdx = 0;
+        } else if (e.key === 'End') {
+            nextIdx = maxIdx;
+        } else {
+            return;
+        }
+
+        e.preventDefault();
+        self.selectRow(nextIdx, true);
     },
     
     fetchLookupData: async function() {
@@ -332,40 +416,33 @@ window.ItemWiseProfitsModule = {
                 return;
             }
             
-            const formatNum = (num) => {
-                return parseFloat(num).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
-            };
-            
-            tbody.innerHTML = '';
-            
-            if (resData.data && resData.data.length > 0) {
-                resData.data.forEach(row => {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${row.item_code}</td>
-                        <td>${row.hs_code || ''}</td>
-                        <td>${row.item_name}</td>
-                        <td style="text-align: right;">${formatNum(row.quantity)}</td>
-                        <td style="text-align: center;">${row.unit || ''}</td>
-                        <td style="text-align: right;">${formatNum(row.unit_cost)}</td>
-                        <td style="text-align: right;">${formatNum(row.total_cost)}</td>
-                        <td style="text-align: right;">${formatNum(row.sales_value)}</td>
-                        <td style="text-align: right; font-weight:bold; color: ${row.profit < 0 ? 'red' : 'green'}">${formatNum(row.profit)}</td>
-                    `;
-                    tr.addEventListener('click', () => {
-                        Array.from(tbody.querySelectorAll('tr')).forEach(r => r.classList.remove('selected'));
-                        tr.classList.add('selected');
-                    });
-                    tbody.appendChild(tr);
-                });
+            self.reportData = Array.isArray(resData.data) ? resData.data : [];
+            self.selectedIndex = -1;
+
+            if (self.reportData.length > 0) {
+                tbody.innerHTML = self.reportData.map((row, idx) => `
+                    <tr data-idx="${idx}">
+                        <td style="text-align:center;"><span class="iwp-row-pointer"></span></td>
+                        <td>${self.escapeHtml(row.item_code)}</td>
+                        <td>${self.escapeHtml(row.hs_code)}</td>
+                        <td title="${self.escapeHtml(row.item_name)}">${self.escapeHtml(row.item_name)}</td>
+                        <td style="text-align: right;">${self.formatNumber(row.quantity)}</td>
+                        <td style="text-align: center;">${self.escapeHtml(row.unit)}</td>
+                        <td style="text-align: right;">${self.formatNumber(row.unit_cost)}</td>
+                        <td style="text-align: right;">${self.formatNumber(row.total_cost)}</td>
+                        <td style="text-align: right;">${self.formatNumber(row.sales_value)}</td>
+                        <td style="text-align: right; font-weight:bold; color: ${row.profit < 0 ? '#dc2626' : '#15803d'}">${self.formatNumber(row.profit)}</td>
+                    </tr>
+                `).join('');
+                self.selectRow(0, false);
             } else {
-                tbody.innerHTML = '<tr><td colspan="9" style="padding: 10px; text-align: center;">No records found.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="10" style="padding: 16px; text-align: center; color: #64748b;">No records found.</td></tr>';
             }
-            
+
             if (resData.totals) {
-                self.getEl('iwp_tot_cost').innerText = formatNum(resData.totals.total_cost);
-                self.getEl('iwp_tot_sales').innerText = formatNum(resData.totals.sales_value);
-                self.getEl('iwp_tot_profit').innerText = formatNum(resData.totals.profit);
+                self.getEl('iwp_tot_cost').innerText = self.formatNumber(resData.totals.total_cost);
+                self.getEl('iwp_tot_sales').innerText = self.formatNumber(resData.totals.sales_value);
+                self.getEl('iwp_tot_profit').innerText = self.formatNumber(resData.totals.profit);
             }
             
         } catch(e) {
@@ -377,6 +454,49 @@ window.ItemWiseProfitsModule = {
         btn.disabled = false;
     },
     
+    exportExcel: function() {
+        const self = this;
+        if (!self.reportData || self.reportData.length === 0) {
+            alert('No data to export.');
+            return;
+        }
+
+        const headers = ['Item Code', 'HS Code', 'Item Name', 'Quantity', 'Unit', 'Unit Cost', 'Total Cost', 'Sales Value', 'Profit / (Loss)'];
+        const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+
+        const lines = [headers.map(csvEsc).join(',')];
+        self.reportData.forEach(r => {
+            lines.push([
+                r.item_code || '',
+                r.hs_code || '',
+                r.item_name || '',
+                (parseFloat(r.quantity) || 0).toFixed(2),
+                r.unit || '',
+                (parseFloat(r.unit_cost) || 0).toFixed(2),
+                (parseFloat(r.total_cost) || 0).toFixed(2),
+                (parseFloat(r.sales_value) || 0).toFixed(2),
+                (parseFloat(r.profit) || 0).toFixed(2)
+            ].map(csvEsc).join(','));
+        });
+
+        lines.push([
+            '', '', 'Totals Rs.', '', '', '',
+            (self.getEl('iwp_tot_cost')?.innerText || '0.00').replace(/,/g, ''),
+            (self.getEl('iwp_tot_sales')?.innerText || '0.00').replace(/,/g, ''),
+            (self.getEl('iwp_tot_profit')?.innerText || '0.00').replace(/,/g, '')
+        ].map(csvEsc).join(','));
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Item_Wise_Profit_Loss_${self.getLocalDateStr()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    },
+
     printData: async function() {
         const self = this;
         const qs = self.getQueryParams();
@@ -436,23 +556,24 @@ window.ItemWiseProfitsModule = {
 
             const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
             const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
-            
-            const printContent = `<!DOCTYPE html><html><head><title>Item-Wise Profits</title><base href="${baseUrl}">
+            const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0f4c5c';
+
+            const printContent = `<!DOCTYPE html><html><head><title>Item-Wise Profit/Loss</title><base href="${baseUrl}">
             <style>
-                @page { margin: 0.5cm; }
-                body{font-family:Arial,sans-serif;font-size:11px;padding:20px;margin:0}
-                .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #000}
-                .hdr-left{width:100px}
+                @page { margin: 8mm; size: A4 landscape; }
+                body{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;padding:0;margin:0;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+                .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid ${themeColor}}
+                .hdr-left{width:80px}
                 .hdr-center{flex:1;text-align:center}
-                .hdr-right{width:100px;text-align:right}
-                .hdr h1{margin:0;font-size:18px}.hdr h2{margin:4px 0 0;font-size:14px;color:#555}
-                table{width:100%;border-collapse:collapse;margin-bottom:20px;}
-                th,td{border:1px solid #000;padding:4px 6px}
-                th{background:#f0f0f0;font-weight:bold;text-align:center;}
+                .hdr-right{width:80px;text-align:right}
+                .hdr h1{margin:0;font-size:17px;color:${themeColor};text-transform:uppercase}.hdr h2{margin:3px 0 0;font-size:13px;color:${themeColor}}
+                table{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:9.5px;}
+                th,td{border:1px solid #cbd5e1;padding:3px 5px}
+                th{background:${themeColor};color:#fff;font-weight:bold;text-align:center;text-transform:uppercase;}
             </style></head><body>
                 <div class="hdr">
-                    <div class="hdr-left"><img src="${actualLogo}" style="max-height:60px;"></div>
-                    <div class="hdr-center"><h1>${companyName}</h1><h2>Item-Wise Profits</h2></div>
+                    <div class="hdr-left"><img src="${actualLogo}" style="max-height:60px;" onerror="this.style.display='none'"></div>
+                    <div class="hdr-center"><h1>${self.escapeHtml(companyName)}</h1><h2>Item-Wise Profit/Loss</h2></div>
                     <div class="hdr-right"></div>
                 </div>
                 <table>
