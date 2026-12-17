@@ -89,7 +89,7 @@
         </div>
         <div class="no-print" style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button type="button" onclick="window.openFactoryBrochureEditor && window.openFactoryBrochureEditor()" style="background: rgba(255,255,255,0.16); color: white; border: 1px solid rgba(255,255,255,0.35); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.26)'" onmouseout="this.style.background='rgba(255,255,255,0.16)'">
-                <i class="fas fa-edit"></i> Edit Content
+                <i class="fas fa-lock"></i> Edit Content
             </button>
             <button type="button" onclick="window.printFactoryBrochure ? window.printFactoryBrochure() : window.print()" style="background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); transition: 0.2s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'">
                 <i class="fas fa-print"></i> Print Brochure / Save PDF
@@ -494,7 +494,17 @@
         });
     }
 
-    window.openFactoryBrochureEditor = function() {
+    window.openFactoryBrochureEditor = async function() {
+        if (typeof window.promptMasterSecurityPin === 'function') {
+            var pinOk = await window.promptMasterSecurityPin('factory_brochure_edit', {
+                title: 'Edit Brochure Authorization',
+                subtitle: 'Factory Brochure content edit karne ke liye 4-Digit Admin Security PIN darj karein:'
+            });
+            if (!pinOk) return;
+        } else {
+            alert('Admin Security PIN verification unavailable.');
+            return;
+        }
         var cur = readFromDom();
         FIELD_MAP.forEach(function(m) {
             var inp = document.getElementById(m[2]);
