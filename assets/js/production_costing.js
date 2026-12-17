@@ -362,10 +362,6 @@
                     }
                     if (curVal) pSel.value = curVal;
                     this.syncCustomDropdown('pcProductFilter');
-                            pSel.appendChild(opt);
-                        });
-                    }
-                    if (curVal) pSel.value = curVal;
                 }
 
             } catch (err) {
