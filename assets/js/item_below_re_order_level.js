@@ -75,6 +75,19 @@ window.ItemsBelowReorder = {
             const search = dd.querySelector('.ibr-dd-search');
             const list = dd.querySelector('.ibr-dd-list');
 
+            const getVisibleOpts = () => Array.from(list.querySelectorAll('.ibr-dd-opt')).filter(o => o.style.display !== 'none');
+
+            const moveHighlight = (dir) => {
+                const opts = getVisibleOpts();
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('active'));
+                if (idx === -1) idx = dir > 0 ? 0 : opts.length - 1;
+                else idx = Math.max(0, Math.min(opts.length - 1, idx + dir));
+                list.querySelectorAll('.ibr-dd-opt').forEach(o => o.classList.remove('active'));
+                opts[idx].classList.add('active');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            };
+
             trigger.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const wasOpen = dd.classList.contains('open');
@@ -89,15 +102,59 @@ window.ItemsBelowReorder = {
                 }
             });
 
+            trigger.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!dd.classList.contains('open')) {
+                        root.querySelectorAll('.ibr-dd.open').forEach(o => o.classList.remove('open'));
+                        dd.classList.add('open');
+                        if (search) {
+                            search.value = '';
+                            list.querySelectorAll('.ibr-dd-opt').forEach(opt => opt.style.display = '');
+                            setTimeout(() => search.focus(), 10);
+                        }
+                    } else {
+                        moveHighlight(e.key === 'ArrowDown' ? 1 : -1);
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
             if (search) {
                 search.addEventListener('input', () => {
                     const q = search.value.trim().toLowerCase();
                     list.querySelectorAll('.ibr-dd-opt').forEach(opt => {
                         opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
                     });
+                    const vis = getVisibleOpts();
+                    if (vis.length && !vis.some(o => o.classList.contains('active'))) {
+                        list.querySelectorAll('.ibr-dd-opt').forEach(o => o.classList.remove('active'));
+                        vis[0].classList.add('active');
+                    }
                 });
                 search.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape') dd.classList.remove('open');
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        moveHighlight(1);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        moveHighlight(-1);
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const vis = getVisibleOpts();
+                        const act = vis.find(o => o.classList.contains('active')) || vis[0];
+                        if (act) act.click();
+                        trigger.focus();
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        dd.classList.remove('open');
+                        trigger.focus();
+                    }
                 });
                 search.addEventListener('click', (e) => e.stopPropagation());
             }
