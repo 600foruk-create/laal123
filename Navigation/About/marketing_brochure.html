@@ -34,6 +34,10 @@
                     </button>
                 </div>
 
+                <button type="button" id="mbBtnWhatsApp" onclick="window.openMarketingBrochureWhatsApp && window.openMarketingBrochureWhatsApp()" style="background: #25D366; color: #ffffff; border: none; padding: 9px 15px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(0,0,0,0.2);">
+                    <i class="fab fa-whatsapp" style="font-size: 15px;"></i> <span>WhatsApp</span>
+                </button>
+
                 <button type="button" onclick="window.printMarketingBrochure && window.printMarketingBrochure()" style="background: #10b981; color: #ffffff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 3px 10px rgba(0,0,0,0.2);">
                     <i class="fas fa-print"></i> <span id="mbPrintLabel">پرنٹ بروشر / Save PDF</span>
                 </button>
@@ -47,7 +51,7 @@
     </h3>
 
     <!-- Dynamic Pillars Grid -->
-    <div id="mbPillarsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin-bottom: 22px;"></div>
+    <div id="mbPillarsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-bottom: 22px;"></div>
 
     <!-- Commercial Comparison & Licensing Box -->
     <div id="mbLicenseBox" dir="rtl" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px;">
@@ -72,6 +76,37 @@
         </div>
     </div>
 
+    <!-- WhatsApp Share Modal -->
+    <div id="mbWhatsAppModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #ffffff; width: 100%; max-width: 490px; border-radius: 10px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); overflow: hidden; font-size: 12.5px;">
+            <div style="background: #075e54; color: #ffffff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-size: 14px; font-weight: 700;"><i class="fab fa-whatsapp" style="margin-right: 6px; font-size: 16px;"></i> Share Marketing Brochure on WhatsApp</div>
+                <button type="button" onclick="window.closeMarketingBrochureWhatsApp && window.closeMarketingBrochureWhatsApp()" style="background: none; border: none; color: #ffffff; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+                <div>
+                    <label style="display: block; font-weight: 700; color: #1e293b; margin-bottom: 4px;">Client WhatsApp Number (Optional):</label>
+                    <input type="text" id="mbWaPhone" placeholder="e.g. 03001234567 (khali chhoren to contact list khulegi)" style="width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px;">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 700; color: #1e293b; margin-bottom: 4px;">WhatsApp Message &amp; Public Pitch Link:</label>
+                    <textarea id="mbWaMessage" rows="7" style="width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; font-family: inherit; line-height: 1.45;"></textarea>
+                </div>
+            </div>
+            <div style="padding: 10px 16px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+                <button type="button" onclick="window.copyMarketingBrochureLink && window.copyMarketingBrochureLink()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                    <i class="fas fa-link"></i> Copy Link
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="window.closeMarketingBrochureWhatsApp && window.closeMarketingBrochureWhatsApp()" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Cancel</button>
+                    <button type="button" onclick="window.sendMarketingBrochureWhatsApp && window.sendMarketingBrochureWhatsApp()" style="background: #25D366; color: #ffffff; border: none; padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                        <i class="fab fa-whatsapp"></i> Send on WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 <script>
 (function() {
@@ -87,11 +122,15 @@
                 { icon: 'fa-ruler-combined', bg: '#eff6ff', color: '#2563eb', title: 'مینوفیکچرنگ اور پائپ انڈسٹری انجن', desc: 'پائپوں و فٹنگز کی 3 یونٹ کیلکولیشن (Ctn / Pcs / KG)، میٹرکس بلنگ، خام مال (Resin & Additives) بیگز کنٹرول اور بیچ ٹریکنگ۔' },
                 { icon: 'fa-industry', bg: '#ecfdf5', color: '#059669', title: 'پروڈکشن کاسٹنگ اور WIP کنٹرول', desc: 'برانڈ وائز فی کلو اور فی پیس لاگت، فارمولا ریشو، روزانہ کا Floor WIP فلو، اور منتھلی انوینٹری کلوزنگ و لاک۔' },
                 { icon: 'fa-balance-scale', bg: '#f0fdf4', color: '#16a34a', title: 'فنانشل اکاؤنٹنگ اور جنرل لیجر', desc: '4-لیول چارٹ آف اکاؤنٹس، ریئل ٹائم ٹرائل بیلنس، کسٹمر و وینڈر ایجنگ، بیلنس شیٹ، اور کیش/بینک کے مکمل واؤچرز۔' },
+                { icon: 'fa-chart-line', bg: '#eff6ff', color: '#0284c7', title: 'اسمارٹ رپورٹس اور کی بورڈ نیویگیشن', desc: '25+ فنانشل، سیل، پرچیز، AR/AP ایجنگ، WHT سیل، پیمنٹ ریمائنڈر اور Item-Wise منافع رپورٹس — سرچ ایبل ڈراپ ڈاؤنز اور Excel/Print کے ساتھ۔' },
                 { icon: 'fa-qrcode', bg: '#eef2ff', color: '#4f46e5', title: 'FBR ڈیجیٹل انوائسنگ انٹیگریشن', desc: 'سیل انوائس سے 1-کلک FBR ڈیجیٹل انوائس، QR کوڈ پرنٹنگ، کریڈٹ/ڈیبٹ نوٹ اور لائیو FBR ٹرانزیکشن لاگ۔' },
                 { icon: 'fa-cash-register', bg: '#f5f3ff', color: '#7c3aed', title: 'ریٹیل POS کاؤنٹر اور برانچ سسٹم', desc: 'تیز بارکوڈ بلنگ، ہولڈ بلز، تھرمل رسید، POS ریٹرن اور شفٹ کے آخر میں دراز کیش کی مکمل ڈے کلوزنگ۔' },
+                { icon: 'fa-lock', bg: '#fffbeb', color: '#b45309', title: 'انوینٹری کلوزنگ اور نیگیٹو اسٹاک سیفٹی', desc: 'نیگیٹو اسٹاک پر وارننگ یا Strict Block، منتھلی فزیکل کلوزنگ مع Auto-Adjust، اور بند مہینے/فنانشل ایئر کا خودکار لاک۔' },
                 { icon: 'fa-shield-alt', bg: '#fef2f2', color: '#dc2626', title: '4-لیول ملٹی یوزر اور ماسٹر پن سیکیورٹی', desc: 'ایڈمن زیرو بائی پاس پالیسی، حساس رپورٹس و امپورٹ/ایکسپورٹ پر 4 ہندسوں کا ماسٹر پن، یوزر رائٹس اور مکمل ایکٹیوٹی لاگ۔' },
+                { icon: 'fa-comments', bg: '#f0fdf4', color: '#15803d', title: 'SMS اور واٹس ایپ ڈائریکٹ شیئرنگ', desc: 'بلک SMS، اردو/انگلش ٹیمپلیٹس، 1-کلک واٹس ایپ لیجر سمری، پیمنٹ ریمائنڈر اور ڈیجیٹل کیٹلاگ لنک شیئرنگ۔' },
                 { icon: 'fa-truck-moving', bg: '#faf5ff', color: '#9333ea', title: 'گیٹ پاس، چالان اور جاب لیجرز', desc: 'انوائس کے ساتھ آؤٹ ورڈ و انورڈ گیٹ پاس (OGP/IGP)، گاڑی، ڈرائیور، بلٹی اور پروجیکٹ/جاب وائز منافع و نقصان۔' },
-                { icon: 'fa-network-wired', bg: '#f0fdfa', color: '#0d9488', title: 'ایکسل سنک اور Local LAN / Cloud سپورٹ', desc: 'کیٹگری وائز ایکسل امپورٹ/ایکسپورٹ، بغیر انٹرنیٹ کے فیکٹری LAN پر تیز رفتار، کلاؤڈ اور واٹس ایپ لنک شیئرنگ۔' }
+                { icon: 'fa-building', bg: '#f8fafc', color: '#334155', title: 'ملٹی کمپنی، بزنس سیکٹرز اور اپروول ڈیسک', desc: 'ایک ہی سافٹ ویئر میں متعدد کمپنیاں، سیکٹر وائز رپورٹس، اور حساس انٹریز کے لیے Transaction Approval Desk۔' },
+                { icon: 'fa-network-wired', bg: '#f0fdfa', color: '#0d9488', title: 'ایکسل سنک اور Local LAN / Cloud سپورٹ', desc: 'کیٹگری وائز ایکسل امپورٹ/ایکسپورٹ مع بیک اپ اسنیپ شاٹ، بغیر انٹرنیٹ کے فیکٹری LAN پر تیز رفتار، اور کلاؤڈ/موبائل سپورٹ۔' }
             ],
             licTitle: 'لائسنسنگ ماڈل اور تاحیات ملکیت (Perpetual License)',
             licDesc: 'ہم ماہانہ یا سالانہ کرائے کے بغیر مکمل Lifetime Perpetual License فراہم کرتے ہیں، جس میں سارا ڈیٹا گاہک کے اپنے کمپیوٹر یا سرور پر 100% محفوظ رہتا ہے۔',
@@ -113,11 +152,15 @@
                 { icon: 'fa-ruler-combined', bg: '#eff6ff', color: '#2563eb', title: 'Manufacturing & Pipe Industry Engine', desc: 'Automated 3-unit calculations (Ctn / Pcs / KG), matrix billing mode, raw material bag tracking (Resin & Additives), and batch control.' },
                 { icon: 'fa-industry', bg: '#ecfdf5', color: '#059669', title: 'Production Costing & WIP Control', desc: 'Brand-wise Cost per KG & Cost per Piece, formula ratios, daily Floor WIP flow, and Monthly Inventory Closing with period lock.' },
                 { icon: 'fa-balance-scale', bg: '#f0fdf4', color: '#16a34a', title: 'Financial Accounting & General Ledger', desc: '4-level Chart of Accounts, real-time Trial Balance, Customer/Vendor Aging, Income Statement, Balance Sheet, and Cash/Bank vouchers.' },
+                { icon: 'fa-chart-line', bg: '#eff6ff', color: '#0284c7', title: 'Smart Reports & Keyboard Navigation', desc: '25+ Financial, Sale, Purchase, AR/AP Aging, WHT Sale, Payment Reminders & Item-Wise P/L reports with searchable dropdowns & Excel/Print.' },
                 { icon: 'fa-qrcode', bg: '#eef2ff', color: '#4f46e5', title: 'FBR Digital Invoicing Integration', desc: '1-click FBR Digital Invoice conversion from Sale Invoice, QR code printing, Credit/Debit Notes, and live integration logs.' },
                 { icon: 'fa-cash-register', bg: '#f5f3ff', color: '#7c3aed', title: 'Retail POS Counter & Branch Control', desc: 'Fast barcode counter billing, Hold & Resume bills, thermal receipts, POS returns, and shift-end Day Closing reconciliation.' },
+                { icon: 'fa-lock', bg: '#fffbeb', color: '#b45309', title: 'Inventory Closing & Negative Stock Safety', desc: 'Negative Stock Warning or Strict Block policy, Monthly Physical Stock Closing with Auto-Adjust, and automated Period/Year locks.' },
                 { icon: 'fa-shield-alt', bg: '#fef2f2', color: '#dc2626', title: '4-Level Multi-User & Master PIN Security', desc: 'Admin zero-bypass policy, 4-digit Master PIN on sensitive reports & Excel imports, role-based user rights, and full activity audit logs.' },
+                { icon: 'fa-comments', bg: '#f0fdf4', color: '#15803d', title: 'SMS & WhatsApp Direct Sharing', desc: 'Bulk SMS campaigns, Urdu/English templates, 1-click WhatsApp Ledger Summary, Payment Reminders, and public Digital Brochure links.' },
                 { icon: 'fa-truck-moving', bg: '#faf5ff', color: '#9333ea', title: 'Gate Pass, Challan & Job Ledgers', desc: 'Automated Outward/Inward Gate Passes (OGP/IGP), vehicle & driver tracking, and project-wise Job Ledgers with running Profit/Loss.' },
-                { icon: 'fa-network-wired', bg: '#f0fdfa', color: '#0d9488', title: 'Excel Sync & Local LAN / Cloud Support', desc: 'Category-wise Excel import/export with pre-import snapshots, fast offline Factory LAN mode, cloud hosting, and WhatsApp sharing.' }
+                { icon: 'fa-building', bg: '#f8fafc', color: '#334155', title: 'Multi-Company, Sectors & Approval Desk', desc: 'Manage multiple companies in one ERP, Business Sector-wise reporting, and Transaction Approval Desk for restricted entries.' },
+                { icon: 'fa-network-wired', bg: '#f0fdfa', color: '#0d9488', title: 'Excel Sync & Local LAN / Cloud Support', desc: 'Category-wise Excel import/export with pre-import snapshots, fast offline Factory LAN mode, cloud hosting, and mobile browser support.' }
             ],
             licTitle: 'Licensing Model & Lifetime Ownership (Perpetual License)',
             licDesc: 'We provide a complete Lifetime Perpetual License with zero monthly or annual rent — your entire business database stays 100% private on your own server or cloud.',
@@ -171,11 +214,11 @@
         if (grid) {
             grid.setAttribute('dir', c.dir);
             grid.innerHTML = c.pillars.map(function(p) {
-                return '<div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.03);">'
-                    + '<div style="width: 40px; height: 40px; border-radius: 9px; background: ' + p.bg + '; color: ' + p.color + '; display: flex; align-items: center; justify-content: center; font-size: 19px; margin-bottom: 10px;">'
+                return '<div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 15px; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.03);">'
+                    + '<div style="width: 38px; height: 38px; border-radius: 9px; background: ' + p.bg + '; color: ' + p.color + '; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 10px;">'
                     + '<i class="fas ' + p.icon + '"></i></div>'
-                    + '<h4 style="margin: 0 0 6px; font-size: 15px; color: #0f172a;">' + p.title + '</h4>'
-                    + '<p style="margin: 0; font-size: 12.5px; color: #64748b; line-height: 1.6;">' + p.desc + '</p>'
+                    + '<h4 style="margin: 0 0 6px; font-size: 14.5px; color: #0f172a;">' + p.title + '</h4>'
+                    + '<p style="margin: 0; font-size: 12.5px; color: #64748b; line-height: 1.55;">' + p.desc + '</p>'
                     + '</div>';
             }).join('');
         }
@@ -189,6 +232,72 @@
                     + '</div>';
             }).join('');
         }
+    };
+
+    function getPublicMarketingUrl() {
+        var baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+        return baseUrl + 'marketing.php?lang=' + curLang;
+    }
+
+    window.openMarketingBrochureWhatsApp = function() {
+        var link = getPublicMarketingUrl();
+        var msg = (curLang === 'en')
+            ? '*Softifyx Financials & Industrial ERP*\n'
+              + 'Complete Manufacturing, Pipe Industry, Inventory, POS, FBR Digital Invoicing & Accounting Suite.\n\n'
+              + '• 3-Unit Pipe/Fitting Engine (Ctn / Pcs / KG)\n'
+              + '• Production Costing & WIP Control\n'
+              + '• FBR Digital Invoicing & POS Counter\n'
+              + '• 25+ Financial, Aging & Profit Reports\n'
+              + '• Lifetime Perpetual License (LAN / Cloud)\n\n'
+              + 'View Complete Software Brochure:\n' + link
+            : '*Softifyx Financials & Industrial ERP*\n'
+              + 'مینوفیکچرنگ انڈسٹریز، پائپ فیکٹریوں اور ہول سیلرز کے لیے مکمل کاروباری و مالیاتی سافٹ ویئر۔\n\n'
+              + '• پائپ و فٹنگ 3 یونٹ انجن (Ctn / Pcs / KG)\n'
+              + '• پروڈکشن کاسٹنگ اور WIP کنٹرول\n'
+              + '• FBR ڈیجیٹل انوائسنگ اور POS کاؤنٹر\n'
+              + '• 25+ فنانشل، ایجنگ اور منافع رپورٹس\n'
+              + '• تاحیات ملکیت (Lifetime Perpetual License)\n\n'
+              + 'مکمل سافٹ ویئر بروشر دیکھنے کے لیے لنک کھولیں:\n' + link;
+
+        var msgEl = document.getElementById('mbWaMessage');
+        var phoneEl = document.getElementById('mbWaPhone');
+        if (msgEl) msgEl.value = msg;
+        if (phoneEl) phoneEl.value = '';
+        var modal = document.getElementById('mbWhatsAppModal');
+        if (modal) modal.style.display = 'flex';
+        if (phoneEl) setTimeout(function() { phoneEl.focus(); }, 20);
+    };
+
+    window.closeMarketingBrochureWhatsApp = function() {
+        var modal = document.getElementById('mbWhatsAppModal');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.copyMarketingBrochureLink = function() {
+        var link = getPublicMarketingUrl();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(function() {
+                alert('Marketing Brochure link copied:\n' + link);
+            });
+        } else {
+            prompt('Copy this brochure link:', link);
+        }
+    };
+
+    window.sendMarketingBrochureWhatsApp = function() {
+        var rawPhone = (document.getElementById('mbWaPhone')?.value || '').replace(/[^0-9]/g, '');
+        var msg = document.getElementById('mbWaMessage')?.value || '';
+        var phone = rawPhone;
+        if (phone.startsWith('03') && phone.length === 11) {
+            phone = '92' + phone.substring(1);
+        } else if (phone.startsWith('0092')) {
+            phone = phone.substring(2);
+        }
+        var waUrl = phone
+            ? ('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg))
+            : ('https://wa.me/?text=' + encodeURIComponent(msg));
+        window.open(waUrl, '_blank');
+        window.closeMarketingBrochureWhatsApp();
     };
 
     window.printMarketingBrochure = function() {
@@ -212,6 +321,7 @@
         setTimeout(function() { win.print(); }, 350);
     };
 
-    window.setMarketingBrochureLang('ur');
+    var initLang = (window.__mbInitialLang === 'en') ? 'en' : 'ur';
+    window.setMarketingBrochureLang(initLang);
 })();
 </script>
