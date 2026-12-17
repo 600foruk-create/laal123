@@ -139,7 +139,7 @@
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>Customers &amp; Regions (${ltr('customers, regions, sub_regions, buyer_types, customer_types_tax')}):</strong> Store CNIC, NTN, STRN, credit terms, tax exemption status, and region/territory mapping for FBR and recovery reports.</li>
                         <li><strong>Vendors / Suppliers (${ltr('vendors')}):</strong> Manage raw-material &amp; fitting suppliers with opening payable balances.</li>
-                        <li><strong>Bank Accounts, Employees, Drivers &amp; Jobs:</strong> Maintain company bank ledgers (${ltr('bank_accounts')}), staff directory (${ltr('employees')}), vehicle drivers (${ltr('drivers')}), and project/batch job cards (${ltr('job_cards')}).</li>
+                        <li><strong>Bank Accounts, Employees, Drivers &amp; Jobs:</strong> Maintain company bank ledgers (${ltr('bank_accounts')}), staff directory (${ltr('employees')}), vehicle drivers (${ltr('drivers')}), project/batch job cards (${ltr('job_cards')}), and <strong>Business Sectors</strong> (${ltr('business_sectors')}) for sector-wise filtering and reporting.</li>
                     </ul>
                 `, '#0284c7')}
                 ${card('Pipe & Fitting Inventory Catalog & Pricing Setup', `
@@ -160,6 +160,7 @@
                             </ul>
                         </li>
                         <li><strong>Inventory Closing Policy:</strong> Switch between ${ltr('Continuous Live Stock')}, ${ltr('Monthly Stock Closing & Rollover')}, or ${ltr('Annual Closing Only')}.</li>
+                        <li><strong>Voucher Posting Preferences:</strong> Control auto-posting vs draft/manual approval rules for invoices and vouchers across modules.</li>
                     </ul>
                 `, '#b45309', '#fffbeb')}
             `,
@@ -175,7 +176,7 @@
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>کسٹمرز اور ریجنز (${ltr('customers, regions, buyer_types')}):</strong> مکمل پتہ، فون، کریڈٹ لمٹ/دن، ${ltr('NTN / CNIC / STRN')} اور بائر ٹائپ درج کریں تاکہ ٹیکس و ریکوری صحیح چلے۔</li>
                         <li><strong>وینڈرز / سپلائرز (${ltr('vendors')}):</strong> خام مال اور فٹنگ سپلائرز کے کھاتے۔</li>
-                        <li><strong>بینک، اسٹاف، ڈرائیورز اور جاب کارڈز:</strong> بینک اکاؤنٹس (${ltr('bank_accounts')})، ملازمین، گاڑی ڈرائیورز اور پروجیکٹ جابز کی تفصیل۔</li>
+                        <li><strong>بینک، اسٹاف، ڈرائیورز، جاب کارڈز اور بزنس سیکٹرز:</strong> بینک اکاؤنٹس (${ltr('bank_accounts')})، ملازمین، گاڑی ڈرائیورز، پروجیکٹ جاب کارڈز اور <strong>بزنس سیکٹرز (${ltr('Business Sectors')})</strong> کی تفصیل۔</li>
                     </ul>
                 `, '#0284c7')}
                 ${card('پائپ و فٹنگ کیٹلاگ، سائزز اور ریٹ سیٹنگز', `
@@ -196,6 +197,7 @@
                             </ul>
                         </li>
                         <li><strong>کلوزنگ پالیسی:</strong> ${ltr('Continuous Live Stock')}، ${ltr('Monthly Closing & Rollover')} یا ${ltr('Annual Closing')} میں سے منتخب کریں۔</li>
+                        <li><strong>واؤچر پوسٹنگ پالیسی (${ltr('Voucher Posting Preferences')}):</strong> بلز اور واؤچرز کی آٹو پوسٹنگ یا ڈرافٹ/مینوئل پوسٹنگ کے اصول سیٹ کریں۔</li>
                     </ul>
                 `, '#b45309', '#fffbeb')}
             `
@@ -224,7 +226,8 @@
                 ${card('Cash & Bank Receipts & Customer Follow Up', `
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>Cash Receipts (${ltr('cash_receipts')}) &amp; Bank Receipts (${ltr('bank_receipts')}):</strong> Receive cash, cheque, or online bank transfers against customer accounts; vouchers auto-post to Cash/Bank &amp; Customer Ledgers.</li>
-                        <li><strong>Customer Follow Up (${ltr('customer_follow_ups')}):</strong> Log recovery calls, payment promises, and next follow-up dates for aging receivables.</li>
+                        <li><strong>Customer Follow Up (${ltr('customer_follow_ups')}) &amp; Payment Reminder Report:</strong> Log recovery calls, payment promises, next follow-up dates, and generate overdue <em>Payment Reminders</em> for customers.</li>
+                        <li><strong>WHT Sale Report:</strong> Track withholding tax deductions and customer-wise tax summaries on sales.</li>
                     </ul>
                 `, '#1d4ed8')}
             `,
@@ -247,7 +250,8 @@
                 ${card('کیش و بینک وصولیاں اور کسٹمر فالو اپ', `
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>کیش و بینک ریسیپٹ (${ltr('Cash / Bank Receipts')}):</strong> نقد، چیک یا آن لائن رقم وصول کر کے کھاتے میں جمع کریں۔</li>
-                        <li><strong>کسٹمر فالو اپ (${ltr('Customer Follow Up')}):</strong> ادھار ریکوری کی کالز اور وعدے کی تاریخ ریکارڈ کریں۔</li>
+                        <li><strong>کسٹمر فالو اپ اور پیمنٹ ریمائنڈر (${ltr('Customer Follow Up & Payment Reminder')}):</strong> ادھار ریکوری کی کالز، وعدے کی تاریخ ریکارڈ کریں اور واجب الادا بلز کی <em>Payment Reminder</em> رپورٹ نکالیں۔</li>
+                        <li><strong>ڈبلیو ایچ ٹی سیل رپورٹ (${ltr('WHT Sale Report')}):</strong> سیلز پر کٹنے والے ودہولڈنگ ٹیکس کا مکمل ریکارڈ چیک کریں۔</li>
                     </ul>
                 `, '#1d4ed8')}
             `
@@ -476,7 +480,8 @@
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>Production Costing &amp; WIP Statement (${ltr('mfg_monthly_wip')}):</strong> Computes Brand-wise Cost per KG &amp; Cost per Piece (${ltr('Raw Material + Overheads: Electricity, Labor/Wages, Maintenance')}), Daily WIP Flow, Floor Utilization %, and <em>Lock Month-End WIP</em>.</li>
                         <li><strong>Raw Material Flow / Inventory at Average Cost:</strong> Period carry-forward report showing Opening, Purchases/Production, Issue/Sales, and Closing Stock under Weighted Avg / Last / FIFO costing.</li>
-                        <li><strong>Inventory Balances &amp; Ledgers (View &amp; Print):</strong> Live Pipes (${ltr('PCS/KGS')}), Fittings (${ltr('CTN/PCS/KGS')}), and Raw Material (${ltr('BAG/DRM/KGS')}) balances plus <em>Material Consumption Report</em>, <em>Production Report</em>, <em>Below Re-order Level</em>, and <em>Product Serials Tracking</em>.</li>
+                        <li><strong>Inventory Balances &amp; Ledgers (View &amp; Print):</strong> Live 3-unit grouped columns — Pipes (${ltr('PCS | KG')}), Fittings (${ltr('CTN | PCS | KG')}), and Raw Material (${ltr('BAGS | KG')}) — across <em>View/Print Inventory Ledgers</em>, <em>Material Consumption</em> (with Bags), <em>Production Report</em>, <em>Below Re-order Level</em>, and <em>Product Serials Tracking</em>.</li>
+                        <li><strong>Job Ledgers &amp; Price List Management:</strong> View project-wise <em>Job Ledgers</em> (with period filter, Debit/Credit &amp; running Profit/Loss) and manage <em>Price List &amp; Revision</em> history.</li>
                     </ul>
                 `, '#047857')}
                 ${card('Sales, Purchase, Margin & Tax Reports', `
@@ -491,7 +496,8 @@
                     <ul style="margin:0; padding-inline-start:20px;">
                         <li><strong>پروڈکشن کاسٹنگ و WIP سٹیٹمنٹ:</strong> برانڈ کے حساب سے فی کلو اور فی پیس لاگت (خام مال + بجلی، لیبر و فیکٹری اوورہیڈز)، روزانہ کا ${ltr('WIP')} فلو اور <em>Lock Month-End WIP</em>۔</li>
                         <li><strong>انوینٹری و را میٹیریل فلو (${ltr('Average Cost')}):</strong> پچھلے مہینے کا اوپننگ، خرید/پروڈکشن، ایشو/سیل اور کلوزنگ اسٹاک ویلیو۔</li>
-                        <li><strong>انوینٹری بیلنس و لیجر:</strong> پائپ (${ltr('PCS/KGS')})، فٹنگ (${ltr('CTN/PCS/KGS')})، خام مال (${ltr('BAG/KGS')})، <em>Material Consumption</em>، <em>Production Report</em>، اور <em>Below Re-order Level</em>۔</li>
+                        <li><strong>انوینٹری بیلنس و لیجر (3 یونٹ کالمز):</strong> پائپ (${ltr('PCS | KG')})، فٹنگ (${ltr('CTN | PCS | KG')})، اور خام مال (${ltr('BAGS | KG')}) کے علیحدہ کالمز — <em>Inventory Ledgers</em>، <em>Material Consumption</em> (بیگز سمیت)، <em>Production Report</em>، <em>Below Re-order Level</em> اور <em>Product Serials Tracking</em> میں۔</li>
+                        <li><strong>جاب لیجرز اور پرائس لسٹ (${ltr('Job Ledgers & Price List')}):</strong> ہر جاب کا منافع/نقصان مع تاریخ فلٹر اور آئٹم پرائس لسٹ کی مکمل ہسٹری دیکھیں۔</li>
                     </ul>
                 `, '#047857')}
                 ${card('سیلز، پرچیز، منافع اور ٹیکس رپورٹس', `
@@ -516,7 +522,8 @@
                 `, '#0369a1')}
                 ${card('Security, Approvals, Period Locks & Backups', `
                     <ul style="margin:0; padding-inline-start:20px;">
-                        <li><strong>User Logins, Rights &amp; Activity Logs (${ltr('users, user_rights, user_login_sessions, user_activity_logs')}):</strong> Assign module-by-module view/create/edit/delete permissions and audit every login session and transaction edit.</li>
+                        <li><strong>User Logins, Rights, Session Logs &amp; Activity Logs (${ltr('users, user_rights, user_login_sessions, user_activity_logs')}):</strong> Assign module-by-module view/create/edit/delete permissions, monitor active/past <em>User Session Logs</em>, and audit every transaction edit.</li>
+                        <li><strong>Currency &amp; Financial Year Setup (${ltr('currency, financial_year')}):</strong> Configure base/multi-currency formatting and active accounting periods.</li>
                         <li><strong>Approval Desk (${ltr('transaction_approvals')}):</strong> Supervise and approve/reject pending restricted entries before final ledger posting.</li>
                         <li><strong>Financial Year &amp; Closed Month Lock:</strong> Locks transactions on or before locked financial dates or closed monthly inventory periods (${ltr('db_config.php enforcePeriodLockOrExit')}).</li>
                         <li><strong>4-Digit Master Security PIN (${ltr('app_security_pin_config')}):</strong> Protects Login, Balance Sheet, Excel Import/Export, Marketing Brochure, Month Closing/Reopen, and Clear Transactions.</li>
@@ -533,7 +540,8 @@
                 `, '#0369a1')}
                 ${card('سیکیورٹی، اپروول ڈیسک، پیریڈ لاک اور بیک اپ', `
                     <ul style="margin:0; padding-inline-start:20px;">
-                        <li><strong>یوزر رائٹس، سیشن اور ایکٹیویٹی لاگ:</strong> ہر آپریٹر کے اختیارات محدود کریں اور تمام لاگ ان و ترمیم کا مکمل ریکارڈ چیک کریں۔</li>
+                        <li><strong>یوزر رائٹس، سیشن لاگز اور ایکٹیویٹی لاگ:</strong> ہر آپریٹر کے اختیارات محدود کریں، فعال و پرانے <em>User Session Logs</em> دیکھیں اور تمام ترمیمات کا ریکارڈ چیک کریں۔</li>
+                        <li><strong>کرنسی اور فنانشل ایئر سیٹنگ (${ltr('Currency & Financial Year')}):</strong> کرنسی کی ترتیب اور مالی سال کی مدت مقرر کریں۔</li>
                         <li><strong>اپروول ڈیسک (${ltr('Approval Desk')}):</strong> حساس واؤچرز یا ترمیمات کو حتمی پوسٹنگ سے پہلے منظور یا مسترد کریں۔</li>
                         <li><strong>فنانشل ایئر اور بند مہینے کا لاک:</strong> لاک شدہ تاریخ یا کلوز شدہ مہینے میں بیک ڈیٹ انٹری، ایڈٹ یا ڈیلیٹ خودکار بلاک رہتا ہے۔</li>
                         <li><strong>4-ہندسوں کا ماسٹر سیکیورٹی پن (${ltr('Master Security PIN')}):</strong> بیلنس شیٹ، ایکسل امپورٹ/ایکسپورٹ، منتھ کلوزنگ، اور ٹرانزیکشن کلیئر جیسے حساس حصوں کی حفاظت کرتا ہے۔</li>
