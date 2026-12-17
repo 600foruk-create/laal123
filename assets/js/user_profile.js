@@ -24,7 +24,7 @@
 
         let sess = {};
         try { sess = JSON.parse(sessionStr); } catch(e) { return; }
-        const uId = sess.user_id || 0;
+        const uId = sess.user_id || sess.id || 0;
         if (!uId) return;
 
         const savedMins = localStorage.getItem('softifyx_user_logout_timeout_' + uId);
@@ -55,7 +55,7 @@
     window.syncUserLogoutTimeoutFromServer = async function() {
         try {
             const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-            const uId = sess.user_id || 0;
+            const uId = sess.user_id || sess.id || 0;
             if (!uId) return null;
             const res = await fetch(`api/settings.php?action=get_global_setting&key=user_logout_timeout_${uId}&_t=${Date.now()}`, { credentials: 'same-origin' });
             if (res && res.ok) {
@@ -665,10 +665,13 @@
 
     window.loadUprofTimeoutSetting = async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const uId = session.user_id || 0;
-        let savedMins = localStorage.getItem('softifyx_user_logout_timeout_' + uId);
-        if (savedMins === null && typeof window.syncUserLogoutTimeoutFromServer === 'function') {
+        const uId = session.user_id || session.id || 0;
+        let savedMins = null;
+        if (typeof window.syncUserLogoutTimeoutFromServer === 'function') {
             savedMins = await window.syncUserLogoutTimeoutFromServer();
+        }
+        if (savedMins === null || savedMins === undefined) {
+            savedMins = localStorage.getItem('softifyx_user_logout_timeout_' + uId);
         }
         const chk = document.getElementById('uprof_never_logout_chk');
         const input = document.getElementById('uprof_timeout_minutes');
@@ -686,7 +689,7 @@
 
     window.saveUserTimeoutPreference = async function() {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const uId = session.user_id || 0;
+        const uId = session.user_id || session.id || 0;
         const chk = document.getElementById('uprof_never_logout_chk');
         const input = document.getElementById('uprof_timeout_minutes');
 
@@ -722,8 +725,23 @@
     };
 
     // --- 4. PROFILE PHOTO PREVIEW & REMOVE ---
-    window.loadUprofPhotoPreview = function() {
-        const photo = window.userProfilePhoto || '';
+    window.loadUprofPhotoPreview = async function() {
+        let photo = window.userProfilePhoto || '';
+        if (!photo) {
+            try {
+                const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const uId = sess.user_id || sess.id || '';
+                const res = await fetch(`api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(uId)}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                if (res && res.ok) {
+                    const data = await res.json();
+                    if (data && data.profile_photo) {
+                        photo = data.profile_photo;
+                        window.userProfilePhoto = photo;
+                        if (window.updateNames) window.updateNames();
+                    }
+                }
+            } catch (e) {}
+        }
         const prev = document.getElementById('uprof_avatar_preview');
         const cont = document.getElementById('uprof_photo_container');
         const remBtn = document.getElementById('uprof_remove_photo_btn');
@@ -763,11 +781,13 @@
         reader.onload = async function() {
             const base64 = reader.result;
             try {
+                const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                const uId = sess.user_id || sess.id || null;
                 const res = await fetch('api/admin.php?action=save_profile_photo', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ photo: base64 })
+                    body: JSON.stringify({ photo: base64, user_id: uId })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (res.ok && data.status === 'success') {
@@ -794,7 +814,14 @@
     window.removeProfilePhotoFromModal = async function() {
         if (!confirm('Are you sure you want to remove your profile photo?')) return;
         try {
-            const res = await fetch('api/admin.php?action=remove_profile_photo', { method: 'POST' });
+            const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+            const uId = sess.user_id || sess.id || null;
+            const res = await fetch('api/admin.php?action=remove_profile_photo', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: uId })
+            });
             if (res.ok) {
                 window.userProfilePhoto = null;
                 if (window.updateNames) window.updateNames();

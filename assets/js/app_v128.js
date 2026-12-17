@@ -625,7 +625,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 const primaryRequests = [
                     { key: 'company', url: `api/admin.php?action=get_company&company_id=${companyId}&${cb}` },
                     { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&${cb}` },
-                    { key: 'profile', url: `api/admin.php?action=get_profile_photo&${cb}` },
+                    { key: 'profile', url: `api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(sessionObj.user_id || sessionObj.id || '')}&${cb}` },
                     { key: 'note', url: `api/journal_notes.php?action=get_notes&company_id=${companyId}&from_date=2000-01-01&to_date=${new Date().toISOString().split('T')[0]}&${cb}` },
                     { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` },
                     { key: 'rights', url: `api/admin.php?action=get_rights&user_id=${currentUserId}&${cb}` }
@@ -722,6 +722,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     try {
                         const profileData = await profileRes.json();
                         userProfilePhoto = profileData.profile_photo || null;
+                        window.userProfilePhoto = userProfilePhoto;
                     } catch (e) {
                         console.warn('Profile photo sync skipped due to empty response.');
                     }
@@ -10833,6 +10834,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     });
                     if (res.ok) {
                         userProfilePhoto = base64;
+                        window.userProfilePhoto = base64;
                         updateNames();
                         closeModal();
                         alert('Profile photo updated successfully!');
@@ -10853,6 +10855,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     });
                     if (res.ok) {
                         userProfilePhoto = null;
+                        window.userProfilePhoto = null;
                         updateNames();
                         closeModal();
                         alert('Profile photo removed.');

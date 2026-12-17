@@ -451,9 +451,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         sendResponse(['note' => $row ? $row['note_text'] : '']);
     }
 
-    if ($action === 'get_profile_photo' && isset($_SESSION['user_id'])) {
+    if ($action === 'get_profile_photo') {
+        $uid = $_SESSION['user_id'] ?? $_GET['user_id'] ?? null;
+        if (!$uid) {
+            sendResponse(['profile_photo' => null]);
+        }
         $stmt = $pdo->prepare("SELECT profile_photo FROM users WHERE id = ?");
-        $stmt->execute([$_SESSION['user_id']]);
+        $stmt->execute([$uid]);
         $row = $stmt->fetch();
         sendResponse(['profile_photo' => $row ? $row['profile_photo'] : null]);
     }
@@ -704,15 +708,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         sendResponse(['status' => 'success']);
     }
 
-    if ($action === 'save_profile_photo' && isset($_SESSION['user_id'])) {
+    if ($action === 'save_profile_photo') {
+        $uid = $_SESSION['user_id'] ?? $data['user_id'] ?? $_GET['user_id'] ?? null;
+        if (!$uid) sendResponse(['status' => 'error', 'error' => 'Not authenticated'], 401);
         $stmt = $pdo->prepare("UPDATE users SET profile_photo = ? WHERE id = ?");
-        $stmt->execute([$data['photo'], $_SESSION['user_id']]);
+        $stmt->execute([$data['photo'], $uid]);
         sendResponse(['status' => 'success']);
     }
 
-    if ($action === 'remove_profile_photo' && isset($_SESSION['user_id'])) {
+    if ($action === 'remove_profile_photo') {
+        $uid = $_SESSION['user_id'] ?? $data['user_id'] ?? $_GET['user_id'] ?? null;
+        if (!$uid) sendResponse(['status' => 'error', 'error' => 'Not authenticated'], 401);
         $stmt = $pdo->prepare("UPDATE users SET profile_photo = NULL WHERE id = ?");
-        $stmt->execute([$_SESSION['user_id']]);
+        $stmt->execute([$uid]);
         sendResponse(['status' => 'success']);
     }
 
