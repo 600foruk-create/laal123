@@ -13,36 +13,24 @@ if ($action === 'get_data') {
     $from_date = $_GET['from_date'] ?? null;
     $to_date = $_GET['to_date'] ?? null;
 
-    // --- AUTO CLEANUP DUPLICATE SERIAL NUMBERS ---
-    $dupStmt = $pdo->query("SELECT serial_no, company_id, COUNT(*) as cnt FROM material_issue_notes GROUP BY serial_no, company_id HAVING cnt > 1");
-    $duplicates = $dupStmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($duplicates as $dup) {
-        $s = $pdo->prepare("SELECT id FROM material_issue_notes WHERE serial_no = ? AND company_id = ? ORDER BY id DESC");
-        $s->execute([$dup['serial_no'], $dup['company_id']]);
-        $ids = $s->fetchAll(PDO::FETCH_COLUMN);
-        array_shift($ids); // keep the newest one
-        if (!empty($ids)) {
-            $delIds = implode(',', $ids);
-            $pdo->exec("DELETE FROM material_issue_notes WHERE id IN ($delIds)");
-        }
-    }
-    // ---------------------------------------------
-
     $sql = "
-        SELECT 
-            i.code as item_code, 
+        SELECT
+            i.id as item_id,
+            i.code as item_code,
             i.hs_code as hs_code,
-            i.name as item_name, 
+            i.name as item_name,
             i.unit,
-            SUM(mii.qty) as total_qty, 
-            SUM(mii.amount) as total_amount
+            COALESCE(i.qty_per_piece, 0) as qty_per_piece,
+            COALESCE(mii.pieces, 0) as pieces,
+            COALESCE(mii.qty, 0) as qty,
+            COALESCE(mii.amount, 0) as amount
         FROM material_issue_note_items mii
         JOIN material_issue_notes m ON m.id = mii.min_id
         JOIN inv_items i ON mii.item_id = i.id
         LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
-        WHERE m.company_id = ? AND m.is_cancelled = 0
+        WHERE m.company_id = ? AND COALESCE(m.is_cancelled, 0) = 0
     ";
-    
+
     $params = [$company_id];
 
     if ($category_id) {
@@ -63,12 +51,60 @@ if ($action === 'get_data') {
         $params[] = $to_date;
     }
 
-    $sql .= " GROUP BY i.id, i.code, i.hs_code, i.name, i.unit ORDER BY i.name ASC";
+    $sql .= " ORDER BY i.name ASC, mii.id ASC";
 
     try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $grouped = [];
+        foreach ($rows as $r) {
+            $itemId = $r['item_id'];
+            if (!isset($grouped[$itemId])) {
+                $grouped[$itemId] = [
+                    'item_code' => $r['item_code'],
+                    'hs_code' => $r['hs_code'],
+                    'item_name' => $r['item_name'],
+                    'unit' => $r['unit'],
+                    'total_bags' => 0.0,
+                    'has_bags' => false,
+                    'total_qty' => 0.0,
+                    'total_amount' => 0.0
+                ];
+            }
+
+            $qty = floatval($r['qty']);
+            $pieces = floatval($r['pieces']);
+            $qtyPerPiece = floatval($r['qty_per_piece']);
+
+            if ($pieces > 0) {
+                $grouped[$itemId]['total_bags'] += $pieces;
+                $grouped[$itemId]['has_bags'] = true;
+            } elseif ($qtyPerPiece > 0 && $qty > 0) {
+                $grouped[$itemId]['total_bags'] += ($qty / $qtyPerPiece);
+                $grouped[$itemId]['has_bags'] = true;
+            }
+
+            $grouped[$itemId]['total_qty'] += $qty;
+            $grouped[$itemId]['total_amount'] += floatval($r['amount']);
+        }
+
+        $data = [];
+        foreach ($grouped as $g) {
+            $avgRate = $g['total_qty'] > 0 ? ($g['total_amount'] / $g['total_qty']) : 0.0;
+            $data[] = [
+                'item_code' => $g['item_code'],
+                'hs_code' => $g['hs_code'],
+                'item_name' => $g['item_name'],
+                'unit' => $g['unit'],
+                'total_bags' => $g['has_bags'] ? round($g['total_bags'], 2) : null,
+                'total_qty' => round($g['total_qty'], 2),
+                'avg_rate' => round($avgRate, 2),
+                'total_amount' => round($g['total_amount'], 2)
+            ];
+        }
+
         echo json_encode($data);
     } catch (PDOException $e) {
         echo json_encode(['error' => 'Database error: ' . $e->getMessage()]);
