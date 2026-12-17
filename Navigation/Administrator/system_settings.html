@@ -213,10 +213,41 @@
 }
 
 .sys-sub-nav-item.active {
-    background: #f0f7ff;
+    background: color-mix(in srgb, var(--theme-primary, #1F4E79) 10%, #ffffff);
     color: var(--theme-primary, #1F4E79);
     font-weight: 700;
     border-left-color: var(--theme-primary, #1F4E79);
+}
+
+/* Theme-Matched Searchable Custom Dropdowns (.sys-dd) */
+#systemSettingsContainer .sys-dd { position: relative; display: block; width: 100%; }
+#systemSettingsContainer .sys-dd-trigger {
+    width: 100%; height: 32px; padding: 0 24px 0 9px;
+    border: 1.5px solid #cbd5e1; border-radius: 4px; background: #fff;
+    color: #1e293b; font-size: 12px; font-weight: 500; text-align: left; cursor: pointer;
+    display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    position: relative; box-sizing: border-box;
+}
+#systemSettingsContainer .sys-dd-trigger::after {
+    content: '\25BC'; position: absolute; right: 8px; font-size: 8px; color: #64748b; pointer-events: none;
+}
+#systemSettingsContainer .sys-dd.open .sys-dd-trigger { border-color: var(--theme-primary, #1F4E79); }
+#systemSettingsContainer .sys-dd-menu {
+    display: none; position: absolute; top: calc(100% + 2px); left: 0; width: 100%; min-width: 180px;
+    background: #fff; border: 1px solid var(--theme-primary, #1F4E79); border-radius: 4px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.14); z-index: 1080; overflow: hidden;
+}
+#systemSettingsContainer .sys-dd.open .sys-dd-menu { display: block; }
+#systemSettingsContainer .sys-dd-search {
+    width: 100%; box-sizing: border-box; padding: 5px 8px; border: none; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; outline: none;
+}
+#systemSettingsContainer .sys-dd-list { max-height: 210px; overflow-y: auto; }
+#systemSettingsContainer .sys-dd-opt {
+    padding: 5px 9px; font-size: 12px; color: #1e293b; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#systemSettingsContainer .sys-dd-opt:hover,
+#systemSettingsContainer .sys-dd-opt.active {
+    background: var(--theme-primary, #1F4E79); color: #ffffff;
 }
 
 .sys-sub-nav-item.secret-nav.active {
@@ -479,7 +510,7 @@
                         <!-- Header & Reset Row -->
                         <div class="sys-card-header">
                             <div class="sys-card-title">
-                                <i class="fas fa-palette" style="color: #1F4E79;"></i>
+                                <i class="fas fa-palette" style="color: var(--theme-primary, #1F4E79);"></i>
                                 <span>ERP Theme & Appearance</span>
                                 <span class="sys-card-subtitle">Customize system colors and header styling</span>
                             </div>
@@ -1261,7 +1292,7 @@
                     <div id="public_system_settings" class="sys-card">
                         <div class="sys-card-header">
                             <div class="sys-card-title">
-                                <i class="fas fa-file-invoice" style="color: #1F4E79;"></i>
+                                <i class="fas fa-file-invoice" style="color: var(--theme-primary, #1F4E79);"></i>
                                 <span>Invoice Default Settings</span>
                                 <span class="sys-card-subtitle">Set primary invoice formats & transaction defaults</span>
                             </div>
@@ -4131,11 +4162,170 @@
         }
     };
 
+    // Theme-matched Searchable Custom Dropdown Enhancer for System Settings
+    window.syncSysCustomDropdown = function(sel) {
+        if (!sel || !sel._sysDd) return;
+        const dd = sel._sysDd;
+        const list = dd.querySelector('.sys-dd-list');
+        const trigger = dd.querySelector('.sys-dd-trigger');
+        if (!list || !trigger) return;
+        const curVal = sel.value;
+        const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        list.innerHTML = Array.from(sel.options).map(opt => {
+            const isAct = opt.value === curVal;
+            return `<div class="sys-dd-opt${isAct ? ' active' : ''}" data-value="${esc(opt.value)}">${esc(opt.text)}</div>`;
+        }).join('');
+        const activeOpt = sel.options[sel.selectedIndex] || sel.options[0];
+        trigger.textContent = activeOpt ? activeOpt.text : '';
+        trigger.style.opacity = sel.disabled ? '0.6' : '1';
+        trigger.style.pointerEvents = sel.disabled ? 'none' : 'auto';
+    };
+
+    window.initSysCustomDropdowns = function() {
+        const container = document.getElementById('systemSettingsContainer');
+        if (!container) return;
+
+        container.querySelectorAll('select').forEach(sel => {
+            if (sel._sysDd) {
+                window.syncSysCustomDropdown(sel);
+                return;
+            }
+            if (sel.classList.contains('sys-no-dd')) return;
+
+            const dd = document.createElement('div');
+            dd.className = 'sys-dd';
+            if (sel.style.width && sel.style.width !== '100%') {
+                dd.style.width = sel.style.width;
+            } else if (sel.style.minWidth) {
+                dd.style.minWidth = sel.style.minWidth;
+            }
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'sys-dd-trigger';
+            if (sel.style.height) trigger.style.height = sel.style.height;
+
+            const menu = document.createElement('div');
+            menu.className = 'sys-dd-menu';
+            const search = document.createElement('input');
+            search.type = 'text';
+            search.className = 'sys-dd-search';
+            search.placeholder = 'Search...';
+            const list = document.createElement('div');
+            list.className = 'sys-dd-list';
+
+            menu.appendChild(search);
+            menu.appendChild(list);
+            dd.appendChild(trigger);
+            dd.appendChild(menu);
+
+            sel.style.display = 'none';
+            sel.parentNode.insertBefore(dd, sel.nextSibling);
+            sel._sysDd = dd;
+
+            const getVisibleOpts = () => Array.from(list.querySelectorAll('.sys-dd-opt')).filter(o => o.style.display !== 'none');
+            const moveHighlight = (dir) => {
+                const opts = getVisibleOpts();
+                if (!opts.length) return;
+                let idx = opts.findIndex(o => o.classList.contains('active'));
+                if (idx === -1) idx = dir > 0 ? 0 : opts.length - 1;
+                else idx = Math.max(0, Math.min(opts.length - 1, idx + dir));
+                list.querySelectorAll('.sys-dd-opt').forEach(o => o.classList.remove('active'));
+                opts[idx].classList.add('active');
+                opts[idx].scrollIntoView({ block: 'nearest' });
+            };
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (sel.disabled) return;
+                const wasOpen = dd.classList.contains('open');
+                container.querySelectorAll('.sys-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    window.syncSysCustomDropdown(sel);
+                    dd.classList.add('open');
+                    search.value = '';
+                    list.querySelectorAll('.sys-dd-opt').forEach(opt => opt.style.display = '');
+                    setTimeout(() => search.focus(), 10);
+                }
+            });
+
+            trigger.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault(); e.stopPropagation();
+                    if (!dd.classList.contains('open')) {
+                        container.querySelectorAll('.sys-dd.open').forEach(o => o.classList.remove('open'));
+                        window.syncSysCustomDropdown(sel);
+                        dd.classList.add('open');
+                        search.value = '';
+                        list.querySelectorAll('.sys-dd-opt').forEach(opt => opt.style.display = '');
+                        setTimeout(() => search.focus(), 10);
+                    } else {
+                        moveHighlight(e.key === 'ArrowDown' ? 1 : -1);
+                    }
+                } else if (e.key === 'Escape') {
+                    dd.classList.remove('open');
+                }
+            });
+
+            search.addEventListener('input', () => {
+                const q = search.value.trim().toLowerCase();
+                list.querySelectorAll('.sys-dd-opt').forEach(opt => {
+                    opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                });
+                const vis = getVisibleOpts();
+                if (vis.length && !vis.some(o => o.classList.contains('active'))) {
+                    list.querySelectorAll('.sys-dd-opt').forEach(o => o.classList.remove('active'));
+                    vis[0].classList.add('active');
+                }
+            });
+            search.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault(); e.stopPropagation(); moveHighlight(1);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault(); e.stopPropagation(); moveHighlight(-1);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault(); e.stopPropagation();
+                    const vis = getVisibleOpts();
+                    const act = vis.find(o => o.classList.contains('active')) || vis[0];
+                    if (act) act.click();
+                    trigger.focus();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault(); dd.classList.remove('open'); trigger.focus();
+                }
+            });
+            search.addEventListener('click', (e) => e.stopPropagation());
+
+            list.addEventListener('click', (e) => {
+                const opt = e.target.closest('.sys-dd-opt');
+                if (!opt) return;
+                sel.value = opt.dataset.value || '';
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                trigger.textContent = opt.textContent;
+                list.querySelectorAll('.sys-dd-opt').forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                dd.classList.remove('open');
+            });
+
+            sel.addEventListener('change', () => window.syncSysCustomDropdown(sel));
+            window.syncSysCustomDropdown(sel);
+        });
+
+        if (!window._sysDdOutsideBound) {
+            window._sysDdOutsideBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#systemSettingsContainer .sys-dd')) {
+                    document.querySelectorAll('#systemSettingsContainer .sys-dd.open').forEach(o => o.classList.remove('open'));
+                }
+            });
+        }
+    };
+
     // Preload digital invoice & POS in the background for zero lag
     setTimeout(function() {
         if (window.loadDigitalInvoiceSettingsTab) window.loadDigitalInvoiceSettingsTab();
         if (window.loadPOSSettingsTab) window.loadPOSSettingsTab();
         if (window.syncSystemSettingsTabVisibility) window.syncSystemSettingsTabVisibility();
+        if (window.initSysCustomDropdowns) window.initSysCustomDropdowns();
     }, 600);
 })();
 </script>
@@ -4158,10 +4348,12 @@
         if(window.initFormSizeSettingsUI) window.initFormSizeSettingsUI();
         if(window.DashboardCustomizer && window.DashboardCustomizer.populateSettingsForm) window.DashboardCustomizer.populateSettingsForm();
         if(window.loadDashboardSettingsInForm) window.loadDashboardSettingsInForm();
+        if(window.initSysCustomDropdowns) window.initSysCustomDropdowns();
         if(window.loadSystemSettings) {
             window.loadSystemSettings().then(function() {
                 if(window.syncSystemSettingsTabVisibility) window.syncSystemSettingsTabVisibility();
                 if(window.centerSystemSettingsWindow) window.centerSystemSettingsWindow();
+                if(window.initSysCustomDropdowns) window.initSysCustomDropdowns();
             });
         }
     }, 30);
