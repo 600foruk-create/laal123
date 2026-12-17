@@ -691,9 +691,27 @@ if ($action === 'heartbeat') {
         try {
             $sessId = intval($_SESSION['login_session_id'] ?? ($data['session_id'] ?? 0));
             if ($sessId > 0) {
+                $chkStmt = $pdo->prepare("SELECT status, logout_reason FROM user_login_sessions WHERE id = ? LIMIT 1");
+                $chkStmt->execute([$sessId]);
+                $chkRow = $chkStmt->fetch(PDO::FETCH_ASSOC);
+                if ($chkRow && $chkRow['status'] !== 'active') {
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        @session_destroy();
+                    }
+                    sendResponse(['status' => 'force_logout', 'reason' => $chkRow['logout_reason'] ?: 'Session reset by Administrator']);
+                }
                 $hbStmt = $pdo->prepare("UPDATE user_login_sessions SET last_heartbeat = NOW() WHERE id = ? AND status = 'active'");
                 $hbStmt->execute([$sessId]);
             } else {
+                $chkStmt = $pdo->prepare("SELECT status, logout_reason FROM user_login_sessions WHERE user_id = ? ORDER BY id DESC LIMIT 1");
+                $chkStmt->execute([$hUserId]);
+                $chkRow = $chkStmt->fetch(PDO::FETCH_ASSOC);
+                if ($chkRow && $chkRow['status'] !== 'active') {
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        @session_destroy();
+                    }
+                    sendResponse(['status' => 'force_logout', 'reason' => $chkRow['logout_reason'] ?: 'Session reset by Administrator']);
+                }
                 $hbStmt = $pdo->prepare("UPDATE user_login_sessions SET last_heartbeat = NOW() WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1");
                 $hbStmt->execute([$hUserId]);
             }

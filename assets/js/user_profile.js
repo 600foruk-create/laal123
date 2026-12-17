@@ -1034,6 +1034,12 @@
             });
             if (res && res.ok) {
                 const data = await res.json().catch(() => ({}));
+                if (data && data.status === 'force_logout') {
+                    localStorage.removeItem('softifyx_session');
+                    alert('Session Ended: ' + (data.reason || 'Your session was reset by Administrator.'));
+                    window.location.href = 'login.html';
+                    return;
+                }
                 if (data && Array.isArray(data.intrusion_alerts) && data.intrusion_alerts.length > 0) {
                     window.showSecurityIntrusionAlert(data.intrusion_alerts);
                 }

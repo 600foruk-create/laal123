@@ -202,15 +202,31 @@ if ($action === 'reset_session') {
         sendResponse(['error' => 'Session ID required'], 400);
     }
     try {
-        $stmt = $pdo->prepare("
-            UPDATE user_login_sessions
-            SET logout_time = NOW(),
-                duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
-                logout_reason = 'Admin Force Reset',
-                status = 'ended'
-            WHERE id = ? AND status = 'active'
-        ");
-        $stmt->execute([$session_id]);
+        $uLookup = $pdo->prepare("SELECT user_id FROM user_login_sessions WHERE id = ? LIMIT 1");
+        $uLookup->execute([$session_id]);
+        $targetRow = $uLookup->fetch(PDO::FETCH_ASSOC);
+
+        if ($targetRow && !empty($targetRow['user_id'])) {
+            $stmt = $pdo->prepare("
+                UPDATE user_login_sessions
+                SET logout_time = NOW(),
+                    duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
+                    logout_reason = 'Admin Force Reset',
+                    status = 'ended'
+                WHERE user_id = ? AND status = 'active'
+            ");
+            $stmt->execute([intval($targetRow['user_id'])]);
+        } else {
+            $stmt = $pdo->prepare("
+                UPDATE user_login_sessions
+                SET logout_time = NOW(),
+                    duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
+                    logout_reason = 'Admin Force Reset',
+                    status = 'ended'
+                WHERE id = ? AND status = 'active'
+            ");
+            $stmt->execute([$session_id]);
+        }
         sendResponse(['status' => 'success']);
     } catch (Exception $e) {
         sendResponse(['error' => $e->getMessage()], 500);
