@@ -8,11 +8,13 @@ $company_id = $_GET['company_id'] ?? 1;
 
 if ($action === 'get_items') {
     try {
-        $stmt = $pdo->prepare("SELECT id, code, name FROM inv_items WHERE company_id = ? AND (is_inactive = 0 OR is_inactive IS NULL)  ORDER BY name");
+        $stmt = $pdo->prepare("SELECT id, code, name FROM inv_items WHERE company_id = ? AND (is_inactive = 0 OR is_inactive IS NULL) ORDER BY name");
         $stmt->execute([$company_id]);
-        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC)); exit;
+        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+        exit;
     } catch (PDOException $e) {
-        echo json_encode(['error' => $e->getMessage()]); exit;
+        echo json_encode(['error' => $e->getMessage()]);
+        exit;
     }
 } elseif ($action === 'get_report_data') {
     try {
@@ -23,27 +25,29 @@ if ($action === 'get_items') {
         $date_to = $_GET['date_to'] ?? '';
 
         $query = "
-            SELECT 
+            SELECT
                 pi.id as invoice_id,
                 pi.serial_no as invoice_no,
                 DATE_FORMAT(pi.invoice_date, '%d-%b-%y') as date,
-                cl.name as vendor_name,
-                pii.quantity,
-                pii.unit,
-                pii.rate,
-                (pii.quantity * pii.rate) as gross_amount,
-                pii.discount_amount as discount,
-                pii.net_amount as amt_excl_tax,
-                pii.sales_tax_amount as sales_tax,
-                pii.further_tax_amount as fur_tax,
-                (pii.net_amount + pii.sales_tax_amount + pii.further_tax_amount) as amt_incl_tax
+                COALESCE(cl.name, pi.vendor_name, '') as vendor_name,
+                COALESCE(pii.pieces, 0) as pieces,
+                COALESCE(itm.qty_per_piece, 0) as qty_per_piece,
+                COALESCE(pii.quantity, 0) as quantity,
+                COALESCE(NULLIF(pii.unit, ''), itm.unit, '') as unit,
+                COALESCE(pii.rate, 0) as rate,
+                (COALESCE(pii.quantity, 0) * COALESCE(pii.rate, 0)) as gross_amount,
+                COALESCE(pii.discount_amount, 0) as discount,
+                COALESCE(pii.net_amount, 0) as amt_excl_tax,
+                COALESCE(pii.sales_tax_amount, 0) as sales_tax,
+                COALESCE(pii.further_tax_amount, 0) as fur_tax,
+                (COALESCE(pii.net_amount, 0) + COALESCE(pii.sales_tax_amount, 0) + COALESCE(pii.further_tax_amount, 0)) as amt_incl_tax
             FROM purchase_invoices pi
-            JOIN purchase_invoice_items pii ON pi.id = pii.invoice_id
-            JOIN coa_list cl ON pi.vendor_coa_id = cl.id
-            JOIN inv_items itm ON pii.item_coa_id = itm.id
-            WHERE pi.company_id = ? AND pi.is_cancelled = 0 AND pi.is_posted = 1
+            INNER JOIN purchase_invoice_items pii ON pi.id = pii.invoice_id
+            LEFT JOIN coa_list cl ON pi.vendor_coa_id = cl.id
+            LEFT JOIN inv_items itm ON pii.item_coa_id = itm.id
+            WHERE pi.company_id = ? AND COALESCE(pi.is_cancelled, 0) = 0 AND pi.is_posted = 1
         ";
-        
+
         $params = [$company_id];
 
         if (!empty($item_code)) {
@@ -61,27 +65,47 @@ if ($action === 'get_items') {
             $params[] = $employee_id;
         }
 
-        if (!empty($date_from) && !empty($date_to)) {
+        if (!empty($date_from)) {
             $dateFromDb = date('Y-m-d', strtotime(str_replace('-', '/', $date_from)));
-            $dateToDb = date('Y-m-d', strtotime(str_replace('-', '/', $date_to)));
-            $query .= " AND pi.invoice_date >= ? AND pi.invoice_date <= ?";
+            $query .= " AND pi.invoice_date >= ?";
             $params[] = $dateFromDb;
+        }
+
+        if (!empty($date_to)) {
+            $dateToDb = date('Y-m-d', strtotime(str_replace('-', '/', $date_to)));
+            $query .= " AND pi.invoice_date <= ?";
             $params[] = $dateToDb;
         }
 
-        $query .= " ORDER BY pi.invoice_date ASC, pi.serial_no ASC";
+        $query .= " ORDER BY pi.invoice_date ASC, pi.serial_no ASC, pii.id ASC";
 
         $stmt = $pdo->prepare($query);
         $stmt->execute($params);
         $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        echo json_encode($data); exit;
+        foreach ($data as &$row) {
+            $pieces = floatval($row['pieces'] ?? 0);
+            $qty = floatval($row['quantity'] ?? 0);
+            $qtyPerPiece = floatval($row['qty_per_piece'] ?? 0);
+
+            if ($pieces > 0) {
+                $row['bags'] = round($pieces, 2);
+            } elseif ($qtyPerPiece > 0 && $qty > 0) {
+                $row['bags'] = round($qty / $qtyPerPiece, 2);
+            } else {
+                $row['bags'] = null;
+            }
+            unset($row['pieces'], $row['qty_per_piece']);
+        }
+        unset($row);
+
+        echo json_encode($data);
+        exit;
     } catch (PDOException $e) {
-        echo json_encode(['error' => $e->getMessage()]); exit;
+        echo json_encode(['error' => $e->getMessage()]);
+        exit;
     }
 } else {
-    echo json_encode(['error' => 'Invalid action']); exit;
+    echo json_encode(['error' => 'Invalid action']);
+    exit;
 }
-?>
-
-

@@ -1,267 +1,438 @@
-<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 2px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden;">
-    
-    <style>
-        .gj-tool-btn {
-            background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
-        }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
+<div id="ipa_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden; box-sizing: border-box;">
 
-        .ips-tbl { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 11px; }
-        .ips-tbl th { background: #e2e8f0 !important; border: 1px solid #94a3b8 !important; font-size: 9px !important; font-weight: 700 !important; color: #334155 !important; padding: 2px !important; text-transform: uppercase; text-align: center; height: 22px; font-style: normal !important; white-space: normal; line-height: 1.1; }
-        .ips-tbl tbody td {
+    <style>
+        #ipa_root .ipa-filter-card {
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+        #ipa_root .ipa-filter-layout {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        #ipa_root .ipa-filter-cols {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(280px, 1fr));
+            gap: 8px 16px;
+            flex: 1;
+        }
+        #ipa_root .ipa-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: relative;
+        }
+        #ipa_root .ipa-chk-label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            width: 96px;
+            flex-shrink: 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            user-select: none;
+        }
+        #ipa_root .ipa-chk-label input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
+        }
+        #ipa_root .ipa-input {
+            height: 28px;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        #ipa_root .ipa-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ipa_root .ipa-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Suggest Box */
+        #ipa_root .ipa-suggest-box {
+            display: none;
+            position: absolute;
+            top: 30px;
+            left: 0;
+            min-width: 280px;
+            max-height: 190px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            z-index: 1060;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            font-size: 12px;
+        }
+        #ipa_root .ipa-suggest-item {
+            padding: 5px 8px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            border: 1px solid #ddd;
-            padding: 1px 4px;
+            color: #1e293b;
+            background: #ffffff;
         }
-        #ipa_tbody tr.selected td {
-            background-color: var(--theme-primary, #1F4E79) !important;
-            color: white;
+        #ipa_root .ipa-suggest-item:hover,
+        #ipa_root .ipa-suggest-item.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
         }
-        .par-row-pointer {
+
+        /* Custom Searchable Dropdown */
+        #ipa_root .ipa-dd {
+            position: relative;
+            flex: 1;
+            min-width: 150px;
+        }
+        #ipa_root .ipa-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 0 24px 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #ipa_root .ipa-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 8px;
+            font-size: 9px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #ipa_root .ipa-dd.disabled .ipa-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #ipa_root .ipa-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1050;
+            overflow: hidden;
+        }
+        #ipa_root .ipa-dd.open .ipa-dd-menu {
+            display: block;
+        }
+        #ipa_root .ipa-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+            outline: none;
+        }
+        #ipa_root .ipa-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        #ipa_root .ipa-dd-opt {
+            padding: 5px 9px;
+            font-size: 12px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #ipa_root .ipa-dd-opt:hover,
+        #ipa_root .ipa-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+
+        /* Action Buttons */
+        #ipa_root .ipa-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: flex-end;
+            flex-shrink: 0;
+        }
+        #ipa_root .ipa-btn-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        #ipa_root .ipa-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 7px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        #ipa_root #ipa_display {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+        #ipa_root #ipa_display:hover { filter: brightness(1.08); }
+        #ipa_root #ipa_excel {
+            background: #ffffff;
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #ipa_root #ipa_excel:hover { background: #f0fdf4; }
+        #ipa_root #ipa_print {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+        #ipa_root #ipa_print:hover { background: #f8fafc; }
+        #ipa_root .ipa-btn-secondary {
+            background: #f8fafc;
+            color: var(--theme-primary, #0f4c5c);
+            border-color: #cbd5e1;
+            height: 28px;
+            padding: 0 10px;
+        }
+        #ipa_root .ipa-btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        /* Grid Card */
+        #ipa_root .ipa-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        }
+        #ipa_root .ipa-tbl {
+            table-layout: fixed;
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        #ipa_root .ipa-tbl thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            padding: 6px 4px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            white-space: normal;
+            line-height: 1.15;
+        }
+        #ipa_root .ipa-tbl tbody td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            padding: 4px 5px;
+            color: #1e293b;
+        }
+        #ipa_root #ipa_tbody tr { cursor: pointer; }
+        #ipa_root #ipa_tbody tr:hover td { background: #f0f9ff; }
+        #ipa_root #ipa_tbody tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #ipa_root .ipa-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
             border-top: 4px solid transparent;
             border-bottom: 4px solid transparent;
             border-left: 6px solid transparent;
-            margin-left: 2px;
         }
-        #ipa_tbody tr.selected .par-row-pointer {
-            border-left-color: white;
+        #ipa_root #ipa_tbody tr.selected .ipa-row-pointer {
+            border-left-color: #ffffff;
+        }
+        #ipa_root .ipa-totals-bar {
+            background: #f1f5f9;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            align-items: stretch;
+            height: 28px;
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        #ipa_root .ipa-tot-cell {
+            border-right: 1px solid #cbd5e1;
+            padding: 2px 5px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: #ffffff;
+            box-sizing: border-box;
         }
     </style>
 
-    <!-- Filter Section -->
-    <div style="background: #ffffff; padding: 10px; border: 1px solid #e2e8f0; border-radius: 4px; margin-bottom: 5px; position: relative;">
-        <!-- Action Buttons -->
-        <div style="position: absolute; right: 10px; top: 10px; display: flex; gap: 5px;">
-            <button id="ipa_btn_display" class="gj-tool-btn gj-btn-info">Display</button>
-            <button id="ipa_btn_print" class="gj-tool-btn gj-btn-info"><i class="fas fa-print" style="margin-right: 5px;"></i> Print</button>
-            <button id="ipa_btn_inv_ledgers" class="gj-tool-btn gj-btn-info">Inventory Ledgers</button>
-            <button id="ipa_btn_inv_balances" class="gj-tool-btn gj-btn-info">Inventory Balances</button>
-        </div>
-
-        <table style="width: min(100%, 720px); font-size: 11px;" class="old-filter-tbl">
-            <style>
-                .old-filter-tbl select, .old-filter-tbl input[type="text"], .old-filter-tbl input[type="date"],
-                .old-filter-tbl select:disabled, .old-filter-tbl input[type="text"]:disabled, .old-filter-tbl input[type="date"]:disabled {
-                    border: 1px solid #000 !important;
-                    border-radius: 2px;
-                    box-sizing: border-box;
-                    background: #fff !important;
-                    color: #000 !important;
-                    height: 20px;
-                }
-            </style>
-            <tr>
-                <td style="width: 25px;"><input type="checkbox" id="ipa_use_item"></td>
-                <td style="width: 100px; font-weight: bold; font-style: italic;">Select Item</td>
-                <td style="width: 130px;">
-                    <div style="position: relative;">
-                        <input type="text" id="ipa_item_code" style="width: 100%; font-size: 11px;" disabled autocomplete="off" onclick="this.select()">
+    <!-- Filter Card -->
+    <div class="ipa-filter-card">
+        <div class="ipa-filter-layout">
+            <div class="ipa-filter-cols">
+                <!-- Col 1 Row 1: Select Item -->
+                <div class="ipa-filter-row">
+                    <label class="ipa-chk-label">
+                        <input type="checkbox" id="ipa_use_item"> Select Item
+                    </label>
+                    <div style="position: relative; width: 92px; flex-shrink: 0;">
+                        <input type="text" id="ipa_item_code" class="ipa-input" style="width: 100%;" placeholder="Code" disabled autocomplete="off">
                         <div id="ipa_item_suggest_code" class="ipa-suggest-box"></div>
                     </div>
-                </td>
-                <td colspan="2">
-                    <div style="position: relative;">
-                        <input type="text" id="ipa_item_name" style="width: 100%; font-size: 11px;" disabled autocomplete="off" onclick="this.select()">
-                        <div id="ipa_item_suggest_name" class="ipa-suggest-box"></div>
+                    <div style="position: relative; flex: 1; min-width: 110px;">
+                        <input type="text" id="ipa_item_name" class="ipa-input" style="width: 100%;" placeholder="Item Name..." disabled autocomplete="off">
+                        <div id="ipa_item_suggest_name" class="ipa-suggest-box" style="left: auto; right: 0;"></div>
                     </div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="ipa_use_vendor"></td>
-                <td style="font-weight: bold; font-style: italic;">Vendor</td>
-                <td>
-                    <div style="position: relative;">
-                        <input type="text" id="ipa_vendor_code" style="width: 100%; font-size: 11px;" disabled autocomplete="off" onclick="this.select()">
+                </div>
+
+                <!-- Col 2 Row 1: Employee -->
+                <div class="ipa-filter-row">
+                    <label class="ipa-chk-label">
+                        <input type="checkbox" id="ipa_use_employee"> Employee
+                    </label>
+                    <div class="ipa-dd disabled" id="ipa_dd_employee" data-value="">
+                        <button type="button" class="ipa-dd-trigger" disabled>Select Employee...</button>
+                        <div class="ipa-dd-menu">
+                            <input type="text" class="ipa-dd-search" placeholder="Search employee...">
+                            <div class="ipa-dd-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Col 1 Row 2: Vendor -->
+                <div class="ipa-filter-row">
+                    <label class="ipa-chk-label">
+                        <input type="checkbox" id="ipa_use_vendor"> Vendor
+                    </label>
+                    <div style="position: relative; width: 92px; flex-shrink: 0;">
+                        <input type="text" id="ipa_vendor_code" class="ipa-input" style="width: 100%;" placeholder="Code" disabled autocomplete="off">
                         <div id="ipa_vendor_suggest_code" class="ipa-suggest-box"></div>
                     </div>
-                </td>
-                <td colspan="2">
-                    <div style="position: relative;">
-                        <input type="text" id="ipa_vendor_name" style="width: 100%; font-size: 11px;" disabled autocomplete="off" onclick="this.select()">
-                        <div id="ipa_vendor_suggest_name" class="ipa-suggest-box"></div>
+                    <div style="position: relative; flex: 1; min-width: 110px;">
+                        <input type="text" id="ipa_vendor_name" class="ipa-input" style="width: 100%;" placeholder="Vendor Name..." disabled autocomplete="off">
+                        <div id="ipa_vendor_suggest_name" class="ipa-suggest-box" style="left: auto; right: 0;"></div>
                     </div>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="ipa_use_employee"></td>
-                <td style="font-weight: bold; font-style: italic;">Employee</td>
-                <td colspan="3">
-                    <select id="ipa_employee" style="width: 100%; font-size: 11px;" disabled>
-                        <option value="">Select Employee...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="ipa_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td colspan="3">
-                    <div style="display: flex; align-items: center; gap: 5px;">
-                        <input type="date" id="ipa_date_from" style="width: 110px; font-size: 11px;" disabled onclick="this.select()">
-                        <span style="font-weight: bold;">To</span>
-                        <input type="date" id="ipa_date_to" style="width: 110px; font-size: 11px;" disabled onclick="this.select()">
-                    </div>
-                </td>
-            </tr>
-        </table>
+                </div>
+
+                <!-- Col 2 Row 2: Period From / To -->
+                <div class="ipa-filter-row">
+                    <label class="ipa-chk-label">
+                        <input type="checkbox" id="ipa_use_date"> Period From
+                    </label>
+                    <input type="date" id="ipa_date_from" class="ipa-input" style="flex: 1; min-width: 112px;" disabled>
+                    <span style="font-weight: 600; font-size: 11px; color: #475569;">To</span>
+                    <input type="date" id="ipa_date_to" class="ipa-input" style="flex: 1; min-width: 112px;" disabled>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="ipa-actions">
+                <div class="ipa-btn-row">
+                    <button type="button" id="ipa_display" class="ipa-btn"><i class="fas fa-search"></i> Display</button>
+                    <button type="button" id="ipa_excel" class="ipa-btn"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button type="button" id="ipa_print" class="ipa-btn"><i class="fas fa-print"></i> Print</button>
+                </div>
+                <div class="ipa-btn-row">
+                    <button type="button" id="ipa_btn_inv_ledgers" class="ipa-btn ipa-btn-secondary"><i class="fas fa-book"></i> Inventory Ledgers</button>
+                    <button type="button" id="ipa_btn_inv_balances" class="ipa-btn ipa-btn-secondary"><i class="fas fa-boxes"></i> Inventory Balances</button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Data Grid -->
-    <div id="ipa_table_container" style="flex: 1; border: 1px solid #999; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table class="ips-tbl" id="ipa_table">
-                <colgroup>
-                    <col style="width: 25px;">
-                    <col style="width: 60px;">
-                    <col style="width: 60px;">
-                    <col>
-                    <col style="width: 70px;">
-                    <col style="width: 50px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                </colgroup>
+    <!-- Main Data Grid Card -->
+    <div class="ipa-grid-card" id="ipa_table_container">
+        <div style="flex: 1; overflow-y: auto; overflow-x: hidden;">
+            <table id="ipa_table" class="ipa-tbl">
                 <thead>
                     <tr>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Invoice No.</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Date</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Vendor</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Quantity</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Unit</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Rate</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Gross Amount</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Discount</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Amt. Excl. Tax</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Sales Tax</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Fur. Tax</th>
-                        <th style="padding: 2px; text-align: center;">Amt. Incl. Tax</th>
+                        <th style="width: 24px;"></th>
+                        <th style="width: 62px; text-align: left;">Invoice No.</th>
+                        <th style="width: 68px; text-align: center;">Date</th>
+                        <th style="width: auto; text-align: left;">Vendor</th>
+                        <th style="width: 66px; text-align: right;">Bags</th>
+                        <th style="width: 82px; text-align: right;">Quantity</th>
+                        <th style="width: 48px; text-align: center;">Unit</th>
+                        <th style="width: 72px; text-align: right;">Rate</th>
+                        <th style="width: 96px; text-align: right;">Gross Amount</th>
+                        <th style="width: 68px; text-align: right;">Discount</th>
+                        <th style="width: 96px; text-align: right;">Amt. Excl. Tax</th>
+                        <th style="width: 68px; text-align: right;">Sales Tax</th>
+                        <th style="width: 68px; text-align: right;">Fur. Tax</th>
+                        <th style="width: 96px; text-align: right;">Amt. Incl. Tax</th>
                     </tr>
                 </thead>
+                <tbody id="ipa_tbody"></tbody>
             </table>
         </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table class="ips-tbl" id="ipa_tbody_table">
-                <colgroup>
-                    <col style="width: 25px;">
-                    <col style="width: 60px;">
-                    <col style="width: 60px;">
-                    <col>
-                    <col style="width: 70px;">
-                    <col style="width: 50px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                </colgroup>
-                <tbody id="ipa_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table class="ips-tbl">
-                <colgroup>
-                    <col style="width: 25px;">
-                    <col style="width: 60px;">
-                    <col style="width: 60px;">
-                    <col>
-                    <col style="width: 70px;">
-                    <col style="width: 50px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                    <col style="width: 70px;">
-                    <col style="width: 70px;">
-                    <col style="width: 80px;">
-                </colgroup>
-                <tfoot>
-                    <tr>
-                        <td style="border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals Rs.</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_qty">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; background: transparent; border-bottom: 1px solid #999;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; background: transparent; border-bottom: 1px solid #999;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_gross">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_disc">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_excl">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_sales">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_fur">0.00</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; background: transparent; border-bottom: 1px solid #999;" id="ipa_tot_incl">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
+
+        <!-- Totals Footer -->
+        <div class="ipa-totals-bar">
+            <div style="width: 24px; border-right: 1px solid #cbd5e1;"></div>
+            <div style="width: 62px; border-right: 1px solid #cbd5e1;"></div>
+            <div style="width: 68px; border-right: 1px solid #cbd5e1;"></div>
+            <div style="flex: 1; border-right: 1px solid #cbd5e1; padding: 2px 8px; display: flex; align-items: center; justify-content: flex-end; font-style: italic; color: #334155;">Totals Rs.</div>
+            <div id="ipa_tot_bags"  class="ipa-tot-cell" style="width: 66px;">0.00</div>
+            <div id="ipa_tot_qty"   class="ipa-tot-cell" style="width: 82px;">0.00</div>
+            <div style="width: 48px; border-right: 1px solid #cbd5e1;"></div>
+            <div style="width: 72px; border-right: 1px solid #cbd5e1;"></div>
+            <div id="ipa_tot_gross" class="ipa-tot-cell" style="width: 96px;">0.00</div>
+            <div id="ipa_tot_disc"  class="ipa-tot-cell" style="width: 68px;">0.00</div>
+            <div id="ipa_tot_excl"  class="ipa-tot-cell" style="width: 96px;">0.00</div>
+            <div id="ipa_tot_sales" class="ipa-tot-cell" style="width: 68px;">0.00</div>
+            <div id="ipa_tot_fur"   class="ipa-tot-cell" style="width: 68px;">0.00</div>
+            <div id="ipa_tot_incl"  class="ipa-tot-cell" style="width: 96px; border-right: none;">0.00</div>
         </div>
     </div>
 
-    <style>
-        .ipa-btn {
-            background-color: #1F4E79;
-            color: #fff;
-            border: 1px solid #000;
-            padding: 5px 15px;
-            cursor: pointer;
-            font-size: 11px;
-            font-weight: bold;
-        }
-        .ipa-btn:hover { background-color: #153859; }
-        
-        #ipa_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #ipa_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #ipa_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-        .ipa-suggest-box {
-            display: none;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            min-width: 300px;
-            max-height: 150px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #ccc;
-            z-index: 1000;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
-            font-size: 11px;
-        }
-        .ipa-suggest-box div { padding: 4px; cursor: pointer; }
-        .ipa-suggest-box div:hover, .ipa-suggest-box div.active { background-color: #5C4033; color: white; }
-    </style>
 </div>
