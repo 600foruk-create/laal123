@@ -26,6 +26,46 @@
             this.setDefaultDates();
             this.initCustomDropdowns();
 
+            if (!this._boundNavKeys) {
+                this._boundNavKeys = true;
+                document.addEventListener('keydown', (e) => {
+                    const root = document.getElementById('rmFlowContainer');
+                    const rows = this.data.lastReportData?.rows || [];
+                    if (!root || !root.offsetParent || rows.length === 0) return;
+                    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+                    if (root.querySelector('.rmf-dd.open')) return;
+
+                    const maxIdx = rows.length - 1;
+                    let nextIdx = this._selectedIndex ?? -1;
+
+                    if (e.key === 'ArrowDown') {
+                        nextIdx = nextIdx < maxIdx ? nextIdx + 1 : maxIdx;
+                    } else if (e.key === 'ArrowUp') {
+                        nextIdx = nextIdx > 0 ? nextIdx - 1 : 0;
+                    } else if (e.key === 'PageDown') {
+                        nextIdx = Math.min(maxIdx, (nextIdx === -1 ? 0 : nextIdx) + 12);
+                    } else if (e.key === 'PageUp') {
+                        nextIdx = Math.max(0, (nextIdx === -1 ? 0 : nextIdx) - 12);
+                    } else if (e.key === 'Home') {
+                        nextIdx = 0;
+                    } else if (e.key === 'End') {
+                        nextIdx = maxIdx;
+                    } else if (e.key === 'Enter') {
+                        if (nextIdx >= 0 && nextIdx <= maxIdx) {
+                            e.preventDefault();
+                            const r = rows[nextIdx];
+                            this.openItemLedger(r.item_id, r.item_code || '', r.raw_material || '');
+                        }
+                        return;
+                    } else {
+                        return;
+                    }
+
+                    e.preventDefault();
+                    this.selectRow(nextIdx, true);
+                });
+            }
+
             // Load company profile in background
             this.loadCompanyProfile().catch(e => console.warn("Company profile load:", e));
 
@@ -354,6 +394,7 @@
             if (!tbody) return;
 
             tbody.innerHTML = '';
+            this._selectedIndex = -1;
 
             if (rows.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; padding: 25px; color: #64748b;">No items found for the selected period and criteria.</td></tr>`;
@@ -361,9 +402,13 @@
                 rows.forEach((r, idx) => {
                     const tr = document.createElement('tr');
                     tr.className = 'rmf-clickable-row';
+                    tr.dataset.idx = idx;
                     tr.style.background = (idx % 2 === 0) ? '#ffffff' : '#f8fafc';
                     tr.style.cursor = 'pointer';
-                    tr.title = 'Double-click to open Inventory Ledger for this item';
+                    tr.title = 'Click to select | Double-click or Enter to open Inventory Ledger';
+                    tr.addEventListener('click', () => {
+                        this.selectRow(idx, false);
+                    });
                     tr.addEventListener('dblclick', () => {
                         this.openItemLedger(r.item_id, r.item_code || '', r.raw_material || '');
                     });
@@ -1067,8 +1112,49 @@
         },
 
         resetFilters: function() {
+            this._selectedIndex = -1;
             this.setDefaultDates();
             this.initCustomDropdowns();
+
+            if (!this._boundNavKeys) {
+                this._boundNavKeys = true;
+                document.addEventListener('keydown', (e) => {
+                    const root = document.getElementById('rmFlowContainer');
+                    const rows = this.data.lastReportData?.rows || [];
+                    if (!root || !root.offsetParent || rows.length === 0) return;
+                    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+                    if (root.querySelector('.rmf-dd.open')) return;
+
+                    const maxIdx = rows.length - 1;
+                    let nextIdx = this._selectedIndex ?? -1;
+
+                    if (e.key === 'ArrowDown') {
+                        nextIdx = nextIdx < maxIdx ? nextIdx + 1 : maxIdx;
+                    } else if (e.key === 'ArrowUp') {
+                        nextIdx = nextIdx > 0 ? nextIdx - 1 : 0;
+                    } else if (e.key === 'PageDown') {
+                        nextIdx = Math.min(maxIdx, (nextIdx === -1 ? 0 : nextIdx) + 12);
+                    } else if (e.key === 'PageUp') {
+                        nextIdx = Math.max(0, (nextIdx === -1 ? 0 : nextIdx) - 12);
+                    } else if (e.key === 'Home') {
+                        nextIdx = 0;
+                    } else if (e.key === 'End') {
+                        nextIdx = maxIdx;
+                    } else if (e.key === 'Enter') {
+                        if (nextIdx >= 0 && nextIdx <= maxIdx) {
+                            e.preventDefault();
+                            const r = rows[nextIdx];
+                            this.openItemLedger(r.item_id, r.item_code || '', r.raw_material || '');
+                        }
+                        return;
+                    } else {
+                        return;
+                    }
+
+                    e.preventDefault();
+                    this.selectRow(nextIdx, true);
+                });
+            }
 
             const presetSel = document.getElementById('rmfDatePreset');
             const rmSel = document.getElementById('rmfRawMaterial');
@@ -1222,6 +1308,22 @@
 
             const activeOpt = sel.options[sel.selectedIndex] || sel.options[0];
             if (activeOpt) trigger.textContent = activeOpt.text;
+        },
+
+        selectRow: function(index, scroll = true) {
+            const tbody = document.getElementById('rmfTableBody');
+            if (!tbody) return;
+            const trs = tbody.querySelectorAll('tr[data-idx]');
+            if (index < 0 || index >= trs.length) return;
+            this._selectedIndex = index;
+            trs.forEach((tr, i) => {
+                if (i === index) {
+                    tr.classList.add('selected');
+                    if (scroll) tr.scrollIntoView({ block: 'nearest' });
+                } else {
+                    tr.classList.remove('selected');
+                }
+            });
         },
 
         formatQty: function(num) {
