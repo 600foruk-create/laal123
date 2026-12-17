@@ -34,7 +34,7 @@
         }
     };
 
-    function card(title, bodyHtml, accent = '#1e3a8a', bg = '#ffffff') {
+    function card(title, bodyHtml, accent = 'var(--theme-primary, #1F4E79)', bg = '#ffffff') {
         return `
             <div class="ug-card" style="background:${bg}; border:1px solid #cbd5e1; border-radius:10px; margin-bottom:10px; border-inline-start:4px solid ${accent}; box-shadow:0 1px 2px rgba(0,0,0,0.04); overflow:hidden;">
                 <div class="ug-card-hdr" onclick="window.ERPUserGuideModule && window.ERPUserGuideModule.toggleCard(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.ERPUserGuideModule.toggleCard(this);}" style="padding:12px 16px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; user-select:none; background:rgba(248,250,252,0.7);">
@@ -676,7 +676,7 @@
                     const label = (this.lang === 'en') ? sec.enTitle : sec.urTitle;
                     pillsHtml += `
                         <button type="button" onclick="window.ERPUserGuideModule.switchTab('${sec.id}')"
-                            style="padding:7px 13px; border-radius:20px; border:1px solid ${isActive ? '#1e3a8a' : '#cbd5e1'}; background:${isActive ? '#1e3a8a' : '#ffffff'}; color:${isActive ? '#ffffff' : '#334155'}; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; transition:0.15s;">
+                            style="padding:7px 13px; border-radius:20px; border:1px solid ${isActive ? 'var(--theme-primary, #1F4E79)' : '#cbd5e1'}; background:${isActive ? 'var(--theme-primary, #1F4E79)' : '#ffffff'}; color:${isActive ? '#ffffff' : '#334155'}; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; transition:0.15s;">
                             <i class="fas ${sec.icon}"></i> <span>${label}</span>
                         </button>
                     `;
@@ -722,7 +722,7 @@
                 html += `
                     <div class="ug-section-block" style="margin-bottom:20px;">
                         <h3 style="margin:0 0 12px 0; color:#0f172a; font-size:17px; font-weight:800; display:flex; align-items:center; gap:8px; border-bottom:2px solid #cbd5e1; padding-bottom:6px;">
-                            <i class="fas ${sec.icon}" style="color:#1e3a8a;"></i>
+                            <i class="fas ${sec.icon}" style="color:var(--theme-primary, #1F4E79);"></i>
                             <span>${title}</span>
                         </h3>
                         ${body}
@@ -740,6 +740,9 @@
                         c.style.display = 'none';
                     }
                 });
+            } else {
+                const firstCard = contentEl.querySelector('.ug-card');
+                if (firstCard) this.setCardState(firstCard, true);
             }
         },
 
