@@ -721,8 +721,13 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 if (profileRes.ok) {
                     try {
                         const profileData = await profileRes.json();
-                        userProfilePhoto = profileData.profile_photo || null;
-                        window.userProfilePhoto = userProfilePhoto;
+                        if (profileData && profileData.profile_photo) {
+                            userProfilePhoto = profileData.profile_photo;
+                            window.userProfilePhoto = userProfilePhoto;
+                        } else if (typeof window.userProfilePhoto === 'undefined') {
+                            userProfilePhoto = null;
+                            window.userProfilePhoto = null;
+                        }
                     } catch (e) {
                         console.warn('Profile photo sync skipped due to empty response.');
                     }

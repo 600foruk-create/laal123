@@ -97,12 +97,17 @@
         return null;
     };
 
-    // Run initial timer check & server sync
+    // Run initial timer check & server sync (with retry if startup requests were busy)
     setTimeout(() => {
         window.resetUserAutoLogoutTimer();
         window.syncUserLogoutTimeoutFromServer();
         window.syncUserProfilePhotoFromServer();
-    }, 800);
+    }, 1500);
+    setTimeout(() => {
+        if (!window.userProfilePhoto || !document.querySelector('#welcomeUserDisplay img')) {
+            window.syncUserProfilePhotoFromServer();
+        }
+    }, 4000);
 
     // --- USER PROFILE MODAL ---
     window.openUserProfileModal = function(initialTab = 'tab_password') {
