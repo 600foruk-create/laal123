@@ -14,6 +14,7 @@ window.InventoryBalancesModule = {
         // Enforce Sale Invoice Modal Size immediately on load
         self.enforceWindowSize();
         self.setDefaultDates();
+        self.initCustomDropdowns();
 
         // 1. Immediately fetch lookups so all filter dropdowns are populated
         try {
@@ -201,6 +202,7 @@ window.InventoryBalancesModule = {
                     data.mains.forEach(m => {
                         catSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`;
                     });
+                    self.syncCustomDropdown('ib_filter_cat');
                 }
 
                 // Populate Brands
@@ -210,6 +212,7 @@ window.InventoryBalancesModule = {
                     data.brands.forEach(b => {
                         brandSelect.innerHTML += `<option value="${b.id}">${b.name}</option>`;
                     });
+                    self.syncCustomDropdown('ib_filter_brand');
                 }
 
                 // Populate Locations
@@ -219,9 +222,11 @@ window.InventoryBalancesModule = {
                     data.locations.forEach(l => {
                         locSelect.innerHTML += `<option value="${l.id}">${l.name}</option>`;
                     });
+                    self.syncCustomDropdown('ib_filter_location');
                 }
 
                 self.populateSubCategories('');
+                self.syncCustomDropdown('ib_filter_status');
             }
         } catch (e) {
             console.error('[IB] Failed to fetch lookups:', e);
@@ -246,6 +251,90 @@ window.InventoryBalancesModule = {
         filtered.forEach(s => {
             subSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
         });
+        this.syncCustomDropdown('ib_filter_subcat');
+    },
+
+    initCustomDropdowns: function() {
+        const self = this;
+        const root = document.getElementById('ib_root');
+        if (!root) return;
+
+        root.querySelectorAll('.ib-dd').forEach(dd => {
+            const trigger = dd.querySelector('.ib-dd-trigger');
+            const search = dd.querySelector('.ib-dd-search');
+            const list = dd.querySelector('.ib-dd-list');
+            const selectId = dd.dataset.for;
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = dd.classList.contains('open');
+                root.querySelectorAll('.ib-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    dd.classList.add('open');
+                    if (search) {
+                        search.value = '';
+                        list.querySelectorAll('.ib-dd-opt').forEach(opt => opt.style.display = '');
+                        setTimeout(() => search.focus(), 10);
+                    }
+                }
+            });
+
+            if (search) {
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    list.querySelectorAll('.ib-dd-opt').forEach(opt => {
+                        opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+                search.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') dd.classList.remove('open');
+                });
+                search.addEventListener('click', (e) => e.stopPropagation());
+            }
+
+            list.addEventListener('click', (e) => {
+                const opt = e.target.closest('.ib-dd-opt');
+                if (!opt) return;
+                const sel = document.getElementById(selectId);
+                if (sel) {
+                    sel.value = opt.dataset.value || '';
+                    sel.dispatchEvent(new Event('change'));
+                }
+                trigger.textContent = opt.textContent;
+                list.querySelectorAll('.ib-dd-opt').forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                dd.classList.remove('open');
+            });
+
+            self.syncCustomDropdown(selectId);
+        });
+
+        if (!self._ibOutsideBound) {
+            self._ibOutsideBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#ib_root .ib-dd')) {
+                    document.querySelectorAll('#ib_root .ib-dd.open').forEach(o => o.classList.remove('open'));
+                }
+            });
+        }
+    },
+
+    syncCustomDropdown: function(selectId) {
+        const sel = document.getElementById(selectId);
+        const dd = document.querySelector(`#ib_root .ib-dd[data-for="${selectId}"]`);
+        if (!sel || !dd) return;
+        const list = dd.querySelector('.ib-dd-list');
+        const trigger = dd.querySelector('.ib-dd-trigger');
+        const curVal = sel.value;
+        const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        list.innerHTML = Array.from(sel.options).map(opt => {
+            const isAct = opt.value === curVal;
+            return `<div class="ib-dd-opt${isAct ? ' active' : ''}" data-value="${esc(opt.value)}">${esc(opt.text)}</div>`;
+        }).join('');
+
+        const activeOpt = sel.options[sel.selectedIndex] || sel.options[0];
+        if (activeOpt) trigger.textContent = activeOpt.text;
     },
 
     setupItemSearch: function() {

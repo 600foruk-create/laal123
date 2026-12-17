@@ -110,6 +110,87 @@
             border-color: var(--theme-primary, #0f4c5c);
             box-shadow: 0 0 0 1px var(--theme-primary, #0f4c5c);
         }
+        /* Custom Searchable Theme Dropdown */
+        #ib_root .ib-dd {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+        #ib_root .ib-dd-trigger {
+            width: 100%;
+            height: 24px;
+            padding: 0 22px 0 7px;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 11px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #ib_root .ib-dd-trigger:hover,
+        #ib_root .ib-dd.open .ib-dd-trigger {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #ib_root .ib-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 7px;
+            font-size: 8.5px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #ib_root .ib-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid var(--theme-primary, #0f4c5c);
+            border-radius: 5px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+            z-index: 1080;
+            overflow: hidden;
+        }
+        #ib_root .ib-dd.open .ib-dd-menu {
+            display: block;
+        }
+        #ib_root .ib-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 11px;
+            outline: none;
+        }
+        #ib_root .ib-dd-list {
+            max-height: 210px;
+            overflow-y: auto;
+        }
+        #ib_root .ib-dd-opt {
+            padding: 5px 9px;
+            font-size: 11px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #ib_root .ib-dd-opt:hover,
+        #ib_root .ib-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
         .ib-btn-search {
             background: var(--theme-primary, #0f4c5c);
             color: #ffffff;
@@ -341,15 +422,29 @@
             <div style="display: flex; flex-direction: column; gap: 4px;">
                 <div class="ib-field-row">
                     <span class="ib-field-label"><i class="fas fa-boxes" style="color:#0284c7;"></i> Category</span>
-                    <select id="ib_filter_cat" class="ib-select" onchange="window.InventoryBalancesModule.onCategoryChange()">
+                    <select id="ib_filter_cat" class="ib-select" style="display:none;" onchange="window.InventoryBalancesModule.onCategoryChange()">
                         <option value="">All Categories</option>
                     </select>
+                    <div class="ib-dd" data-for="ib_filter_cat">
+                        <button type="button" class="ib-dd-trigger">All Categories</button>
+                        <div class="ib-dd-menu">
+                            <input type="text" class="ib-dd-search" placeholder="Search category...">
+                            <div class="ib-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="ib-field-row">
                     <span class="ib-field-label"><i class="fas fa-sitemap" style="color:#0284c7;"></i> Sub Category</span>
-                    <select id="ib_filter_subcat" class="ib-select" onchange="window.InventoryBalancesModule.search()">
+                    <select id="ib_filter_subcat" class="ib-select" style="display:none;" onchange="window.InventoryBalancesModule.search()">
                         <option value="">All Sub Categories</option>
                     </select>
+                    <div class="ib-dd" data-for="ib_filter_subcat">
+                        <button type="button" class="ib-dd-trigger">All Sub Categories</button>
+                        <div class="ib-dd-menu">
+                            <input type="text" class="ib-dd-search" placeholder="Search sub category...">
+                            <div class="ib-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="ib-field-row" style="position: relative;">
                     <span class="ib-field-label"><i class="fas fa-tag" style="color:#0284c7;"></i> Item</span>
@@ -363,24 +458,45 @@
             <div style="display: flex; flex-direction: column; gap: 4px;">
                 <div class="ib-field-row">
                     <span class="ib-field-label"><i class="fas fa-bookmark" style="color:#0284c7;"></i> Brand</span>
-                    <select id="ib_filter_brand" class="ib-select" onchange="window.InventoryBalancesModule.search()">
+                    <select id="ib_filter_brand" class="ib-select" style="display:none;" onchange="window.InventoryBalancesModule.search()">
                         <option value="">All Brands</option>
                     </select>
+                    <div class="ib-dd" data-for="ib_filter_brand">
+                        <button type="button" class="ib-dd-trigger">All Brands</button>
+                        <div class="ib-dd-menu">
+                            <input type="text" class="ib-dd-search" placeholder="Search brand...">
+                            <div class="ib-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="ib-field-row">
                     <span class="ib-field-label"><i class="fas fa-map-marker-alt" style="color:#0284c7;"></i> Location</span>
-                    <select id="ib_filter_location" class="ib-select" onchange="window.InventoryBalancesModule.search()">
+                    <select id="ib_filter_location" class="ib-select" style="display:none;" onchange="window.InventoryBalancesModule.search()">
                         <option value="">All Locations (Warehouse)</option>
                     </select>
+                    <div class="ib-dd" data-for="ib_filter_location">
+                        <button type="button" class="ib-dd-trigger">All Locations (Warehouse)</button>
+                        <div class="ib-dd-menu">
+                            <input type="text" class="ib-dd-search" placeholder="Search location...">
+                            <div class="ib-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="ib-field-row">
                     <span class="ib-field-label"><i class="fas fa-layer-group" style="color:#0284c7;"></i> Stock Status</span>
-                    <select id="ib_filter_status" class="ib-select" onchange="window.InventoryBalancesModule.search()">
+                    <select id="ib_filter_status" class="ib-select" style="display:none;" onchange="window.InventoryBalancesModule.search()">
                         <option value="all">All (With Stock + Zero + Negative)</option>
                         <option value="positive">Positive Stock Only (> 0)</option>
                         <option value="zero">Zero Stock Only (= 0)</option>
                         <option value="negative">Negative Stock Only (< 0)</option>
                     </select>
+                    <div class="ib-dd" data-for="ib_filter_status">
+                        <button type="button" class="ib-dd-trigger">All (With Stock + Zero + Negative)</button>
+                        <div class="ib-dd-menu">
+                            <input type="text" class="ib-dd-search" placeholder="Search status...">
+                            <div class="ib-dd-list"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
