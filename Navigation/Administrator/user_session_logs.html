@@ -225,14 +225,40 @@ window.UserSessionsModule = {
                     <td style="padding: 10px 12px; color: #64748b; font-size: 11px;">
                         <div><strong>IP:</strong> ${s.ip_address || '127.0.0.1'}</div>
                     </td>
-                    <td style="padding: 10px 12px; text-align: center;">
-                        <button type="button" onclick="window.UserSessionsModule.viewActivities(${s.id})" style="background: #0284c7; color: white; border: none; padding: 5px 12px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;" title="View all activities performed in this session">
+                    <td style="padding: 10px 12px; text-align: center; white-space: nowrap;">
+                        <button type="button" onclick="window.UserSessionsModule.viewActivities(${s.id})" style="background: #0284c7; color: white; border: none; padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="View all activities performed in this session">
                             <i class="fas fa-list-check"></i> View Activities
                         </button>
+                        ${isActive ? `<button type="button" onclick="window.UserSessionsModule.resetSession(${s.id}, '${String(s.username || '').replace(/'/g, '')}')" style="background: #dc2626; color: white; border: none; padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;" title="Force end this active login session so user can login elsewhere">
+                            <i class="fas fa-power-off"></i> Reset Session
+                        </button>` : ''}
                     </td>
                 </tr>
             `;
         }).join('');
+    },
+
+    resetSession: async function(sessionId, username) {
+        if (!confirm(`Are you sure you want to force-reset the active session for "${username}"?\nThey will be able to log in from another system immediately.`)) {
+            return;
+        }
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
+        const curUserId = session.user_id || session.id || 1;
+        try {
+            const res = await fetch(`api/user_sessions.php?action=reset_session&session_id=${sessionId}&company_id=${companyId}&current_user_id=${curUserId}`, {
+                method: 'POST',
+                credentials: 'same-origin'
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                this.loadSessions();
+            } else {
+                alert('Error: ' + (data.error || 'Failed to reset session.'));
+            }
+        } catch (err) {
+            alert('Error: ' + err.message);
+        }
     },
 
     viewActivities: async function(sessionId) {

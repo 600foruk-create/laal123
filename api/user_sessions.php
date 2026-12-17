@@ -196,4 +196,25 @@ if ($action === 'get_session_activities') {
     }
 }
 
+if ($action === 'reset_session') {
+    $session_id = intval($_POST['session_id'] ?? ($_GET['session_id'] ?? 0));
+    if (!$session_id) {
+        sendResponse(['error' => 'Session ID required'], 400);
+    }
+    try {
+        $stmt = $pdo->prepare("
+            UPDATE user_login_sessions
+            SET logout_time = NOW(),
+                duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
+                logout_reason = 'Admin Force Reset',
+                status = 'ended'
+            WHERE id = ? AND status = 'active'
+        ");
+        $stmt->execute([$session_id]);
+        sendResponse(['status' => 'success']);
+    } catch (Exception $e) {
+        sendResponse(['error' => $e->getMessage()], 500);
+    }
+}
+
 sendResponse(['error' => 'Invalid action'], 400);
