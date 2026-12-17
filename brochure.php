@@ -3,7 +3,21 @@ require_once __DIR__ . '/api/db_config.php';
 
 $company_id = max(1, intval($_GET['c'] ?? 1));
 $savedData = null;
-$logoSrc = file_exists(__DIR__ . '/assets/logos/logo.png') ? 'assets/logos/logo.png' : '';
+$logoSrc = '';
+
+try {
+    $stmtLogo = $pdo->prepare("SELECT logo_data FROM companies WHERE id = ? LIMIT 1");
+    $stmtLogo->execute([$company_id]);
+    $logoRow = $stmtLogo->fetch(PDO::FETCH_ASSOC);
+    if ($logoRow && !empty($logoRow['logo_data'])) {
+        $logoSrc = $logoRow['logo_data'];
+    }
+} catch (Exception $e) {
+    $logoSrc = '';
+}
+if (!$logoSrc && file_exists(__DIR__ . '/assets/logos/logo.png')) {
+    $logoSrc = 'assets/logos/logo.png';
+}
 
 try {
     $stmt = $pdo->prepare("SELECT content_json FROM factory_brochure_settings WHERE company_id = ? LIMIT 1");
@@ -59,40 +73,71 @@ if ($editPos !== false) {
             max-height: none !important;
             overflow: visible !important;
         }
-        .pub-bar {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            padding: 10px 24px 0;
+        /* Hide internal ERP buttons (WhatsApp & Edit Content) on public brochure link */
+        #factoryBrochureWrapper .no-print button[onclick*="WhatsApp"],
+        #factoryBrochureWrapper .no-print button[onclick*="Editor"] {
+            display: none !important;
         }
-        .pub-print-btn {
-            background: #065f46;
-            color: #ffffff;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-size: 12.5px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
+        /* Prevent company logo clipping */
+        #fbLogoSlot {
+            flex-shrink: 0 !important;
+            width: auto !important;
+            min-width: 60px !important;
+            height: 60px !important;
+            padding: 0 !important;
+            background: #ffffff !important;
         }
-        .pub-print-btn:hover { background: #047857; }
+        #fbCompanyLogoImg {
+            height: 60px !important;
+            width: auto !important;
+            max-width: 140px !important;
+            object-fit: contain !important;
+            padding: 4px 8px !important;
+        }
+        @media (max-width: 640px) {
+            .pub-shell {
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            #factoryBrochureWrapper {
+                padding: 12px !important;
+            }
+            #factoryBrochureWrapper > div:first-of-type {
+                padding: 16px 14px !important;
+                margin-bottom: 16px !important;
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                gap: 12px !important;
+            }
+            #factoryBrochureWrapper > div:first-of-type > div:first-child {
+                gap: 12px !important;
+                width: 100%;
+            }
+            #fbHeaderTitle {
+                font-size: 18px !important;
+                line-height: 1.25 !important;
+            }
+            #fbHeaderSubtitle {
+                font-size: 12px !important;
+            }
+            #factoryBrochureWrapper .no-print {
+                width: 100%;
+            }
+            #factoryBrochureWrapper .no-print button {
+                width: 100%;
+                justify-content: center;
+            }
+        }
         @media print {
             body { background: #ffffff; }
             .pub-shell { margin: 0; box-shadow: none; border-radius: 0; }
-            .no-print, .pub-bar { display: none !important; }
+            .no-print { display: none !important; }
         }
     </style>
 </head>
 <body>
     <div class="pub-shell">
-        <div class="pub-bar no-print">
-            <button type="button" class="pub-print-btn" onclick="window.print()">
-                <i class="fas fa-print"></i> Print / Save PDF
-            </button>
-        </div>
         <?php echo $rawHtml; ?>
     </div>
     <script>
