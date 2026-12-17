@@ -31,8 +31,7 @@ $rawHtml = file_get_contents(__DIR__ . '/Navigation/About/marketing_brochure.htm
             max-height: none !important;
             overflow: visible !important;
         }
-        /* Hide internal PIN badge and WhatsApp share button on public view */
-        #marketingBrochureWrapper > div:first-child,
+        /* Hide internal WhatsApp share button on public view */
         #mbBtnWhatsApp,
         #mbWhatsAppModal {
             display: none !important;
