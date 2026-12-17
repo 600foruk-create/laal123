@@ -157,6 +157,155 @@ try {
     }
 
     // =========================================================================
+    // A2. SALES / ERP PORTAL ORDERS ENDPOINTS
+    // =========================================================================
+    $syncDeliveredFromSaleOrders = function($compId) use ($pdo) {
+        try {
+            $pdo->prepare("
+                UPDATE customer_portal_orders o
+                INNER JOIN sale_orders so ON o.sale_order_id = so.id
+                SET o.status = 'Delivered',
+                    o.delivered_at = COALESCE(o.delivered_at, NOW())
+                WHERE o.company_id = ?
+                  AND o.status = 'In Progress'
+                  AND (COALESCE(so.converted_to_invtax, 0) = 1 OR COALESCE(so.converted_to_invnontax, 0) = 1)
+            ")->execute([$compId]);
+        } catch (Exception $e) {}
+    };
+
+    if ($action === 'get_portal_orders') {
+        $company_id = intval($_GET['company_id'] ?? ($_SESSION['company_id'] ?? 1));
+        $syncDeliveredFromSaleOrders($company_id);
+
+        $stmt = $pdo->prepare("
+            SELECT o.*,
+                   cl.code as customer_code,
+                   cl.name as customer_name,
+                   COALESCE(NULLIF(TRIM(c.mobile),''), c.telephone, '') as mobile,
+                   so.serial_no as sale_order_serial,
+                   CASE
+                       WHEN o.status = 'Delivered' AND o.delivered_at IS NOT NULL AND o.delivered_at <= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+                       THEN 'Completed'
+                       ELSE o.status
+                   END as display_status
+            FROM customer_portal_orders o
+            INNER JOIN customers c ON o.customer_id = c.id
+            INNER JOIN coa_list cl ON c.coa_list_id = cl.id
+            LEFT JOIN sale_orders so ON o.sale_order_id = so.id
+            WHERE o.company_id = ?
+            ORDER BY o.id DESC
+        ");
+        $stmt->execute([$company_id]);
+        $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $itemStmt = $pdo->prepare("SELECT * FROM customer_portal_order_items WHERE portal_order_id = ? ORDER BY id ASC");
+        foreach ($orders as &$ord) {
+            $itemStmt->execute([intval($ord['id'])]);
+            $ord['items'] = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        echo json_encode(['status' => 'success', 'data' => $orders]);
+        exit;
+    }
+
+    if ($action === 'approve_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $portalOrderId = intval($input['portal_order_id'] ?? 0);
+        $company_id = intval($input['company_id'] ?? ($_SESSION['company_id'] ?? 1));
+        if ($portalOrderId <= 0) {
+            echo json_encode(['status' => 'error', 'error' => 'Invalid order ID.']);
+            exit;
+        }
+
+        $ordStmt = $pdo->prepare("
+            SELECT o.*, c.coa_list_id, c.address, COALESCE(NULLIF(TRIM(c.mobile),''), c.telephone, '') as phone, c.ntn_cnic, c.st_reg_no
+            FROM customer_portal_orders o
+            INNER JOIN customers c ON o.customer_id = c.id
+            WHERE o.id = ? AND o.company_id = ?
+            LIMIT 1
+        ");
+        $ordStmt->execute([$portalOrderId, $company_id]);
+        $ord = $ordStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$ord) {
+            echo json_encode(['status' => 'error', 'error' => 'Order not found.']);
+            exit;
+        }
+        if ($ord['status'] !== 'Pending') {
+            echo json_encode(['status' => 'error', 'error' => 'Only Pending orders can be approved.']);
+            exit;
+        }
+
+        $itStmt = $pdo->prepare("SELECT * FROM customer_portal_order_items WHERE portal_order_id = ? ORDER BY id ASC");
+        $itStmt->execute([$portalOrderId]);
+        $lines = $itStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $pdo->beginTransaction();
+        try {
+            $maxStmt = $pdo->prepare("SELECT COALESCE(MAX(CAST(serial_no AS UNSIGNED)), 0) FROM sale_orders WHERE company_id = ?");
+            $maxStmt->execute([$company_id]);
+            $nextSerial = intval($maxStmt->fetchColumn()) + 1;
+
+            $totPieces = floatval($ord['total_qty']);
+            $totQty = floatval($ord['total_weight']) > 0 ? floatval($ord['total_weight']) : $totPieces;
+            $totAmt = floatval($ord['total_amount']);
+
+            $soSql = "INSERT INTO sale_orders (
+                company_id, serial_no, date, customer_coa_id, customer_order_ref,
+                customer_address, customer_telephone, customer_ntn, customer_gst,
+                delivery_date, terms_of_payment, job_id, employee_id,
+                total_pieces, total_qty, total_excl_tax, total_tax_amount,
+                total_further_tax, total_amount, remarks, is_cancelled,
+                converted_to_dc, converted_to_invtax, converted_to_invnontax
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', NULL, NULL, ?, ?, ?, 0, 0, ?, ?, 0, 0, 0, 0)";
+            $pdo->prepare($soSql)->execute([
+                $company_id, $nextSerial, $ord['order_date'], intval($ord['coa_list_id']), $ord['order_no'],
+                $ord['address'] ?? '', $ord['phone'] ?? '', $ord['ntn_cnic'] ?? '', $ord['st_reg_no'] ?? '',
+                $ord['order_date'], $totPieces, $totQty, $totAmt, $totAmt,
+                trim('Portal Order ' . $ord['order_no'] . ($ord['remarks'] ? ' - ' . $ord['remarks'] : ''))
+            ]);
+            $saleOrderId = intval($pdo->lastInsertId());
+
+            $soiSql = "INSERT INTO sale_order_items (
+                sale_order_id, item_id, item_type, pieces, qty, rate, val_excl_tax,
+                tax_rate, tax_amount, further_tax_rate, further_tax_amount, val_incl_tax
+            ) VALUES (?, ?, 'inventory', ?, ?, ?, ?, 0, 0, 0, 0, ?)";
+            $soiStmt = $pdo->prepare($soiSql);
+            foreach ($lines as $ln) {
+                $lnQty = floatval($ln['weight_kg']) > 0 ? floatval($ln['weight_kg']) : floatval($ln['qty']);
+                $soiStmt->execute([
+                    $saleOrderId, intval($ln['item_id']), floatval($ln['qty']), $lnQty,
+                    floatval($ln['rate']), floatval($ln['amount']), floatval($ln['amount'])
+                ]);
+            }
+
+            $pdo->prepare("UPDATE customer_portal_orders SET status = 'In Progress', sale_order_id = ?, approved_at = NOW() WHERE id = ?")
+                ->execute([$saleOrderId, $portalOrderId]);
+
+            $pdo->commit();
+            echo json_encode(['status' => 'success', 'sale_order_id' => $saleOrderId, 'sale_order_serial' => $nextSerial]);
+            exit;
+        } catch (Exception $eTx) {
+            $pdo->rollBack();
+            throw $eTx;
+        }
+    }
+
+    if ($action === 'reject_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $portalOrderId = intval($input['portal_order_id'] ?? 0);
+        $reason = trim((string)($input['reason'] ?? 'Rejected by Sales'));
+        $pdo->prepare("UPDATE customer_portal_orders SET status = 'Rejected', rejected_reason = ? WHERE id = ? AND status = 'Pending'")
+            ->execute([$reason, $portalOrderId]);
+        echo json_encode(['status' => 'success']);
+        exit;
+    }
+
+    if ($action === 'mark_delivered' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $portalOrderId = intval($input['portal_order_id'] ?? 0);
+        $pdo->prepare("UPDATE customer_portal_orders SET status = 'Delivered', delivered_at = COALESCE(delivered_at, NOW()) WHERE id = ?")
+            ->execute([$portalOrderId]);
+        echo json_encode(['status' => 'success']);
+        exit;
+    }
+
+    // =========================================================================
     // B. CUSTOMER PORTAL ENDPOINTS (Strictly isolated to $_SESSION['cp_customer_id'])
     // =========================================================================
     if ($action === 'portal_login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -358,6 +507,7 @@ try {
         }
 
         if ($action === 'portal_my_orders') {
+            $syncDeliveredFromSaleOrders($cpCompId);
             $stmt = $pdo->prepare("
                 SELECT o.*,
                        CASE

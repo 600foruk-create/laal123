@@ -1,0 +1,299 @@
+<div id="cpo_root" tabindex="-1" style="display:flex; flex-direction:column; height:100%; background:#f8fafc; padding:10px 12px; font-family:'Segoe UI', Tahoma, Arial, sans-serif; font-size:11.5px; box-sizing:border-box; gap:8px; outline:none;">
+
+    <!-- Header & Filter Card -->
+    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:13.5px; font-weight:700; color:var(--theme-primary, #1F4E79); display:flex; align-items:center; gap:6px;">
+                <i class="fas fa-shopping-basket"></i> Customer Portal Orders
+                <span id="cpo_pending_badge" style="background:#f59e0b; color:#fff; font-size:10.5px; padding:1px 7px; border-radius:10px; display:none;">0 Pending</span>
+            </span>
+
+            <div style="display:inline-flex; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:2px; gap:2px;">
+                <button type="button" class="cpo-pill active" data-st="all" onclick="window.CustomerPortalOrdersModule.setFilter('all', this)">All</button>
+                <button type="button" class="cpo-pill" data-st="Pending" onclick="window.CustomerPortalOrdersModule.setFilter('Pending', this)">Pending</button>
+                <button type="button" class="cpo-pill" data-st="In Progress" onclick="window.CustomerPortalOrdersModule.setFilter('In Progress', this)">In Progress</button>
+                <button type="button" class="cpo-pill" data-st="Delivered" onclick="window.CustomerPortalOrdersModule.setFilter('Delivered', this)">Delivered</button>
+                <button type="button" class="cpo-pill" data-st="Completed" onclick="window.CustomerPortalOrdersModule.setFilter('Completed', this)">Completed</button>
+                <button type="button" class="cpo-pill" data-st="Rejected" onclick="window.CustomerPortalOrdersModule.setFilter('Rejected', this)">Rejected</button>
+            </div>
+
+            <input type="text" id="cpo_search" placeholder="Search order no. or customer..." oninput="window.CustomerPortalOrdersModule.renderTable()" style="width:200px; height:28px; padding:0 9px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; outline:none;">
+        </div>
+
+        <button type="button" onclick="window.CustomerPortalOrdersModule.loadOrders()" style="background:var(--theme-primary,#1F4E79); color:#fff; border:none; height:28px; padding:0 12px; border-radius:4px; font-size:11.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+    </div>
+
+    <!-- Orders Table -->
+    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; overflow:hidden; display:flex; flex-direction:column;">
+        <div style="overflow-y:auto; flex:1;">
+            <table id="cpo_table" style="width:100%; border-collapse:separate; border-spacing:0; font-size:11.5px;">
+                <thead>
+                    <tr>
+                        <th style="width:40px; text-align:center;">#</th>
+                        <th style="width:110px; text-align:left;">Order No.</th>
+                        <th style="width:92px; text-align:left;">Date</th>
+                        <th style="text-align:left;">Customer</th>
+                        <th style="width:75px; text-align:right;">Qty</th>
+                        <th style="width:90px; text-align:right;">Weight (KG)</th>
+                        <th style="width:110px; text-align:right;">Amount</th>
+                        <th style="width:105px; text-align:center;">Status</th>
+                        <th style="width:90px; text-align:center;">Sale Order</th>
+                        <th style="width:255px; text-align:center;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="cpo_tbody">
+                    <tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b;">Loading portal orders...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Order Items Preview Modal -->
+    <div id="cpo_items_modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#fff; width:100%; max-width:680px; max-height:85vh; border-radius:8px; box-shadow:0 20px 45px rgba(0,0,0,0.28); display:flex; flex-direction:column; overflow:hidden;">
+            <div style="background:var(--theme-primary, #1F4E79); color:#fff; padding:11px 16px; display:flex; justify-content:space-between; align-items:center;">
+                <span id="cpo_modal_title" style="font-size:13.5px; font-weight:700;">Order Items</span>
+                <button type="button" onclick="document.getElementById('cpo_items_modal').style.display='none'" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+            <div id="cpo_modal_body" style="padding:14px; overflow-y:auto; flex:1;"></div>
+        </div>
+    </div>
+
+    <style>
+        #cpo_root .cpo-pill {
+            border: none;
+            background: transparent;
+            color: #475569;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #cpo_root .cpo-pill.active {
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            font-weight: 700;
+        }
+        #cpo_table thead th {
+            position: sticky; top: 0; z-index: 2;
+            background: var(--theme-primary, #1F4E79);
+            color: #ffffff;
+            padding: 7px 8px;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-right: 1px solid rgba(255,255,255,0.16);
+        }
+        #cpo_table thead th:last-child { border-right: none; }
+        #cpo_tbody td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #f1f5f9;
+            color: #1e293b;
+        }
+        #cpo_tbody tr:hover { background: #f8fafc; }
+    </style>
+</div>
+
+<script>
+window.CustomerPortalOrdersModule = {
+    orders: [],
+    statusFilter: 'all',
+
+    getCompanyId: function() {
+        const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        return window.selectedCompanyId || window.currentCompanyId || sess.company_id || 1;
+    },
+
+    init: function() {
+        this.loadOrders();
+    },
+
+    setFilter: function(st, btn) {
+        this.statusFilter = st;
+        document.querySelectorAll('#cpo_root .cpo-pill').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        this.renderTable();
+    },
+
+    loadOrders: async function() {
+        const tbody = document.getElementById('cpo_tbody');
+        if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading orders...</td></tr>';
+        try {
+            const res = await fetch(`api/customer_portal.php?action=get_portal_orders&company_id=${this.getCompanyId()}&_t=${Date.now()}`, { credentials: 'same-origin' });
+            const json = await res.json();
+            if (json.status === 'success') {
+                this.orders = json.data || [];
+                const pend = this.orders.filter(o => (o.display_status || o.status) === 'Pending').length;
+                const badge = document.getElementById('cpo_pending_badge');
+                if (badge) {
+                    badge.textContent = pend + ' Pending';
+                    badge.style.display = pend > 0 ? 'inline-block' : 'none';
+                }
+                this.renderTable();
+            }
+        } catch (e) {
+            if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#dc2626;">${e.message}</td></tr>`;
+        }
+    },
+
+    renderTable: function() {
+        const tbody = document.getElementById('cpo_tbody');
+        if (!tbody) return;
+        const q = (document.getElementById('cpo_search')?.value || '').trim().toLowerCase();
+
+        const filtered = this.orders.filter(o => {
+            const st = o.display_status || o.status;
+            if (this.statusFilter !== 'all' && st !== this.statusFilter) return false;
+            if (!q) return true;
+            return (
+                String(o.order_no || '').toLowerCase().includes(q) ||
+                String(o.customer_name || '').toLowerCase().includes(q) ||
+                String(o.customer_code || '').toLowerCase().includes(q)
+            );
+        });
+
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b; font-style:italic;">No portal orders found.</td></tr>';
+            return;
+        }
+
+        const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        const fmt = v => parseFloat(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmtD = d => {
+            if (!d) return '';
+            const p = String(d).split(' ')[0].split('-');
+            if (p.length !== 3) return d;
+            const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            return `${p[2]}-${m[parseInt(p[1],10)-1] || p[1]}-${p[0]}`;
+        };
+        const badgeHtml = (st) => {
+            const styles = {
+                'Pending': 'background:#fef3c7; color:#92400e;',
+                'In Progress': 'background:#dbeafe; color:#1e40af;',
+                'Delivered': 'background:#dcfce7; color:#15803d;',
+                'Completed': 'background:#065f46; color:#ffffff;',
+                'Rejected': 'background:#fee2e2; color:#b91c1c;'
+            };
+            return `<span style="${styles[st] || ''} padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700;">${esc(st)}</span>`;
+        };
+
+        tbody.innerHTML = filtered.map((o, idx) => {
+            const st = o.display_status || o.status;
+            const soText = o.sale_order_serial ? `SO-${o.sale_order_serial}` : '-';
+            return `<tr>
+                <td style="text-align:center; color:#64748b;">${idx + 1}</td>
+                <td style="font-family:monospace; font-weight:700; color:#0284c7;">${esc(o.order_no)}</td>
+                <td style="white-space:nowrap;">${fmtD(o.order_date)}</td>
+                <td style="font-weight:600;">${esc(o.customer_name)}</td>
+                <td style="text-align:right; font-weight:600;">${parseFloat(o.total_qty || 0)}</td>
+                <td style="text-align:right;">${fmt(o.total_weight)}</td>
+                <td style="text-align:right; font-weight:700;">Rs. ${fmt(o.total_amount)}</td>
+                <td style="text-align:center;">${badgeHtml(st)}</td>
+                <td style="text-align:center; font-family:monospace; font-weight:700; color:#15803d;">${esc(soText)}</td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <button type="button" onclick="window.CustomerPortalOrdersModule.viewItems(${o.id})" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer;">
+                        <i class="fas fa-eye"></i> Items
+                    </button>
+                    ${st === 'Pending' ? `
+                        <button type="button" onclick="window.CustomerPortalOrdersModule.approveOrder(${o.id}, '${esc(o.order_no)}')" style="background:#16a34a; color:#fff; border:none; padding:4px 9px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;">
+                            <i class="fas fa-check"></i> Approve
+                        </button>
+                        <button type="button" onclick="window.CustomerPortalOrdersModule.rejectOrder(${o.id}, '${esc(o.order_no)}')" style="background:#dc2626; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; margin-left:3px;">
+                            Reject
+                        </button>
+                    ` : ''}
+                    ${st === 'In Progress' ? `
+                        <button type="button" onclick="window.CustomerPortalOrdersModule.markDelivered(${o.id}, '${esc(o.order_no)}')" style="background:#0284c7; color:#fff; border:none; padding:4px 9px; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; margin-left:3px;">
+                            Mark Delivered
+                        </button>
+                    ` : ''}
+                </td>
+            </tr>`;
+        }).join('');
+    },
+
+    viewItems: function(orderId) {
+        const o = this.orders.find(x => Number(x.id) === Number(orderId));
+        if (!o) return;
+        const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const fmt = v => parseFloat(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('cpo_modal_title').textContent = `${o.order_no} - ${o.customer_name}`;
+        document.getElementById('cpo_modal_body').innerHTML = `
+            ${o.remarks ? `<div style="background:#fffbeb; border:1px solid #fde68a; padding:7px 10px; border-radius:5px; margin-bottom:10px; font-size:12px;"><strong>Remarks:</strong> ${esc(o.remarks)}</div>` : ''}
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                <thead>
+                    <tr style="background:var(--theme-primary,#1F4E79); color:#fff;">
+                        <th style="padding:6px 8px; text-align:left;">Item</th>
+                        <th style="padding:6px 8px; text-align:right;">Qty</th>
+                        <th style="padding:6px 8px; text-align:right;">Weight (KG)</th>
+                        <th style="padding:6px 8px; text-align:right;">Rate</th>
+                        <th style="padding:6px 8px; text-align:right;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${(o.items || []).map(it => `<tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 8px;"><strong>${esc(it.item_name)}</strong><br><span style="color:#64748b; font-size:11px;">${esc(it.item_code||'')}</span></td>
+                        <td style="padding:6px 8px; text-align:right;">${it.qty} ${esc(it.unit||'')}</td>
+                        <td style="padding:6px 8px; text-align:right;">${fmt(it.weight_kg)}</td>
+                        <td style="padding:6px 8px; text-align:right;">${fmt(it.rate)}</td>
+                        <td style="padding:6px 8px; text-align:right; font-weight:700;">Rs. ${fmt(it.amount)}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        `;
+        document.getElementById('cpo_items_modal').style.display = 'flex';
+    },
+
+    approveOrder: async function(orderId, orderNo) {
+        if (!confirm(`Approve ${orderNo} and create a Sale Order in ERP?`)) return;
+        try {
+            const res = await fetch('api/customer_portal.php?action=approve_order', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ portal_order_id: orderId, company_id: this.getCompanyId() })
+            });
+            const json = await res.json();
+            if (json.status === 'success') {
+                alert(`${orderNo} approved! Sale Order SO-${json.sale_order_serial} created.`);
+                this.loadOrders();
+            } else {
+                alert('Error: ' + (json.error || 'Failed to approve'));
+            }
+        } catch (e) { alert(e.message); }
+    },
+
+    rejectOrder: async function(orderId, orderNo) {
+        const reason = prompt(`Enter reason for rejecting ${orderNo}:`, 'Stock unavailable');
+        if (reason === null) return;
+        try {
+            const res = await fetch('api/customer_portal.php?action=reject_order', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ portal_order_id: orderId, reason })
+            });
+            const json = await res.json();
+            if (json.status === 'success') this.loadOrders();
+        } catch (e) { alert(e.message); }
+    },
+
+    markDelivered: async function(orderId, orderNo) {
+        if (!confirm(`Mark ${orderNo} as Delivered?`)) return;
+        try {
+            const res = await fetch('api/customer_portal.php?action=mark_delivered', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ portal_order_id: orderId })
+            });
+            const json = await res.json();
+            if (json.status === 'success') this.loadOrders();
+        } catch (e) { alert(e.message); }
+    }
+};
+</script>
