@@ -1317,7 +1317,7 @@ if (!defined('NO_SESSION') && PHP_SAPI !== 'cli') {
     // Prevent session locking globally: close session immediately after reading
     // Except for auth.php and pos.php which write to $_SESSION during login/branch switch
     $current_script = basename($_SERVER['SCRIPT_NAME'] ?? '');
-    if ($current_script !== 'auth.php' && $current_script !== 'pos.php' && session_status() === PHP_SESSION_ACTIVE) {
+    if ($current_script !== 'auth.php' && $current_script !== 'pos.php' && $current_script !== 'customer_portal.php' && session_status() === PHP_SESSION_ACTIVE) {
         @session_write_close();
     }
 }
