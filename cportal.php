@@ -1,0 +1,951 @@
+<?php
+require_once __DIR__ . '/api/db_config.php';
+
+$companyName = 'Customer Portal';
+$companyLogo = '';
+try {
+    $cid = intval($_SESSION['cp_company_id'] ?? 1);
+    $st = $pdo->prepare("SELECT name, logo_data FROM companies WHERE id = ? LIMIT 1");
+    $st->execute([$cid]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if ($row) {
+        if (!empty($row['name'])) $companyName = $row['name'];
+        if (!empty($row['logo_data'])) $companyLogo = $row['logo_data'];
+    }
+} catch (Exception $e) {}
+if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
+    $companyLogo = 'assets/logos/logo.png';
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title><?php echo htmlspecialchars($companyName); ?> - Customer Portal</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --cp-primary: #134E4A;
+            --cp-primary-dark: #0F3D39;
+            --cp-accent: #0F766E;
+            --cp-bg: #f1f5f9;
+            --cp-card: #ffffff;
+            --cp-border: #cbd5e1;
+            --cp-text: #0f172a;
+            --cp-muted: #64748b;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--cp-bg);
+            color: var(--cp-text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 14px;
+        }
+
+        /* LOGIN VIEW */
+        #cpLoginView {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--cp-primary) 0%, #0f172a 100%);
+        }
+        .cp-login-card {
+            width: 100%;
+            max-width: 400px;
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 24px 22px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .cp-login-logo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .cp-login-logo img {
+            max-height: 60px;
+            max-width: 180px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+        .cp-login-logo h2 {
+            margin: 0;
+            font-size: 18px;
+            color: var(--cp-primary);
+            font-weight: 800;
+        }
+        .cp-login-logo p {
+            margin: 4px 0 0;
+            font-size: 12px;
+            color: var(--cp-muted);
+        }
+        .cp-field { margin-bottom: 14px; }
+        .cp-field label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+        .cp-input {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            border: 1.5px solid var(--cp-border);
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            background: #ffffff;
+        }
+        .cp-input:focus { border-color: var(--cp-primary); }
+        .cp-btn-primary {
+            width: 100%;
+            height: 44px;
+            background: var(--cp-primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .cp-btn-primary:hover { background: var(--cp-primary-dark); }
+
+        /* APP SHELL */
+        #cpAppView {
+            display: none;
+            min-height: 100vh;
+            flex-direction: column;
+            padding-bottom: 72px; /* space for mobile bottom nav */
+        }
+        .cp-topbar {
+            background: var(--cp-primary);
+            color: #ffffff;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .cp-top-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .cp-top-brand img {
+            height: 36px;
+            width: auto;
+            max-width: 80px;
+            object-fit: contain;
+            background: #fff;
+            border-radius: 6px;
+            padding: 2px 5px;
+            flex-shrink: 0;
+        }
+        .cp-top-brand .cp-cust-name {
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cp-top-brand .cp-comp-sub {
+            font-size: 11px;
+            color: rgba(255,255,255,0.8);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cp-logout-btn {
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 6px 11px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* DESKTOP TOP TABS */
+        .cp-desktop-tabs {
+            background: #ffffff;
+            border-bottom: 1px solid var(--cp-border);
+            padding: 0 16px;
+            display: flex;
+            gap: 6px;
+        }
+        .cp-dtab {
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            padding: 11px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--cp-muted);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .cp-dtab.active {
+            color: var(--cp-primary);
+            border-bottom-color: var(--cp-primary);
+            font-weight: 700;
+        }
+
+        /* MOBILE BOTTOM NAV */
+        .cp-bottom-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 62px;
+            background: #ffffff;
+            border-top: 1px solid var(--cp-border);
+            z-index: 60;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+        }
+        .cp-bnav-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--cp-muted);
+            cursor: pointer;
+            padding: 4px 2px;
+        }
+        .cp-bnav-btn i { font-size: 18px; }
+        .cp-bnav-btn.active { color: var(--cp-primary); font-weight: 700; }
+
+        .cp-container {
+            width: 100%;
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 14px 16px;
+        }
+        .cp-pane { display: none; }
+        .cp-pane.active { display: block; }
+
+        /* KPI CARDS */
+        .cp-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .cp-kpi {
+            background: #fff;
+            border: 1px solid var(--cp-border);
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .cp-kpi-lbl { font-size: 11.5px; color: var(--cp-muted); font-weight: 600; }
+        .cp-kpi-val { font-size: 18px; font-weight: 800; color: var(--cp-text); margin-top: 4px; }
+
+        .cp-card {
+            background: #fff;
+            border: 1px solid var(--cp-border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+        .cp-card-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--cp-primary);
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* ORDER ITEM PICKER */
+        .cp-item-search-wrap { position: relative; margin-bottom: 12px; }
+        .cp-item-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 260px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1.5px solid var(--cp-primary);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            z-index: 40;
+            display: none;
+        }
+        .cp-item-opt {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .cp-item-opt:hover { background: #f0fdf4; }
+
+        /* CART LINES */
+        .cp-cart-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            background: #f8fafc;
+        }
+        .cp-qty-input {
+            width: 84px;
+            height: 34px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 14px;
+            border: 1.5px solid var(--cp-primary);
+            border-radius: 6px;
+            background: #fff;
+        }
+        .cp-order-footer {
+            background: var(--cp-primary);
+            color: #fff;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* BADGES */
+        .cp-badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .cp-b-pending { background: #fef3c7; color: #92400e; }
+        .cp-b-progress { background: #dbeafe; color: #1e40af; }
+        .cp-b-delivered { background: #dcfce7; color: #15803d; }
+        .cp-b-completed { background: #065f46; color: #ffffff; }
+        .cp-b-rejected { background: #fee2e2; color: #b91c1c; }
+
+        /* LEDGER TABLE */
+        .cp-table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .cp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .cp-table th {
+            background: var(--cp-primary);
+            color: #fff;
+            padding: 8px 10px;
+            text-align: left;
+            white-space: nowrap;
+        }
+        .cp-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        @media (max-width: 768px) {
+            .cp-desktop-tabs { display: none; }
+            .cp-bottom-nav { display: flex; }
+            .cp-container { padding: 10px 10px; }
+            .cp-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (min-width: 769px) {
+            #cpAppView { padding-bottom: 20px; }
+        }
+        @media print {
+            .no-print, .cp-topbar, .cp-desktop-tabs, .cp-bottom-nav { display: none !important; }
+            body { background: #fff; }
+            .cp-card { border: none; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. CUSTOMER LOGIN VIEW -->
+    <div id="cpLoginView">
+        <div class="cp-login-card">
+            <div class="cp-login-logo">
+                <?php if ($companyLogo): ?>
+                    <img src="<?php echo htmlspecialchars($companyLogo); ?>" alt="Logo">
+                <?php else: ?>
+                    <i class="fas fa-industry" style="font-size:40px; color:var(--cp-primary); margin-bottom:8px;"></i>
+                <?php endif; ?>
+                <h2><?php echo htmlspecialchars($companyName); ?></h2>
+                <p>Customer Self-Service &amp; Order Portal</p>
+            </div>
+
+            <form onsubmit="window.cpDoLogin(event)">
+                <div class="cp-field">
+                    <label>Customer User ID</label>
+                    <input type="text" id="cpLoginUser" class="cp-input" placeholder="Enter your User ID" autocomplete="username" required>
+                </div>
+                <div class="cp-field">
+                    <label>Password</label>
+                    <div style="position:relative;">
+                        <input type="password" id="cpLoginPass" class="cp-input" placeholder="Enter your password" autocomplete="current-password" style="padding-right:42px;" required>
+                        <button type="button" onclick="var p=document.getElementById('cpLoginPass'); p.type=(p.type==='password'?'text':'password');" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:#64748b; font-size:16px; cursor:pointer;">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="cpLoginErr" style="display:none; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:8px 10px; font-size:12.5px; font-weight:600; margin-bottom:12px;"></div>
+                <button type="submit" id="cpLoginBtn" class="cp-btn-primary">
+                    <i class="fas fa-sign-in-alt"></i> Log In to Portal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. CUSTOMER PORTAL APP VIEW -->
+    <div id="cpAppView">
+        <div class="cp-topbar">
+            <div class="cp-top-brand">
+                <?php if ($companyLogo): ?>
+                    <img src="<?php echo htmlspecialchars($companyLogo); ?>" alt="Logo">
+                <?php endif; ?>
+                <div style="min-width:0;">
+                    <div class="cp-cust-name" id="cpHeaderCustName">Customer</div>
+                    <div class="cp-comp-sub" id="cpHeaderCompName"><?php echo htmlspecialchars($companyName); ?></div>
+                </div>
+            </div>
+            <button type="button" class="cp-logout-btn" onclick="window.cpDoLogout()">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </button>
+        </div>
+
+        <div class="cp-desktop-tabs">
+            <button type="button" class="cp-dtab active" data-pane="home" onclick="window.cpSwitchPane('home')"><i class="fas fa-home"></i> Dashboard</button>
+            <button type="button" class="cp-dtab" data-pane="order" onclick="window.cpSwitchPane('order')"><i class="fas fa-cart-plus"></i> Place Order</button>
+            <button type="button" class="cp-dtab" data-pane="orders" onclick="window.cpSwitchPane('orders')"><i class="fas fa-clipboard-list"></i> My Orders</button>
+            <button type="button" class="cp-dtab" data-pane="ledger" onclick="window.cpSwitchPane('ledger')"><i class="fas fa-book"></i> Account Ledger</button>
+        </div>
+
+        <div class="cp-container">
+            <!-- PANE: HOME -->
+            <div id="cpPaneHome" class="cp-pane active">
+                <div class="cp-kpi-grid">
+                    <div class="cp-kpi">
+                        <div class="cp-kpi-lbl">Account Balance</div>
+                        <div class="cp-kpi-val" id="cpKpiBalance" style="color:var(--cp-primary);">Rs. 0</div>
+                    </div>
+                    <div class="cp-kpi">
+                        <div class="cp-kpi-lbl">Pending Orders</div>
+                        <div class="cp-kpi-val" id="cpKpiPending" style="color:#b45309;">0</div>
+                    </div>
+                    <div class="cp-kpi">
+                        <div class="cp-kpi-lbl">In Progress</div>
+                        <div class="cp-kpi-val" id="cpKpiProgress" style="color:#1d4ed8;">0</div>
+                    </div>
+                    <div class="cp-kpi">
+                        <div class="cp-kpi-lbl">Delivered / Completed</div>
+                        <div class="cp-kpi-val" id="cpKpiDelivered" style="color:#15803d;">0</div>
+                    </div>
+                </div>
+
+                <div class="cp-card">
+                    <div class="cp-card-title"><span>Quick Actions</span></div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                        <button type="button" onclick="window.cpSwitchPane('order')" class="cp-btn-primary" style="height:46px;">
+                            <i class="fas fa-cart-plus"></i> Place New Order
+                        </button>
+                        <button type="button" onclick="window.cpSwitchPane('ledger')" class="cp-btn-primary" style="height:46px; background:#0284c7;">
+                            <i class="fas fa-book"></i> View My Ledger
+                        </button>
+                        <button type="button" onclick="window.cpSwitchPane('orders')" class="cp-btn-primary" style="height:46px; background:#475569;">
+                            <i class="fas fa-truck"></i> Track My Orders
+                        </button>
+                    </div>
+                </div>
+
+                <div class="cp-card">
+                    <div class="cp-card-title"><span>Recent Orders</span></div>
+                    <div id="cpHomeRecentOrders" style="color:var(--cp-muted); font-size:13px;">Loading...</div>
+                </div>
+            </div>
+
+            <!-- PANE: PLACE ORDER -->
+            <div id="cpPaneOrder" class="cp-pane">
+                <div class="cp-card">
+                    <div class="cp-card-title">
+                        <span><i class="fas fa-cart-plus"></i> Place New Order</span>
+                        <span style="font-size:11.5px; color:var(--cp-muted); font-weight:500;">Rates are auto-loaded for your account</span>
+                    </div>
+
+                    <div class="cp-item-search-wrap">
+                        <input type="text" id="cpItemSearch" class="cp-input" placeholder="Search item by name or code to add..." oninput="window.cpFilterItems(this.value)" onfocus="window.cpFilterItems(this.value)">
+                        <div id="cpItemResults" class="cp-item-results"></div>
+                    </div>
+
+                    <div id="cpCartList">
+                        <div style="text-align:center; padding:24px; color:var(--cp-muted); border:1px dashed var(--cp-border); border-radius:8px;">
+                            Search and tap any item above to add it to your order.
+                        </div>
+                    </div>
+
+                    <div style="margin-top:10px;">
+                        <input type="text" id="cpOrderRemarks" class="cp-input" placeholder="Delivery note / remarks (optional)..." style="height:38px;">
+                    </div>
+
+                    <div class="cp-order-footer" style="margin-top:12px;">
+                        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+                            <div>Qty: <strong id="cpCartTotQty">0</strong></div>
+                            <div>Weight: <strong id="cpCartTotWeight">0.00 KG</strong></div>
+                            <div>Total: <strong id="cpCartTotAmt">Rs. 0.00</strong></div>
+                        </div>
+                        <button type="button" id="cpSubmitOrderBtn" onclick="window.cpSubmitOrder()" style="background:#10b981; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;">
+                            <i class="fas fa-paper-plane"></i> Submit Order
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANE: MY ORDERS -->
+            <div id="cpPaneOrders" class="cp-pane">
+                <div class="cp-card">
+                    <div class="cp-card-title">
+                        <span><i class="fas fa-clipboard-list"></i> My Orders</span>
+                        <button type="button" onclick="window.cpLoadOrders()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                    <div id="cpOrdersList">Loading orders...</div>
+                </div>
+            </div>
+
+            <!-- PANE: ACCOUNT LEDGER -->
+            <div id="cpPaneLedger" class="cp-pane">
+                <div class="cp-card">
+                    <div class="cp-card-title">
+                        <span><i class="fas fa-book"></i> My Account Ledger</span>
+                        <button type="button" class="no-print" onclick="window.print()" style="background:var(--cp-primary); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-print"></i> Print / Save PDF
+                        </button>
+                    </div>
+
+                    <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                        <input type="date" id="cpLedFrom" class="cp-input" style="width:140px; height:34px; font-size:12.5px;">
+                        <span style="font-weight:600; color:var(--cp-muted);">to</span>
+                        <input type="date" id="cpLedTo" class="cp-input" style="width:140px; height:34px; font-size:12.5px;">
+                        <button type="button" onclick="window.cpLoadLedger()" style="background:var(--cp-primary); color:#fff; border:none; height:34px; padding:0 14px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                            Display
+                        </button>
+                    </div>
+
+                    <div class="cp-kpi-grid" style="margin-bottom:12px;">
+                        <div class="cp-kpi"><div class="cp-kpi-lbl">Opening</div><div class="cp-kpi-val" id="cpLedOpen" style="font-size:15px;">Rs. 0</div></div>
+                        <div class="cp-kpi"><div class="cp-kpi-lbl">Total Debit</div><div class="cp-kpi-val" id="cpLedDeb" style="font-size:15px; color:#dc2626;">Rs. 0</div></div>
+                        <div class="cp-kpi"><div class="cp-kpi-lbl">Total Credit</div><div class="cp-kpi-val" id="cpLedCred" style="font-size:15px; color:#15803d;">Rs. 0</div></div>
+                        <div class="cp-kpi"><div class="cp-kpi-lbl">Closing Balance</div><div class="cp-kpi-val" id="cpLedClose" style="font-size:15px; color:var(--cp-primary);">Rs. 0</div></div>
+                    </div>
+
+                    <div class="cp-table-wrap">
+                        <table class="cp-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Ref No.</th>
+                                    <th>Description</th>
+                                    <th style="text-align:right;">Debit</th>
+                                    <th style="text-align:right;">Credit</th>
+                                    <th style="text-align:right;">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cpLedgerTbody">
+                                <tr><td colspan="6" style="text-align:center; padding:20px; color:var(--cp-muted);">Loading ledger...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MOBILE BOTTOM NAVIGATION -->
+        <div class="cp-bottom-nav">
+            <button type="button" class="cp-bnav-btn active" data-pane="home" onclick="window.cpSwitchPane('home')"><i class="fas fa-home"></i><span>Home</span></button>
+            <button type="button" class="cp-bnav-btn" data-pane="order" onclick="window.cpSwitchPane('order')"><i class="fas fa-cart-plus"></i><span>New Order</span></button>
+            <button type="button" class="cp-bnav-btn" data-pane="orders" onclick="window.cpSwitchPane('orders')"><i class="fas fa-clipboard-list"></i><span>Orders</span></button>
+            <button type="button" class="cp-bnav-btn" data-pane="ledger" onclick="window.cpSwitchPane('ledger')"><i class="fas fa-book"></i><span>Ledger</span></button>
+        </div>
+    </div>
+
+<script>
+(function() {
+    var cpItems = [];
+    var cpCart = [];
+
+    function fmtAmt(v) {
+        return parseFloat(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function fmtDate(d) {
+        if (!d) return '';
+        var p = String(d).split(' ')[0].split('-');
+        if (p.length !== 3) return d;
+        var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return p[2] + '-' + (m[parseInt(p[1],10)-1] || p[1]) + '-' + p[0];
+    }
+    function localDateStr(dt) {
+        var d = dt || new Date();
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    function showApp(cust) {
+        document.getElementById('cpLoginView').style.display = 'none';
+        document.getElementById('cpAppView').style.display = 'flex';
+        document.getElementById('cpHeaderCustName').textContent = (cust.customer_code ? cust.customer_code + ' - ' : '') + (cust.customer_name || 'Customer');
+        if (cust.company_name) document.getElementById('cpHeaderCompName').textContent = cust.company_name;
+
+        var now = new Date();
+        var first = new Date(now.getFullYear(), now.getMonth(), 1);
+        document.getElementById('cpLedFrom').value = localDateStr(first);
+        document.getElementById('cpLedTo').value = localDateStr(now);
+
+        window.cpLoadItems();
+        window.cpLoadOrders();
+        window.cpLoadLedger();
+    }
+
+    window.cpDoLogin = async function(e) {
+        e.preventDefault();
+        var u = document.getElementById('cpLoginUser').value.trim();
+        var p = document.getElementById('cpLoginPass').value;
+        var err = document.getElementById('cpLoginErr');
+        var btn = document.getElementById('cpLoginBtn');
+        err.style.display = 'none';
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
+
+        try {
+            var res = await fetch('api/customer_portal.php?action=portal_login', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: u, password: p })
+            });
+            var data = await res.json();
+            if (data.status === 'success' && data.customer) {
+                showApp(data.customer);
+            } else {
+                err.textContent = data.error || 'Login failed.';
+                err.style.display = 'block';
+            }
+        } catch (ex) {
+            err.textContent = 'Connection error: ' + ex.message;
+            err.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In to Portal';
+        }
+    };
+
+    window.cpDoLogout = async function() {
+        await fetch('api/customer_portal.php?action=portal_logout', { credentials: 'same-origin' });
+        location.reload();
+    };
+
+    window.cpSwitchPane = function(pane) {
+        document.querySelectorAll('.cp-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.cp-dtab, .cp-bnav-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.pane === pane);
+        });
+        var map = { home: 'cpPaneHome', order: 'cpPaneOrder', orders: 'cpPaneOrders', ledger: 'cpPaneLedger' };
+        var target = document.getElementById(map[pane]);
+        if (target) target.classList.add('active');
+        if (pane === 'orders') window.cpLoadOrders();
+        if (pane === 'ledger') window.cpLoadLedger();
+    };
+
+    window.cpLoadItems = async function() {
+        try {
+            var res = await fetch('api/customer_portal.php?action=portal_items&_t=' + Date.now(), { credentials: 'same-origin' });
+            var json = await res.json();
+            if (json.status === 'success') cpItems = json.data || [];
+        } catch (e) {}
+    };
+
+    window.cpFilterItems = function(q) {
+        var box = document.getElementById('cpItemResults');
+        var term = (q || '').trim().toLowerCase();
+        var matches = cpItems.filter(it => !term || String(it.name).toLowerCase().includes(term) || String(it.code).toLowerCase().includes(term)).slice(0, 30);
+        if (!matches.length) {
+            box.innerHTML = '<div style="padding:10px; color:#64748b; text-align:center;">No items found</div>';
+        } else {
+            box.innerHTML = matches.map(it => {
+                return `<div class="cp-item-opt" onclick="window.cpAddCartItem(${it.id})">
+                    <div>
+                        <div style="font-weight:700; color:#0f172a;">${esc(it.name)}</div>
+                        <div style="font-size:11.5px; color:#64748b;">${esc(it.code)} | ${esc(it.unit || 'Pcs')} | Wt: ${parseFloat(it.qty_per_piece||0).toFixed(2)} KG</div>
+                    </div>
+                    <div style="font-weight:800; color:var(--cp-primary); white-space:nowrap;">Rs. ${fmtAmt(it.rate)}</div>
+                </div>`;
+            }).join('');
+        }
+        box.style.display = 'block';
+    };
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.cp-item-search-wrap')) {
+            var box = document.getElementById('cpItemResults');
+            if (box) box.style.display = 'none';
+        }
+    });
+
+    window.cpAddCartItem = function(itemId) {
+        document.getElementById('cpItemResults').style.display = 'none';
+        document.getElementById('cpItemSearch').value = '';
+        var it = cpItems.find(x => Number(x.id) === Number(itemId));
+        if (!it) return;
+        var ex = cpCart.find(c => Number(c.item_id) === Number(itemId));
+        if (ex) {
+            ex.qty += 1;
+        } else {
+            cpCart.push({
+                item_id: it.id,
+                code: it.code,
+                name: it.name,
+                unit: it.unit || 'Pcs',
+                qty: 1,
+                qty_per_piece: parseFloat(it.qty_per_piece || 0),
+                rate: parseFloat(it.rate || 0)
+            });
+        }
+        renderCart();
+    };
+
+    window.cpUpdateCartQty = function(idx, val) {
+        var q = parseFloat(val || 0);
+        if (isNaN(q) || q < 0) q = 0;
+        if (cpCart[idx]) cpCart[idx].qty = q;
+        renderCart(true);
+    };
+
+    window.cpRemoveCartItem = function(idx) {
+        cpCart.splice(idx, 1);
+        renderCart();
+    };
+
+    function renderCart(keepFocus) {
+        var list = document.getElementById('cpCartList');
+        if (!cpCart.length) {
+            list.innerHTML = '<div style="text-align:center; padding:24px; color:var(--cp-muted); border:1px dashed var(--cp-border); border-radius:8px;">Search and tap any item above to add it to your order.</div>';
+            document.getElementById('cpCartTotQty').textContent = '0';
+            document.getElementById('cpCartTotWeight').textContent = '0.00 KG';
+            document.getElementById('cpCartTotAmt').textContent = 'Rs. 0.00';
+            return;
+        }
+        var totQ = 0, totW = 0, totA = 0;
+        if (!keepFocus) {
+            list.innerHTML = cpCart.map((c, idx) => {
+                var wt = c.qty * c.qty_per_piece;
+                var amt = c.qty * c.rate;
+                totQ += c.qty; totW += wt; totA += amt;
+                return `<div class="cp-cart-card">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+                        <div>
+                            <div style="font-weight:700; color:#0f172a;">${esc(c.name)}</div>
+                            <div style="font-size:11.5px; color:#64748b;">${esc(c.code)} | Rate: <strong>Rs. ${fmtAmt(c.rate)}</strong></div>
+                        </div>
+                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:5px; padding:4px 8px; cursor:pointer;"><i class="fas fa-trash"></i></button>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size:12px; font-weight:600;">Qty:</span>
+                            <input type="number" min="0" step="any" class="cp-qty-input" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
+                            <span style="font-size:12px; color:#64748b;">${esc(c.unit)}</span>
+                        </div>
+                        <div style="text-align:right; font-size:12.5px;">
+                            <span style="color:#64748b;">Wt: <strong id="cpWt_${idx}">${wt.toFixed(2)} KG</strong></span> &nbsp;|&nbsp;
+                            <span style="color:var(--cp-primary); font-weight:800;" id="cpAmt_${idx}">Rs. ${fmtAmt(amt)}</span>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        } else {
+            cpCart.forEach((c, idx) => {
+                var wt = c.qty * c.qty_per_piece;
+                var amt = c.qty * c.rate;
+                totQ += c.qty; totW += wt; totA += amt;
+                var wEl = document.getElementById('cpWt_' + idx);
+                var aEl = document.getElementById('cpAmt_' + idx);
+                if (wEl) wEl.textContent = wt.toFixed(2) + ' KG';
+                if (aEl) aEl.textContent = 'Rs. ' + fmtAmt(amt);
+            });
+        }
+        document.getElementById('cpCartTotQty').textContent = totQ.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        document.getElementById('cpCartTotWeight').textContent = totW.toFixed(2) + ' KG';
+        document.getElementById('cpCartTotAmt').textContent = 'Rs. ' + fmtAmt(totA);
+    }
+
+    window.cpSubmitOrder = async function() {
+        var valid = cpCart.filter(c => c.qty > 0).map(c => ({ item_id: c.item_id, qty: c.qty }));
+        if (!valid.length) {
+            alert('Please add items with quantity greater than 0.');
+            return;
+        }
+        var btn = document.getElementById('cpSubmitOrderBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+        try {
+            var res = await fetch('api/customer_portal.php?action=portal_place_order', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    items: valid,
+                    remarks: document.getElementById('cpOrderRemarks').value.trim()
+                })
+            });
+            var data = await res.json();
+            if (data.status === 'success') {
+                cpCart = [];
+                document.getElementById('cpOrderRemarks').value = '';
+                renderCart();
+                alert('Order ' + data.order_no + ' placed successfully! Status: Pending');
+                window.cpSwitchPane('orders');
+            } else {
+                alert('Error: ' + (data.error || 'Could not place order'));
+            }
+        } catch (e) {
+            alert('Error: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Order';
+        }
+    };
+
+    function statusBadge(st) {
+        if (st === 'Pending') return '<span class="cp-badge cp-b-pending">Pending</span>';
+        if (st === 'In Progress') return '<span class="cp-badge cp-b-progress">In Progress</span>';
+        if (st === 'Delivered') return '<span class="cp-badge cp-b-delivered">Delivered</span>';
+        if (st === 'Completed') return '<span class="cp-badge cp-b-completed">Completed</span>';
+        return '<span class="cp-badge cp-b-rejected">' + esc(st) + '</span>';
+    }
+
+    window.cpLoadOrders = async function() {
+        try {
+            var res = await fetch('api/customer_portal.php?action=portal_my_orders&_t=' + Date.now(), { credentials: 'same-origin' });
+            var json = await res.json();
+            if (json.status !== 'success') return;
+            var orders = json.data || [];
+
+            var pCnt = 0, iCnt = 0, dCnt = 0;
+            orders.forEach(o => {
+                var s = o.display_status || o.status;
+                if (s === 'Pending') pCnt++;
+                else if (s === 'In Progress') iCnt++;
+                else if (s === 'Delivered' || s === 'Completed') dCnt++;
+            });
+            document.getElementById('cpKpiPending').textContent = pCnt;
+            document.getElementById('cpKpiProgress').textContent = iCnt;
+            document.getElementById('cpKpiDelivered').textContent = dCnt;
+
+            var renderOrderCards = (arr) => {
+                if (!arr.length) return '<div style="text-align:center; padding:20px; color:#64748b;">No orders placed yet.</div>';
+                return arr.map(o => {
+                    var st = o.display_status || o.status;
+                    var itemsHtml = (o.items || []).map(it => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0; border-bottom:1px dashed #e2e8f0;">
+                        <span>${esc(it.item_name)} (${it.qty} ${esc(it.unit||'')} | ${parseFloat(it.weight_kg||0).toFixed(2)} KG)</span>
+                        <strong>Rs. ${fmtAmt(it.amount)}</strong>
+                    </div>`).join('');
+                    return `<div class="cp-cart-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <div>
+                                <strong style="font-size:14px; color:var(--cp-primary);">${esc(o.order_no)}</strong>
+                                <span style="font-size:12px; color:#64748b; margin-left:6px;">${fmtDate(o.order_date)}</span>
+                            </div>
+                            ${statusBadge(st)}
+                        </div>
+                        <div style="font-size:12.5px; color:#334155; margin-bottom:6px;">
+                            Qty: <strong>${parseFloat(o.total_qty||0)}</strong> &nbsp;|&nbsp;
+                            Weight: <strong>${parseFloat(o.total_weight||0).toFixed(2)} KG</strong> &nbsp;|&nbsp;
+                            Amount: <strong>Rs. ${fmtAmt(o.total_amount)}</strong>
+                        </div>
+                        <details style="font-size:12px; color:#475569;">
+                            <summary style="cursor:pointer; font-weight:600; color:var(--cp-primary);">View Items (${(o.items||[]).length})</summary>
+                            <div style="margin-top:6px;">${itemsHtml}</div>
+                        </details>
+                    </div>`;
+                }).join('');
+            };
+
+            document.getElementById('cpOrdersList').innerHTML = renderOrderCards(orders);
+            document.getElementById('cpHomeRecentOrders').innerHTML = renderOrderCards(orders.slice(0, 3));
+        } catch (e) {}
+    };
+
+    window.cpLoadLedger = async function() {
+        var f = document.getElementById('cpLedFrom').value;
+        var t = document.getElementById('cpLedTo').value;
+        var tbody = document.getElementById('cpLedgerTbody');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">Loading...</td></tr>';
+        try {
+            var res = await fetch(`api/customer_portal.php?action=portal_my_ledger&from_date=${encodeURIComponent(f)}&to_date=${encodeURIComponent(t)}&_t=${Date.now()}`, { credentials: 'same-origin' });
+            var json = await res.json();
+            if (json.status !== 'success') return;
+
+            document.getElementById('cpLedOpen').textContent = 'Rs. ' + fmtAmt(json.opening_balance);
+            document.getElementById('cpLedDeb').textContent = 'Rs. ' + fmtAmt(json.total_debit);
+            document.getElementById('cpLedCred').textContent = 'Rs. ' + fmtAmt(json.total_credit);
+            document.getElementById('cpLedClose').textContent = 'Rs. ' + fmtAmt(json.closing_balance);
+            document.getElementById('cpKpiBalance').textContent = 'Rs. ' + fmtAmt(json.closing_balance);
+
+            var rows = json.rows || [];
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">No transactions in this period.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(r => `<tr>
+                <td style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
+                <td style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
+                <td>${esc(r.description)}</td>
+                <td style="text-align:right;">${parseFloat(r.debit||0) > 0 ? fmtAmt(r.debit) : ''}</td>
+                <td style="text-align:right; color:#15803d;">${parseFloat(r.credit||0) > 0 ? fmtAmt(r.credit) : ''}</td>
+                <td style="text-align:right; font-weight:700;">${fmtAmt(r.balance)}</td>
+            </tr>`).join('');
+        } catch (e) {}
+    };
+
+    // Check existing session on load
+    fetch('api/customer_portal.php?action=portal_check&_t=' + Date.now(), { credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'logged_in' && d.customer) {
+                showApp(d.customer);
+            }
+        })
+        .catch(() => {});
+})();
+</script>
+</body>
+</html>
