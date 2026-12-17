@@ -1,173 +1,425 @@
-﻿<div style="display: flex; flex-direction: column; height: 100%; background: #ffffff; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px;">
-    
-    <!-- Filter Section -->
+﻿<div id="prod_rep_root" style="display: flex; flex-direction: column; height: 100%; background: #f4f7f9; padding: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; overflow: hidden; box-sizing: border-box;">
+
     <style>
-        .gj-tool-btn {
+        #prod_rep_root .prod-filter-card {
             background: #ffffff;
-            border: 1px solid #94a3b8;
-            padding: 2px 4px;
-            font-size: 11px;
-            font-weight: 700;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+        #prod_rep_root .prod-filter-layout {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        #prod_rep_root .prod-filter-left {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            min-width: 560px;
+        }
+        #prod_rep_root .prod-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #eef2f6;
+        }
+        #prod_rep_root .prod-radio-lbl,
+        #prod_rep_root .prod-chk-lbl {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             cursor: pointer;
-            border-radius: 4px;
-            color: #4a789c;
-            transition: all 0.2s;
-            height: 38px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            user-select: none;
+        }
+        #prod_rep_root .prod-chk-lbl {
+            width: 106px;
+            flex-shrink: 0;
+        }
+        #prod_rep_root input[type="radio"],
+        #prod_rep_root input[type="checkbox"] {
+            accent-color: var(--theme-primary, #0f4c5c);
+            cursor: pointer;
+        }
+        #prod_rep_root .prod-filter-cols {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(260px, 1fr));
+            gap: 7px 16px;
+        }
+        #prod_rep_root .prod-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: relative;
+        }
+        #prod_rep_root .prod-input {
+            height: 28px;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        #prod_rep_root .prod-input:focus {
+            border-color: var(--theme-primary, #0f4c5c);
+        }
+        #prod_rep_root .prod-input:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Custom Searchable Dropdown */
+        #prod_rep_root .prod-dd {
+            position: relative;
+            flex: 1;
+            min-width: 140px;
+        }
+        #prod_rep_root .prod-dd-trigger {
+            width: 100%;
+            height: 28px;
+            padding: 0 24px 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #prod_rep_root .prod-dd-trigger::after {
+            content: '\25BC';
+            position: absolute;
+            right: 8px;
+            font-size: 9px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        #prod_rep_root .prod-dd.disabled .prod-dd-trigger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        #prod_rep_root .prod-dd-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid var(--theme-primary, #0f4c5c);
+            border-radius: 6px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            z-index: 1050;
+            overflow: hidden;
+        }
+        #prod_rep_root .prod-dd.open .prod-dd-menu {
+            display: block;
+        }
+        #prod_rep_root .prod-dd-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+            outline: none;
+        }
+        #prod_rep_root .prod-dd-list {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        #prod_rep_root .prod-dd-opt {
+            padding: 5px 9px;
+            font-size: 12px;
+            color: #1e293b;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #prod_rep_root .prod-dd-opt:hover,
+        #prod_rep_root .prod-dd-opt.active {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+
+        /* Action Buttons */
+        #prod_rep_root .prod-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        #prod_rep_root .prod-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: normal;
-            line-height: 1;
-            text-align: center;
-            width: 75px;
-            min-width: 75px;
-            word-wrap: break-word;
-        }
-        .gj-tool-btn:hover { background: #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .gj-btn-info { background: #4a789c !important; color: white !important; border-color: #4a789c !important; }
-        .gj-btn-info:hover { background: #3b6998 !important; }
-        .filter-tbl td { padding: 1px 0; }
-        .filter-tbl select, .filter-tbl input[type="date"] {
-            border: 1px solid #999;
-            height: 20px;
-            box-sizing: border-box;
-            padding: 0 2px;
-            font-size: 11px;
-        }
-    </style>
-    <div style="background: #F9F9F9; padding: 5px; border: 1px solid #999; margin-bottom: 5px; position: relative;">
-
-        <!-- Action Buttons -->
-        <div style="position: absolute; right: 5px; top: 5px; display: flex; gap: 5px;">
-            <button id="pr_btn_display" class="gj-tool-btn gj-btn-info">Display</button>
-            <button id="pr_btn_print" class="gj-tool-btn gj-btn-info">Print</button>
-            <button id="pr_btn_excel" class="gj-tool-btn gj-btn-info">Excel</button>
-        </div>
-
-        <table class="filter-tbl" style="width: min(calc(100% - 260px), 720px); min-width: 340px; font-size: 11px; margin-left: 50px;">
-            <tr>
-                <td style="width: 20px;"><input type="radio" name="pr_cat_mode" id="pr_all_items" value="all" checked></td>
-                <td style="width: 100px; font-weight: bold; font-style: italic;" colspan="3">All Inventory Items</td>
-            </tr>
-            <tr>
-                <td><input type="radio" name="pr_cat_mode" id="pr_select_cat" value="select"></td>
-                <td style="font-weight: bold; font-style: italic;">Select Category</td>
-                <td colspan="2">
-                    <select id="pr_category" style="width: 100%;" disabled>
-                        <option value="">Select Category...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="pr_use_subcat"></td>
-                <td style="font-weight: bold; font-style: italic;">Sub Category</td>
-                <td colspan="2">
-                    <select id="pr_sub_category" style="width: 100%;" disabled>
-                        <option value="">Select Sub Category...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="pr_use_location"></td>
-                <td style="font-weight: bold; font-style: italic;">Location</td>
-                <td colspan="2">
-                    <select id="pr_location" style="width: 100%;" disabled>
-                        <option value="">Select Location...</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td><input type="checkbox" id="pr_use_date"></td>
-                <td style="font-weight: bold; font-style: italic;">Period From</td>
-                <td colspan="2">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <input type="date" id="pr_date_from" style="width: 110px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                        <span style="font-weight: bold;">To</span>
-                        <input type="date" id="pr_date_to" style="width: 110px; text-align: center; font-family: 'Segoe UI';" disabled onclick="this.select()">
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Data Grid -->
-    <div id="pr_table_container" style="flex: 1; border: 1px solid #999; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
-        <!-- Header (Fixed) -->
-        <div style="background: #EAEAEA; font-size: 11px; font-weight: bold; border-bottom: 1px solid #999; flex-shrink: 0; overflow-y: scroll;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="pr_table">
-                <thead>
-                    <tr>
-                        <th style="width: 25px; border-right: 1px solid #999; padding: 2px; text-align: center;"></th>
-                        <th style="width: 100px; border-right: 1px solid #999; padding: 2px; text-align: center;">Item Code</th>
-                        <th style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: center;">HS Code</th>
-                        <th style="border-right: 1px solid #999; padding: 2px; text-align: center;">Item Name</th>
-                        <th style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: center;">Pieces</th>
-                        <th style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: center;">Quantity</th>
-                        <th style="width: 50px; border-right: 1px solid #999; padding: 2px; text-align: center;">Unit</th>
-                        <th style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: center;">Average Rate</th>
-                        <th style="width: 100px; padding: 2px; text-align: center;">Amount</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-        <!-- Body (Scrollable) -->
-        <div style="flex: 1; overflow-y: scroll; font-size: 11px;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;" id="pr_tbody_table">
-                <tbody id="pr_tbody">
-                    <!-- Data populated via JS -->
-                </tbody>
-            </table>
-        </div>
-        <!-- Footer (Fixed) -->
-        <div style="background: #c0c0c0; font-size: 11px; font-weight: bold; flex-shrink: 0; overflow-y: scroll; border-top: 1px solid #999;">
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                <tfoot>
-                    <tr>
-                        <td style="width: 25px; border-right: 1px solid #999; border-left: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 100px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 90px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="border-right: 1px solid #999; padding: 2px; text-align: right; font-style: italic; border-bottom: 1px solid #999; background: transparent;">Totals</td>
-                        <td style="width: 70px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="pr_tot_pieces">0.00</td>
-                        <td style="width: 90px; border-right: 1px solid #999; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="pr_tot_qty">0.00</td>
-                        <td style="width: 50px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 90px; border-right: 1px solid #999; padding: 2px; border-bottom: 1px solid #999; background: transparent;">&nbsp;</td>
-                        <td style="width: 100px; padding: 2px; text-align: right; background: #fff; border-bottom: 1px solid #999;" id="pr_tot_amt">0.00</td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-
-    <style>
-        .pr-btn {
-            background-color: #1F4E79;
-            color: #fff;
-            border: 1px solid #000;
-            padding: 5px 15px;
+            gap: 6px;
+            height: 34px;
+            padding: 0 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
-            font-size: 11px;
-            font-weight: bold;
-            border-radius: 3px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            transition: all 0.15s;
         }
-        .pr-btn:hover { background-color: #153859; }
-        
-        #pr_tbody tr { border-bottom: 1px solid #eee; cursor: pointer; }
-        #pr_tbody tr.selected td { background-color: var(--theme-primary, #1F4E79) !important; color: white; }
-        #pr_tbody td { padding: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid #e0e0e0; }
-        #pr_tbody td:last-child { border-right: none; }
+        #prod_rep_root #pr_btn_display {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+        }
+        #prod_rep_root #pr_btn_display:hover { filter: brightness(1.08); }
+        #prod_rep_root #pr_btn_excel {
+            background: #ffffff;
+            color: #15803d;
+            border-color: #86efac;
+        }
+        #prod_rep_root #pr_btn_excel:hover { background: #f0fdf4; }
+        #prod_rep_root #pr_btn_print {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+        #prod_rep_root #pr_btn_print:hover { background: #f8fafc; }
 
-        .pr-row-pointer {
+        /* Grid Card */
+        #prod_rep_root .prod-grid-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid #d5e0e5;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        }
+        #prod_rep_root .prod-tbl-scroll {
+            flex: 1;
+            overflow: auto;
+        }
+        #prod_rep_root #pr_table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+            table-layout: fixed;
+        }
+        #prod_rep_root #pr_table thead th {
+            background: var(--theme-primary, #0f4c5c);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.25px;
+            padding: 5px 6px;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 6;
+            white-space: nowrap;
+        }
+        #prod_rep_root #pr_table thead tr.prod-sub-hdr th {
+            top: 24px;
+            background: color-mix(in srgb, var(--theme-primary, #0f4c5c) 82%, #000000);
+            font-size: 9.5px;
+            padding: 4px 5px;
+            z-index: 5;
+        }
+        #prod_rep_root #pr_table tbody td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #eef2f6;
+            padding: 4px 6px;
+            color: #1e293b;
+        }
+        #prod_rep_root #pr_tbody tr { cursor: pointer; }
+        #prod_rep_root #pr_tbody tr:hover td { background: #f0f9ff; }
+        #prod_rep_root #pr_tbody tr.selected td {
+            background-color: var(--theme-primary, #0f4c5c) !important;
+            color: #ffffff !important;
+        }
+        #prod_rep_root .prod-row-pointer {
             display: inline-block;
             width: 0;
             height: 0;
             border-top: 4px solid transparent;
             border-bottom: 4px solid transparent;
             border-left: 6px solid transparent;
-            margin-left: 2px;
         }
-        
-        #pr_tbody tr.selected .pr-row-pointer {
-            border-left-color: white;
+        #prod_rep_root #pr_tbody tr.selected .prod-row-pointer {
+            border-left-color: #ffffff;
+        }
+        #prod_rep_root #pr_table tfoot td {
+            position: sticky;
+            bottom: 0;
+            background: #f1f5f9;
+            border-top: 1px solid #cbd5e1;
+            border-right: 1px solid #cbd5e1;
+            padding: 5px 6px;
+            font-weight: 700;
+            font-size: 11px;
+            color: #0f172a;
+            z-index: 5;
         }
     </style>
+
+    <!-- Filter Card -->
+    <div class="prod-filter-card">
+        <div class="prod-filter-layout">
+            <div class="prod-filter-left">
+                <!-- Mode Radio Bar -->
+                <div class="prod-mode-bar">
+                    <label class="prod-radio-lbl" for="pr_all_items">
+                        <input type="radio" name="pr_cat_mode" id="pr_all_items" value="all" checked>
+                        <span>All Inventory Items</span>
+                    </label>
+                </div>
+
+                <!-- 2-Column Filter Grid -->
+                <div class="prod-filter-cols">
+                    <!-- Col 1 Row 1: Select Category -->
+                    <div class="prod-filter-row">
+                        <label class="prod-chk-lbl" for="pr_select_cat">
+                            <input type="radio" name="pr_cat_mode" id="pr_select_cat" value="select"> Category
+                        </label>
+                        <select id="pr_category" style="display:none;" disabled>
+                            <option value="">Select Category...</option>
+                        </select>
+                        <div class="prod-dd disabled" id="prod_dd_cat" data-for="pr_category" data-value="">
+                            <button type="button" class="prod-dd-trigger" disabled>Select Category...</button>
+                            <div class="prod-dd-menu">
+                                <input type="text" class="prod-dd-search" placeholder="Search category...">
+                                <div class="prod-dd-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Col 2 Row 1: Location -->
+                    <div class="prod-filter-row">
+                        <label class="prod-chk-lbl" for="pr_use_location">
+                            <input type="checkbox" id="pr_use_location"> Location
+                        </label>
+                        <select id="pr_location" style="display:none;" disabled>
+                            <option value="">Select Location...</option>
+                        </select>
+                        <div class="prod-dd disabled" id="prod_dd_loc" data-for="pr_location" data-value="">
+                            <button type="button" class="prod-dd-trigger" disabled>Select Location...</button>
+                            <div class="prod-dd-menu">
+                                <input type="text" class="prod-dd-search" placeholder="Search location...">
+                                <div class="prod-dd-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Col 1 Row 2: Sub Category -->
+                    <div class="prod-filter-row">
+                        <label class="prod-chk-lbl" for="pr_use_subcat">
+                            <input type="checkbox" id="pr_use_subcat"> Sub Category
+                        </label>
+                        <select id="pr_sub_category" style="display:none;" disabled>
+                            <option value="">Select Sub Category...</option>
+                        </select>
+                        <div class="prod-dd disabled" id="prod_dd_subcat" data-for="pr_sub_category" data-value="">
+                            <button type="button" class="prod-dd-trigger" disabled>Select Sub Category...</button>
+                            <div class="prod-dd-menu">
+                                <input type="text" class="prod-dd-search" placeholder="Search sub category...">
+                                <div class="prod-dd-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Col 2 Row 2: Period From / To -->
+                    <div class="prod-filter-row">
+                        <label class="prod-chk-lbl" for="pr_use_date">
+                            <input type="checkbox" id="pr_use_date"> Period From
+                        </label>
+                        <input type="date" id="pr_date_from" class="prod-input" style="flex: 1; min-width: 112px;" disabled>
+                        <span style="font-weight: 600; font-size: 11px; color: #475569;">To</span>
+                        <input type="date" id="pr_date_to" class="prod-input" style="flex: 1; min-width: 112px;" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="prod-actions">
+                <button type="button" id="pr_btn_display" class="prod-btn"><i class="fas fa-search"></i> Display</button>
+                <button type="button" id="pr_btn_excel" class="prod-btn"><i class="fas fa-file-excel"></i> Excel</button>
+                <button type="button" id="pr_btn_print" class="prod-btn"><i class="fas fa-print"></i> Print</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Grid Card -->
+    <div class="prod-grid-card" id="pr_table_container">
+        <div class="prod-tbl-scroll">
+            <table id="pr_table">
+                <colgroup>
+                    <col style="width: 24px;">
+                    <col style="width: 96px;">
+                    <col style="width: 88px;">
+                    <col>
+                    <col style="width: 86px;">
+                    <col style="width: 86px;">
+                    <col style="width: 94px;">
+                    <col style="width: 56px;">
+                    <col style="width: 88px;">
+                    <col style="width: 108px;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th rowspan="2"></th>
+                        <th rowspan="2" style="text-align: left;">Item Code</th>
+                        <th rowspan="2" style="text-align: left;">HS Code</th>
+                        <th rowspan="2" style="text-align: left;">Item Name</th>
+                        <th colspan="3" style="text-align: center;">Produced Stock</th>
+                        <th rowspan="2" style="text-align: center;">Unit</th>
+                        <th rowspan="2" style="text-align: right;">Avg. Rate</th>
+                        <th rowspan="2" style="text-align: right;">Amount</th>
+                    </tr>
+                    <tr class="prod-sub-hdr">
+                        <th style="text-align: right;">Ctn / Bags</th>
+                        <th style="text-align: right;">Pcs</th>
+                        <th style="text-align: right;">Kg</th>
+                    </tr>
+                </thead>
+                <tbody id="pr_tbody"></tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4" style="text-align: right; font-style: italic; color: #334155;">Totals</td>
+                        <td id="pr_tot_ctn" style="text-align: right; background: #fff;">0.00</td>
+                        <td id="pr_tot_pcs" style="text-align: right; background: #fff;">0.00</td>
+                        <td id="pr_tot_kg"  style="text-align: right; background: #fff;">0.00</td>
+                        <td colspan="2" style="background: transparent;"></td>
+                        <td id="pr_tot_amt" style="text-align: right; background: #fff;">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
 </div>

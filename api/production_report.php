@@ -1,5 +1,6 @@
 <?php
 require 'db_config.php';
+require_once 'inventory_costing_helpers.php';
 
 header('Content-Type: application/json');
 
@@ -13,71 +14,33 @@ if ($action === 'get_data') {
     $from_date = $_GET['from_date'] ?? null;
     $to_date = $_GET['to_date'] ?? null;
 
-    // Ensure tables exist before querying
-    $pdo->exec("CREATE TABLE IF NOT EXISTS production_notes (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        company_id INT NOT NULL,
-        serial_no INT NOT NULL,
-        date DATE NOT NULL,
-        reference_no VARCHAR(100),
-        inventory_location_id INT,
-        job_id INT,
-        employee_id INT,
-        debit_account_id INT,
-        credit_account_id INT,
-        remarks TEXT,
-        total_pieces DECIMAL(15,2) DEFAULT 0,
-        total_qty DECIMAL(15,2) DEFAULT 0,
-        total_amount DECIMAL(15,2) DEFAULT 0,
-        is_cancelled TINYINT DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX (company_id, serial_no)
-    ) ENGINE=InnoDB");
-
-    $pdo->exec("CREATE TABLE IF NOT EXISTS production_note_items (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        pn_id INT NOT NULL,
-        item_id INT NOT NULL,
-        description TEXT,
-        pieces DECIMAL(15,2) DEFAULT 0,
-        qty DECIMAL(15,2) DEFAULT 0,
-        rate DECIMAL(15,2) DEFAULT 0,
-        amount DECIMAL(15,2) DEFAULT 0,
-        sort_order INT DEFAULT 0,
-        FOREIGN KEY (pn_id) REFERENCES production_notes(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB");
-
-    // --- AUTO CLEANUP DUPLICATE SERIAL NUMBERS ---
-    $dupStmt = $pdo->query("SELECT serial_no, company_id, COUNT(*) as cnt FROM production_notes GROUP BY serial_no, company_id HAVING cnt > 1");
-    $duplicates = $dupStmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($duplicates as $dup) {
-        $s = $pdo->prepare("SELECT id FROM production_notes WHERE serial_no = ? AND company_id = ? ORDER BY id DESC");
-        $s->execute([$dup['serial_no'], $dup['company_id']]);
-        $ids = $s->fetchAll(PDO::FETCH_COLUMN);
-        array_shift($ids); // keep the newest one
-        if (!empty($ids)) {
-            $delIds = implode(',', $ids);
-            $pdo->exec("DELETE FROM production_notes WHERE id IN ($delIds)");
-        }
-    }
-    // ---------------------------------------------
-
     $sql = "
-        SELECT 
-            i.code as item_code, 
+        SELECT
+            i.id as item_id,
+            i.code as item_code,
             i.hs_code,
-            i.name as item_name, 
+            i.name as item_name,
             i.unit,
-            SUM(pni.pieces) as total_pieces,
-            SUM(pni.qty) as total_qty, 
-            SUM(pni.amount) as total_amount
+            i.category_type,
+            COALESCE(i.unit_weight, 0) as unit_weight,
+            COALESCE(i.qty_per_piece, 0) as qty_per_piece,
+            COALESCE(i.carton, 0) as carton,
+            sc.name as sub_category_name,
+            mc.name as main_category_name,
+            mc.category_type as main_category_type,
+            COALESCE(pni.pieces, 0) as pieces,
+            COALESCE(pni.qty, 0) as qty,
+            COALESCE(pni.amount, 0) as amount
         FROM production_note_items pni
         JOIN production_notes pn ON pn.id = pni.pn_id
         JOIN inv_items i ON pni.item_id = i.id
         LEFT JOIN inv_sub_categories sc ON i.sub_id = sc.id
-        WHERE pn.company_id = ? AND pn.is_cancelled = 0
+        LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
+        WHERE pn.company_id = ?
+          AND COALESCE(pn.is_cancelled, 0) = 0
+          AND (pni.qty > 0 OR pni.pieces > 0)
     ";
-    
+
     $params = [$company_id];
 
     if ($category_id) {
@@ -98,16 +61,112 @@ if ($action === 'get_data') {
         $params[] = $to_date;
     }
 
-    $sql .= " GROUP BY i.id, i.code, i.hs_code, i.name, i.unit ORDER BY i.name ASC";
+    $sql .= " ORDER BY i.name ASC, pni.id ASC";
 
     try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        file_put_contents(__DIR__ . '/../debug_log.txt', "Rows fetched: " . count($data) . "\n", FILE_APPEND);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $grouped = [];
+        foreach ($rows as $r) {
+            $itemId = $r['item_id'];
+            if (!isset($grouped[$itemId])) {
+                $unitDef = resolveItemCategoryAndUnits($r);
+                $grouped[$itemId] = [
+                    'item_code' => $r['item_code'],
+                    'hs_code' => $r['hs_code'],
+                    'item_name' => $r['item_name'],
+                    'unit' => $r['unit'],
+                    'unit_def' => $unitDef,
+                    'total_pieces' => 0.0,
+                    'total_qty' => 0.0,
+                    'total_amount' => 0.0
+                ];
+            }
+            $grouped[$itemId]['total_pieces'] += floatval($r['pieces']);
+            $grouped[$itemId]['total_qty'] += floatval($r['qty']);
+            $grouped[$itemId]['total_amount'] += floatval($r['amount']);
+        }
+
+        $data = [];
+        foreach ($grouped as $g) {
+            $totPcs = $g['total_pieces'];
+            $totQty = $g['total_qty'];
+            $totAmt = $g['total_amount'];
+            $unitDef = $g['unit_def'];
+            $grp = $unitDef['group'] ?? 'Other';
+            $u = strtoupper(trim((string)($g['unit'] ?? '')));
+
+            $ctnBags = null;
+            $pcs = null;
+            $kg = null;
+
+            if ($grp === 'Fittings') {
+                $pcsPerCtn = ($unitDef['pcs_per_ctn'] ?? 0) > 0 ? floatval($unitDef['pcs_per_ctn']) : 1.0;
+                $wtPerPc = ($unitDef['weight_per_pc'] ?? 0) > 0 ? floatval($unitDef['weight_per_pc']) : 0.0;
+                if (strpos($u, 'CTN') !== false || strpos($u, 'CARTON') !== false) {
+                    $ctn = $totQty;
+                    $pcsVal = ($totPcs != 0 && abs($totPcs - $totQty) > 0.01) ? $totPcs : ($ctn * $pcsPerCtn);
+                    $kgVal = $wtPerPc > 0 ? ($pcsVal * $wtPerPc) : 0.0;
+                } elseif (strpos($u, 'KG') !== false) {
+                    $kgVal = $totQty;
+                    $pcsVal = $totPcs != 0 ? $totPcs : ($wtPerPc > 0 ? ($kgVal / $wtPerPc) : 0.0);
+                    $ctn = $pcsVal / $pcsPerCtn;
+                } else {
+                    $pcsVal = $totPcs != 0 ? $totPcs : $totQty;
+                    $ctn = $pcsVal / $pcsPerCtn;
+                    $kgVal = $wtPerPc > 0 ? ($pcsVal * $wtPerPc) : 0.0;
+                }
+                $ctnBags = round($ctn, 2);
+                $pcs = round($pcsVal, 2);
+                $kg = round($kgVal, 2);
+            } elseif ($grp === 'PVC Pipes') {
+                $wtPerPc = ($unitDef['weight_per_pc'] ?? 0) > 0 ? floatval($unitDef['weight_per_pc']) : 0.0;
+                if (strpos($u, 'KG') !== false) {
+                    $kgVal = $totQty;
+                    $pcsVal = $totPcs != 0 ? $totPcs : ($wtPerPc > 0 ? ($kgVal / $wtPerPc) : 0.0);
+                } else {
+                    $pcsVal = $totPcs != 0 ? $totPcs : $totQty;
+                    $kgVal = ($wtPerPc > 0 && ($u === 'PCS' || $u === '' || abs($totQty - $pcsVal) < 0.01)) ? ($pcsVal * $wtPerPc) : $totQty;
+                }
+                $pcs = round($pcsVal, 2);
+                $kg = round($kgVal, 2);
+            } elseif ($grp === 'Raw Material') {
+                $kgPerBag = ($unitDef['kg_per_bag'] ?? 0) > 0 ? floatval($unitDef['kg_per_bag']) : 25.0;
+                if (strpos($u, 'BAG') !== false) {
+                    $bagsVal = $totPcs != 0 ? $totPcs : $totQty;
+                    $kgVal = ($totQty != 0 && abs($totQty - $bagsVal) > 0.01) ? $totQty : ($bagsVal * $kgPerBag);
+                } else {
+                    $kgVal = $totQty;
+                    $bagsVal = $totPcs != 0 ? $totPcs : ($kgVal / $kgPerBag);
+                }
+                $ctnBags = round($bagsVal, 2);
+                $kg = round($kgVal, 2);
+            } else {
+                $pcs = round($totPcs != 0 ? $totPcs : $totQty, 2);
+            }
+
+            $avgRate = $totQty > 0 ? ($totAmt / $totQty) : ($totPcs > 0 ? ($totAmt / $totPcs) : 0.0);
+
+            $data[] = [
+                'item_code' => $g['item_code'],
+                'hs_code' => $g['hs_code'],
+                'item_name' => $g['item_name'],
+                'unit' => $g['unit'],
+                'item_group' => $grp,
+                'ctn_bags' => $ctnBags,
+                'pcs' => $pcs,
+                'kg' => $kg,
+                'total_pieces' => round($totPcs, 2),
+                'total_qty' => round($totQty, 2),
+                'avg_rate' => round($avgRate, 2),
+                'total_amount' => round($totAmt, 2)
+            ];
+        }
+
         echo json_encode($data);
     } catch (PDOException $e) {
-        file_put_contents(__DIR__ . '/../debug_log.txt', "DB Error: " . $e->getMessage() . "\n", FILE_APPEND);
         echo json_encode(['error' => 'Database error: ' . $e->getMessage()]);
     }
     exit;
