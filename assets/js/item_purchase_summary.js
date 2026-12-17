@@ -2,57 +2,87 @@ window.ItemPurchaseSummaryModule = {
     allVendors: [],
     reportData: [],
     selectedIndex: -1,
+    _outsideClickBound: false,
+
+    getLocalDateStr: function() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
+    formatNumber: function(val) {
+        const num = parseFloat(val) || 0;
+        return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    escapeHtml: function(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    },
 
     init: function() {
         const self = window.ItemPurchaseSummaryModule;
-        
-        // Date Defaults
-        const dateFrom = document.getElementById('ips_date_from');
-        const dateTo = document.getElementById('ips_date_to');
-        if (dateFrom && dateTo) {
-            const today = new Date().toISOString().split('T')[0];
-            dateFrom.value = today;
-            dateTo.value = today;
-        }
+        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+        const companyId = session.company_id || 1;
 
-        // Checkboxes logic
-        const toggleField = (chkId, fieldIds) => {
-            const chk = document.getElementById(chkId);
-            if (!chk) return;
-            chk.addEventListener('change', function() {
-                fieldIds.forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        el.disabled = !this.checked;
-                        if (!this.checked && el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'hidden')) {
-                            el.value = '';
-                        }
-                    }
-                });
-                if (!this.checked && chkId === 'ips_use_vendor') {
-                    const suggest = document.getElementById('ips_vendor_suggest');
-                    if (suggest) suggest.style.display = 'none';
-                }
-            });
-        };
+        self.selectedIndex = -1;
+        self.reportData = [];
+        document.getElementById('ips_tbody').innerHTML = '';
 
-        toggleField('ips_use_category', ['ips_category']);
-        toggleField('ips_use_sub_category', ['ips_sub_category']);
-        toggleField('ips_use_vendor_type', ['ips_vendor_type']);
-        toggleField('ips_use_vendor', ['ips_vendor_code', 'ips_vendor_name', 'ips_vendor_id']);
-        toggleField('ips_use_employee', ['ips_employee']);
-        toggleField('ips_use_date', ['ips_date_from', 'ips_date_to']);
+        // Default local dates
+        const today = self.getLocalDateStr();
+        document.getElementById('ips_date_from').value = today;
+        document.getElementById('ips_date_to').value = today;
 
-        document.getElementById('ips_category').addEventListener('change', function() {
-            self.loadSubCategories(this.value);
+        // Checkbox bindings
+        document.getElementById('ips_use_category').addEventListener('change', function() {
+            self.setDropdownDisabled('ips_dd_category', !this.checked);
+        });
+        document.getElementById('ips_use_sub_category').addEventListener('change', function() {
+            self.setDropdownDisabled('ips_dd_sub_category', !this.checked);
+        });
+        document.getElementById('ips_use_vendor_type').addEventListener('change', function() {
+            self.setDropdownDisabled('ips_dd_vendor_type', !this.checked);
+        });
+        document.getElementById('ips_use_employee').addEventListener('change', function() {
+            self.setDropdownDisabled('ips_dd_employee', !this.checked);
+        });
+        document.getElementById('ips_use_vendor').addEventListener('change', function() {
+            const codeEl = document.getElementById('ips_vendor_code');
+            const nameEl = document.getElementById('ips_vendor_name');
+            codeEl.disabled = !this.checked;
+            nameEl.disabled = !this.checked;
+            if (!this.checked) {
+                codeEl.value = '';
+                nameEl.value = '';
+                delete codeEl.dataset.id;
+                document.getElementById('ips_vendor_id').value = '';
+                document.getElementById('ips_vendor_suggest').style.display = 'none';
+            }
+        });
+        document.getElementById('ips_use_date').addEventListener('change', function() {
+            document.getElementById('ips_date_from').disabled = !this.checked;
+            document.getElementById('ips_date_to').disabled = !this.checked;
         });
 
-        self.loadLookups();
+        self.initCustomDropdowns(companyId);
+        self.loadLookups(companyId);
         self.setupSmartSearch();
 
-        document.getElementById('ips_btn_display').addEventListener('click', () => self.fetchData());
-        document.getElementById('ips_btn_print').addEventListener('click', () => self.printReport());
-        document.getElementById('ips_btn_excel').addEventListener('click', () => self.exportExcel());
+        // Delegated row click
+        document.getElementById('ips_tbody').addEventListener('click', function(e) {
+            const tr = e.target.closest('tr[data-idx]');
+            if (tr) {
+                self.selectedIndex = parseInt(tr.dataset.idx, 10);
+                self.updateGridSelection(true);
+            }
+        });
+
+        document.getElementById('ips_display').addEventListener('click', () => self.fetchData());
+        document.getElementById('ips_excel').addEventListener('click', () => self.exportExcel());
+        document.getElementById('ips_print').addEventListener('click', () => self.printReport());
         document.querySelectorAll('input[name="ips_tax_filter"]').forEach(r => {
             r.addEventListener('change', () => self.fetchData());
         });
@@ -61,70 +91,137 @@ window.ItemPurchaseSummaryModule = {
         document.addEventListener('keydown', self.handleKeyDown);
     },
 
-    loadLookups: async function() {
+    initCustomDropdowns: function(companyId) {
         const self = window.ItemPurchaseSummaryModule;
-        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
+        const root = document.getElementById('ips_root');
+        if (!root) return;
 
-        try {
-            // Main Categories
-            let res = await fetch(`api/item_purchase_summary.php?action=get_item_categories&company_id=${companyId}`);
-            if (res.ok) {
-                const categories = await res.json();
-                const sel = document.getElementById('ips_category');
-                sel.innerHTML = '<option value="all">All</option>';
-                categories.forEach(c => sel.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+        root.querySelectorAll('.ips-dd').forEach(dd => {
+            const trigger = dd.querySelector('.ips-dd-trigger');
+            const search = dd.querySelector('.ips-dd-search');
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (dd.classList.contains('disabled')) return;
+                const wasOpen = dd.classList.contains('open');
+                root.querySelectorAll('.ips-dd.open').forEach(o => o.classList.remove('open'));
+                if (!wasOpen) {
+                    dd.classList.add('open');
+                    if (search) {
+                        search.value = '';
+                        dd.querySelectorAll('.ips-dd-opt').forEach(opt => opt.style.display = '');
+                        setTimeout(() => search.focus(), 10);
+                    }
+                }
+            });
+
+            if (search) {
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    dd.querySelectorAll('.ips-dd-opt').forEach(opt => {
+                        opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+                search.addEventListener('click', (e) => e.stopPropagation());
             }
 
-            // Sub Categories (All by default)
-            self.loadSubCategories('all');
+            dd.querySelector('.ips-dd-list').addEventListener('click', (e) => {
+                const opt = e.target.closest('.ips-dd-opt');
+                if (!opt) return;
+                const val = opt.dataset.value || '';
+                dd.dataset.value = val;
+                trigger.textContent = opt.textContent;
+                dd.querySelectorAll('.ips-dd-opt').forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                dd.classList.remove('open');
 
-            // Vendor Types
-            res = await fetch(`api/item_purchase_summary.php?action=get_vendor_categories&company_id=${companyId}`);
-            if (res.ok) {
-                const types = await res.json();
-                const sel = document.getElementById('ips_vendor_type');
-                sel.innerHTML = '<option value="all">All</option>';
-                types.forEach(t => sel.innerHTML += `<option value="${t.id}">${t.name}</option>`);
-            }
+                if (dd.id === 'ips_dd_category') {
+                    self.loadSubCategories(val || 'all', companyId);
+                }
+            });
+        });
 
-            // Employees
-            res = await fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`);
-            if (res.ok) {
-                const employees = await res.json();
-                const sel = document.getElementById('ips_employee');
-                sel.innerHTML = '<option value="">Select Employee...</option>';
-                employees.forEach(e => sel.innerHTML += `<option value="${e.id}">${e.name}</option>`);
-            }
-
-            // Vendors for Smart Search
-            res = await fetch(`api/maintain.php?action=get_vendors&company_id=${companyId}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (!data.error) self.allVendors = data;
-            }
-        } catch (e) {
-            console.error("Error loading lookups", e);
+        if (!self._outsideClickBound) {
+            self._outsideClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#ips_root .ips-dd')) {
+                    document.querySelectorAll('#ips_root .ips-dd.open').forEach(o => o.classList.remove('open'));
+                }
+            });
         }
     },
 
-    loadSubCategories: async function(mainId) {
-        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
+    setDropdownOptions: function(ddId, options, defaultVal, defaultLabel) {
+        const self = window.ItemPurchaseSummaryModule;
+        const dd = document.getElementById(ddId);
+        if (!dd) return;
+        const list = dd.querySelector('.ips-dd-list');
+        const trigger = dd.querySelector('.ips-dd-trigger');
+
+        let html = `<div class="ips-dd-opt active" data-value="${self.escapeHtml(defaultVal)}">${self.escapeHtml(defaultLabel)}</div>`;
+        (options || []).forEach(o => {
+            html += `<div class="ips-dd-opt" data-value="${self.escapeHtml(o.value)}">${self.escapeHtml(o.label)}</div>`;
+        });
+        list.innerHTML = html;
+        dd.dataset.value = defaultVal;
+        trigger.textContent = defaultLabel;
+    },
+
+    setDropdownDisabled: function(ddId, isDisabled) {
+        const dd = document.getElementById(ddId);
+        if (!dd) return;
+        const trigger = dd.querySelector('.ips-dd-trigger');
+        dd.classList.toggle('disabled', isDisabled);
+        if (trigger) trigger.disabled = isDisabled;
+        if (isDisabled) dd.classList.remove('open');
+    },
+
+    loadLookups: async function(companyId) {
+        const self = window.ItemPurchaseSummaryModule;
         try {
-            let url = `api/item_purchase_summary.php?action=get_item_sub_categories&company_id=${companyId}`;
-            if (mainId !== 'all') {
-                url += `&main_id=${mainId}`;
+            const [catRes, subRes, vtRes, empRes, venRes] = await Promise.all([
+                fetch(`api/item_purchase_summary.php?action=get_item_categories&company_id=${companyId}`).then(r => r.json()).catch(() => []),
+                fetch(`api/item_purchase_summary.php?action=get_item_sub_categories&company_id=${companyId}`).then(r => r.json()).catch(() => []),
+                fetch(`api/item_purchase_summary.php?action=get_vendor_categories&company_id=${companyId}`).then(r => r.json()).catch(() => []),
+                fetch(`api/maintain.php?action=get_employees&company_id=${companyId}`).then(r => r.json()).catch(() => []),
+                fetch(`api/maintain.php?action=get_vendors&company_id=${companyId}`).then(r => r.json()).catch(() => [])
+            ]);
+
+            if (Array.isArray(catRes)) {
+                self.setDropdownOptions('ips_dd_category', catRes.map(c => ({ value: c.id, label: c.name })), 'all', 'All');
             }
+            if (Array.isArray(subRes)) {
+                self.setDropdownOptions('ips_dd_sub_category', subRes.map(c => ({ value: c.id, label: c.name })), 'all', 'All');
+            }
+            if (Array.isArray(vtRes)) {
+                self.setDropdownOptions('ips_dd_vendor_type', vtRes.map(t => ({ value: t.id, label: t.name })), 'all', 'All');
+            }
+            if (Array.isArray(empRes)) {
+                self.setDropdownOptions('ips_dd_employee', empRes.map(e => ({ value: e.id, label: e.name })), '', 'Select Employee...');
+            }
+            if (Array.isArray(venRes)) {
+                self.allVendors = venRes;
+            }
+        } catch (e) {
+            console.error('Error loading lookups:', e);
+        }
+    },
+
+    loadSubCategories: async function(mainId, companyId) {
+        const self = window.ItemPurchaseSummaryModule;
+        const cid = companyId || (JSON.parse(localStorage.getItem('softifyx_session') || '{}').company_id || 1);
+        try {
+            let url = `api/item_purchase_summary.php?action=get_item_sub_categories&company_id=${cid}`;
+            if (mainId && mainId !== 'all') url += `&main_id=${encodeURIComponent(mainId)}`;
             const res = await fetch(url);
             if (res.ok) {
                 const subCats = await res.json();
-                const sel = document.getElementById('ips_sub_category');
-                sel.innerHTML = '<option value="all">All</option>';
-                subCats.forEach(c => sel.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+                if (Array.isArray(subCats)) {
+                    self.setDropdownOptions('ips_dd_sub_category', subCats.map(c => ({ value: c.id, label: c.name })), 'all', 'All');
+                }
             }
         } catch (e) {
-            console.error("Error loading sub categories", e);
+            console.error('Error loading sub categories:', e);
         }
     },
 
@@ -134,36 +231,33 @@ window.ItemPurchaseSummaryModule = {
         const nameInput = document.getElementById('ips_vendor_name');
         const suggest = document.getElementById('ips_vendor_suggest');
         const hiddenInput = document.getElementById('ips_vendor_id');
-        
+
         if (!codeInput || !nameInput || !suggest || !hiddenInput) return;
 
         let suggestIndex = -1;
 
         const handleSearch = (val) => {
-            if (!val || val.length < 1) { suggest.style.display = 'none'; return; }
-            val = val.toLowerCase();
-            
-            const dataSource = self.allVendors || [];
-            
-            const filtered = dataSource.filter(item => {
+            if (!val) { suggest.style.display = 'none'; return; }
+            const q = val.toLowerCase();
+            const filtered = (self.allVendors || []).filter(item => {
                 const code = String(item.account_code || item.code || item.item_code || '').toLowerCase();
                 const name = String(item.account_name || item.name || item.description || item.item_name || '').toLowerCase();
-                return code.includes(val) || name.includes(val);
+                return code.includes(q) || name.includes(q);
             }).slice(0, 20);
 
             if (filtered.length > 0) {
                 suggestIndex = -1;
-                suggest.innerHTML = filtered.map((item, idx) => {
+                suggest.innerHTML = filtered.map(item => {
+                    const id = item.id || item.coa_list_id || item.coa_id;
                     const code = item.account_code || item.code || item.item_code || '';
                     const name = item.account_name || item.name || item.description || item.item_name || '';
-                    const safeCode = String(code).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
-                    const safeName = String(name).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
                     return `
-                    <div class="ps-suggest-item" style="padding: 2px 5px; cursor: pointer; font-size: 12px; border-bottom: 1px solid #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #333; background: #fff;" 
-                         onmouseover="this.style.background = 'var(--theme-primary, #1F4E79)'; this.style.color='#fff';" 
-                         onmouseout="if(!this.classList.contains('active')){ this.style.background='#fff'; this.style.color='#333'; }"
-                         onclick="window.ItemPurchaseSummaryModule.selectSuggestion(${item.id || item.coa_list_id || item.coa_id}, '${safeCode}', '${safeName}')">
-                         <b>${code}</b> &nbsp; ${name}
+                    <div class="ips-suggest-item"
+                         data-id="${self.escapeHtml(id)}"
+                         data-code="${self.escapeHtml(code)}"
+                         data-name="${self.escapeHtml(name)}"
+                         style="padding: 5px 8px; cursor: pointer; font-size: 12px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; background: #fff;">
+                         <b>${self.escapeHtml(code)}</b> &nbsp; ${self.escapeHtml(name)}
                     </div>`;
                 }).join('');
                 suggest.style.display = 'block';
@@ -172,9 +266,15 @@ window.ItemPurchaseSummaryModule = {
             }
         };
 
+        suggest.addEventListener('click', (e) => {
+            const item = e.target.closest('.ips-suggest-item');
+            if (!item) return;
+            self.selectSuggestion(item.dataset.id, item.dataset.code, item.dataset.name);
+        });
+
         const onInput = (e) => {
-            hiddenInput.value = ''; 
-            document.getElementById('ips_vendor_code').dataset.id = '';
+            hiddenInput.value = '';
+            delete codeInput.dataset.id;
             handleSearch(e.target.value.trim());
         };
 
@@ -182,19 +282,19 @@ window.ItemPurchaseSummaryModule = {
             items.forEach((item, idx) => {
                 if (idx === suggestIndex) {
                     item.classList.add('active');
-                    item.style.background = 'var(--theme-primary, #1F4E79)';
+                    item.style.background = 'var(--theme-primary, #0f4c5c)';
                     item.style.color = '#fff';
                     item.scrollIntoView({ block: 'nearest' });
                 } else {
                     item.classList.remove('active');
                     item.style.background = '#fff';
-                    item.style.color = '#333';
+                    item.style.color = '#1e293b';
                 }
             });
         };
 
         const onKeydown = (e) => {
-            const items = suggest.querySelectorAll('.ps-suggest-item');
+            const items = suggest.querySelectorAll('.ips-suggest-item');
             if (suggest.style.display === 'block' && items.length > 0) {
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -207,6 +307,8 @@ window.ItemPurchaseSummaryModule = {
                 } else if (e.key === 'Enter' && suggestIndex > -1) {
                     e.preventDefault();
                     items[suggestIndex].click();
+                } else if (e.key === 'Escape') {
+                    suggest.style.display = 'none';
                 }
             }
         };
@@ -215,7 +317,6 @@ window.ItemPurchaseSummaryModule = {
         nameInput.addEventListener('input', onInput);
         codeInput.addEventListener('keydown', onKeydown);
         nameInput.addEventListener('keydown', onKeydown);
-
         codeInput.addEventListener('focus', function() { this.select(); });
         nameInput.addEventListener('focus', function() { this.select(); });
 
@@ -239,103 +340,100 @@ window.ItemPurchaseSummaryModule = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
 
-        let url = `api/item_purchase_summary.php?action=get_report_data&company_id=${companyId}`;
+        const taxRadio = document.querySelector('input[name="ips_tax_filter"]:checked');
+        const taxFilter = taxRadio ? taxRadio.value : 'all';
 
-        const taxFilter = document.querySelector('input[name="ips_tax_filter"]:checked').value;
-        url += `&tax_filter=${taxFilter}`;
+        let url = `api/item_purchase_summary.php?action=get_report_data&company_id=${encodeURIComponent(companyId)}&tax_filter=${encodeURIComponent(taxFilter)}`;
 
         if (document.getElementById('ips_use_category').checked) {
-            url += `&item_category_id=${document.getElementById('ips_category').value}`;
+            url += `&item_category_id=${encodeURIComponent(document.getElementById('ips_dd_category').dataset.value || 'all')}`;
         }
         if (document.getElementById('ips_use_sub_category').checked) {
-            url += `&item_sub_category_id=${document.getElementById('ips_sub_category').value}`;
+            url += `&item_sub_category_id=${encodeURIComponent(document.getElementById('ips_dd_sub_category').dataset.value || 'all')}`;
         }
         if (document.getElementById('ips_use_vendor_type').checked) {
-            url += `&vendor_type_id=${document.getElementById('ips_vendor_type').value}`;
+            url += `&vendor_type_id=${encodeURIComponent(document.getElementById('ips_dd_vendor_type').dataset.value || 'all')}`;
         }
         if (document.getElementById('ips_use_vendor').checked) {
-            const vId = document.getElementById('ips_vendor_code').dataset.id || document.getElementById('ips_vendor_id').value;
-            if (vId) url += `&vendor_id=${vId}`;
+            const vId = document.getElementById('ips_vendor_id').value || document.getElementById('ips_vendor_code').dataset.id || '';
+            if (vId) url += `&vendor_id=${encodeURIComponent(vId)}`;
         }
         if (document.getElementById('ips_use_employee').checked) {
-            url += `&employee_id=${document.getElementById('ips_employee').value}`;
+            const empId = document.getElementById('ips_dd_employee').dataset.value || '';
+            if (empId) url += `&employee_id=${encodeURIComponent(empId)}`;
         }
         if (document.getElementById('ips_use_date').checked) {
-            url += `&date_from=${document.getElementById('ips_date_from').value}`;
-            url += `&date_to=${document.getElementById('ips_date_to').value}`;
+            url += `&date_from=${encodeURIComponent(document.getElementById('ips_date_from').value)}`;
+            url += `&date_to=${encodeURIComponent(document.getElementById('ips_date_to').value)}`;
         }
 
         try {
             const res = await fetch(url);
-            if (!res.ok) throw new Error("Network response was not ok");
+            if (!res.ok) throw new Error('Network response was not ok');
             const data = await res.json();
             if (data.error) throw new Error(data.error);
 
-            self.reportData = data;
+            self.reportData = Array.isArray(data) ? data : [];
             self.selectedIndex = -1;
             self.renderMainGrid();
         } catch (e) {
-            console.error("Error fetching report data:", e);
-            alert("Error fetching data: " + e.message);
+            console.error('Error fetching report data:', e);
+            alert('Error fetching data: ' + e.message);
         }
     },
 
     renderMainGrid: function() {
         const self = window.ItemPurchaseSummaryModule;
         const tbody = document.getElementById('ips_tbody');
-        tbody.innerHTML = '';
 
-        let totalQty = 0;
-        let totalAmt = 0;
+        let totalBags = 0, totalQty = 0, totalAmt = 0;
 
-        self.reportData.forEach((row, index) => {
-            const tr = document.createElement('tr');
-            tr.dataset.index = index;
-            tr.onclick = function() {
-                self.selectedIndex = parseInt(this.dataset.index);
-                self.updateGridSelection();
-            };
+        if (self.reportData.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:18px; color:#64748b;">No records found</td></tr>`;
+        } else {
+            const rowsHtml = self.reportData.map((row, idx) => {
+                const bags = parseFloat(row.total_bags) || 0;
+                const qty = parseFloat(row.total_quantity) || 0;
+                const amt = parseFloat(row.total_amount) || 0;
+                const minRate = parseFloat(row.min_rate) || 0;
+                const maxRate = parseFloat(row.max_rate) || 0;
+                const avgRate = parseFloat(row.avg_rate) || 0;
 
-            const qty = parseFloat(row.total_quantity) || 0;
-            const amt = parseFloat(row.total_amount) || 0;
-            const minRate = parseFloat(row.min_rate) || 0;
-            const maxRate = parseFloat(row.max_rate) || 0;
-            const avgRate = parseFloat(row.avg_rate) || 0;
+                totalBags += bags;
+                totalQty += qty;
+                totalAmt += amt;
 
-            totalQty += qty;
-            totalAmt += amt;
-
-            tr.innerHTML = `
-                <td style="text-align: center;"><span class="par-row-pointer"></span></td>
-                <td style="text-align: left;">${row.item_code || ''}</td>
-                <td style="text-align: left;">${row.item_name || ''}</td>
-                <td style="text-align: right;">${qty.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="text-align: center;">${row.unit || ''}</td>
-                <td style="text-align: right;">${amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="text-align: right;">${minRate.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="text-align: right;">${maxRate.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="text-align: right;">${avgRate.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        document.getElementById('ips_tot_qty').textContent = totalQty.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        document.getElementById('ips_tot_amt').textContent = totalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        
-        const container = document.getElementById('ips_table_container');
-        if (container) {
-            container.focus();
+                return `<tr data-idx="${idx}">
+                    <td style="text-align: center;"><span class="ips-row-pointer"></span></td>
+                    <td style="text-align: left;">${self.escapeHtml(row.item_code)}</td>
+                    <td style="text-align: left;" title="${self.escapeHtml(row.item_name)}">${self.escapeHtml(row.item_name)}</td>
+                    <td style="text-align: right;">${self.formatNumber(bags)}</td>
+                    <td style="text-align: right;">${self.formatNumber(qty)}</td>
+                    <td style="text-align: center;">${self.escapeHtml(row.unit)}</td>
+                    <td style="text-align: right; font-weight: 600;">${self.formatNumber(amt)}</td>
+                    <td style="text-align: right;">${self.formatNumber(minRate)}</td>
+                    <td style="text-align: right;">${self.formatNumber(maxRate)}</td>
+                    <td style="text-align: right;">${self.formatNumber(avgRate)}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = rowsHtml.join('');
         }
+
+        document.getElementById('ips_tot_bags').textContent = self.formatNumber(totalBags);
+        document.getElementById('ips_tot_qty').textContent = self.formatNumber(totalQty);
+        document.getElementById('ips_tot_amt').textContent = self.formatNumber(totalAmt);
+
+        self.updateGridSelection(false);
     },
 
-    updateGridSelection: function() {
+    updateGridSelection: function(scrollIntoView = false) {
         const self = window.ItemPurchaseSummaryModule;
         const tbody = document.getElementById('ips_tbody');
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((row, idx) => {
+        if (!tbody) return;
+        tbody.querySelectorAll('tr[data-idx]').forEach((row, idx) => {
             if (idx === self.selectedIndex) {
                 row.classList.add('selected');
-                row.scrollIntoView({ block: 'nearest' });
+                if (scrollIntoView) row.scrollIntoView({ block: 'nearest' });
             } else {
                 row.classList.remove('selected');
             }
@@ -344,42 +442,91 @@ window.ItemPurchaseSummaryModule = {
 
     handleKeyDown: function(e) {
         const self = window.ItemPurchaseSummaryModule;
-        const container = document.getElementById('ips_table_container');
-        if (!container || (!container.contains(document.activeElement) && document.activeElement !== container)) {
+        const root = document.getElementById('ips_root');
+        if (!root || !root.offsetParent || self.reportData.length === 0) return;
+
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+
+        const maxIdx = self.reportData.length - 1;
+        let nextIdx = self.selectedIndex;
+
+        if (e.key === 'ArrowDown') {
+            nextIdx = self.selectedIndex < maxIdx ? self.selectedIndex + 1 : maxIdx;
+        } else if (e.key === 'ArrowUp') {
+            nextIdx = self.selectedIndex > 0 ? self.selectedIndex - 1 : 0;
+        } else if (e.key === 'PageDown') {
+            nextIdx = Math.min(maxIdx, (self.selectedIndex === -1 ? 0 : self.selectedIndex) + 12);
+        } else if (e.key === 'PageUp') {
+            nextIdx = Math.max(0, (self.selectedIndex === -1 ? 0 : self.selectedIndex) - 12);
+        } else if (e.key === 'Home') {
+            nextIdx = 0;
+        } else if (e.key === 'End') {
+            nextIdx = maxIdx;
+        } else {
             return;
         }
 
-        if (self.reportData.length === 0) return;
-        
-        const tbl = document.getElementById('ips_table');
-        if (!tbl || !tbl.offsetParent) return;
+        e.preventDefault();
+        self.selectedIndex = nextIdx;
+        self.updateGridSelection(true);
+    },
 
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+    exportExcel: function() {
+        const self = window.ItemPurchaseSummaryModule;
+        if (!self.reportData || self.reportData.length === 0) {
+            alert('No data to export.');
             return;
         }
 
-        if (e.key === 'ArrowDown' && self.selectedIndex === -1) {
-            e.preventDefault();
-            self.selectedIndex = 0;
-            self.updateGridSelection();
-        } else if (e.key === 'ArrowUp' && self.selectedIndex === -1) {
-            e.preventDefault();
-            self.selectedIndex = 0;
-            self.updateGridSelection();
-        }
+        const headers = ['Item Code', 'Item Name', 'Bags', 'Quantity', 'Unit', 'Amount', 'Minimum Rate', 'Maximum Rate', 'Average Rate'];
+        const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+
+        const lines = [headers.map(csvEsc).join(',')];
+        self.reportData.forEach(r => {
+            lines.push([
+                r.item_code || '',
+                r.item_name || '',
+                (parseFloat(r.total_bags) || 0).toFixed(2),
+                (parseFloat(r.total_quantity) || 0).toFixed(2),
+                r.unit || '',
+                (parseFloat(r.total_amount) || 0).toFixed(2),
+                (parseFloat(r.min_rate) || 0).toFixed(2),
+                (parseFloat(r.max_rate) || 0).toFixed(2),
+                (parseFloat(r.avg_rate) || 0).toFixed(2)
+            ].map(csvEsc).join(','));
+        });
+
+        lines.push([
+            '', 'Totals',
+            document.getElementById('ips_tot_bags').textContent.replace(/,/g, ''),
+            document.getElementById('ips_tot_qty').textContent.replace(/,/g, ''),
+            '',
+            document.getElementById('ips_tot_amt').textContent.replace(/,/g, ''),
+            '', '', ''
+        ].map(csvEsc).join(','));
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Item_Purchase_Summary_${self.getLocalDateStr()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     },
 
     printReport: async function() {
         const self = window.ItemPurchaseSummaryModule;
-        if (self.reportData.length === 0) {
-            alert("No data to print.");
+        if (!self.reportData || self.reportData.length === 0) {
+            alert('No data to print.');
             return;
         }
 
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = window.selectedCompanyId || session.company_id || 1;
-        const userName = session.name || session.username || 'User';
-        
+        const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0f4c5c';
+
         let companyInfo = { name: '', address: '', phone: '', email: '' };
         try {
             const res = await fetch(`api/admin.php?action=get_company&company_id=${companyId}&_cb=${Date.now()}`);
@@ -387,90 +534,58 @@ window.ItemPurchaseSummaryModule = {
                 const data = await res.json();
                 if (data && !data.error) {
                     companyInfo = {
-                        name:    (data.name    || '').trim(),
+                        name: (data.name || '').trim(),
                         address: (data.address || '').trim(),
-                        phone:   (data.phone   || '').trim(),
-                        email:   (data.email   || '').trim(),
+                        phone: (data.phone || '').trim(),
+                        email: (data.email || '').trim()
                     };
                 }
             }
-        } catch(e) { console.error('Could not fetch company info for print:', e); }
+        } catch (e) { console.error('Could not fetch company info for print:', e); }
 
         const companyName = companyInfo.name || session.company_name || 'SOFTIFYX TECHNOLOGIES';
-        const actualLogo = (typeof window.getCompanyLogo === 'function') ? window.getCompanyLogo() : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
-        const logoImg = `<img src="${actualLogo}" style="max-height:60px; display:inline-block;">`;
+        const actualLogo = (typeof window.getCompanyLogo === 'function')
+            ? window.getCompanyLogo()
+            : ((typeof logoData !== 'undefined' && logoData) ? logoData : 'assets/logos/logo.png');
         const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
 
-        let contactParts = [];
-        if (companyInfo.address) contactParts.push(companyInfo.address);
-        if (companyInfo.phone)   contactParts.push('Phone: ' + companyInfo.phone);
-        if (companyInfo.email)   contactParts.push('Email: ' + companyInfo.email);
-        const contactLine = contactParts.length > 0
-            ? `<div style="font-size:11px; color:#555; margin-top:2px; font-weight:normal;">${contactParts.join(' | ')}</div>`
-            : '';
+        const taxFilter = document.querySelector('input[name="ips_tax_filter"]:checked');
+        const taxLabel = taxFilter ? taxFilter.parentElement.textContent.trim() : 'All Purchases';
+        const filterParts = [`Type: ${taxLabel}`];
 
-        let filtersHtml = '';
         if (document.getElementById('ips_use_category').checked) {
-            const sel = document.getElementById('ips_category');
-            filtersHtml += `<b>Category:</b> ${sel.options[sel.selectedIndex].text} &nbsp;&nbsp;`;
+            filterParts.push(`Category: ${document.querySelector('#ips_dd_category .ips-dd-trigger').textContent}`);
         }
         if (document.getElementById('ips_use_sub_category').checked) {
-            const sel = document.getElementById('ips_sub_category');
-            filtersHtml += `<b>Sub Category:</b> ${sel.options[sel.selectedIndex].text} &nbsp;&nbsp;`;
+            filterParts.push(`Sub Category: ${document.querySelector('#ips_dd_sub_category .ips-dd-trigger').textContent}`);
+        }
+        if (document.getElementById('ips_use_vendor_type').checked) {
+            filterParts.push(`Vendor Type: ${document.querySelector('#ips_dd_vendor_type .ips-dd-trigger').textContent}`);
         }
         if (document.getElementById('ips_use_vendor').checked) {
-            filtersHtml += `<b>Vendor:</b> ${document.getElementById('ips_vendor_name').value} &nbsp;&nbsp;`;
+            filterParts.push(`Vendor: ${document.getElementById('ips_vendor_name').value}`);
+        }
+        if (document.getElementById('ips_use_employee').checked) {
+            filterParts.push(`Employee: ${document.querySelector('#ips_dd_employee .ips-dd-trigger').textContent}`);
         }
         if (document.getElementById('ips_use_date').checked) {
-            filtersHtml += `<b>Period:</b> ${document.getElementById('ips_date_from').value} to ${document.getElementById('ips_date_to').value}`;
+            filterParts.push(`Period: ${document.getElementById('ips_date_from').value} to ${document.getElementById('ips_date_to').value}`);
         }
-        
-        const taxFilter = document.querySelector('input[name="ips_tax_filter"]:checked');
-        const taxLabel = taxFilter ? taxFilter.nextSibling.textContent.trim() : 'All Purchases';
-        filtersHtml = `<b>Type:</b> ${taxLabel} &nbsp;&nbsp;` + filtersHtml;
+        const filtersHtml = filterParts.join(' | ');
 
-        // Build a unified table
-        const tableClone = document.createElement('table');
-        
-        // Header
-        const theadClone = document.getElementById('ips_table').querySelector('thead').cloneNode(true);
-        if (theadClone.firstElementChild && theadClone.firstElementChild.firstElementChild) {
-            theadClone.firstElementChild.removeChild(theadClone.firstElementChild.firstElementChild); // Remove pointer TH
-        }
-        tableClone.appendChild(theadClone);
-
-        // Body
-        const tbodyClone = document.getElementById('ips_tbody').cloneNode(true);
-        tbodyClone.querySelectorAll('tr').forEach(tr => {
-            if (tr.firstElementChild) tr.removeChild(tr.firstElementChild); // Remove pointer TD
-        });
-        tableClone.appendChild(tbodyClone);
-
-        // Remove inline widths and border overrides from ALL cells
-        if (tableClone.querySelector('thead')) tableClone.querySelector('thead').removeAttribute('style');
-        tableClone.removeAttribute('class');
-        tableClone.querySelectorAll('*').forEach(el => {
-            if (el.style.width) el.style.width = '';
-            if (el.tagName === 'TH' || el.tagName === 'TD') {
-                el.style.border = '1px solid #000';
-            }
-        });
-
-        let totalQty = document.getElementById('ips_tot_qty').textContent;
-        let totalAmt = document.getElementById('ips_tot_amt').textContent;
-        
-        const tableFooterHtml = `
-            <tr style="font-weight: bold; background: #f0f0f0;">
-                <td style="border: 1px solid #000; padding: 4px; text-align: right; font-style: italic;" colspan="2">Totals</td>
-                <td style="border: 1px solid #000; padding: 4px; text-align: right; background: #fff;">${totalQty}</td>
-                <td style="border: 1px solid #000; padding: 4px; background: #fff;"></td>
-                <td style="border: 1px solid #000; padding: 4px; text-align: right; background: #fff;">${totalAmt}</td>
-                <td style="border: 1px solid #000; padding: 4px; background: #fff;"></td>
-                <td style="border: 1px solid #000; padding: 4px; background: #fff;"></td>
-                <td style="border: 1px solid #000; padding: 4px; background: #fff;"></td>
+        const rowsHtml = self.reportData.map(r => `
+            <tr>
+                <td>${self.escapeHtml(r.item_code)}</td>
+                <td>${self.escapeHtml(r.item_name)}</td>
+                <td style="text-align:right;">${self.formatNumber(r.total_bags)}</td>
+                <td style="text-align:right;">${self.formatNumber(r.total_quantity)}</td>
+                <td style="text-align:center;">${self.escapeHtml(r.unit)}</td>
+                <td style="text-align:right; font-weight:bold;">${self.formatNumber(r.total_amount)}</td>
+                <td style="text-align:right;">${self.formatNumber(r.min_rate)}</td>
+                <td style="text-align:right;">${self.formatNumber(r.max_rate)}</td>
+                <td style="text-align:right;">${self.formatNumber(r.avg_rate)}</td>
             </tr>
-        `;
-        tableClone.querySelector('tbody').insertAdjacentHTML('beforeend', tableFooterHtml);
+        `).join('');
 
         const printContent = `<!DOCTYPE html>
         <html>
@@ -481,54 +596,67 @@ window.ItemPurchaseSummaryModule = {
             <style>
                 @page { margin: 0; size: A4 portrait; }
                 body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; color: #000; margin: 8mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                .page-container { padding: 0; position: relative; box-sizing: border-box; }
-                .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 8px; margin-bottom: 12px; }
-                .logo-box { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; }
+                .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid ${themeColor}; padding-bottom: 8px; margin-bottom: 10px; }
+                .logo-box { width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; }
                 .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
-                .company-info { flex: 1; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
-                .company-name { color: #1F4E79; font-size: 18px; font-weight: bold; margin: 0 0 8px 0; text-transform: uppercase; }
-                .company-contacts { font-size: 9px; line-height: 1.6; }
-                .company-contacts i { color: #1F4E79; width: 12px; text-align: center; margin-right: 3px; }
-                .contact-row { display: flex; align-items: center; gap: 15px; margin-bottom: 3px; }
-                .invoice-badge-area { text-align: right; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-                .invoice-title { color: #1F4E79; font-size: 12px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; text-align: right; }
+                .company-info { flex: 1; padding-left: 14px; display: flex; flex-direction: column; justify-content: center; }
+                .company-name { color: ${themeColor}; font-size: 17px; font-weight: bold; margin: 0 0 5px 0; text-transform: uppercase; }
+                .company-contacts { font-size: 9px; line-height: 1.5; }
+                .company-contacts i { color: ${themeColor}; width: 12px; text-align: center; margin-right: 3px; }
+                .invoice-badge-area { text-align: right; min-width: 160px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+                .invoice-title { color: ${themeColor}; font-size: 12px; font-weight: bold; text-transform: uppercase; }
                 table { width: 100%; border-collapse: collapse; font-size: 9px; }
-                th, td { border: 1px solid #000; padding: 2px 3px; }
-                th { background: #f0f0f0; font-weight: bold; }
-                .par-row-pointer { display: none !important; }
+                th, td { border: 1px solid #cbd5e1; padding: 3px 4px; }
+                th { background: ${themeColor}; color: #fff; font-weight: bold; text-transform: uppercase; }
+                .tot-row td { background: #f1f5f9; font-weight: bold; }
             </style>
         </head>
         <body>
-        <div class="page-container">
             <div class="header-area">
-                <div class="logo-box">
-                    <img src="${actualLogo}" alt="Logo" onerror="this.style.display='none'">
-                </div>
+                <div class="logo-box"><img src="${actualLogo}" alt="Logo" onerror="this.style.display='none'"></div>
                 <div class="company-info">
-                    <div class="company-name">${companyName}</div>
+                    <div class="company-name">${self.escapeHtml(companyName)}</div>
                     <div class="company-contacts">
-                        <div class="contact-row"><span><i class="fas fa-map-marker-alt"></i> ${companyInfo.address || ''}</span></div>
-                        <div class="contact-row">
-                            <span><i class="fas fa-phone-alt"></i> ${companyInfo.phone || ''}</span>
-                            <span><i class="fas fa-envelope"></i> ${companyInfo.email || ''}</span>
-                        </div>
+                        <div><i class="fas fa-map-marker-alt"></i> ${self.escapeHtml(companyInfo.address)}</div>
+                        <div><i class="fas fa-phone-alt"></i> ${self.escapeHtml(companyInfo.phone)} &nbsp;&nbsp; <i class="fas fa-envelope"></i> ${self.escapeHtml(companyInfo.email)}</div>
                     </div>
                 </div>
                 <div class="invoice-badge-area">
                     <div class="invoice-title">Item Purchase Summary</div>
                 </div>
             </div>
-
-            ${filtersHtml ? `<div style="margin-bottom:10px; font-weight:bold; font-size:10px; color:#333;">${filtersHtml}</div>` : ''}
-
-            ${tableClone.outerHTML}
-            
-            <div style="display:flex; justify-content:space-between; color:#777; font-size:9px; margin-top:15px; font-style:italic;">
-                <span>Printed by: ${userName}</span>
+            <div style="margin-bottom:8px; font-weight:bold; font-size:10px; color:#334155;">${self.escapeHtml(filtersHtml)}</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="text-align:left;">Item Code</th>
+                        <th style="text-align:left;">Item Name</th>
+                        <th style="text-align:right;">Bags</th>
+                        <th style="text-align:right;">Quantity</th>
+                        <th style="text-align:center;">Unit</th>
+                        <th style="text-align:right;">Amount</th>
+                        <th style="text-align:right;">Min Rate</th>
+                        <th style="text-align:right;">Max Rate</th>
+                        <th style="text-align:right;">Avg Rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                    <tr class="tot-row">
+                        <td colspan="2" style="text-align:right; font-style:italic;">Totals</td>
+                        <td style="text-align:right;">${document.getElementById('ips_tot_bags').textContent}</td>
+                        <td style="text-align:right;">${document.getElementById('ips_tot_qty').textContent}</td>
+                        <td></td>
+                        <td style="text-align:right;">${document.getElementById('ips_tot_amt').textContent}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; color:#64748b; font-size:9px; margin-top:12px; font-style:italic;">
+                <span>Printed by: ${self.escapeHtml(session.name || session.username || 'User')}</span>
                 <span>Generated: ${new Date().toLocaleString()} | SoftifyX ERP</span>
             </div>
-        </div>
-        <script>window.onload = function() { window.print(); window.close(); }</script>
+            <script>window.onload = function() { window.print(); window.close(); }</script>
         </body>
         </html>`;
 
@@ -536,35 +664,5 @@ window.ItemPurchaseSummaryModule = {
         printWin.document.write(printContent);
         printWin.document.close();
         printWin.focus();
-    },
-
-    exportExcel: function() {
-        const self = window.ItemPurchaseSummaryModule;
-        if (self.reportData.length === 0) {
-            alert("No data to export.");
-            return;
-        }
-
-        let csv = "Item Code,Item Name,Quantity,Unit,Amount,Minimum Rate,Maximum Rate,Average Rate\n";
-        
-        self.reportData.forEach(row => {
-            const code = `"${String(row.item_code || '').replace(/"/g, '""')}"`;
-            const name = `"${String(row.item_name || '').replace(/"/g, '""')}"`;
-            const qty = row.total_quantity || 0;
-            const unit = row.unit || '';
-            const amt = row.total_amount || 0;
-            const minR = row.min_rate || 0;
-            const maxR = row.max_rate || 0;
-            const avgR = row.avg_rate || 0;
-            csv += `${code},${name},${qty},${unit},${amt},${minR},${maxR},${avgR}\n`;
-        });
-
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Item_Purchase_Summary.csv';
-        a.click();
-        URL.revokeObjectURL(url);
     }
 };
