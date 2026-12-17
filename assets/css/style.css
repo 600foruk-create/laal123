@@ -228,6 +228,17 @@
             margin-left: 2px;
         }
 
+        /* Invisible hover bridge so moving mouse across gap or diagonally doesn't close submenu */
+        .nested-dropdown::before {
+            content: "";
+            position: absolute;
+            top: -10px;
+            bottom: -10px;
+            left: -14px;
+            width: 16px;
+            background: transparent;
+        }
+
         .dropdown-item.has-nested.flip-left > .nested-dropdown {
             left: auto !important;
             right: 100% !important;
@@ -235,12 +246,17 @@
             margin-right: 2px !important;
         }
 
-        .dropdown-item.has-nested:hover>.nested-dropdown,
-        .nested-dropdown.show-nested {
-            display: block !important;
+        .dropdown-item.has-nested.flip-left > .nested-dropdown::before {
+            left: auto;
+            right: -14px;
         }
 
-        .nested-dropdown:hover {
+        .dropdown-item.has-nested.nested-open {
+            background: #eef3fc;
+            color: #1F4E79;
+        }
+
+        .nested-dropdown.show-nested {
             display: block !important;
         }
 

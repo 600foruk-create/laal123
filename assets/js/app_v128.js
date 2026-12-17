@@ -1327,12 +1327,26 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             }
         }
 
+        let _nestedCloseTimer = null;
+        let _nestedSwitchTimer = null;
+
+        function clearNestedTimers() {
+            if (_nestedCloseTimer) { clearTimeout(_nestedCloseTimer); _nestedCloseTimer = null; }
+            if (_nestedSwitchTimer) { clearTimeout(_nestedSwitchTimer); _nestedSwitchTimer = null; }
+        }
+
+        function closeAllNestedDropdowns() {
+            clearNestedTimers();
+            document.querySelectorAll('.nested-dropdown.show-nested').forEach(nd => nd.classList.remove('show-nested'));
+            document.querySelectorAll('.dropdown-item.has-nested.nested-open').forEach(el => el.classList.remove('nested-open'));
+        }
+
         function hideAllDropdowns() {
             document.querySelectorAll('.dropdown').forEach(dropdown => {
                 dropdown.style.display = 'none';
                 dropdown.classList.remove('show');
             });
-            document.querySelectorAll('.nested-dropdown').forEach(nd => nd.classList.remove('show-nested'));
+            closeAllNestedDropdowns();
         }
 
         function toggleDropdown(menuItem) {
@@ -1378,7 +1392,20 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 });
             });
 
-            // Handle nested dropdowns specifically for touch/click compatibility and viewport collision
+            // Handle nested dropdowns with hover-intent grace delay, diagonal protection, and click support
+            const openNestedMenu = (nestedEl) => {
+                const nestedMenu = nestedEl.querySelector('.nested-dropdown');
+                if (!nestedMenu) return;
+                document.querySelectorAll('.nested-dropdown.show-nested').forEach(nd => {
+                    if (nd !== nestedMenu) nd.classList.remove('show-nested');
+                });
+                document.querySelectorAll('.dropdown-item.has-nested.nested-open').forEach(el => {
+                    if (el !== nestedEl) el.classList.remove('nested-open');
+                });
+                nestedMenu.classList.add('show-nested');
+                nestedEl.classList.add('nested-open');
+            };
+
             document.querySelectorAll('.has-nested').forEach(nested => {
                 const checkFlip = () => {
                     const rect = nested.getBoundingClientRect();
@@ -1388,18 +1415,60 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         nested.classList.remove('flip-left');
                     }
                 };
-                nested.addEventListener('mouseenter', checkFlip);
+
+                nested.addEventListener('mouseenter', function() {
+                    checkFlip();
+                    if (_nestedCloseTimer) { clearTimeout(_nestedCloseTimer); _nestedCloseTimer = null; }
+                    if (_nestedSwitchTimer) { clearTimeout(_nestedSwitchTimer); _nestedSwitchTimer = null; }
+
+                    const nestedMenu = this.querySelector('.nested-dropdown');
+                    if (nestedMenu && nestedMenu.classList.contains('show-nested')) return;
+
+                    const anyOpen = document.querySelector('.nested-dropdown.show-nested');
+                    if (anyOpen) {
+                        // Short delay when switching between groups so diagonal mouse movement doesn't accidentally switch
+                        _nestedSwitchTimer = setTimeout(() => {
+                            openNestedMenu(this);
+                        }, 180);
+                    } else {
+                        openNestedMenu(this);
+                    }
+                });
+
+                nested.addEventListener('mouseleave', function() {
+                    if (_nestedSwitchTimer) { clearTimeout(_nestedSwitchTimer); _nestedSwitchTimer = null; }
+                    if (_nestedCloseTimer) clearTimeout(_nestedCloseTimer);
+                    _nestedCloseTimer = setTimeout(() => {
+                        const nestedMenu = this.querySelector('.nested-dropdown');
+                        if (nestedMenu) nestedMenu.classList.remove('show-nested');
+                        this.classList.remove('nested-open');
+                    }, 320);
+                });
+
                 nested.addEventListener('click', function(e) {
+                    if (e.target.closest('.nested-dropdown')) return;
                     e.stopPropagation();
+                    clearNestedTimers();
                     checkFlip();
                     const nestedMenu = this.querySelector('.nested-dropdown');
                     if (nestedMenu) {
                         const isShown = nestedMenu.classList.contains('show-nested');
-                        // Close any other nested dropdowns first
-                        document.querySelectorAll('.nested-dropdown').forEach(nd => nd.classList.remove('show-nested'));
+                        closeAllNestedDropdowns();
                         if (!isShown) {
-                            nestedMenu.classList.add('show-nested');
+                            openNestedMenu(this);
                         }
+                    }
+                });
+            });
+
+            // Close open nested menu if hovering over a non-nested sibling item for 180ms+
+            document.querySelectorAll('.dropdown > .dropdown-item:not(.has-nested)').forEach(item => {
+                item.addEventListener('mouseenter', function() {
+                    if (_nestedSwitchTimer) { clearTimeout(_nestedSwitchTimer); _nestedSwitchTimer = null; }
+                    if (document.querySelector('.nested-dropdown.show-nested')) {
+                        _nestedSwitchTimer = setTimeout(() => {
+                            closeAllNestedDropdowns();
+                        }, 180);
                     }
                 });
             });
