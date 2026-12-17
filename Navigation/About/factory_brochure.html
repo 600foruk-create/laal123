@@ -88,6 +88,9 @@
             </div>
         </div>
         <div class="no-print" style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" onclick="window.openFactoryBrochureWhatsApp && window.openFactoryBrochureWhatsApp()" style="background: #25D366; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); transition: 0.2s;" onmouseover="this.style.background='#1ebe5d'" onmouseout="this.style.background='#25D366'">
+                <i class="fab fa-whatsapp" style="font-size: 15px;"></i> WhatsApp
+            </button>
             <button type="button" onclick="window.openFactoryBrochureEditor && window.openFactoryBrochureEditor()" style="background: rgba(255,255,255,0.16); color: white; border: 1px solid rgba(255,255,255,0.35); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.26)'" onmouseout="this.style.background='rgba(255,255,255,0.16)'">
                 <i class="fas fa-lock"></i> Edit Content
             </button>
@@ -430,6 +433,37 @@
             </div>
         </div>
     </div>
+
+    <!-- WhatsApp Share Modal -->
+    <div id="fbWhatsAppModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #ffffff; width: 100%; max-width: 480px; border-radius: 10px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); overflow: hidden; font-size: 12.5px;">
+            <div style="background: #075e54; color: #ffffff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-size: 14px; font-weight: 700;"><i class="fab fa-whatsapp" style="margin-right: 6px; font-size: 16px;"></i> Share Brochure on WhatsApp</div>
+                <button type="button" onclick="window.closeFactoryBrochureWhatsApp && window.closeFactoryBrochureWhatsApp()" style="background: none; border: none; color: #ffffff; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+                <div>
+                    <label style="display: block; font-weight: 700; color: #1e293b; margin-bottom: 4px;">Customer WhatsApp Number (Optional):</label>
+                    <input type="text" id="fbWaPhone" placeholder="e.g. 03001234567 (khali chhoren to contact list khulegi)" style="width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px;">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 700; color: #1e293b; margin-bottom: 4px;">WhatsApp Message &amp; Catalog Link:</label>
+                    <textarea id="fbWaMessage" rows="6" style="width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; font-family: inherit; line-height: 1.45;"></textarea>
+                </div>
+            </div>
+            <div style="padding: 10px 16px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+                <button type="button" onclick="window.copyFactoryBrochureLink && window.copyFactoryBrochureLink()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                    <i class="fas fa-link"></i> Copy Link
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="window.closeFactoryBrochureWhatsApp && window.closeFactoryBrochureWhatsApp()" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Cancel</button>
+                    <button type="button" onclick="window.sendFactoryBrochureWhatsApp && window.sendFactoryBrochureWhatsApp()" style="background: #25D366; color: #ffffff; border: none; padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                        <i class="fab fa-whatsapp"></i> Send on WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 <script>
 (function() {
@@ -559,6 +593,63 @@
             }
         })
         .catch(function(err) { alert('Reset failed: ' + err.message); });
+    };
+
+    function getPublicBrochureUrl() {
+        var baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+        return baseUrl + 'brochure.php?c=' + getCompanyId();
+    }
+
+    window.openFactoryBrochureWhatsApp = function() {
+        var cur = readFromDom();
+        var link = getPublicBrochureUrl();
+        var msg = '*' + (cur.header_title || 'SEASTONE PVC PIPE INDUSTRIES') + '*\n'
+            + (cur.header_subtitle || 'Product Catalog') + '\n\n'
+            + '• ' + (cur.c1_title || '') + ' (' + (cur.c1_meta || '') + ')\n'
+            + '• ' + (cur.c2_title || '') + ' (' + (cur.c2_meta || '') + ')\n'
+            + '• ' + (cur.c3_title || '') + ' (' + (cur.c3_meta || '') + ')\n'
+            + '• ' + (cur.c4_title || '') + ' (' + (cur.c4_meta || '') + ')\n\n'
+            + 'View Complete Technical Brochure & Pipe Sizes:\n' + link;
+
+        var msgEl = document.getElementById('fbWaMessage');
+        var phoneEl = document.getElementById('fbWaPhone');
+        if (msgEl) msgEl.value = msg;
+        if (phoneEl) phoneEl.value = '';
+        var modal = document.getElementById('fbWhatsAppModal');
+        if (modal) modal.style.display = 'flex';
+        if (phoneEl) setTimeout(function() { phoneEl.focus(); }, 20);
+    };
+
+    window.closeFactoryBrochureWhatsApp = function() {
+        var modal = document.getElementById('fbWhatsAppModal');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.copyFactoryBrochureLink = function() {
+        var link = getPublicBrochureUrl();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(function() {
+                alert('Brochure link copied:\n' + link);
+            });
+        } else {
+            prompt('Copy this brochure link:', link);
+        }
+    };
+
+    window.sendFactoryBrochureWhatsApp = function() {
+        var rawPhone = (document.getElementById('fbWaPhone')?.value || '').replace(/[^0-9]/g, '');
+        var msg = document.getElementById('fbWaMessage')?.value || '';
+        var phone = rawPhone;
+        if (phone.startsWith('03') && phone.length === 11) {
+            phone = '92' + phone.substring(1);
+        } else if (phone.startsWith('0092')) {
+            phone = phone.substring(2);
+        }
+        var waUrl = phone
+            ? ('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg))
+            : ('https://wa.me/?text=' + encodeURIComponent(msg));
+        window.open(waUrl, '_blank');
+        window.closeFactoryBrochureWhatsApp();
     };
 
     fetch('api/factory_brochure.php?action=get&company_id=' + getCompanyId())
