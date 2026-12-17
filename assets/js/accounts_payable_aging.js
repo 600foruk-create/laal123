@@ -11,22 +11,74 @@ window.AccountsPayableAgingModule = {
         self.updateHeaders();
     },
 
+    formatAmt: function(val) {
+        const num = parseFloat(val || 0);
+        if (isNaN(num)) return '0.00';
+        return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    escapeHtml: function(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
     bindEvents: function() {
         const self = window.AccountsPayableAgingModule;
 
         document.getElementById('apa_btn_display').onclick = self.fetchReport;
-        
         document.getElementById('apa_btn_print').onclick = self.printReport;
 
         // Vendor mode radio
         document.getElementById('apa_all_vendors').onchange = self.toggleVendorInputs;
         document.getElementById('apa_select_vendor').onchange = self.toggleVendorInputs;
 
-        // Gap mode radio
-        document.getElementById('apa_gap_10').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
-        document.getElementById('apa_gap_30').onchange = () => { self.updateHeaders(); if(self.reportData.length) self.renderMainGrid(); };
-        
-        // Navigation is handled globally by app.js for all modal tables
+        // Gap mode radio -> auto-fetch
+        document.getElementById('apa_gap_10').onchange = () => { self.updateHeaders(); self.fetchReport(); };
+        document.getElementById('apa_gap_30').onchange = () => { self.updateHeaders(); self.fetchReport(); };
+
+        // Scoped keyboard navigation
+        const rootEl = document.getElementById('apa_root');
+        if (rootEl) {
+            rootEl.addEventListener('keydown', (e) => {
+                if (e.target.closest('input, select, textarea')) return;
+                const navKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+                if (!navKeys.includes(e.key)) return;
+
+                const tbody = document.getElementById('apa_tbody');
+                const rows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
+                if (!rows.length) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const curIdx = rows.findIndex(r => r.classList.contains('selected'));
+                const container = document.getElementById('apa_scroll_body');
+                const rowH = rows[0] ? (rows[0].offsetHeight || 22) : 22;
+                const pageStep = container ? Math.max(10, Math.floor(container.clientHeight / rowH) - 1) : 12;
+
+                let targetIdx = curIdx;
+                if (e.key === 'ArrowDown') {
+                    targetIdx = curIdx < 0 ? 0 : Math.min(rows.length - 1, curIdx + 1);
+                } else if (e.key === 'ArrowUp') {
+                    targetIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - 1);
+                } else if (e.key === 'PageDown') {
+                    targetIdx = curIdx < 0 ? Math.min(rows.length - 1, pageStep) : Math.min(rows.length - 1, curIdx + pageStep);
+                } else if (e.key === 'PageUp') {
+                    targetIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - pageStep);
+                } else if (e.key === 'Home') {
+                    targetIdx = 0;
+                } else if (e.key === 'End') {
+                    targetIdx = rows.length - 1;
+                }
+
+                rows[targetIdx].click();
+                rows[targetIdx].scrollIntoView({ block: 'nearest' });
+            });
+        }
     },
 
     toggleVendorInputs: function() {
@@ -222,25 +274,26 @@ window.AccountsPayableAgingModule = {
 
         const buildRow = (row, idx) => {
             const tr = document.createElement('tr');
-            
             tr.onclick = () => {
                 self.selectedIndex = idx;
                 self.updateGridSelection();
+                const rootEl = document.getElementById('apa_root');
+                if (rootEl && document.activeElement !== rootEl) rootEl.focus({ preventScroll: true });
             };
 
             tr.innerHTML = `
-                <td style="width: 25px; border-right: 1px solid #e0e0e0; padding: 2px; text-align:center;"></td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px;">${row.vendor_code || ''}</td>
-                <td style="border-right: 1px solid #e0e0e0; padding: 2px;" title="${row.vendor_name || ''}">${row.vendor_name || ''}</td>
-                <td style="width: 60px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${row.invoice_no || ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${formatDate(row.invoice_date)}</td>
-                <td style="width: 40px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: center;">${row.days}</td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${parseFloat(row.invoice_amount||0).toFixed(2)}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap1 > 0 ? parseFloat(row.gap1).toFixed(2) : ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap2 > 0 ? parseFloat(row.gap2).toFixed(2) : ''}</td>
-                <td style="width: 70px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap3 > 0 ? parseFloat(row.gap3).toFixed(2) : ''}</td>
-                <td style="width: 80px; border-right: 1px solid #e0e0e0; padding: 2px; text-align: right;">${row.gap4 > 0 ? parseFloat(row.gap4).toFixed(2) : ''}</td>
-                <td style="width: 80px; padding: 2px; text-align: right;">${parseFloat(row.balance_amt||0).toFixed(2)}</td>
+                <td style="text-align:center;"></td>
+                <td>${self.escapeHtml(row.vendor_code || '')}</td>
+                <td title="${self.escapeHtml(row.vendor_name || '')}">${self.escapeHtml(row.vendor_name || '')}</td>
+                <td style="text-align: center;">${self.escapeHtml(row.invoice_no || '')}</td>
+                <td style="text-align: center;">${formatDate(row.invoice_date)}</td>
+                <td style="text-align: center;">${row.days}</td>
+                <td style="text-align: right;">${self.formatAmt(row.invoice_amount)}</td>
+                <td style="text-align: right;">${row.gap1 > 0 ? self.formatAmt(row.gap1) : ''}</td>
+                <td style="text-align: right;">${row.gap2 > 0 ? self.formatAmt(row.gap2) : ''}</td>
+                <td style="text-align: right;">${row.gap3 > 0 ? self.formatAmt(row.gap3) : ''}</td>
+                <td style="text-align: right;">${row.gap4 > 0 ? self.formatAmt(row.gap4) : ''}</td>
+                <td style="text-align: right;">${self.formatAmt(row.balance_amt)}</td>
             `;
             return tr;
         };
@@ -253,25 +306,29 @@ window.AccountsPayableAgingModule = {
             tBal  += parseFloat(row.balance_amt || 0);
         });
 
-        if (typeof window.renderGroupedAgingTable === 'function') {
+        if (typeof window.renderGroupedAgingTable === 'function' && grpChk && grpChk.checked) {
             window.renderGroupedAgingTable({
                 tbody,
                 data: self.reportData,
-                isGrouped: !!(grpChk && grpChk.checked),
+                isGrouped: true,
                 allExpanded: !!self.allGroupsExpanded,
                 codeField: 'vendor_code',
                 nameField: 'vendor_name',
                 buildRowFn: buildRow
             });
         } else {
-            self.reportData.forEach((row, idx) => tbody.appendChild(buildRow(row, idx)));
+            const frag = document.createDocumentFragment();
+            for (let idx = 0; idx < self.reportData.length; idx++) {
+                frag.appendChild(buildRow(self.reportData[idx], idx));
+            }
+            tbody.appendChild(frag);
         }
 
-        document.getElementById('apa_tot_gap1').innerText = tGap1.toFixed(2);
-        document.getElementById('apa_tot_gap2').innerText = tGap2.toFixed(2);
-        document.getElementById('apa_tot_gap3').innerText = tGap3.toFixed(2);
-        document.getElementById('apa_tot_gap4').innerText = tGap4.toFixed(2);
-        document.getElementById('apa_tot_bal').innerText = tBal.toFixed(2);
+        document.getElementById('apa_tot_gap1').innerText = self.formatAmt(tGap1);
+        document.getElementById('apa_tot_gap2').innerText = self.formatAmt(tGap2);
+        document.getElementById('apa_tot_gap3').innerText = self.formatAmt(tGap3);
+        document.getElementById('apa_tot_gap4').innerText = self.formatAmt(tGap4);
+        document.getElementById('apa_tot_bal').innerText = self.formatAmt(tBal);
     },
 
     updateGridSelection: function() {
@@ -426,12 +483,12 @@ window.AccountsPayableAgingModule = {
                     <td>${row.invoice_no || ''}</td>
                     <td>${formatDate(row.invoice_date)}</td>
                     <td>${row.days}</td>
-                    <td class="text-right">${parseFloat(row.invoice_amount||0).toFixed(2)}</td>
-                    <td class="text-right">${row.gap1 > 0 ? parseFloat(row.gap1).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap2 > 0 ? parseFloat(row.gap2).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap3 > 0 ? parseFloat(row.gap3).toFixed(2) : ''}</td>
-                    <td class="text-right">${row.gap4 > 0 ? parseFloat(row.gap4).toFixed(2) : ''}</td>
-                    <td class="text-right">${parseFloat(row.balance_amt||0).toFixed(2)}</td>
+                    <td class="text-right">${self.formatAmt(row.invoice_amount)}</td>
+                    <td class="text-right">${row.gap1 > 0 ? self.formatAmt(row.gap1) : ''}</td>
+                    <td class="text-right">${row.gap2 > 0 ? self.formatAmt(row.gap2) : ''}</td>
+                    <td class="text-right">${row.gap3 > 0 ? self.formatAmt(row.gap3) : ''}</td>
+                    <td class="text-right">${row.gap4 > 0 ? self.formatAmt(row.gap4) : ''}</td>
+                    <td class="text-right">${self.formatAmt(row.balance_amt)}</td>
                 </tr>
             `;
             tGap1 += parseFloat(row.gap1 || 0);
@@ -446,11 +503,11 @@ window.AccountsPayableAgingModule = {
                     <tfoot>
                         <tr class="tot-row">
                             <td colspan="6" class="text-right">Totals Rs.</td>
-                            <td class="text-right">${tGap1.toFixed(2)}</td>
-                            <td class="text-right">${tGap2.toFixed(2)}</td>
-                            <td class="text-right">${tGap3.toFixed(2)}</td>
-                            <td class="text-right">${tGap4.toFixed(2)}</td>
-                            <td class="text-right">${tBal.toFixed(2)}</td>
+                            <td class="text-right">${self.formatAmt(tGap1)}</td>
+                            <td class="text-right">${self.formatAmt(tGap2)}</td>
+                            <td class="text-right">${self.formatAmt(tGap3)}</td>
+                            <td class="text-right">${self.formatAmt(tGap4)}</td>
+                            <td class="text-right">${self.formatAmt(tBal)}</td>
                         </tr>
                     </tfoot>
                 </table>
