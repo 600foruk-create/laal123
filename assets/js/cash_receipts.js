@@ -1204,31 +1204,19 @@ window.CRModule = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
         let sn = parseInt(document.getElementById('cr_sn').value) || 0;
+        let queryDir = dir;
 
-        if (dir === 'last') {
-            try {
-                const res = await fetch(`api/cash_receipts.php?action=get_next_serial&company_id=${companyId}`);
-                const data = await res.json();
-                sn = (data.next_sn || 2) - 1;
-            } catch(e) { return; }
-        } else if (sn === 0) {
-            if (dir === 'next') {
-                try {
-                    const res = await fetch(`api/cash_receipts.php?action=get_next_serial&company_id=${companyId}`);
-                    const data = await res.json();
-                    sn = (data.next_sn || 2) - 1;
-                } catch(e) { return; }
-            } else {
-                sn = 1;
-            }
-        } else {
-            sn = (dir === 'next') ? sn + 1 : sn - 1;
+        if (dir === 'last' || (sn === 0 && dir === 'next')) {
+            sn = 999999999;
+            queryDir = 'prev';
+        } else if (sn === 0 && dir === 'prev') {
+            sn = 999999999;
+            queryDir = 'prev';
         }
 
-        if (sn < 1) return;
-
         try {
-            const res = await fetch(`api/cash_receipts.php?action=get&serial_no=${sn}&company_id=${companyId}`);
+            const dirParam = (queryDir === 'next' || queryDir === 'prev') ? `&dir=${queryDir}` : '';
+            const res = await fetch(`api/cash_receipts.php?action=get&serial_no=${sn}${dirParam}&company_id=${companyId}`);
             const data = await res.json();
             if (data && data.id) {
                 this.loadData(data);
@@ -1238,9 +1226,7 @@ window.CRModule = {
                 } else if (dir === 'last') {
                     this.showToast('No saved records found');
                 } else {
-                    await this.resetForm(false);
-                    document.getElementById('cr_sn').value = sn;
-                    document.getElementById('cr_date').value = new Date().toISOString().split('T')[0];
+                    this.showToast('You are on the first record');
                 }
             }
         } catch (e) { console.error("Navigation Error:", e); }

@@ -75,6 +75,29 @@ function sendResponse($data, $status = 200) {
 }
 
 /**
+ * Resolve next or previous existing voucher serial_no, skipping deleted gaps.
+ */
+function resolveVoucherSerialForNav(PDO $pdo, string $table, int $companyId, int $sn, string $dir): int {
+    $allowedTables = ['cash_receipts', 'cash_payments', 'bank_receipts', 'bank_payments'];
+    if (!in_array($table, $allowedTables, true)) {
+        return $sn;
+    }
+    if ($dir === 'next') {
+        $stmt = $pdo->prepare("SELECT serial_no FROM `{$table}` WHERE company_id = ? AND serial_no > ? ORDER BY serial_no ASC LIMIT 1");
+        $stmt->execute([$companyId, $sn]);
+        $found = $stmt->fetchColumn();
+        return ($found !== false) ? intval($found) : 0;
+    }
+    if ($dir === 'prev') {
+        $stmt = $pdo->prepare("SELECT serial_no FROM `{$table}` WHERE company_id = ? AND serial_no < ? ORDER BY serial_no DESC LIMIT 1");
+        $stmt->execute([$companyId, $sn]);
+        $found = $stmt->fetchColumn();
+        return ($found !== false) ? intval($found) : 0;
+    }
+    return $sn;
+}
+
+/**
  * Run schema migrations only once or when forced (?force_migrate=1),
  * preventing expensive SHOW COLUMNS and ALTER TABLE queries on every single HTTP request.
  */

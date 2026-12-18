@@ -238,12 +238,16 @@ if ($action === 'save') {
 
 if ($action === 'get') {
     $id = $_GET['id'] ?? null;
-    $sn = $_GET['serial_no'] ?? null;
-    
+    $sn = intval($_GET['serial_no'] ?? 0);
+    $dir = $_GET['dir'] ?? '';
+
     if ($id) {
         $stmt = $pdo->prepare("SELECT * FROM cash_payments WHERE id = ? AND company_id = ?");
         $stmt->execute([$id, $company_id]);
     } else {
+        if ($dir === 'next' || $dir === 'prev') {
+            $sn = resolveVoucherSerialForNav($pdo, 'cash_payments', intval($company_id), $sn, $dir);
+        }
         $stmt = $pdo->prepare("SELECT * FROM cash_payments WHERE serial_no = ? AND company_id = ?");
         $stmt->execute([$sn, $company_id]);
     }

@@ -956,41 +956,31 @@ window.CPModule = {
     },
 
     navigate: async function(dir) {
-        const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
-        const companyId = session.company_id || 1;
         let sn = parseInt(document.getElementById('cp_sn').value) || 0;
+        let queryDir = dir;
 
         if (sn === 0) {
-            if (dir === 'next') {
-                try {
-                    const res = await fetch(`api/cash_payments.php?action=get_next_serial&company_id=${companyId}`);
-                    const data = await res.json();
-                    sn = (data.next_sn || 2) - 1;
-                } catch(e) { return; }
-            } else {
-                sn = 1;
-            }
-        } else {
-            sn = (dir === 'next') ? sn + 1 : sn - 1;
+            sn = 999999999;
+            queryDir = 'prev';
         }
 
-        if (sn < 1) return;
-
-        this.navigateBySerial(sn, dir);
+        this.navigateBySerial(sn, queryDir, dir);
     },
 
-    navigateBySerial: async function(sn, dir = 'this') {
+    navigateBySerial: async function(sn, dir = 'this', toastDir = null) {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
         try {
-            const res = await fetch(`api/cash_payments.php?action=get&serial_no=${sn}&company_id=${companyId}`);
+            const dirParam = (dir === 'next' || dir === 'prev') ? `&dir=${dir}` : '';
+            const res = await fetch(`api/cash_payments.php?action=get&serial_no=${sn}${dirParam}&company_id=${companyId}`);
             const data = await res.json();
             if (data && data.id) {
                 this.loadData(data);
             } else {
-                if (dir === 'next') {
+                const effDir = toastDir || dir;
+                if (effDir === 'next') {
                     this.showToast('You are on the last record');
-                } else if (dir === 'prev') {
+                } else if (effDir === 'prev') {
                     this.showToast('You are on the first record');
                 } else {
                     await this.resetForm(false);

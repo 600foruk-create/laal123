@@ -1346,31 +1346,16 @@ window.BRModule = {
         const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
         const companyId = session.company_id || 1;
         let sn = parseInt(document.getElementById('br_sn').value) || 0;
+        let queryDir = dir;
 
-        if (dir === 'last') {
-            try {
-                const res = await fetch(`api/bank_receipts.php?action=get_next_serial&company_id=${companyId}`);
-                const data = await res.json();
-                sn = (data.next_sn || 2) - 1;
-            } catch(e) { return; }
-        } else if (sn === 0) {
-            if (dir === 'next') {
-                try {
-                    const res = await fetch(`api/bank_receipts.php?action=get_next_serial&company_id=${companyId}`);
-                    const data = await res.json();
-                    sn = (data.next_sn || 2) - 1;
-                } catch(e) { return; }
-            } else {
-                sn = 1;
-            }
-        } else {
-            sn = (dir === 'next') ? sn + 1 : sn - 1;
+        if (dir === 'last' || sn === 0) {
+            sn = 999999999;
+            queryDir = 'prev';
         }
 
-        if (sn < 1) return;
-
         try {
-            const res = await fetch(`api/bank_receipts.php?action=get&serial_no=${sn}&company_id=${companyId}`);
+            const dirParam = (queryDir === 'next' || queryDir === 'prev') ? `&dir=${queryDir}` : '';
+            const res = await fetch(`api/bank_receipts.php?action=get&serial_no=${sn}${dirParam}&company_id=${companyId}`);
             const data = await res.json();
             if (data && data.id) {
                 this.loadData(data);
@@ -1378,7 +1363,6 @@ window.BRModule = {
                 if (dir === 'next' || dir === 'last') {
                     this.showToast('ℹ️ You are on the last record');
                 } else {
-                    await this.resetForm(false);
                     this.showToast('ℹ️ No previous records found');
                 }
             }
