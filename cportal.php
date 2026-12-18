@@ -518,13 +518,23 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             padding: 7px 10px;
             border-bottom: 1px solid #e2e8f0;
         }
+        #cpLedgerTbody tr:nth-child(even) { background: #f8fafc; }
+        .cp-table tfoot td {
+            background: #f1f5f9;
+            border-top: 2px solid #cbd5e1;
+            font-weight: 800;
+            color: #0f172a;
+        }
         .cp-mob-dr { display: none; }
+        .cp-date-short { display: none; }
 
         @media (max-width: 768px) {
             .cp-table { font-size: 9.5px; table-layout: fixed; width: 100%; }
             .cp-table th, .cp-table td { padding: 5px 3px; word-break: break-word; }
             .cp-col-tran, .cp-col-ref, .cp-col-status { display: none !important; }
-            .cp-col-date { width: 54px; white-space: normal !important; }
+            .cp-col-date { width: 58px; white-space: nowrap !important; }
+            .cp-date-full { display: none; }
+            .cp-date-short { display: inline; }
             .cp-col-amt { width: 64px; }
             .cp-mob-dr { display: block; font-size: 8.5px; font-weight: 700; margin-top: 1px; }
             .cp-desktop-tabs { display: none; }
@@ -823,6 +833,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                             <tbody id="cpLedgerTbody">
                                 <tr><td colspan="8" style="text-align:center; padding:20px; color:var(--cp-muted);">Loading ledger...</td></tr>
                             </tbody>
+                            <tfoot id="cpLedgerTfoot"></tfoot>
                         </table>
                     </div>
                 </div>
@@ -846,6 +857,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
     var cpMainCats = [];
     var cpSubCats = [];
     var cpCart = [];
+    var cpOrdersCache = [];
     var cpCurCustId = 0;
     var cpPollTimer = null;
 
@@ -861,6 +873,13 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         if (p.length !== 3) return d;
         var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         return p[2] + '-' + (m[parseInt(p[1],10)-1] || p[1]) + '-' + p[0];
+    }
+    function fmtDateShort(d) {
+        if (!d) return '';
+        var p = String(d).split(' ')[0].split('-');
+        if (p.length !== 3) return d;
+        var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return p[2] + '-' + (m[parseInt(p[1],10)-1] || p[1]) + '-' + p[0].slice(-2);
     }
     function localDateStr(dt) {
         var d = dt || new Date();
@@ -990,6 +1009,53 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 window.cpOnMainCatChange();
             }
         } catch (e) {}
+    };
+
+    window.cpPrintOrder = function(orderId) {
+        var o = cpOrdersCache.find(x => Number(x.id) === Number(orderId));
+        if (!o) return;
+        var custName = document.getElementById('cpHeaderCustName')?.textContent || 'Customer';
+        var compName = document.getElementById('cpHeaderCompName')?.textContent || '';
+        var st = o.display_status || o.status;
+        var rowsHtml = (o.items || []).map((it, idx) => `<tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${esc(it.item_name)}</td>
+            <td style="text-align:right;">${it.qty} ${esc(it.unit || '')}</td>
+            <td style="text-align:right;">${parseFloat(it.weight_kg || 0).toFixed(2)}</td>
+            <td style="text-align:right;">${fmtAmt(it.rate)}</td>
+            <td style="text-align:right; font-weight:bold;">${fmtAmt(it.amount)}</td>
+        </tr>`).join('');
+        var win = window.open('', '_blank', 'width=800,height=650');
+        if (!win) { window.print(); return; }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(o.order_no)}</title>
+            <style>
+                body{font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#0f172a;padding:18px;}
+                h2{margin:0;color:#134E4A;}
+                table{width:100%;border-collapse:collapse;margin-top:12px;}
+                th,td{border:1px solid #cbd5e1;padding:6px 8px;}
+                th{background:#134E4A;color:#fff;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+            </style></head><body>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #134E4A;padding-bottom:10px;">
+                <div><h2>${esc(compName)}</h2><div style="color:#475569;margin-top:2px;">Customer Order Slip</div></div>
+                <div style="text-align:right;"><strong>${esc(o.order_no)}</strong><br>Date: ${fmtDate(o.order_date)}<br>Status: <b>${esc(st)}</b></div>
+            </div>
+            <div style="margin-top:10px;"><strong>Customer:</strong> ${esc(custName)}</div>
+            ${o.remarks ? `<div style="margin-top:4px;"><strong>Remarks:</strong> ${esc(o.remarks)}</div>` : ''}
+            <table>
+                <thead><tr><th style="text-align:center;">#</th><th>Item</th><th style="text-align:right;">Qty</th><th style="text-align:right;">Weight (KG)</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amount</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot><tr style="background:#f1f5f9;font-weight:bold;">
+                    <td colspan="2" style="text-align:right;">Totals</td>
+                    <td style="text-align:right;">${parseFloat(o.total_qty||0)}</td>
+                    <td style="text-align:right;">${parseFloat(o.total_weight||0).toFixed(2)} KG</td>
+                    <td></td>
+                    <td style="text-align:right;">Rs. ${fmtAmt(o.total_amount)}</td>
+                </tr></tfoot>
+            </table>
+        </body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
     };
 
     window.cpToggleCatFilter = function(checked) {
@@ -1208,6 +1274,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             var json = await res.json();
             if (json.status !== 'success') return;
             var orders = json.data || [];
+            cpOrdersCache = orders;
 
             // Detect status transitions for live notifications
             var storageKey = 'cp_last_statuses_' + (cpCurCustId || 0);
@@ -1315,7 +1382,12 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                                 <strong style="font-size:15px; color:var(--cp-primary);">${esc(o.order_no)}</strong>
                                 <span style="font-size:12px; color:#64748b; margin-left:6px;">${fmtDate(o.order_date)}</span>
                             </div>
-                            ${statusBadge(st)}
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                ${statusBadge(st)}
+                                <button type="button" onclick="window.cpPrintOrder(${o.id})" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:600; cursor:pointer;" title="Print Order Slip">
+                                    <i class="fas fa-print"></i> Print
+                                </button>
+                            </div>
                         </div>
                         ${renderTracker(o, st)}
                         <div style="font-size:12.5px; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:7px 10px; margin-bottom:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
@@ -1333,6 +1405,53 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             document.getElementById('cpOrdersList').innerHTML = renderOrderCards(orders);
             document.getElementById('cpHomeRecentOrders').innerHTML = renderOrderCards(orders.slice(0, 3));
         } catch (e) {}
+    };
+
+    window.cpPrintOrder = function(orderId) {
+        var o = cpOrdersCache.find(x => Number(x.id) === Number(orderId));
+        if (!o) return;
+        var custName = document.getElementById('cpHeaderCustName')?.textContent || 'Customer';
+        var compName = document.getElementById('cpHeaderCompName')?.textContent || '';
+        var st = o.display_status || o.status;
+        var rowsHtml = (o.items || []).map((it, idx) => `<tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${esc(it.item_name)}</td>
+            <td style="text-align:right;">${it.qty} ${esc(it.unit || '')}</td>
+            <td style="text-align:right;">${parseFloat(it.weight_kg || 0).toFixed(2)}</td>
+            <td style="text-align:right;">${fmtAmt(it.rate)}</td>
+            <td style="text-align:right; font-weight:bold;">${fmtAmt(it.amount)}</td>
+        </tr>`).join('');
+        var win = window.open('', '_blank', 'width=800,height=650');
+        if (!win) { window.print(); return; }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(o.order_no)}</title>
+            <style>
+                body{font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#0f172a;padding:18px;}
+                h2{margin:0;color:#134E4A;}
+                table{width:100%;border-collapse:collapse;margin-top:12px;}
+                th,td{border:1px solid #cbd5e1;padding:6px 8px;}
+                th{background:#134E4A;color:#fff;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+            </style></head><body>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #134E4A;padding-bottom:10px;">
+                <div><h2>${esc(compName)}</h2><div style="color:#475569;margin-top:2px;">Customer Order Slip</div></div>
+                <div style="text-align:right;"><strong>${esc(o.order_no)}</strong><br>Date: ${fmtDate(o.order_date)}<br>Status: <b>${esc(st)}</b></div>
+            </div>
+            <div style="margin-top:10px;"><strong>Customer:</strong> ${esc(custName)}</div>
+            ${o.remarks ? `<div style="margin-top:4px;"><strong>Remarks:</strong> ${esc(o.remarks)}</div>` : ''}
+            <table>
+                <thead><tr><th style="text-align:center;">#</th><th>Item</th><th style="text-align:right;">Qty</th><th style="text-align:right;">Weight (KG)</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amount</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot><tr style="background:#f1f5f9;font-weight:bold;">
+                    <td colspan="2" style="text-align:right;">Totals</td>
+                    <td style="text-align:right;">${parseFloat(o.total_qty||0)}</td>
+                    <td style="text-align:right;">${parseFloat(o.total_weight||0).toFixed(2)} KG</td>
+                    <td></td>
+                    <td style="text-align:right;">Rs. ${fmtAmt(o.total_amount)}</td>
+                </tr></tfoot>
+            </table>
+        </body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
     };
 
     window.cpToggleLedgerPeriod = function(checked) {
@@ -1380,13 +1499,15 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             }
             if (!rows.length) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:#64748b;">No transactions in this period.</td></tr>';
+                var tfootEmpty = document.getElementById('cpLedgerTfoot');
+                if (tfootEmpty) tfootEmpty.innerHTML = '';
                 return;
             }
             tbody.innerHTML = rows.map(r => {
                 var stColor = r.status === 'Credit' ? '#15803d' : '#dc2626';
                 var drTag = r.status === 'Credit' ? 'Cr' : 'Dr';
                 return `<tr>
-                    <td class="cp-col-date" style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
+                    <td class="cp-col-date" style="white-space:nowrap;"><span class="cp-date-full">${fmtDate(r.tx_date)}</span><span class="cp-date-short">${fmtDateShort(r.tx_date)}</span></td>
                     <td class="cp-col-tran" style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
                     <td class="cp-col-ref" style="white-space:nowrap;">${esc(r.reference || '')}</td>
                     <td>${esc(r.description)}</td>
@@ -1396,7 +1517,69 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     <td class="cp-col-status" style="text-align:center; font-weight:700; color:${stColor};">${esc(r.status || 'Debit')}</td>
                 </tr>`;
             }).join('');
+            var tfoot = document.getElementById('cpLedgerTfoot');
+            if (tfoot) {
+                var clDr = json.closing_status === 'Credit' ? 'Cr' : 'Dr';
+                var clCol = json.closing_status === 'Credit' ? '#15803d' : '#dc2626';
+                tfoot.innerHTML = `<tr>
+                    <td class="cp-col-date"></td>
+                    <td class="cp-col-tran"></td>
+                    <td class="cp-col-ref"></td>
+                    <td style="text-align:right;">Totals</td>
+                    <td class="cp-col-amt" style="text-align:right;">${fmtAmt(json.total_debit)}</td>
+                    <td class="cp-col-amt" style="text-align:right; color:#15803d;">${fmtAmt(json.total_credit)}</td>
+                    <td class="cp-col-amt" style="text-align:right;">${fmtAmt(json.closing_balance)}<span class="cp-mob-dr" style="color:${clCol};">${clDr}</span></td>
+                    <td class="cp-col-status" style="text-align:center; color:${clCol};">${esc(json.closing_status || 'Debit')}</td>
+                </tr>`;
+            }
         } catch (e) {}
+    };
+
+    window.cpPrintOrder = function(orderId) {
+        var o = cpOrdersCache.find(x => Number(x.id) === Number(orderId));
+        if (!o) return;
+        var custName = document.getElementById('cpHeaderCustName')?.textContent || 'Customer';
+        var compName = document.getElementById('cpHeaderCompName')?.textContent || '';
+        var st = o.display_status || o.status;
+        var rowsHtml = (o.items || []).map((it, idx) => `<tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${esc(it.item_name)}</td>
+            <td style="text-align:right;">${it.qty} ${esc(it.unit || '')}</td>
+            <td style="text-align:right;">${parseFloat(it.weight_kg || 0).toFixed(2)}</td>
+            <td style="text-align:right;">${fmtAmt(it.rate)}</td>
+            <td style="text-align:right; font-weight:bold;">${fmtAmt(it.amount)}</td>
+        </tr>`).join('');
+        var win = window.open('', '_blank', 'width=800,height=650');
+        if (!win) { window.print(); return; }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(o.order_no)}</title>
+            <style>
+                body{font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#0f172a;padding:18px;}
+                h2{margin:0;color:#134E4A;}
+                table{width:100%;border-collapse:collapse;margin-top:12px;}
+                th,td{border:1px solid #cbd5e1;padding:6px 8px;}
+                th{background:#134E4A;color:#fff;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+            </style></head><body>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #134E4A;padding-bottom:10px;">
+                <div><h2>${esc(compName)}</h2><div style="color:#475569;margin-top:2px;">Customer Order Slip</div></div>
+                <div style="text-align:right;"><strong>${esc(o.order_no)}</strong><br>Date: ${fmtDate(o.order_date)}<br>Status: <b>${esc(st)}</b></div>
+            </div>
+            <div style="margin-top:10px;"><strong>Customer:</strong> ${esc(custName)}</div>
+            ${o.remarks ? `<div style="margin-top:4px;"><strong>Remarks:</strong> ${esc(o.remarks)}</div>` : ''}
+            <table>
+                <thead><tr><th style="text-align:center;">#</th><th>Item</th><th style="text-align:right;">Qty</th><th style="text-align:right;">Weight (KG)</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amount</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot><tr style="background:#f1f5f9;font-weight:bold;">
+                    <td colspan="2" style="text-align:right;">Totals</td>
+                    <td style="text-align:right;">${parseFloat(o.total_qty||0)}</td>
+                    <td style="text-align:right;">${parseFloat(o.total_weight||0).toFixed(2)} KG</td>
+                    <td></td>
+                    <td style="text-align:right;">Rs. ${fmtAmt(o.total_amount)}</td>
+                </tr></tfoot>
+            </table>
+        </body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
     };
 
     // Check existing session on load
