@@ -1885,7 +1885,17 @@ function enforceApiSecurityFirewall() {
         if (strpos($action, 'portal_') === 0) {
             return; // customer_portal.php enforces $_SESSION['cp_customer_id'] for customer actions
         }
-        checkAuth(false);
+        if (in_array($action, ['get_customers', 'save_profile', 'toggle_profile', 'delete_profile'], true)) {
+            $mode = ($action === 'delete_profile') ? 'delete' : 'any';
+            checkModuleAuth(['Customer Portal Profiles'], $mode);
+            return;
+        }
+        if (in_array($action, ['get_pending_count', 'get_portal_orders', 'approve_order', 'reject_order', 'mark_delivered', 'delete_portal_orders'], true)) {
+            $mode = ($action === 'delete_portal_orders') ? 'delete' : 'any';
+            checkModuleAuth(['Customer Portal Orders'], $mode);
+            return;
+        }
+        checkAuth(true);
         return;
     }
 
