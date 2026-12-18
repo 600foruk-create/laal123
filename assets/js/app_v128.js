@@ -3479,7 +3479,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             
             const explicitRights = [
                 "My Company", "My Logo", "List Of Companies", "User Logins",
-                "User Rights", "Passwords", "Financial Year", "Clear Transactions",
+                "User Rights", "Customer Portal Profiles", "Passwords", "Financial Year", "Clear Transactions",
                 "Currency", "BackUp Utility", "Chart of Accounts", "Customers",
                 "Vendors/Suppliers", "Bank Accounts", "Accounts Opening Balances",
                 "Chart Of Inventory", "Inventory Opening Balances", "Inventory Brands",
@@ -3488,7 +3488,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 "Voucher Posting Preferences", "Inventory Movement Settings", "Customer Regions", "Customer Types & Rates",
                 "Business Sectors", "Employees", "Jobs", "Purchase Orders", "Purchases (Sales Tax)",
                 "Purchases (Non Tax)", "Purchases Return/Debit Notes", "Cash Payments",
-                "Bank Payments", "Customer Follow-Up", "Quotations", "Sale Orders",
+                "Bank Payments", "Customer Follow-Up", "Quotations", "Sale Orders", "Customer Portal Orders",
                 "Delivery Challans", "Sales Tax Invoices", "Sale Invoices (Non Tax)",
                 "Sale Return/Credit Notes",                "Cash Receipts", "Bank Receipts", "Inward Gate Passes", "Outward Gate Passes", "Material Issue Notes", "Production Notes", "Inventory Transfers", "Add Inventory Adjustments", "Reduce Inventory Adjustments",
                 "Send Ledger Summary", "Send Payment Reminder", "SMS Templates", "Bulk Messages",
@@ -4868,7 +4868,8 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 try {
                     const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                     if ((sess.role || '').toUpperCase() === 'POS') return;
-                    if (localStorage.getItem('module_customer_portal_enabled') === '0') {
+                    const canOrders = (typeof checkUserRights === 'function') ? checkUserRights('Customer Portal Orders') : true;
+                    if (localStorage.getItem('module_customer_portal_enabled') === '0' || !canOrders) {
                         const btnOrders = document.getElementById('navPortalOrdersBtn');
                         if (btnOrders) btnOrders.style.display = 'none';
                         return;
@@ -5658,12 +5659,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (approvalDeskNav) approvalDeskNav.style.display = isAdmin ? 'block' : 'none';
             const userSessionsNav = document.getElementById('navUserSessionsBtn');
             if (userSessionsNav) userSessionsNav.style.display = isAdmin ? 'block' : 'none';
+            window.checkUserRights = checkUserRights;
             const custPortalProfNav = document.getElementById('navCustomerPortalProfilesBtn');
             const cpModuleOn = localStorage.getItem('module_customer_portal_enabled') !== '0';
-            if (custPortalProfNav) custPortalProfNav.style.display = (isAdmin && cpModuleOn) ? 'block' : 'none';
+            const canCpProfiles = isAdmin || (typeof checkUserRights === 'function' && checkUserRights('Customer Portal Profiles'));
+            const canCpOrders = isAdmin || (typeof checkUserRights === 'function' && checkUserRights('Customer Portal Orders'));
+            if (custPortalProfNav) custPortalProfNav.style.display = (canCpProfiles && cpModuleOn) ? 'block' : 'none';
             const portalOrdersNav = document.getElementById('navPortalOrdersBtn');
-            if (portalOrdersNav) portalOrdersNav.style.display = ((sessionRole !== 'POS') && cpModuleOn) ? 'inline-flex' : 'none';
-            if (cpModuleOn && typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
+            if (portalOrdersNav) portalOrdersNav.style.display = ((sessionRole !== 'POS') && canCpOrders && cpModuleOn) ? 'inline-flex' : 'none';
+            if (cpModuleOn && canCpOrders && typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
             const isSuperAdmin = (parseInt(sessionUserId || sessionObj.id || 0, 10) === 1 || sessionUsername === 'administrator');
             document.querySelectorAll('.super-admin-only-item').forEach(el => {
                 el.style.display = isSuperAdmin ? 'block' : 'none';
@@ -18482,6 +18486,7 @@ window.smartSearchFilterAndSort = function(items, query) {
         { name: 'User Rights', category: 'Administrator' },
         { name: 'Approval Desk', category: 'Administrator' },
         { name: 'User Login & Session History', category: 'Administrator' },
+        { name: 'Customer Portal Profiles', category: 'Administrator' },
         { name: 'System Settings', category: 'Administrator' },
         { name: 'Passwords', category: 'Administrator' },
         { name: 'Financial Year', category: 'Administrator' },
@@ -18525,6 +18530,7 @@ window.smartSearchFilterAndSort = function(items, query) {
         { name: 'Customer Follow-Up', category: 'Sales' },
         { name: 'Quotations', category: 'Sales' },
         { name: 'Sale Orders', category: 'Sales' },
+        { name: 'Customer Portal Orders', category: 'Sales' },
         { name: 'Delivery Challans', category: 'Sales' },
         { name: 'Sale Invoice', category: 'Sales' },
         { name: 'Sale Return', category: 'Sales' },
