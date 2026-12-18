@@ -1527,9 +1527,9 @@ window.SIModule = {
             <td colspan="5" class="si-lead-cell" style="background:#002060; color:#fff; font-weight:bold; font-size:11px; padding:2px 8px; text-align:left; white-space:nowrap; height:22px;">
                 <span class="cat-title">- 1. ${catKey}</span>
             </td>
-            <td class="si-col-qty1" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px; ${col1Show ? '' : 'display:none;'}">${col1Lbl}</td>
-            <td class="si-col-qty2" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px; ${col2Show ? '' : 'display:none;'}">${col2Lbl}</td>
-            <td class="si-col-qty3" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px; ${col3Show ? '' : 'display:none;'}">${col3Lbl}</td>
+            <td class="si-col-qty1" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px;">${col1Show ? col1Lbl : ''}</td>
+            <td class="si-col-qty2" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px;">${col2Show ? col2Lbl : ''}</td>
+            <td class="si-col-qty3" style="background:#002060; color:#fff; font-weight:bold; font-size:9.5px; text-align:center; white-space:nowrap; height:22px;">${col3Show ? col3Lbl : ''}</td>
             <td class="si-col-rate" style="background:#002060;"></td>
             <td class="si-col-gross" style="background:#002060;"></td>
             <td class="si-col-disc-pct" style="background:#002060;"></td>
@@ -1549,9 +1549,9 @@ window.SIModule = {
             <td colspan="5" class="si-lead-cell" style="background:#fef08a; color:#000; font-weight:bold; font-size:11px; padding:2px 8px; text-align:left; height:22px;">
                 Sub Total (${catKey})
             </td>
-            <td class="sub-tot-qty1 si-col-qty1" style="text-align:right; font-weight:bold; padding:2px 4px; ${col1Show ? '' : 'display:none;'}">0</td>
-            <td class="sub-tot-qty2 si-col-qty2" style="text-align:right; font-weight:bold; padding:2px 4px; ${col2Show ? '' : 'display:none;'}">0.00</td>
-            <td class="sub-tot-qty3 si-col-qty3" style="text-align:right; font-weight:bold; padding:2px 4px; ${col3Show ? '' : 'display:none;'}">0.000</td>
+            <td class="sub-tot-qty1 si-col-qty1" style="text-align:right; font-weight:bold; padding:2px 4px;">${col1Show ? '0' : ''}</td>
+            <td class="sub-tot-qty2 si-col-qty2" style="text-align:right; font-weight:bold; padding:2px 4px;">${col2Show ? '0.00' : ''}</td>
+            <td class="sub-tot-qty3 si-col-qty3" style="text-align:right; font-weight:bold; padding:2px 4px;">${col3Show ? '0.000' : ''}</td>
             <td class="si-col-rate"></td>
             <td class="sub-tot-gross si-col-gross" style="text-align:right; font-weight:bold; padding:2px 4px;">0.00</td>
             <td class="si-col-disc-pct"></td>
@@ -1785,9 +1785,9 @@ window.SIModule = {
                 <input type="hidden" class="pieces" value="${q1}">
                 <input type="hidden" class="qty" value="${q1}">
             </td>
-            <td class="si-col-qty1" style="${col1Show ? '' : 'display:none;'}"><input type="text" class="grid-input num col-qty1" value="${Number.isInteger(q1) ? q1 : q1.toFixed(2)}"></td>
-            <td class="si-col-qty2" style="${col2Show ? '' : 'display:none;'}"><input type="text" class="grid-input num col-qty2" value="${Number.isInteger(q2) ? q2 : q2.toFixed(2)}"></td>
-            <td class="si-col-qty3" style="${col3Show ? '' : 'display:none;'}"><input type="text" class="grid-input num col-qty3" value="${q3.toFixed(3)}"></td>
+            <td class="si-col-qty1" style="${col1Show ? '' : 'background:#f8fafc;'}"><input type="text" class="grid-input num col-qty1" value="${Number.isInteger(q1) ? q1 : q1.toFixed(2)}" ${col1Show ? '' : 'readonly tabindex="-1" style="visibility:hidden;"'}></td>
+            <td class="si-col-qty2" style="${col2Show ? '' : 'background:#f8fafc;'}"><input type="text" class="grid-input num col-qty2" value="${Number.isInteger(q2) ? q2 : q2.toFixed(2)}" ${col2Show ? '' : 'readonly tabindex="-1" style="visibility:hidden;"'}></td>
+            <td class="si-col-qty3" style="${col3Show ? '' : 'background:#f8fafc;'}"><input type="text" class="grid-input num col-qty3" value="${q3.toFixed(3)}" ${col3Show ? '' : 'readonly tabindex="-1" style="visibility:hidden;"'}></td>
             <td class="si-col-rate"><input type="text" class="grid-input num rate" value="${rate > 0 ? rate.toFixed(4) : ''}"></td>
             <td class="si-col-gross"><input type="text" class="grid-input num gross-amt" value="${initGross > 0 ? initGross.toFixed(2) : ''}"><input type="hidden" class="val-excl"></td>
             <td class="si-col-disc-pct"><input type="text" class="grid-input num disc-perc" value="${discPerc > 0 ? discPerc.toFixed(2) : ''}"></td>
