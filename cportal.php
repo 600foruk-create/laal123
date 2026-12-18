@@ -518,8 +518,15 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             padding: 7px 10px;
             border-bottom: 1px solid #e2e8f0;
         }
+        .cp-mob-dr { display: none; }
 
         @media (max-width: 768px) {
+            .cp-table { font-size: 9.5px; table-layout: fixed; width: 100%; }
+            .cp-table th, .cp-table td { padding: 5px 3px; word-break: break-word; }
+            .cp-col-tran, .cp-col-ref, .cp-col-status { display: none !important; }
+            .cp-col-date { width: 54px; white-space: normal !important; }
+            .cp-col-amt { width: 64px; }
+            .cp-mob-dr { display: block; font-size: 8.5px; font-weight: 700; margin-top: 1px; }
             .cp-desktop-tabs { display: none; }
             .cp-bottom-nav { display: flex; }
             .cp-topbar { padding: 8px 10px; gap: 8px; }
@@ -803,14 +810,14 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                         <table class="cp-table">
                             <thead>
                                 <tr>
-                                    <th>Date</th>
-                                    <th>Tran. No.</th>
-                                    <th>Ref. No.</th>
+                                    <th class="cp-col-date">Date</th>
+                                    <th class="cp-col-tran">Tran. No.</th>
+                                    <th class="cp-col-ref">Ref. No.</th>
                                     <th>Description</th>
-                                    <th style="text-align:right;">Debit</th>
-                                    <th style="text-align:right;">Credit</th>
-                                    <th style="text-align:right;">Balance</th>
-                                    <th style="text-align:center;">Status</th>
+                                    <th class="cp-col-amt" style="text-align:right;">Debit</th>
+                                    <th class="cp-col-amt" style="text-align:right;">Credit</th>
+                                    <th class="cp-col-amt" style="text-align:right;">Balance</th>
+                                    <th class="cp-col-status" style="text-align:center;">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="cpLedgerTbody">
@@ -1377,15 +1384,16 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             }
             tbody.innerHTML = rows.map(r => {
                 var stColor = r.status === 'Credit' ? '#15803d' : '#dc2626';
+                var drTag = r.status === 'Credit' ? 'Cr' : 'Dr';
                 return `<tr>
-                    <td style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
-                    <td style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
-                    <td style="white-space:nowrap;">${esc(r.reference || '')}</td>
+                    <td class="cp-col-date" style="white-space:nowrap;">${fmtDate(r.tx_date)}</td>
+                    <td class="cp-col-tran" style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(r.ref_no)}</td>
+                    <td class="cp-col-ref" style="white-space:nowrap;">${esc(r.reference || '')}</td>
                     <td>${esc(r.description)}</td>
-                    <td style="text-align:right;">${parseFloat(r.debit||0) > 0 ? fmtAmt(r.debit) : ''}</td>
-                    <td style="text-align:right; color:#15803d;">${parseFloat(r.credit||0) > 0 ? fmtAmt(r.credit) : ''}</td>
-                    <td style="text-align:right; font-weight:700;">${fmtAmt(r.balance)}</td>
-                    <td style="text-align:center; font-weight:700; color:${stColor};">${esc(r.status || 'Debit')}</td>
+                    <td class="cp-col-amt" style="text-align:right;">${parseFloat(r.debit||0) > 0 ? fmtAmt(r.debit) : ''}</td>
+                    <td class="cp-col-amt" style="text-align:right; color:#15803d;">${parseFloat(r.credit||0) > 0 ? fmtAmt(r.credit) : ''}</td>
+                    <td class="cp-col-amt" style="text-align:right; font-weight:700;">${fmtAmt(r.balance)}<span class="cp-mob-dr" style="color:${stColor};">${drTag}</span></td>
+                    <td class="cp-col-status" style="text-align:center; font-weight:700; color:${stColor};">${esc(r.status || 'Debit')}</td>
                 </tr>`;
             }).join('');
         } catch (e) {}
