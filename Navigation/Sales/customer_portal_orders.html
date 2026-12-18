@@ -1,28 +1,53 @@
 <div id="cpo_root" tabindex="-1" style="display:flex; flex-direction:column; height:100%; background:#f8fafc; padding:10px 12px; font-family:'Segoe UI', Tahoma, Arial, sans-serif; font-size:11.5px; box-sizing:border-box; gap:8px; outline:none;">
 
     <!-- Header & Filter Card -->
-    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="font-size:13.5px; font-weight:700; color:var(--theme-primary, #1F4E79); display:flex; align-items:center; gap:6px;">
-                <i class="fas fa-shopping-basket"></i> Customer Portal Orders
-                <span id="cpo_pending_badge" style="background:#f59e0b; color:#fff; font-size:10.5px; padding:1px 7px; border-radius:10px; display:none;">0 Pending</span>
-            </span>
+    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; display:flex; flex-direction:column; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,0.05); flex-shrink:0;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="font-size:13.5px; font-weight:700; color:var(--theme-primary, #1F4E79); display:flex; align-items:center; gap:6px;">
+                    <i class="fas fa-shopping-basket"></i> Customer Portal Orders
+                    <span id="cpo_pending_badge" style="background:#f59e0b; color:#fff; font-size:10.5px; padding:1px 7px; border-radius:10px; display:none;">0 Pending</span>
+                </span>
 
-            <div style="display:inline-flex; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:2px; gap:2px;">
-                <button type="button" class="cpo-pill active" data-st="all" onclick="window.CustomerPortalOrdersModule.setFilter('all', this)">All</button>
-                <button type="button" class="cpo-pill" data-st="Pending" onclick="window.CustomerPortalOrdersModule.setFilter('Pending', this)">Pending</button>
-                <button type="button" class="cpo-pill" data-st="In Progress" onclick="window.CustomerPortalOrdersModule.setFilter('In Progress', this)">In Progress</button>
-                <button type="button" class="cpo-pill" data-st="Delivered" onclick="window.CustomerPortalOrdersModule.setFilter('Delivered', this)">Delivered</button>
-                <button type="button" class="cpo-pill" data-st="Completed" onclick="window.CustomerPortalOrdersModule.setFilter('Completed', this)">Completed</button>
-                <button type="button" class="cpo-pill" data-st="Rejected" onclick="window.CustomerPortalOrdersModule.setFilter('Rejected', this)">Rejected</button>
+                <div style="display:inline-flex; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:2px; gap:2px; flex-wrap:wrap;">
+                    <button type="button" class="cpo-pill active" data-st="all" onclick="window.CustomerPortalOrdersModule.setFilter('all', this)">All</button>
+                    <button type="button" class="cpo-pill" data-st="Pending" onclick="window.CustomerPortalOrdersModule.setFilter('Pending', this)">Pending</button>
+                    <button type="button" class="cpo-pill" data-st="In Progress" onclick="window.CustomerPortalOrdersModule.setFilter('In Progress', this)">In Progress</button>
+                    <button type="button" class="cpo-pill" data-st="Delivered" onclick="window.CustomerPortalOrdersModule.setFilter('Delivered', this)">Delivered</button>
+                    <button type="button" class="cpo-pill" data-st="Completed" onclick="window.CustomerPortalOrdersModule.setFilter('Completed', this)">Completed</button>
+                    <button type="button" class="cpo-pill" data-st="Rejected" onclick="window.CustomerPortalOrdersModule.setFilter('Rejected', this)">Rejected</button>
+                </div>
+
+                <input type="text" id="cpo_search" placeholder="Search order no. or customer..." oninput="window.CustomerPortalOrdersModule.renderTable()" style="width:190px; height:28px; padding:0 9px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; outline:none;">
             </div>
 
-            <input type="text" id="cpo_search" placeholder="Search order no. or customer..." oninput="window.CustomerPortalOrdersModule.renderTable()" style="width:200px; height:28px; padding:0 9px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; outline:none;">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" id="cpo_delete_btn" onclick="window.CustomerPortalOrdersModule.deleteSelected()" style="display:none; background:#dc2626; color:#fff; border:none; height:28px; padding:0 11px; border-radius:4px; font-size:11.5px; font-weight:600; cursor:pointer; align-items:center; gap:5px;">
+                    <i class="fas fa-trash-alt"></i> <span id="cpo_delete_btn_txt">Delete Selected</span>
+                </button>
+                <button type="button" onclick="window.CustomerPortalOrdersModule.loadOrders()" style="background:var(--theme-primary,#1F4E79); color:#fff; border:none; height:28px; padding:0 12px; border-radius:4px; font-size:11.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
         </div>
 
-        <button type="button" onclick="window.CustomerPortalOrdersModule.loadOrders()" style="background:var(--theme-primary,#1F4E79); color:#fff; border:none; height:28px; padding:0 12px; border-radius:4px; font-size:11.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-            <i class="fas fa-sync-alt"></i> Refresh
-        </button>
+        <!-- Date Filter Row -->
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:6px; border-top:1px dashed #e2e8f0;">
+            <span style="font-size:11px; font-weight:700; color:#475569;"><i class="fas fa-calendar-alt" style="margin-right:4px; color:var(--theme-primary,#1F4E79);"></i>Date:</span>
+            <div style="display:inline-flex; background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:2px; gap:2px; flex-wrap:wrap;">
+                <button type="button" class="cpo-dpill active" data-dp="all" onclick="window.CustomerPortalOrdersModule.setDatePreset('all', this)">All Dates</button>
+                <button type="button" class="cpo-dpill" data-dp="today" onclick="window.CustomerPortalOrdersModule.setDatePreset('today', this)">Today</button>
+                <button type="button" class="cpo-dpill" data-dp="week" onclick="window.CustomerPortalOrdersModule.setDatePreset('week', this)">This Week</button>
+                <button type="button" class="cpo-dpill" data-dp="month" onclick="window.CustomerPortalOrdersModule.setDatePreset('month', this)">This Month</button>
+                <button type="button" class="cpo-dpill" data-dp="custom" onclick="window.CustomerPortalOrdersModule.setDatePreset('custom', this)">Custom Range</button>
+            </div>
+            <div id="cpo_custom_dates" style="display:none; align-items:center; gap:6px;">
+                <input type="date" id="cpo_date_from" onchange="window.CustomerPortalOrdersModule.renderTable()" style="height:26px; padding:0 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px;">
+                <span style="color:#64748b; font-size:11px;">to</span>
+                <input type="date" id="cpo_date_to" onchange="window.CustomerPortalOrdersModule.renderTable()" style="height:26px; padding:0 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px;">
+            </div>
+            <span id="cpo_count_summary" style="margin-left:auto; font-size:11px; color:#64748b; font-weight:600;"></span>
+        </div>
     </div>
 
     <!-- Orders Table -->
@@ -31,7 +56,8 @@
             <table id="cpo_table" style="width:100%; border-collapse:separate; border-spacing:0; font-size:11.5px;">
                 <thead>
                     <tr>
-                        <th style="width:40px; text-align:center;">#</th>
+                        <th style="width:32px; text-align:center;"><input type="checkbox" id="cpo_select_all" onchange="window.CustomerPortalOrdersModule.toggleSelectAll(this.checked)" title="Select all Completed/Delivered/Rejected orders" style="cursor:pointer;"></th>
+                        <th style="width:36px; text-align:center;">#</th>
                         <th style="width:110px; text-align:left;">Order No.</th>
                         <th style="width:92px; text-align:left;">Date</th>
                         <th style="text-align:left;">Customer</th>
@@ -44,7 +70,7 @@
                     </tr>
                 </thead>
                 <tbody id="cpo_tbody">
-                    <tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b;">Loading portal orders...</td></tr>
+                    <tr><td colspan="11" style="text-align:center; padding:24px; color:#64748b;">Loading portal orders...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -62,7 +88,7 @@
     </div>
 
     <style>
-        #cpo_root .cpo-pill {
+        #cpo_root .cpo-pill, #cpo_root .cpo-dpill {
             border: none;
             background: transparent;
             color: #475569;
@@ -72,7 +98,7 @@
             border-radius: 4px;
             cursor: pointer;
         }
-        #cpo_root .cpo-pill.active {
+        #cpo_root .cpo-pill.active, #cpo_root .cpo-dpill.active {
             background: var(--theme-primary, #1F4E79);
             color: #ffffff;
             font-weight: 700;
@@ -102,6 +128,8 @@
 window.CustomerPortalOrdersModule = {
     orders: [],
     statusFilter: 'all',
+    datePreset: 'all',
+    selectedIds: new Set(),
 
     getCompanyId: function() {
         const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
@@ -119,9 +147,118 @@ window.CustomerPortalOrdersModule = {
         this.renderTable();
     },
 
+    setDatePreset: function(preset, btn) {
+        this.datePreset = preset;
+        document.querySelectorAll('#cpo_root .cpo-dpill').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+
+        const customBox = document.getElementById('cpo_custom_dates');
+        const fromEl = document.getElementById('cpo_date_from');
+        const toEl = document.getElementById('cpo_date_to');
+        const pad = n => String(n).padStart(2, '0');
+        const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const now = new Date();
+
+        if (preset === 'custom') {
+            if (customBox) customBox.style.display = 'inline-flex';
+            if (fromEl && !fromEl.value) fromEl.value = iso(new Date(now.getFullYear(), now.getMonth(), 1));
+            if (toEl && !toEl.value) toEl.value = iso(now);
+        } else {
+            if (customBox) customBox.style.display = 'none';
+        }
+        this.renderTable();
+    },
+
+    getDateBounds: function() {
+        const pad = n => String(n).padStart(2, '0');
+        const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const now = new Date();
+        if (this.datePreset === 'today') {
+            const t = iso(now);
+            return { from: t, to: t };
+        }
+        if (this.datePreset === 'week') {
+            const day = now.getDay();
+            const diff = (day === 0 ? 6 : day - 1); // Monday start
+            const start = new Date(now);
+            start.setDate(now.getDate() - diff);
+            return { from: iso(start), to: iso(now) };
+        }
+        if (this.datePreset === 'month') {
+            const start = new Date(now.getFullYear(), now.getMonth(), 1);
+            return { from: iso(start), to: iso(now) };
+        }
+        if (this.datePreset === 'custom') {
+            return {
+                from: document.getElementById('cpo_date_from')?.value || '',
+                to: document.getElementById('cpo_date_to')?.value || ''
+            };
+        }
+        return { from: '', to: '' };
+    },
+
+    toggleSelectAll: function(checked) {
+        document.querySelectorAll('#cpo_tbody .cpo-row-chk').forEach(chk => {
+            chk.checked = checked;
+            const id = Number(chk.value);
+            if (checked) this.selectedIds.add(id);
+            else this.selectedIds.delete(id);
+        });
+        this.updateDeleteButton();
+    },
+
+    toggleRowSelect: function(id, checked) {
+        if (checked) this.selectedIds.add(Number(id));
+        else this.selectedIds.delete(Number(id));
+        this.updateDeleteButton();
+    },
+
+    updateDeleteButton: function() {
+        const btn = document.getElementById('cpo_delete_btn');
+        const txt = document.getElementById('cpo_delete_btn_txt');
+        if (!btn) return;
+        const n = this.selectedIds.size;
+        if (n > 0) {
+            btn.style.display = 'inline-flex';
+            if (txt) txt.textContent = `Delete Selected (${n})`;
+        } else {
+            btn.style.display = 'none';
+        }
+    },
+
+    deleteSelected: async function() {
+        const ids = Array.from(this.selectedIds);
+        if (!ids.length) return;
+        if (!confirm(`Delete ${ids.length} selected order(s) from Customer Portal history?\n\nNote: ERP Sale Orders and Sale Invoices will NOT be deleted.`)) return;
+        try {
+            const res = await fetch('api/customer_portal.php?action=delete_portal_orders', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ company_id: this.getCompanyId(), order_ids: ids })
+            });
+            const json = await res.json();
+            if (json.status === 'success') {
+                this.selectedIds.clear();
+                this.updateDeleteButton();
+                const selAll = document.getElementById('cpo_select_all');
+                if (selAll) selAll.checked = false;
+                this.loadOrders();
+            } else {
+                alert('Error: ' + (json.error || 'Failed to delete orders.'));
+            }
+        } catch (e) {
+            alert(e.message);
+        }
+    },
+
     loadOrders: async function() {
         const tbody = document.getElementById('cpo_tbody');
-        if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading orders...</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:24px; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading orders...</td></tr>';
+        this.selectedIds.clear();
+        this.updateDeleteButton();
+        const selAll = document.getElementById('cpo_select_all');
+        if (selAll) selAll.checked = false;
         try {
             const res = await fetch(`api/customer_portal.php?action=get_portal_orders&company_id=${this.getCompanyId()}&_t=${Date.now()}`, { credentials: 'same-origin' });
             const json = await res.json();
@@ -136,10 +273,10 @@ window.CustomerPortalOrdersModule = {
                 if (typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
                 this.renderTable();
             } else {
-                if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#dc2626;">${json.error || 'Failed to load orders.'}</td></tr>`;
+                if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:20px; color:#dc2626;">${json.error || 'Failed to load orders.'}</td></tr>`;
             }
         } catch (e) {
-            if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#dc2626;">${e.message}</td></tr>`;
+            if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:20px; color:#dc2626;">${e.message}</td></tr>`;
         }
     },
 
@@ -147,10 +284,14 @@ window.CustomerPortalOrdersModule = {
         const tbody = document.getElementById('cpo_tbody');
         if (!tbody) return;
         const q = (document.getElementById('cpo_search')?.value || '').trim().toLowerCase();
+        const bounds = this.getDateBounds();
 
         const filtered = this.orders.filter(o => {
             const st = o.display_status || o.status;
             if (this.statusFilter !== 'all' && st !== this.statusFilter) return false;
+            const ordDate = String(o.order_date || '').split(' ')[0];
+            if (bounds.from && ordDate < bounds.from) return false;
+            if (bounds.to && ordDate > bounds.to) return false;
             if (!q) return true;
             return (
                 String(o.order_no || '').toLowerCase().includes(q) ||
@@ -159,8 +300,14 @@ window.CustomerPortalOrdersModule = {
             );
         });
 
+        const summaryEl = document.getElementById('cpo_count_summary');
+        if (summaryEl) {
+            const totAmt = filtered.reduce((s, o) => s + parseFloat(o.total_amount || 0), 0);
+            summaryEl.textContent = `Showing ${filtered.length} order(s) | Total: Rs. ${totAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
         if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b; font-style:italic;">No portal orders found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:24px; color:#64748b; font-style:italic;">No portal orders found.</td></tr>';
             return;
         }
 
@@ -187,7 +334,12 @@ window.CustomerPortalOrdersModule = {
         tbody.innerHTML = filtered.map((o, idx) => {
             const st = o.display_status || o.status;
             const soText = o.sale_order_serial ? `SO-${o.sale_order_serial}` : '-';
+            const canDelete = (st === 'Delivered' || st === 'Completed' || st === 'Rejected');
+            const isChecked = this.selectedIds.has(Number(o.id)) ? 'checked' : '';
             return `<tr>
+                <td style="text-align:center;">
+                    ${canDelete ? `<input type="checkbox" class="cpo-row-chk" value="${o.id}" ${isChecked} onchange="window.CustomerPortalOrdersModule.toggleRowSelect(${o.id}, this.checked)" style="cursor:pointer;">` : `<span title="Active orders cannot be deleted" style="color:#cbd5e1;">&ndash;</span>`}
+                </td>
                 <td style="text-align:center; color:#64748b;">${idx + 1}</td>
                 <td style="font-family:monospace; font-weight:700; color:#0284c7;">${esc(o.order_no)}</td>
                 <td style="white-space:nowrap;">${fmtD(o.order_date)}</td>

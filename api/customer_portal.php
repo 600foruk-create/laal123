@@ -363,6 +363,47 @@ try {
         exit;
     }
 
+    if ($action === 'delete_portal_orders' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $company_id = intval($input['company_id'] ?? ($_SESSION['company_id'] ?? 1));
+        $rawIds = $input['order_ids'] ?? [];
+        if (!is_array($rawIds) || empty($rawIds)) {
+            echo json_encode(['status' => 'error', 'error' => 'No orders selected for deletion.']);
+            exit;
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $rawIds), function($v) { return $v > 0; })));
+        if (empty($ids)) {
+            echo json_encode(['status' => 'error', 'error' => 'Invalid order IDs.']);
+            exit;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $params = array_merge([$company_id], $ids);
+
+        // Only allow deleting Delivered (includes Completed) or Rejected orders; never Pending / In Progress
+        $chkStmt = $pdo->prepare("SELECT id FROM customer_portal_orders WHERE company_id = ? AND id IN ($placeholders) AND status IN ('Delivered', 'Rejected')");
+        $chkStmt->execute($params);
+        $deletableIds = array_map('intval', $chkStmt->fetchAll(PDO::FETCH_COLUMN));
+
+        if (empty($deletableIds)) {
+            echo json_encode(['status' => 'error', 'error' => 'Only Delivered, Completed, or Rejected orders can be deleted.']);
+            exit;
+        }
+
+        $delPlaceholders = implode(',', array_fill(0, count($deletableIds), '?'));
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare("DELETE FROM customer_portal_order_items WHERE portal_order_id IN ($delPlaceholders)")->execute($deletableIds);
+            $delOrd = $pdo->prepare("DELETE FROM customer_portal_orders WHERE company_id = ? AND id IN ($delPlaceholders)");
+            $delOrd->execute(array_merge([$company_id], $deletableIds));
+            $pdo->commit();
+            echo json_encode(['status' => 'success', 'deleted_count' => count($deletableIds)]);
+        } catch (Exception $eDel) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            echo json_encode(['status' => 'error', 'error' => $eDel->getMessage()]);
+        }
+        exit;
+    }
+
     // =========================================================================
     // B. CUSTOMER PORTAL ENDPOINTS (Strictly isolated to $_SESSION['cp_customer_id'])
     // =========================================================================
