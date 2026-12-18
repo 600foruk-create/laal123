@@ -1425,7 +1425,7 @@
     } catch(e) {}
 
     // Global Navbar Module Synchronizer
-    window.syncNavbarModules = async function() {
+    window.syncNavbarModules = async function(forceFetch = false) {
         try {
             const sessionStr = localStorage.getItem('softifyx_session');
             const sess = sessionStr ? JSON.parse(sessionStr) : {};
@@ -1467,95 +1467,71 @@
                 fbrIntegrationItem.style.display = (localFbrIntegration === '0') ? 'none' : '';
             }
 
-            // 4. Fetch latest verified settings from API with cache-busting
-            const [rFbr, rPos, rCp, rFbrInteg, rSaleInv, rNeg, rClosePol, rMoveIn, rMoveOut, rLockDate, rBypass] = await Promise.all([
-                fetch(`api/settings.php?action=get_setting&key=module_fbr_enabled&company_id=${companyId}&_t=${Date.now()}`),
-                fetch(`api/settings.php?action=get_setting&key=module_pos_enabled&company_id=${companyId}&_t=${Date.now()}`),
-                fetch(`api/settings.php?action=get_setting&key=module_customer_portal_enabled&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=fbr_allow_integration_settings&company_id=${companyId}&_t=${Date.now()}`),
-                fetch(`api/settings.php?action=get_setting&key=default_sale_invoice&company_id=${companyId}&_t=${Date.now()}`),
-                fetch(`api/settings.php?action=get_setting&key=negative_stock_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=inventory_closing_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=inv_move_in&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=inv_move_out&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=lock_transactions_before_date&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
-                fetch(`api/settings.php?action=get_setting&key=allow_admin_bypass_lock&company_id=${companyId}&_t=${Date.now()}`).catch(() => null)
-            ]);
+            // Cooldown + in-flight guard: prevent MutationObserver/DOM changes from flooding API
+            const now = Date.now();
+            if (!forceFetch) {
+                if (window._syncNavModulesInFlight) return;
+                if (window._lastSyncNavModulesAt && (now - window._lastSyncNavModulesAt) < 30000) return;
+            }
+            window._syncNavModulesInFlight = true;
+            window._lastSyncNavModulesAt = now;
 
-            if (rFbr && rFbr.ok) {
-                const dFbr = await rFbr.json();
-                if (dFbr && dFbr.value !== null && dFbr.value !== undefined) {
-                    const val = String(dFbr.value);
+            try {
+                // 4. Fetch ALL verified settings in 1 single API call (instead of 11 parallel requests)
+                const resAll = await fetch(`api/settings.php?action=get_all_settings&company_id=${companyId}&_t=${now}`);
+                if (!resAll || !resAll.ok) return;
+                const dAll = await resAll.json().catch(() => null);
+                const s = (dAll && dAll.settings) ? dAll.settings : null;
+                if (!s) return;
+
+                if (s.module_fbr_enabled !== undefined && s.module_fbr_enabled !== null) {
+                    const val = String(s.module_fbr_enabled);
                     localStorage.setItem('module_fbr_enabled', val);
                     const m = document.getElementById('fbrMenu');
                     if (m) m.style.display = (val === '1') ? 'inline-block' : 'none';
                 }
-            }
-            if (rPos && rPos.ok) {
-                const dPos = await rPos.json();
-                if (dPos && dPos.value !== null && dPos.value !== undefined) {
-                    const val = String(dPos.value);
+                if (s.module_pos_enabled !== undefined && s.module_pos_enabled !== null) {
+                    const val = String(s.module_pos_enabled);
                     localStorage.setItem('module_pos_enabled', val);
                     const m = document.getElementById('posMenu');
                     if (m) m.style.display = (isPosRole || val === '1') ? 'inline-block' : 'none';
                 }
-            }
-            if (rCp && rCp.ok) {
-                const dCp = await rCp.json().catch(() => null);
-                const val = (dCp && dCp.value !== null && dCp.value !== undefined && dCp.value !== '') ? String(dCp.value) : '1';
-                localStorage.setItem('module_customer_portal_enabled', val);
-                applyCpNav(val);
-            }
-            if (rFbrInteg && rFbrInteg.ok) {
-                const dInteg = await rFbrInteg.json();
-                if (dInteg && dInteg.value !== null && dInteg.value !== undefined) {
-                    const val = String(dInteg.value);
+                if (s.module_customer_portal_enabled !== undefined && s.module_customer_portal_enabled !== null && s.module_customer_portal_enabled !== '') {
+                    const val = String(s.module_customer_portal_enabled);
+                    localStorage.setItem('module_customer_portal_enabled', val);
+                    applyCpNav(val);
+                } else {
+                    applyCpNav(localStorage.getItem('module_customer_portal_enabled') || '1');
+                }
+                if (s.fbr_allow_integration_settings !== undefined && s.fbr_allow_integration_settings !== null) {
+                    const val = String(s.fbr_allow_integration_settings);
                     localStorage.setItem('fbr_allow_integration_settings', val);
                     const itm = document.getElementById('fbrMenuIntegrationSettings');
                     if (itm) itm.style.display = (val === '0') ? 'none' : '';
                 }
-            }
-            if (rSaleInv && rSaleInv.ok) {
-                const dSaleInv = await rSaleInv.json();
-                if (dSaleInv && dSaleInv.value) {
-                    localStorage.setItem('default_sale_invoice', dSaleInv.value);
+                if (s.default_sale_invoice) {
+                    localStorage.setItem('default_sale_invoice', s.default_sale_invoice);
                 }
-            }
-            if (rNeg && rNeg.ok) {
-                const dNeg = await rNeg.json().catch(() => null);
-                if (dNeg && dNeg.value) {
-                    localStorage.setItem('softifyx_negative_stock_policy', dNeg.value);
+                if (s.negative_stock_policy) {
+                    localStorage.setItem('softifyx_negative_stock_policy', s.negative_stock_policy);
                 }
-            }
-            if (rClosePol && rClosePol.ok) {
-                const dClose = await rClosePol.json().catch(() => null);
-                if (dClose && dClose.value) {
-                    localStorage.setItem('softifyx_inventory_closing_policy', dClose.value);
+                if (s.inventory_closing_policy) {
+                    localStorage.setItem('softifyx_inventory_closing_policy', s.inventory_closing_policy);
                 }
-            }
-            if (rMoveIn && rMoveIn.ok) {
-                const dIn = await rMoveIn.json().catch(() => null);
-                if (dIn && dIn.value) {
-                    localStorage.setItem('softifyx_inv_move_in', dIn.value);
+                if (s.inv_move_in) {
+                    localStorage.setItem('softifyx_inv_move_in', s.inv_move_in);
                 }
-            }
-            if (rMoveOut && rMoveOut.ok) {
-                const dOut = await rMoveOut.json().catch(() => null);
-                if (dOut && dOut.value) {
-                    localStorage.setItem('softifyx_inv_move_out', dOut.value);
+                if (s.inv_move_out) {
+                    localStorage.setItem('softifyx_inv_move_out', s.inv_move_out);
                 }
-            }
-            if (rLockDate && rLockDate.ok) {
-                const dLock = await rLockDate.json().catch(() => null);
-                if (dLock && dLock.value !== null && dLock.value !== undefined) {
-                    localStorage.setItem('lock_transactions_before_date', String(dLock.value));
+                if (s.lock_transactions_before_date !== undefined && s.lock_transactions_before_date !== null) {
+                    localStorage.setItem('lock_transactions_before_date', String(s.lock_transactions_before_date));
                 }
-            }
-            if (rBypass && rBypass.ok) {
-                const dBy = await rBypass.json().catch(() => null);
-                if (dBy && dBy.value !== null && dBy.value !== undefined) {
-                    localStorage.setItem('allow_admin_bypass_lock', String(dBy.value));
+                if (s.allow_admin_bypass_lock !== undefined && s.allow_admin_bypass_lock !== null) {
+                    localStorage.setItem('allow_admin_bypass_lock', String(s.allow_admin_bypass_lock));
                 }
+            } finally {
+                window._syncNavModulesInFlight = false;
             }
         } catch(e) {
             console.error('syncNavbarModules error:', e);
@@ -2366,7 +2342,7 @@
             });
 
             // Instant UI Updates
-            if (window.syncNavbarModules) window.syncNavbarModules();
+            if (window.syncNavbarModules) window.syncNavbarModules(true);
             if (window.POSSettings && typeof window.POSSettings.applyBranchButtonVisibility === 'function') {
                 window.POSSettings.applyBranchButtonVisibility();
             }
@@ -2981,6 +2957,7 @@
             const navObserver = new MutationObserver(function() {
                 if (document.getElementById('fbrMenu') || document.getElementById('posMenu')) {
                     if (window.syncNavbarModules) window.syncNavbarModules();
+                    navObserver.disconnect();
                 }
             });
             navObserver.observe(navContainerEl, { childList: true, subtree: true });
