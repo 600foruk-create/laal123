@@ -445,10 +445,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     
     if ($action === 'get_note') {
-        $stmt = $pdo->prepare("SELECT note_text FROM business_notes WHERE company_id = ?");
-        $stmt->execute([$company_id]);
-        $row = $stmt->fetch();
-        sendResponse(['note' => $row ? $row['note_text'] : '']);
+        $uid = intval($_SESSION['user_id'] ?? ($_GET['user_id'] ?? 0));
+        try {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS user_dashboard_notes (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                company_id INT NOT NULL DEFAULT 1,
+                user_id INT NOT NULL,
+                note_text MEDIUMTEXT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_co_user (company_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            if ($uid > 0) {
+                $stmt = $pdo->prepare("SELECT note_text FROM user_dashboard_notes WHERE company_id = ? AND user_id = ? LIMIT 1");
+                $stmt->execute([$company_id, $uid]);
+                $row = $stmt->fetch();
+                sendResponse(['note' => $row ? ($row['note_text'] ?? '') : '']);
+            }
+        } catch (Exception $eNote) {}
+        sendResponse(['note' => '']);
     }
 
     if ($action === 'get_profile_photo') {
@@ -703,8 +717,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
     if ($action === 'save_note') {
-        $stmt = $pdo->prepare("REPLACE INTO business_notes (company_id, note_text) VALUES (?, ?)");
-        $stmt->execute([$company_id, $data['note']]);
+        $uid = intval($_SESSION['user_id'] ?? ($data['user_id'] ?? ($_GET['user_id'] ?? 0)));
+        if ($uid <= 0) sendResponse(['status' => 'error', 'error' => 'Not authenticated'], 401);
+        $pdo->exec("CREATE TABLE IF NOT EXISTS user_dashboard_notes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            company_id INT NOT NULL DEFAULT 1,
+            user_id INT NOT NULL,
+            note_text MEDIUMTEXT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_co_user (company_id, user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $stmt = $pdo->prepare("INSERT INTO user_dashboard_notes (company_id, user_id, note_text) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE note_text = VALUES(note_text)");
+        $stmt->execute([$company_id, $uid, strval($data['note'] ?? '')]);
         sendResponse(['status' => 'success']);
     }
 

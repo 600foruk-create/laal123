@@ -626,7 +626,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     { key: 'company', url: `api/admin.php?action=get_company&company_id=${companyId}&${cb}` },
                     { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&${cb}` },
                     { key: 'profile', url: `api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(currentUserId || '')}&${cb}` },
-                    { key: 'note', url: `api/journal_notes.php?action=get_notes&company_id=${companyId}&from_date=2000-01-01&to_date=${new Date().toISOString().split('T')[0]}&${cb}` },
+                    { key: 'note', url: `api/admin.php?action=get_note&company_id=${companyId}&user_id=${(JSON.parse(localStorage.getItem('softifyx_session') || '{}').user_id || 0)}&${cb}` },
                     { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` },
                     { key: 'rights', url: `api/admin.php?action=get_rights&user_id=${currentUserId}&${cb}` }
                 ];
@@ -742,21 +742,16 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     window.hideDashboardLoader();
                 }
 
-                // 4. Load latest journal note
+                // 4. Load personal user note for Dashboard
                 if (noteRes && noteRes.ok) {
                     try {
-                        const notes = await noteRes.json();
+                        const noteData = await noteRes.json();
                         const noteEl = document.getElementById('notesText');
-                        if (noteEl && Array.isArray(notes) && notes.length > 0) {
-                            // Latest note first (already ordered DESC)
-                            const latest = notes[0];
-                            const display = (latest.title ? latest.title + '\n' : '') + (latest.content || '');
-                            window._cachedDashboardNote = display;
-                            noteEl.value = display;
-                            currentNote = display;
-                        } else if (noteEl && Array.isArray(notes) && notes.length === 0) {
-                            window._cachedDashboardNote = '';
-                            noteEl.value = '';
+                        const loadedText = (noteData && noteData.note !== undefined && noteData.note !== null) ? String(noteData.note) : '';
+                        if (noteEl) {
+                            window._cachedDashboardNote = loadedText;
+                            noteEl.value = loadedText;
+                            currentNote = loadedText;
                         }
                     } catch(e) {}
                 }
@@ -3054,11 +3049,12 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
 
             if (noteText !== undefined) {
                 currentNote = noteText;
+                window._cachedDashboardNote = currentNote;
                 try {
                     const response = await fetch(`api/admin.php?action=save_note&company_id=${companyId}`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ note: currentNote })
+                        body: JSON.stringify({ note: currentNote, user_id: sessionData.user_id || 0 })
                     });
                     if (!response.ok) throw new Error('Server responded with ' + response.status);
                 } catch (err) {
@@ -3077,10 +3073,11 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             const companyId = sessionData.company_id || 1;
 
             try {
+                window._cachedDashboardNote = '';
                 await fetch(`api/admin.php?action=save_note&company_id=${companyId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ note: '' })
+                    body: JSON.stringify({ note: '', user_id: sessionData.user_id || 0 })
                 });
             } catch (err) { console.error('Clear Note Error:', err); }
         }
