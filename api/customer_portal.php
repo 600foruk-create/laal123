@@ -18,6 +18,11 @@ try {
             INDEX (company_id, is_active)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
+    try {
+        if (!$pdo->query("SHOW COLUMNS FROM customer_portal_users LIKE 'allowed_categories'")->fetch()) {
+            $pdo->exec("ALTER TABLE customer_portal_users ADD COLUMN allowed_categories TEXT NULL AFTER is_active");
+        }
+    } catch (Exception $e) {}
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS customer_portal_orders (
@@ -80,6 +85,7 @@ try {
                    cpu.id as portal_user_id,
                    cpu.username as portal_username,
                    cpu.is_active as portal_active,
+                   COALESCE(cpu.allowed_categories, '') as allowed_categories,
                    DATE_FORMAT(cpu.last_login, '%d-%b-%Y %h:%i %p') as last_login_fmt
             FROM customers c
             INNER JOIN coa_list cl ON c.coa_list_id = cl.id
@@ -88,7 +94,20 @@ try {
             ORDER BY cl.name ASC
         ");
         $stmt->execute([$company_id]);
-        echo json_encode(['status' => 'success', 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        $cats = [];
+        try {
+            $cSt = $pdo->prepare("
+                SELECT id, name, COALESCE(category_type, '') as category_type
+                FROM inv_main_categories
+                WHERE company_id = ?
+                  AND LOWER(COALESCE(category_type, '')) != 'raw material'
+                  AND UPPER(name) NOT LIKE '%RAW MATERIAL%'
+                ORDER BY name ASC
+            ");
+            $cSt->execute([$company_id]);
+            $cats = $cSt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {}
+        echo json_encode(['status' => 'success', 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'categories' => $cats]);
         exit;
     }
 
@@ -98,6 +117,13 @@ try {
         $username = trim((string)($input['username'] ?? ''));
         $password = (string)($input['password'] ?? '');
         $is_active = isset($input['is_active']) ? (intval($input['is_active']) ? 1 : 0) : 1;
+        $rawCats = $input['allowed_categories'] ?? [];
+        if (is_array($rawCats)) {
+            $cleanIds = array_values(array_filter(array_map('intval', $rawCats), function($v) { return $v > 0; }));
+            $allowedCatsStr = implode(',', $cleanIds);
+        } else {
+            $allowedCatsStr = trim((string)$rawCats);
+        }
 
         if ($customer_id <= 0 || $username === '') {
             echo json_encode(['status' => 'error', 'error' => 'Customer and Username are required.']);
@@ -121,11 +147,11 @@ try {
         if ($exRow) {
             if ($password !== '') {
                 $hash = password_hash($password, PASSWORD_DEFAULT);
-                $up = $pdo->prepare("UPDATE customer_portal_users SET username = ?, password_hash = ?, is_active = ? WHERE customer_id = ?");
-                $up->execute([$username, $hash, $is_active, $customer_id]);
+                $up = $pdo->prepare("UPDATE customer_portal_users SET username = ?, password_hash = ?, is_active = ?, allowed_categories = ? WHERE customer_id = ?");
+                $up->execute([$username, $hash, $is_active, $allowedCatsStr, $customer_id]);
             } else {
-                $up = $pdo->prepare("UPDATE customer_portal_users SET username = ?, is_active = ? WHERE customer_id = ?");
-                $up->execute([$username, $is_active, $customer_id]);
+                $up = $pdo->prepare("UPDATE customer_portal_users SET username = ?, is_active = ?, allowed_categories = ? WHERE customer_id = ?");
+                $up->execute([$username, $is_active, $allowedCatsStr, $customer_id]);
             }
         } else {
             if ($password === '') {
@@ -133,8 +159,8 @@ try {
                 exit;
             }
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $ins = $pdo->prepare("INSERT INTO customer_portal_users (company_id, customer_id, username, password_hash, is_active) VALUES (?, ?, ?, ?, ?)");
-            $ins->execute([$company_id, $customer_id, $username, $hash, $is_active]);
+            $ins = $pdo->prepare("INSERT INTO customer_portal_users (company_id, customer_id, username, password_hash, is_active, allowed_categories) VALUES (?, ?, ?, ?, ?, ?)");
+            $ins->execute([$company_id, $customer_id, $username, $hash, $is_active, $allowedCatsStr]);
         }
 
         echo json_encode(['status' => 'success']);
@@ -420,6 +446,24 @@ try {
         $cpCompId = intval($_SESSION['cp_company_id']);
 
         if ($action === 'portal_items') {
+            $allowedIds = [];
+            try {
+                $alSt = $pdo->prepare("SELECT allowed_categories FROM customer_portal_users WHERE customer_id = ? LIMIT 1");
+                $alSt->execute([$cpCustId]);
+                $alStr = trim((string)($alSt->fetchColumn() ?: ''));
+                if ($alStr !== '') {
+                    $allowedIds = array_values(array_filter(array_map('intval', explode(',', $alStr)), function($v) { return $v > 0; }));
+                }
+            } catch (Exception $e) {}
+
+            $catWhere = " AND LOWER(COALESCE(mc.category_type, '')) != 'raw material' AND UPPER(COALESCE(mc.name, '')) NOT LIKE '%RAW MATERIAL%' ";
+            $catParams = [];
+            if (!empty($allowedIds)) {
+                $ph = implode(',', array_fill(0, count($allowedIds), '?'));
+                $catWhere .= " AND sc.main_id IN ($ph) ";
+                $catParams = $allowedIds;
+            }
+
             $stmt = $pdo->prepare("
                 SELECT i.id, i.code, i.name, i.unit, i.sub_id,
                        COALESCE(sc.main_id, 0) as main_cat_id,
@@ -432,21 +476,35 @@ try {
                 LEFT JOIN inv_main_categories mc ON sc.main_id = mc.id
                 LEFT JOIN customer_item_prices cip
                     ON cip.item_id = i.id AND cip.customer_id = ? AND cip.company_id = ?
-                WHERE i.company_id = ?
+                WHERE i.company_id = ? {$catWhere}
                 ORDER BY i.name ASC
             ");
-            $stmt->execute([$cpCustId, $cpCompId, $cpCompId]);
+            $stmt->execute(array_merge([$cpCustId, $cpCompId, $cpCompId], $catParams));
             $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             $mCats = [];
             $sCats = [];
             try {
-                $mcSt = $pdo->prepare("SELECT id, name FROM inv_main_categories WHERE company_id = ? ORDER BY name ASC");
-                $mcSt->execute([$cpCompId]);
+                $mcWhere = " AND LOWER(COALESCE(category_type, '')) != 'raw material' AND UPPER(name) NOT LIKE '%RAW MATERIAL%' ";
+                $mcParams = [$cpCompId];
+                if (!empty($allowedIds)) {
+                    $ph = implode(',', array_fill(0, count($allowedIds), '?'));
+                    $mcWhere .= " AND id IN ($ph) ";
+                    $mcParams = array_merge($mcParams, $allowedIds);
+                }
+                $mcSt = $pdo->prepare("SELECT id, name FROM inv_main_categories WHERE company_id = ? {$mcWhere} ORDER BY name ASC");
+                $mcSt->execute($mcParams);
                 $mCats = $mcSt->fetchAll(PDO::FETCH_ASSOC);
 
-                $scSt = $pdo->prepare("SELECT id, main_id, name FROM inv_sub_categories WHERE company_id = ? ORDER BY name ASC");
-                $scSt->execute([$cpCompId]);
+                $scWhere = "";
+                $scParams = [$cpCompId];
+                if (!empty($allowedIds)) {
+                    $ph = implode(',', array_fill(0, count($allowedIds), '?'));
+                    $scWhere = " AND main_id IN ($ph) ";
+                    $scParams = array_merge($scParams, $allowedIds);
+                }
+                $scSt = $pdo->prepare("SELECT id, main_id, name FROM inv_sub_categories WHERE company_id = ? {$scWhere} ORDER BY name ASC");
+                $scSt->execute($scParams);
                 $sCats = $scSt->fetchAll(PDO::FETCH_ASSOC);
             } catch (Exception $e) {}
 

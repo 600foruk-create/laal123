@@ -47,13 +47,14 @@
                         <th style="text-align:left;">Customer Name</th>
                         <th style="width:120px; text-align:left;">Mobile</th>
                         <th style="width:140px; text-align:left;">Portal User ID</th>
-                        <th style="width:105px; text-align:center;">Status</th>
-                        <th style="width:145px; text-align:left;">Last Login</th>
-                        <th style="width:230px; text-align:center;">Actions</th>
+                        <th style="width:150px; text-align:left;">Assigned Brands</th>
+                        <th style="width:95px; text-align:center;">Status</th>
+                        <th style="width:135px; text-align:left;">Last Login</th>
+                        <th style="width:220px; text-align:center;">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="cpp_tbody">
-                    <tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">Loading customers...</td></tr>
+                    <tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">Loading customers...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -86,6 +87,17 @@
                     <input type="checkbox" id="cpp_ed_active" checked style="width:15px; height:15px; cursor:pointer;">
                     <span>Account Active (Allow Customer Login)</span>
                 </label>
+                <div style="border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; background:#f8fafc;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <strong style="font-size:11.5px; color:#334155;">Allowed Brands / Categories:</strong>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" onclick="window.CustomerPortalProfilesModule.toggleAllCats(true)" style="background:none; border:none; color:#0284c7; font-size:11px; font-weight:700; cursor:pointer;">All</button>
+                            <button type="button" onclick="window.CustomerPortalProfilesModule.toggleAllCats(false)" style="background:none; border:none; color:#64748b; font-size:11px; font-weight:700; cursor:pointer;">Clear</button>
+                        </div>
+                    </div>
+                    <div id="cpp_ed_cats_box" style="max-height:130px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; font-size:11.5px;"></div>
+                    <div style="font-size:10.5px; color:#64748b; margin-top:4px;">If none selected, customer sees all Finished Brands (Raw Material is always hidden).</div>
+                </div>
             </div>
             <div style="padding:10px 16px; border-top:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:flex-end; gap:8px;">
                 <button type="button" onclick="window.CustomerPortalProfilesModule.closeEditor()" class="cpp-btn cpp-btn-outline">Cancel</button>
@@ -140,6 +152,7 @@
 <script>
 window.CustomerPortalProfilesModule = {
     rows: [],
+    categories: [],
 
     getCompanyId: function() {
         const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
@@ -174,9 +187,10 @@ window.CustomerPortalProfilesModule = {
             const json = await res.json();
             if (json.status === 'success') {
                 this.rows = json.data || [];
+                this.categories = json.categories || [];
                 this.renderTable();
             } else {
-                if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#dc2626;">${json.error || 'Failed to load'}</td></tr>`;
+                if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:20px; color:#dc2626;">${json.error || 'Failed to load'}</td></tr>`;
             }
         } catch (e) {
             if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#dc2626;">${e.message}</td></tr>`;
@@ -202,7 +216,7 @@ window.CustomerPortalProfilesModule = {
         });
 
         if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b; font-style:italic;">No matching customers found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b; font-style:italic;">No matching customers found.</td></tr>';
             return;
         }
 
@@ -216,12 +230,22 @@ window.CustomerPortalProfilesModule = {
                     ? '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700;">Active</span>'
                     : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700;">Disabled</span>');
 
+            let brandSummary = '<span style="color:#64748b; font-size:11px;">All Finished</span>';
+            if (hasProf && r.allowed_categories) {
+                const ids = String(r.allowed_categories).split(',').filter(Boolean);
+                const names = ids.map(id => (this.categories.find(c => String(c.id) === String(id)) || {}).name).filter(Boolean);
+                if (names.length) {
+                    brandSummary = `<span style="font-size:11px; color:#0f766e; font-weight:600;" title="${esc(names.join(', '))}">${esc(names.slice(0,2).join(', '))}${names.length > 2 ? ' +' + (names.length - 2) : ''}</span>`;
+                }
+            }
+
             return `<tr>
                 <td style="text-align:center; color:#64748b;">${i + 1}</td>
                 <td style="font-family:monospace; font-weight:700; color:#0284c7;">${esc(r.customer_code || '')}</td>
                 <td style="font-weight:600;">${esc(r.customer_name || '')}</td>
                 <td>${esc(r.mobile || '-')}</td>
                 <td style="font-family:monospace; font-weight:700;">${esc(r.portal_username || '-')}</td>
+                <td>${hasProf ? brandSummary : '-'}</td>
                 <td style="text-align:center;">${badge}</td>
                 <td style="font-size:11px; color:#64748b;">${esc(r.last_login_fmt || '-')}</td>
                 <td style="text-align:center; white-space:nowrap;">
@@ -255,17 +279,30 @@ window.CustomerPortalProfilesModule = {
 
         const fillFromCustomer = (cid) => {
             const row = this.rows.find(r => String(r.customer_id) === String(cid));
+            let selectedIds = [];
             if (row && row.portal_user_id) {
                 if (uInp) uInp.value = row.portal_username || '';
                 if (pInp) pInp.value = '';
                 if (aChk) aChk.checked = parseInt(row.portal_active || 0) === 1;
                 if (hint) hint.textContent = '(leave blank to keep current)';
+                selectedIds = String(row.allowed_categories || '').split(',').map(s => s.trim()).filter(Boolean);
             } else {
                 const sug = row ? String(row.customer_code || row.customer_name || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) : '';
                 if (uInp) uInp.value = sug;
                 if (pInp) pInp.value = '';
                 if (aChk) aChk.checked = true;
                 if (hint) hint.textContent = '(required for new profile)';
+            }
+            const catsBox = document.getElementById('cpp_ed_cats_box');
+            if (catsBox) {
+                const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                catsBox.innerHTML = this.categories.map(c => {
+                    const chk = selectedIds.includes(String(c.id)) ? 'checked' : '';
+                    return `<label style="display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <input type="checkbox" class="cpp-cat-chk" value="${c.id}" ${chk} style="cursor:pointer;">
+                        <span>${esc(c.name)}</span>
+                    </label>`;
+                }).join('') || '<span style="color:#64748b;">No categories found.</span>';
             }
         };
 
@@ -278,6 +315,10 @@ window.CustomerPortalProfilesModule = {
         if (modal) modal.style.display = 'flex';
     },
 
+    toggleAllCats: function(state) {
+        document.querySelectorAll('#cpp_ed_cats_box .cpp-cat-chk').forEach(c => { c.checked = state; });
+    },
+
     closeEditor: function() {
         const modal = document.getElementById('cpp_modal');
         if (modal) modal.style.display = 'none';
@@ -288,6 +329,8 @@ window.CustomerPortalProfilesModule = {
         const username = (document.getElementById('cpp_ed_username')?.value || '').trim();
         const password = document.getElementById('cpp_ed_password')?.value || '';
         const is_active = document.getElementById('cpp_ed_active')?.checked ? 1 : 0;
+
+        const allowed_categories = Array.from(document.querySelectorAll('#cpp_ed_cats_box .cpp-cat-chk:checked')).map(c => c.value);
 
         if (!customer_id || !username) {
             alert('Please select a customer and enter a User ID.');
@@ -304,7 +347,8 @@ window.CustomerPortalProfilesModule = {
                     customer_id,
                     username,
                     password,
-                    is_active
+                    is_active,
+                    allowed_categories
                 })
             });
             const json = await res.json();
