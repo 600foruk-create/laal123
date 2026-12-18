@@ -234,9 +234,22 @@ window.SIModule = {
                 if (c3) c3.style.display = 'none';
                 if (tr.classList.contains('si-cat-header-row') && c1) c1.textContent = 'QTY';
             } else {
-                if (c1) c1.style.display = (cfg.col1 && cfg.col1.show === false) ? 'none' : '';
-                if (c2) c2.style.display = (cfg.col2 && cfg.col2.show === false) ? 'none' : '';
-                if (c3) c3.style.display = (cfg.col3 && cfg.col3.show === false) ? 'none' : '';
+                const applyCellVis = (td, show) => {
+                    if (!td) return;
+                    td.style.display = '';
+                    const inp = td.querySelector('input');
+                    if (inp) {
+                        inp.style.visibility = show ? '' : 'hidden';
+                        inp.readOnly = !show;
+                        inp.tabIndex = show ? 0 : -1;
+                        td.style.background = show ? '' : '#f8fafc';
+                    } else if (!show && tr.classList.contains('si-cat-subtotal-row')) {
+                        td.textContent = '';
+                    }
+                };
+                applyCellVis(c1, !(cfg.col1 && cfg.col1.show === false));
+                applyCellVis(c2, !(cfg.col2 && cfg.col2.show === false));
+                applyCellVis(c3, !(cfg.col3 && cfg.col3.show === false));
                 if (tr.classList.contains('si-cat-header-row') && c1) {
                     c1.textContent = typeof cfg.col1 === 'object' ? cfg.col1.label : cfg.col1;
                 }
@@ -1421,9 +1434,20 @@ window.SIModule = {
         const c1 = tr.querySelector('.si-col-qty1');
         const c2 = tr.querySelector('.si-col-qty2');
         const c3 = tr.querySelector('.si-col-qty3');
-        if (c1) c1.style.display = (cfg.col1 && cfg.col1.show === false) ? 'none' : '';
-        if (c2) c2.style.display = (cfg.col2 && cfg.col2.show === false) ? 'none' : '';
-        if (c3) c3.style.display = (cfg.col3 && cfg.col3.show === false) ? 'none' : '';
+        const setCellVis = (td, show) => {
+            if (!td) return;
+            td.style.display = '';
+            const inp = td.querySelector('input');
+            if (inp) {
+                inp.style.visibility = show ? '' : 'hidden';
+                inp.readOnly = !show;
+                inp.tabIndex = show ? 0 : -1;
+                td.style.background = show ? '' : '#f8fafc';
+            }
+        };
+        setCellVis(c1, !(cfg.col1 && cfg.col1.show === false));
+        setCellVis(c2, !(cfg.col2 && cfg.col2.show === false));
+        setCellVis(c3, !(cfg.col3 && cfg.col3.show === false));
     },
 
     extractItemDimensions: function(item, catKey = '') {
