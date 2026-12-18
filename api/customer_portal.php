@@ -459,6 +459,26 @@ try {
             exit;
         }
 
+        if ($action === 'portal_change_password' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $curPass = (string)($input['current_password'] ?? '');
+            $newPass = (string)($input['new_password'] ?? '');
+            if ($curPass === '' || strlen($newPass) < 4) {
+                echo json_encode(['status' => 'error', 'error' => 'Current password and new password (min 4 characters) are required.']);
+                exit;
+            }
+            $uSt = $pdo->prepare("SELECT id, password_hash FROM customer_portal_users WHERE customer_id = ? LIMIT 1");
+            $uSt->execute([$cpCustId]);
+            $uRow = $uSt->fetch(PDO::FETCH_ASSOC);
+            if (!$uRow || !password_verify($curPass, $uRow['password_hash'])) {
+                echo json_encode(['status' => 'error', 'error' => 'Current password is incorrect.']);
+                exit;
+            }
+            $newHash = password_hash($newPass, PASSWORD_DEFAULT);
+            $pdo->prepare("UPDATE customer_portal_users SET password_hash = ? WHERE id = ?")->execute([$newHash, intval($uRow['id'])]);
+            echo json_encode(['status' => 'success']);
+            exit;
+        }
+
         if ($action === 'portal_place_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $items = $input['items'] ?? [];
             $remarks = trim((string)($input['remarks'] ?? ''));

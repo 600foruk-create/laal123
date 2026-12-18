@@ -22,6 +22,12 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#134E4A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="cportal_manifest.php">
+    <link rel="apple-touch-icon" href="assets/logos/favicon.png">
+    <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <title><?php echo htmlspecialchars($companyName); ?> - Customer Portal</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -622,7 +628,13 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     <div class="cp-comp-sub" id="cpHeaderCompName"><?php echo htmlspecialchars($companyName); ?></div>
                 </div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <button type="button" id="cpInstallBtn" onclick="window.cpInstallApp()" class="cp-bell-btn" style="display:none; width:auto; padding:0 9px; font-size:11.5px; font-weight:700; gap:5px; background:#10b981; border-color:#10b981;" title="Install Mobile App">
+                    <i class="fas fa-mobile-alt"></i> <span>App</span>
+                </button>
+                <button type="button" class="cp-bell-btn" onclick="window.cpOpenPwdModal()" title="Change Password">
+                    <i class="fas fa-key"></i>
+                </button>
                 <div class="cp-bell-wrap">
                     <button type="button" class="cp-bell-btn" onclick="window.cpToggleNotifPanel(event)" title="Order Notifications">
                         <i class="fas fa-bell"></i>
@@ -646,6 +658,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             <button type="button" class="cp-dtab active" data-pane="home" onclick="window.cpSwitchPane('home')"><i class="fas fa-home"></i> Dashboard</button>
             <button type="button" class="cp-dtab" data-pane="order" onclick="window.cpSwitchPane('order')"><i class="fas fa-cart-plus"></i> Place Order</button>
             <button type="button" class="cp-dtab" data-pane="orders" onclick="window.cpSwitchPane('orders')"><i class="fas fa-clipboard-list"></i> My Orders</button>
+            <button type="button" class="cp-dtab" data-pane="rates" onclick="window.cpSwitchPane('rates')"><i class="fas fa-tags"></i> My Price List</button>
             <button type="button" class="cp-dtab" data-pane="ledger" onclick="window.cpSwitchPane('ledger')"><i class="fas fa-book"></i> Account Ledger</button>
         </div>
 
@@ -789,6 +802,39 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 </div>
             </div>
 
+            <!-- PANE: MY PRICE LIST -->
+            <div id="cpPaneRates" class="cp-pane">
+                <div class="cp-card">
+                    <div class="cp-card-title">
+                        <span><i class="fas fa-tags"></i> My Price List</span>
+                        <button type="button" class="no-print" onclick="window.print()" style="background:var(--cp-primary); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-print"></i> Print / Save PDF
+                        </button>
+                    </div>
+                    <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                        <input type="text" id="cpRateSearch" class="cp-input" placeholder="Search item name (e.g. 2m, elbow)..." oninput="window.cpRenderRates()" style="flex:1; min-width:170px; height:36px; font-size:13px;">
+                        <select id="cpRateCatSel" class="cp-input" onchange="window.cpRenderRates()" style="width:180px; height:36px; font-size:12.5px;">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+                    <div class="cp-table-wrap">
+                        <table class="cp-table">
+                            <thead>
+                                <tr>
+                                    <th>Item Name</th>
+                                    <th style="text-align:center;">Unit</th>
+                                    <th style="text-align:right;">Wt (KG)</th>
+                                    <th style="text-align:right;">Your Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cpRatesTbody">
+                                <tr><td colspan="4" style="text-align:center; padding:18px; color:var(--cp-muted);">Loading price list...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- PANE: ACCOUNT LEDGER -->
             <div id="cpPaneLedger" class="cp-pane">
                 <div class="cp-card">
@@ -846,9 +892,39 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         <!-- MOBILE BOTTOM NAVIGATION -->
         <div class="cp-bottom-nav">
             <button type="button" class="cp-bnav-btn active" data-pane="home" onclick="window.cpSwitchPane('home')"><i class="fas fa-home"></i><span>Home</span></button>
-            <button type="button" class="cp-bnav-btn" data-pane="order" onclick="window.cpSwitchPane('order')"><i class="fas fa-cart-plus"></i><span>New Order</span></button>
+            <button type="button" class="cp-bnav-btn" data-pane="order" onclick="window.cpSwitchPane('order')"><i class="fas fa-cart-plus"></i><span>Order</span></button>
             <button type="button" class="cp-bnav-btn" data-pane="orders" onclick="window.cpSwitchPane('orders')"><i class="fas fa-clipboard-list"></i><span>Orders</span></button>
+            <button type="button" class="cp-bnav-btn" data-pane="rates" onclick="window.cpSwitchPane('rates')"><i class="fas fa-tags"></i><span>Rates</span></button>
             <button type="button" class="cp-bnav-btn" data-pane="ledger" onclick="window.cpSwitchPane('ledger')"><i class="fas fa-book"></i><span>Ledger</span></button>
+        </div>
+
+        <!-- CHANGE PASSWORD MODAL -->
+        <div id="cpPwdModal" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+            <div style="background:#fff; width:100%; max-width:380px; border-radius:10px; box-shadow:0 20px 45px rgba(0,0,0,0.28); overflow:hidden;">
+                <div style="background:var(--cp-primary); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:14px; font-weight:700;"><i class="fas fa-key" style="margin-right:6px;"></i> Change Password</span>
+                    <button type="button" onclick="window.cpClosePwdModal()" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer;">&times;</button>
+                </div>
+                <form onsubmit="window.cpSaveNewPassword(event)" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Current Password</label>
+                        <input type="password" id="cpPwdCur" class="cp-input" style="height:38px;" required>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">New Password (min 4 chars)</label>
+                        <input type="password" id="cpPwdNew" class="cp-input" style="height:38px;" required>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Confirm New Password</label>
+                        <input type="password" id="cpPwdConf" class="cp-input" style="height:38px;" required>
+                    </div>
+                    <div id="cpPwdMsg" style="display:none; font-size:12px; font-weight:600; padding:7px 9px; border-radius:6px;"></div>
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                        <button type="button" onclick="window.cpClosePwdModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; padding:8px 14px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">Cancel</button>
+                        <button type="submit" id="cpPwdSaveBtn" style="background:var(--cp-primary); border:none; color:#fff; padding:8px 16px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">Save Password</button>
+                    </div>
+                </form>
+            </div>
         </div>
 
         <div id="cpToastContainer" class="cp-toast-wrap"></div>
@@ -989,10 +1065,11 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         document.querySelectorAll('.cp-dtab, .cp-bnav-btn').forEach(b => {
             b.classList.toggle('active', b.dataset.pane === pane);
         });
-        var map = { home: 'cpPaneHome', order: 'cpPaneOrder', orders: 'cpPaneOrders', ledger: 'cpPaneLedger' };
+        var map = { home: 'cpPaneHome', order: 'cpPaneOrder', orders: 'cpPaneOrders', rates: 'cpPaneRates', ledger: 'cpPaneLedger' };
         var target = document.getElementById(map[pane]);
         if (target) target.classList.add('active');
         if (pane === 'orders') window.cpLoadOrders();
+        if (pane === 'rates') window.cpRenderRates();
         if (pane === 'ledger') window.cpLoadLedger();
     };
 
@@ -1005,11 +1082,13 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 cpMainCats = json.main_categories || [];
                 cpSubCats = json.sub_categories || [];
                 var mSel = document.getElementById('cpMainCatSel');
-                if (mSel) {
-                    mSel.innerHTML = '<option value="">All Categories (Pipes / Fittings)</option>' +
-                        cpMainCats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
-                }
+                var rSel = document.getElementById('cpRateCatSel');
+                var catOpts = '<option value="">All Categories</option>' +
+                    cpMainCats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                if (mSel) mSel.innerHTML = '<option value="">All Categories (Pipes / Fittings)</option>' + cpMainCats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                if (rSel) rSel.innerHTML = catOpts;
                 window.cpOnMainCatChange();
+                window.cpRenderRates();
             }
         } catch (e) {}
     };
@@ -1583,6 +1662,100 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         win.document.close();
         win.focus();
         setTimeout(() => win.print(), 300);
+    };
+
+    window.cpRenderRates = function() {
+        var tbody = document.getElementById('cpRatesTbody');
+        if (!tbody) return;
+        var q = (document.getElementById('cpRateSearch')?.value || '').trim();
+        var cat = document.getElementById('cpRateCatSel')?.value || '';
+        var list = cpItems.filter(it => {
+            if (cat && String(it.main_cat_id) !== String(cat)) return false;
+            return smartMatchItem(it, q);
+        });
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:18px; color:#64748b;">No items found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(it => `<tr>
+            <td style="font-weight:600;">${esc(it.name)}</td>
+            <td style="text-align:center; color:#64748b;">${esc(it.unit || 'Pcs')}</td>
+            <td style="text-align:right; color:#475569;">${parseFloat(it.qty_per_piece || 0).toFixed(2)}</td>
+            <td style="text-align:right; font-weight:800; color:var(--cp-primary); white-space:nowrap;">Rs. ${fmtAmt(it.rate)}</td>
+        </tr>`).join('');
+    };
+
+    window.cpOpenPwdModal = function() {
+        document.getElementById('cpPwdCur').value = '';
+        document.getElementById('cpPwdNew').value = '';
+        document.getElementById('cpPwdConf').value = '';
+        var msg = document.getElementById('cpPwdMsg');
+        if (msg) msg.style.display = 'none';
+        document.getElementById('cpPwdModal').style.display = 'flex';
+    };
+
+    window.cpClosePwdModal = function() {
+        document.getElementById('cpPwdModal').style.display = 'none';
+    };
+
+    window.cpSaveNewPassword = async function(e) {
+        e.preventDefault();
+        var cur = document.getElementById('cpPwdCur').value;
+        var nw = document.getElementById('cpPwdNew').value;
+        var cf = document.getElementById('cpPwdConf').value;
+        var msg = document.getElementById('cpPwdMsg');
+        var btn = document.getElementById('cpPwdSaveBtn');
+        var showMsg = (ok, txt) => {
+            msg.style.display = 'block';
+            msg.style.background = ok ? '#f0fdf4' : '#fef2f2';
+            msg.style.color = ok ? '#15803d' : '#dc2626';
+            msg.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+            msg.textContent = txt;
+        };
+        if (nw.length < 4) { showMsg(false, 'New password must be at least 4 characters.'); return; }
+        if (nw !== cf) { showMsg(false, 'New password and confirmation do not match.'); return; }
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        try {
+            var res = await fetch('api/customer_portal.php?action=portal_change_password', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password: cur, new_password: nw })
+            });
+            var json = await res.json();
+            if (json.status === 'success') {
+                showMsg(true, 'Password changed successfully!');
+                setTimeout(() => window.cpClosePwdModal(), 1200);
+            } else {
+                showMsg(false, json.error || 'Failed to change password.');
+            }
+        } catch (err) {
+            showMsg(false, 'Error: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Save Password';
+        }
+    };
+
+    // PWA Service Worker & Install Prompt ("Add to Home Screen")
+    var deferredInstallPrompt = null;
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('cportal_sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        var ib = document.getElementById('cpInstallBtn');
+        if (ib) ib.style.display = 'inline-flex';
+    });
+    window.cpInstallApp = async function() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        var ib = document.getElementById('cpInstallBtn');
+        if (ib) ib.style.display = 'none';
     };
 
     // Check existing session on load
