@@ -3,6 +3,7 @@ require_once __DIR__ . '/api/db_config.php';
 
 $companyName = 'Customer Portal';
 $companyLogo = '';
+$portalDisabled = false;
 try {
     $cid = intval($_SESSION['cp_company_id'] ?? 1);
     $st = $pdo->prepare("SELECT name, logo_data FROM companies WHERE id = ? LIMIT 1");
@@ -11,6 +12,12 @@ try {
     if ($row) {
         if (!empty($row['name'])) $companyName = $row['name'];
         if (!empty($row['logo_data'])) $companyLogo = $row['logo_data'];
+    }
+    $cpModSt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'module_customer_portal_enabled' AND (company_id = ? OR company_id = 0) ORDER BY company_id DESC, id DESC LIMIT 1");
+    $cpModSt->execute([$cid]);
+    $cpModVal = $cpModSt->fetchColumn();
+    if ($cpModVal !== false && strval($cpModVal) === '0') {
+        $portalDisabled = true;
     }
 } catch (Exception $e) {}
 if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
@@ -580,6 +587,28 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
     </style>
 </head>
 <body>
+<?php if ($portalDisabled): ?>
+    <div id="cpLoginView">
+        <div class="cp-login-card" style="text-align:center;">
+            <div class="cp-login-logo">
+                <?php if ($companyLogo): ?>
+                    <img src="<?php echo htmlspecialchars($companyLogo); ?>" alt="Logo">
+                <?php else: ?>
+                    <i class="fas fa-industry" style="font-size:40px; color:var(--cp-primary); margin-bottom:8px;"></i>
+                <?php endif; ?>
+                <h2><?php echo htmlspecialchars($companyName); ?></h2>
+                <p>Customer Self-Service &amp; Order Portal</p>
+            </div>
+            <div style="background:#fffbeb; border:1.5px solid #fde68a; border-radius:10px; padding:16px 14px; color:#92400e;">
+                <i class="fas fa-lock" style="font-size:28px; color:#d97706; margin-bottom:8px;"></i>
+                <div style="font-weight:800; font-size:15px; margin-bottom:4px;">Customer Portal Disabled</div>
+                <div style="font-size:12.5px; color:#78350f;">Customer Portal is currently disabled by Administrator. Please contact company support for assistance.</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+<?php exit; endif; ?>
 
     <!-- 1. CUSTOMER LOGIN VIEW -->
     <div id="cpLoginView">

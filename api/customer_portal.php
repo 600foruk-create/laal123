@@ -366,6 +366,20 @@ try {
     // =========================================================================
     // B. CUSTOMER PORTAL ENDPOINTS (Strictly isolated to $_SESSION['cp_customer_id'])
     // =========================================================================
+    $customerFacingActions = ['portal_login', 'portal_check', 'dashboard', 'ledger', 'items', 'place_order', 'orders', 'order_detail', 'portal_change_password'];
+    if (in_array($action, $customerFacingActions, true)) {
+        try {
+            $cpChkCid = intval($_SESSION['cp_company_id'] ?? 0);
+            $cpModSt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'module_customer_portal_enabled' AND (company_id = ? OR company_id = 0) ORDER BY company_id DESC, id DESC LIMIT 1");
+            $cpModSt->execute([$cpChkCid]);
+            $cpModVal = $cpModSt->fetchColumn();
+            if ($cpModVal !== false && strval($cpModVal) === '0') {
+                echo json_encode(['status' => 'disabled', 'error' => 'Customer Portal is currently disabled by Administrator.']);
+                exit;
+            }
+        } catch (Exception $eCpMod) {}
+    }
+
     if ($action === 'portal_login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim((string)($input['username'] ?? ''));
         $password = (string)($input['password'] ?? '');

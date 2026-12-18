@@ -68,6 +68,7 @@ switch ($action) {
             'sale_invoice_show_category_subtotals' => '1',
             'module_fbr_enabled' => '0',
             'module_pos_enabled' => '0',
+            'module_customer_portal_enabled' => '1',
             'pos_allow_add_branch' => '1',
             'pos_allow_fbr_integration' => '1',
             'fbr_allow_integration_settings' => '1',
@@ -116,7 +117,8 @@ switch ($action) {
             'pos_allow_fbr_integration',
             'fbr_allow_integration_settings',
             'module_fbr_enabled',
-            'module_pos_enabled'
+            'module_pos_enabled',
+            'module_customer_portal_enabled'
         ];
 
         $settingsToSave = $data['settings'] ?? [];
@@ -344,7 +346,7 @@ switch ($action) {
         $stmt->execute([$company_id, $key, $value]);
 
         // For module & permission keys and login keys, sync to global (company 0) as fallback
-        if (strpos($key, 'login_') === 0 || in_array($key, ['pos_allow_add_branch', 'pos_allow_fbr_integration', 'fbr_allow_integration_settings', 'module_fbr_enabled', 'module_pos_enabled'])) {
+        if (strpos($key, 'login_') === 0 || in_array($key, ['pos_allow_add_branch', 'pos_allow_fbr_integration', 'fbr_allow_integration_settings', 'module_fbr_enabled', 'module_pos_enabled', 'module_customer_portal_enabled'])) {
             $stmtDel0 = $pdo->prepare("DELETE FROM settings WHERE company_id = 0 AND setting_key = ?");
             $stmtDel0->execute([$key]);
             $stmt0 = $pdo->prepare("INSERT INTO settings (company_id, setting_key, setting_value) VALUES (0, ?, ?)");

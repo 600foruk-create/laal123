@@ -4868,6 +4868,11 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 try {
                     const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                     if ((sess.role || '').toUpperCase() === 'POS') return;
+                    if (localStorage.getItem('module_customer_portal_enabled') === '0') {
+                        const btnOrders = document.getElementById('navPortalOrdersBtn');
+                        if (btnOrders) btnOrders.style.display = 'none';
+                        return;
+                    }
                     const compId = window.selectedCompanyId || window.currentCompanyId || sess.company_id || 1;
                     const res = await fetch(`api/customer_portal.php?action=get_pending_count&company_id=${compId}&_t=${Date.now()}`, { credentials: 'same-origin' });
                     if (!res || !res.ok) return;
@@ -5654,8 +5659,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             const userSessionsNav = document.getElementById('navUserSessionsBtn');
             if (userSessionsNav) userSessionsNav.style.display = isAdmin ? 'block' : 'none';
             const custPortalProfNav = document.getElementById('navCustomerPortalProfilesBtn');
-            if (custPortalProfNav) custPortalProfNav.style.display = isAdmin ? 'block' : 'none';
-            if (typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
+            const cpModuleOn = localStorage.getItem('module_customer_portal_enabled') !== '0';
+            if (custPortalProfNav) custPortalProfNav.style.display = (isAdmin && cpModuleOn) ? 'block' : 'none';
+            const portalOrdersNav = document.getElementById('navPortalOrdersBtn');
+            if (portalOrdersNav) portalOrdersNav.style.display = ((sessionRole !== 'POS') && cpModuleOn) ? 'inline-flex' : 'none';
+            if (cpModuleOn && typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
             const isSuperAdmin = (parseInt(sessionUserId || sessionObj.id || 0, 10) === 1 || sessionUsername === 'administrator');
             document.querySelectorAll('.super-admin-only-item').forEach(el => {
                 el.style.display = isSuperAdmin ? 'block' : 'none';

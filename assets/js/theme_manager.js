@@ -1438,6 +1438,7 @@
             // 1. Instant local display from localStorage (zero delay on refresh)
             const localFbr = localStorage.getItem('module_fbr_enabled');
             const localPos = localStorage.getItem('module_pos_enabled');
+            const localCp = localStorage.getItem('module_customer_portal_enabled');
 
             if (fbrMenu && localFbr !== null) {
                 fbrMenu.style.display = (localFbr === '1') ? 'inline-block' : 'none';
@@ -1445,6 +1446,17 @@
             if (posMenu && localPos !== null) {
                 posMenu.style.display = (isPosRole || localPos === '1') ? 'inline-block' : 'none';
             }
+            const applyCpNav = (cpVal) => {
+                const cpOn = (cpVal !== '0');
+                const btnOrders = document.getElementById('navPortalOrdersBtn');
+                if (btnOrders) btnOrders.style.display = (!isPosRole && cpOn) ? 'inline-flex' : 'none';
+                const btnProfiles = document.getElementById('navCustomerPortalProfilesBtn');
+                if (btnProfiles) {
+                    const isAdminRole = (parseInt(session.user_id || session.id || 0, 10) === 1 || (session.username || '').toLowerCase() === 'administrator' || (session.role || '').toLowerCase().includes('admin'));
+                    btnProfiles.style.display = (isAdminRole && cpOn) ? 'block' : 'none';
+                }
+            };
+            if (localCp !== null) applyCpNav(localCp);
 
             // 3. Digital Invoicing Integration Settings item visibility (zero delay)
             const localFbrIntegration = localStorage.getItem('fbr_allow_integration_settings');
@@ -1454,9 +1466,10 @@
             }
 
             // 4. Fetch latest verified settings from API with cache-busting
-            const [rFbr, rPos, rFbrInteg, rSaleInv, rNeg, rClosePol, rMoveIn, rMoveOut, rLockDate, rBypass] = await Promise.all([
+            const [rFbr, rPos, rCp, rFbrInteg, rSaleInv, rNeg, rClosePol, rMoveIn, rMoveOut, rLockDate, rBypass] = await Promise.all([
                 fetch(`api/settings.php?action=get_setting&key=module_fbr_enabled&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=module_pos_enabled&company_id=${companyId}&_t=${Date.now()}`),
+                fetch(`api/settings.php?action=get_setting&key=module_customer_portal_enabled&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
                 fetch(`api/settings.php?action=get_setting&key=fbr_allow_integration_settings&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=default_sale_invoice&company_id=${companyId}&_t=${Date.now()}`),
                 fetch(`api/settings.php?action=get_setting&key=negative_stock_policy&company_id=${companyId}&_t=${Date.now()}`).catch(() => null),
@@ -1484,6 +1497,12 @@
                     const m = document.getElementById('posMenu');
                     if (m) m.style.display = (isPosRole || val === '1') ? 'inline-block' : 'none';
                 }
+            }
+            if (rCp && rCp.ok) {
+                const dCp = await rCp.json().catch(() => null);
+                const val = (dCp && dCp.value !== null && dCp.value !== undefined && dCp.value !== '') ? String(dCp.value) : '1';
+                localStorage.setItem('module_customer_portal_enabled', val);
+                applyCpNav(val);
             }
             if (rFbrInteg && rFbrInteg.ok) {
                 const dInteg = await rFbrInteg.json();
@@ -2166,6 +2185,9 @@
             const elPos = document.getElementById('setting_module_pos_enabled');
             const modulePosEnabled = (elPos && elPos.value !== '' && elPos.value !== null) ? String(elPos.value) : (localStorage.getItem('module_pos_enabled') !== null ? localStorage.getItem('module_pos_enabled') : '0');
 
+            const elCp = document.getElementById('setting_module_customer_portal_enabled');
+            const moduleCpEnabled = (elCp && elCp.value !== '' && elCp.value !== null) ? String(elCp.value) : (localStorage.getItem('module_customer_portal_enabled') !== null ? localStorage.getItem('module_customer_portal_enabled') : '1');
+
             const elAddBranch = document.getElementById('setting_pos_allow_add_branch');
             const posAllowAddBranch = (elAddBranch && elAddBranch.value !== '' && elAddBranch.value !== null) ? String(elAddBranch.value) : (localStorage.getItem('pos_allow_add_branch') !== null ? localStorage.getItem('pos_allow_add_branch') : '1');
 
@@ -2178,6 +2200,7 @@
             // Immediate local storage update so there is zero delay/flicker
             localStorage.setItem('module_fbr_enabled', moduleFbrEnabled);
             localStorage.setItem('module_pos_enabled', modulePosEnabled);
+            localStorage.setItem('module_customer_portal_enabled', moduleCpEnabled);
             localStorage.setItem('pos_allow_add_branch', posAllowAddBranch);
             localStorage.setItem('pos_allow_fbr_integration', posAllowFbr);
             localStorage.setItem('fbr_allow_integration_settings', fbrAllowIntegration);
@@ -2317,6 +2340,11 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key: 'module_pos_enabled', value: modulePosEnabled })
+            });
+            await fetch('api/settings.php?action=save_setting&company_id=' + companyId, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'module_customer_portal_enabled', value: moduleCpEnabled })
             });
 
             await fetch('api/settings.php?action=save_setting&company_id=' + companyId, {
@@ -2821,6 +2849,14 @@
             if (posVal === null || posVal === undefined) posVal = '0';
             if (selPos) selPos.value = posVal;
             localStorage.setItem('module_pos_enabled', posVal);
+
+            const resCp = await fetch('api/settings.php?action=get_setting&key=module_customer_portal_enabled&company_id=' + companyId + '&_t=' + Date.now());
+            const dataCp = await resCp.json().catch(() => null);
+            const selCp = document.getElementById('setting_module_customer_portal_enabled');
+            let cpVal = (dataCp && dataCp.value !== undefined && dataCp.value !== null && dataCp.value !== '') ? String(dataCp.value) : localStorage.getItem('module_customer_portal_enabled');
+            if (cpVal === null || cpVal === undefined) cpVal = '1';
+            if (selCp) selCp.value = cpVal;
+            localStorage.setItem('module_customer_portal_enabled', cpVal);
 
             // Load POS Add New Branch Setting
             const resAddBranch = await fetch('api/settings.php?action=get_setting&key=pos_allow_add_branch&company_id=' + companyId + '&_t=' + Date.now());
