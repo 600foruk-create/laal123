@@ -2120,18 +2120,21 @@
             const chkLoginUser = document.getElementById('setting_login_show_username');
             const chkLoginCompany = document.getElementById('setting_login_show_company');
             const chkLoginYear = document.getElementById('setting_login_show_financial_year');
+            const chkLoginSingleLock = document.getElementById('setting_login_single_session_lock');
 
-            if (chkLoginDropdown || chkLoginUser || chkLoginCompany || chkLoginYear) {
+            if (chkLoginDropdown || chkLoginUser || chkLoginCompany || chkLoginYear || chkLoginSingleLock) {
                 const loginUserDropdown = chkLoginDropdown ? (chkLoginDropdown.checked ? '1' : '0') : '1';
                 const loginShowUsername = chkLoginUser ? (chkLoginUser.checked ? '1' : '0') : '1';
                 const loginShowCompany = chkLoginCompany ? (chkLoginCompany.checked ? '1' : '0') : '1';
                 const loginShowFinancialYear = chkLoginYear ? (chkLoginYear.checked ? '1' : '0') : '1';
+                const loginSingleSessionLock = chkLoginSingleLock ? (chkLoginSingleLock.checked ? '1' : '0') : '1';
 
                 const loginSettingsObj = {
                     login_user_dropdown: loginUserDropdown,
                     login_show_username: loginShowUsername,
                     login_show_company: loginShowCompany,
-                    login_show_financial_year: loginShowFinancialYear
+                    login_show_financial_year: loginShowFinancialYear,
+                    login_single_session_lock: loginSingleSessionLock
                 };
                 localStorage.setItem('softifyx_login_display_settings', JSON.stringify(loginSettingsObj));
 
