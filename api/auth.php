@@ -35,15 +35,27 @@ function completeAuthenticatedLogin($pdo, $user, $companyId, $companyName, $clie
     } catch (Exception $e) {}
 
     try {
-        $closeOld = $pdo->prepare("
-            UPDATE user_login_sessions
-            SET logout_time = NOW(),
-                duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
-                logout_reason = 'New Login / Closed',
-                status = 'ended'
-            WHERE user_id = ? AND status = 'active'
-        ");
-        $closeOld->execute([$user['id']]);
+        $lockActiveOnLogin = true;
+        try {
+            $lkSt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'login_single_session_lock' ORDER BY id DESC LIMIT 1");
+            $lkSt->execute();
+            $lkVal = $lkSt->fetchColumn();
+            if ($lkVal !== false && strval($lkVal) === '0') {
+                $lockActiveOnLogin = false;
+            }
+        } catch (Exception $eLk) {}
+
+        if ($lockActiveOnLogin) {
+            $closeOld = $pdo->prepare("
+                UPDATE user_login_sessions
+                SET logout_time = NOW(),
+                    duration_seconds = TIMESTAMPDIFF(SECOND, login_time, NOW()),
+                    logout_reason = 'New Login / Closed',
+                    status = 'ended'
+                WHERE user_id = ? AND status = 'active'
+            ");
+            $closeOld->execute([$user['id']]);
+        }
 
         $userAgent = substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown Browser', 0, 250);
         $sessStmt = $pdo->prepare("INSERT INTO user_login_sessions (company_id, user_id, username, login_time, last_heartbeat, ip_address, user_agent, logout_reason, status) VALUES (?, ?, ?, NOW(), NOW(), ?, ?, 'Active', 'active')");
