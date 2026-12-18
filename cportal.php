@@ -524,8 +524,21 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         @media (max-width: 768px) {
             .cp-desktop-tabs { display: none; }
             .cp-bottom-nav { display: flex; }
+            #cpAppView { padding-bottom: 88px; }
             .cp-container { padding: 10px 10px; }
-            .cp-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .cp-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .cp-kpi { padding: 10px 11px; }
+            .cp-kpi-val { font-size: 14.5px; }
+            .cp-kpi-icon { width: 32px; height: 32px; font-size: 14px; }
+            .cp-notif-panel {
+                position: fixed !important;
+                left: 10px !important;
+                right: 10px !important;
+                top: 58px !important;
+                width: auto !important;
+                max-width: none !important;
+            }
+            .cp-cart-fields { grid-template-columns: repeat(2, 1fr) !important; }
         }
         @media (min-width: 769px) {
             #cpAppView { padding-bottom: 20px; }
@@ -777,10 +790,10 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     </div>
 
                     <div class="cp-kpi-grid" style="margin-bottom:12px;">
-                        <div class="cp-kpi"><div class="cp-kpi-lbl">Opening</div><div class="cp-kpi-val" id="cpLedOpen" style="font-size:15px;">Rs. 0</div></div>
-                        <div class="cp-kpi"><div class="cp-kpi-lbl">Total Debit</div><div class="cp-kpi-val" id="cpLedDeb" style="font-size:15px; color:#dc2626;">Rs. 0</div></div>
-                        <div class="cp-kpi"><div class="cp-kpi-lbl">Total Credit</div><div class="cp-kpi-val" id="cpLedCred" style="font-size:15px; color:#15803d;">Rs. 0</div></div>
-                        <div class="cp-kpi"><div class="cp-kpi-lbl">Closing Balance</div><div class="cp-kpi-val" id="cpLedClose" style="font-size:15px; color:var(--cp-primary);">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block;"><div class="cp-kpi-lbl">Opening</div><div class="cp-kpi-val" id="cpLedOpen" style="font-size:14.5px;">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block; border-left-color:#dc2626;"><div class="cp-kpi-lbl">Total Debit</div><div class="cp-kpi-val" id="cpLedDeb" style="font-size:14.5px; color:#dc2626;">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block; border-left-color:#16a34a;"><div class="cp-kpi-lbl">Total Credit</div><div class="cp-kpi-val" id="cpLedCred" style="font-size:14.5px; color:#15803d;">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block; border-left-color:var(--cp-primary);"><div class="cp-kpi-lbl">Closing Balance</div><div class="cp-kpi-val" id="cpLedClose" style="font-size:14.5px; color:var(--cp-primary);">Rs. 0</div></div>
                     </div>
 
                     <div class="cp-table-wrap">
@@ -1102,7 +1115,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                         </div>
                         <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:5px; padding:5px 9px; cursor:pointer;"><i class="fas fa-trash"></i></button>
                     </div>
-                    <div style="display:grid; grid-template-columns:repeat(4, minmax(68px, 1fr)); gap:8px; align-items:end;">
+                    <div class="cp-cart-fields" style="display:grid; grid-template-columns:repeat(4, minmax(68px, 1fr)); gap:8px; align-items:end;">
                         <div>
                             <label style="display:block; font-size:11px; font-weight:700; color:var(--cp-primary); margin-bottom:3px;">Quantity</label>
                             <input type="number" min="0" step="any" class="cp-qty-input" style="width:100%;" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
