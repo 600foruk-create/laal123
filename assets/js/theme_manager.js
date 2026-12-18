@@ -1448,7 +1448,7 @@
             }
             const applyCpNav = (cpVal) => {
                 const cpOn = (cpVal !== '0');
-                const isAdminRole = (parseInt(session.user_id || session.id || 0, 10) === 1 || (session.username || '').toLowerCase() === 'administrator' || (session.role || '').toLowerCase().includes('admin'));
+                const isAdminRole = (parseInt(sess.user_id || sess.id || 0, 10) === 1 || (sess.username || '').toLowerCase() === 'administrator' || (sess.role || '').toLowerCase().includes('admin'));
                 const canOrders = isAdminRole || (typeof window.checkUserRights === 'function' ? window.checkUserRights('Customer Portal Orders') : true);
                 const canProfiles = isAdminRole || (typeof window.checkUserRights === 'function' ? window.checkUserRights('Customer Portal Profiles') : false);
                 const btnOrders = document.getElementById('navPortalOrdersBtn');

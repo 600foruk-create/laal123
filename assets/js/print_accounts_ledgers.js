@@ -439,7 +439,7 @@ window.PrintAccountsLedgersModule = {
             <button onclick="document.getElementById('wa-banner-tip').style.display='none'" style="margin-left: 12px; background: transparent; border: 1px solid #10b981; border-radius: 3px; padding: 1px 6px; cursor: pointer; color: #065f46; font-size: 11px;">✕ Dismiss</button>
         </div>
 
-        <div class="page-container">
+        <div class="page-container">`;
 
         ledgers.forEach((ledger, index) => {
             html += `

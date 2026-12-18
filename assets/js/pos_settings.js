@@ -150,6 +150,7 @@ window.POSSettings = {
     },
 
     populateForm: function(settings) {
+        if (!document.getElementById('gen_default_mode')) return;
         // General
         if (settings.gen_default_mode) document.getElementById('gen_default_mode').value = settings.gen_default_mode;
         if (settings.gen_default_payment) document.getElementById('gen_default_payment').value = settings.gen_default_payment;
@@ -1627,12 +1628,16 @@ window.POSSettings = {
                 const fdata = await fRes.json();
                 if (fdata.success) {
                     const mSel = document.getElementById('branch_manager');
-                    mSel.innerHTML = '<option value="">Select Manager</option>';
-                    if(fdata.users) fdata.users.forEach(u => mSel.innerHTML += `<option value="${u.id}">${u.username}</option>`);
+                    if (mSel) {
+                        mSel.innerHTML = '<option value="">Select Manager</option>';
+                        if(fdata.users) fdata.users.forEach(u => mSel.innerHTML += `<option value="${u.id}">${u.username}</option>`);
+                    }
 
                     const wSel = document.getElementById('branch_warehouse');
-                    wSel.innerHTML = '<option value="">Select Warehouse</option>';
-                    if(fdata.warehouses) fdata.warehouses.forEach(w => wSel.innerHTML += `<option value="${w.id}">${w.name}</option>`);
+                    if (wSel) {
+                        wSel.innerHTML = '<option value="">Select Warehouse</option>';
+                        if(fdata.warehouses) fdata.warehouses.forEach(w => wSel.innerHTML += `<option value="${w.id}">${w.name}</option>`);
+                    }
                 }
             }
 
@@ -1652,6 +1657,7 @@ window.POSSettings = {
 
     loadBranchesList: async function() {
         const tbody = document.getElementById('branch_list_tbody');
+        if (!tbody) return;
         tbody.innerHTML = '<tr><td colspan="8" style="padding: 15px; text-align: center; color: #999;">Loading...</td></tr>';
         
         try {
