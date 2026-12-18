@@ -538,7 +538,6 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 width: auto !important;
                 max-width: none !important;
             }
-            .cp-cart-fields { grid-template-columns: repeat(2, 1fr) !important; }
         }
         @media (min-width: 769px) {
             #cpAppView { padding-bottom: 20px; }
@@ -1107,30 +1106,30 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 var wt = c.qty * c.qty_per_piece;
                 var amt = c.qty * c.rate;
                 totQ += c.qty; totW += wt; totA += amt;
-                return `<div class="cp-cart-card">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
-                        <div>
-                            <div style="font-weight:700; color:#0f172a;">${esc(c.name)}</div>
-                            <div style="font-size:11.5px; color:#64748b;">${esc(c.code)} (${esc(c.unit)})</div>
+                return `<div class="cp-cart-card" style="padding:8px 10px; margin-bottom:7px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:6px;">
+                        <div style="min-width:0;">
+                            <div style="font-weight:700; font-size:12.5px; color:#0f172a; line-height:1.25;">${esc(c.name)}</div>
+                            <div style="font-size:11px; color:#64748b;">${esc(c.code)} (${esc(c.unit)})</div>
                         </div>
-                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:5px; padding:5px 9px; cursor:pointer;"><i class="fas fa-trash"></i></button>
+                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:4px 7px; font-size:11px; cursor:pointer; flex-shrink:0;"><i class="fas fa-trash"></i></button>
                     </div>
-                    <div class="cp-cart-fields" style="display:grid; grid-template-columns:repeat(4, minmax(68px, 1fr)); gap:8px; align-items:end;">
+                    <div class="cp-cart-fields" style="display:grid; grid-template-columns:0.85fr 0.95fr 0.95fr 1.25fr; gap:5px; align-items:end;">
                         <div>
-                            <label style="display:block; font-size:11px; font-weight:700; color:var(--cp-primary); margin-bottom:3px;">Quantity</label>
-                            <input type="number" min="0" step="any" class="cp-qty-input" style="width:100%;" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
+                            <label style="display:block; font-size:10px; font-weight:700; color:var(--cp-primary); margin-bottom:2px;">Qty</label>
+                            <input type="number" min="0" step="any" class="cp-qty-input" style="width:100%; height:30px; font-size:12.5px; padding:0 4px;" value="${c.qty}" oninput="window.cpUpdateCartQty(${idx}, this.value)">
                         </div>
                         <div>
-                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Weight (KG)</label>
-                            <input type="text" id="cpWt_${idx}" value="${wt.toFixed(2)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:#334155; font-weight:600;">
+                            <label style="display:block; font-size:10px; font-weight:600; color:#64748b; margin-bottom:2px;">Weight</label>
+                            <input type="text" id="cpWt_${idx}" value="${wt.toFixed(2)}" readonly style="width:100%; height:30px; text-align:right; padding:0 5px; font-size:11.5px; border:1px solid #cbd5e1; border-radius:5px; background:#f1f5f9; color:#334155; font-weight:600;">
                         </div>
                         <div>
-                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Rate</label>
-                            <input type="text" value="${fmtAmt(c.rate)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:#334155; font-weight:600;">
+                            <label style="display:block; font-size:10px; font-weight:600; color:#64748b; margin-bottom:2px;">Rate</label>
+                            <input type="text" value="${fmtAmt(c.rate)}" readonly style="width:100%; height:30px; text-align:right; padding:0 5px; font-size:11.5px; border:1px solid #cbd5e1; border-radius:5px; background:#f1f5f9; color:#334155; font-weight:600;">
                         </div>
                         <div>
-                            <label style="display:block; font-size:11px; font-weight:600; color:#64748b; margin-bottom:3px;">Amount</label>
-                            <input type="text" id="cpAmt_${idx}" value="Rs. ${fmtAmt(amt)}" readonly style="width:100%; height:34px; text-align:right; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f1f5f9; color:var(--cp-primary); font-weight:800;">
+                            <label style="display:block; font-size:10px; font-weight:600; color:#64748b; margin-bottom:2px;">Amount</label>
+                            <input type="text" id="cpAmt_${idx}" value="${fmtAmt(amt)}" readonly style="width:100%; height:30px; text-align:right; padding:0 5px; font-size:11.5px; border:1px solid #cbd5e1; border-radius:5px; background:#f1f5f9; color:var(--cp-primary); font-weight:800;">
                         </div>
                     </div>
                 </div>`;
@@ -1143,7 +1142,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 var wEl = document.getElementById('cpWt_' + idx);
                 var aEl = document.getElementById('cpAmt_' + idx);
                 if (wEl) wEl.value = wt.toFixed(2);
-                if (aEl) aEl.value = 'Rs. ' + fmtAmt(amt);
+                if (aEl) aEl.value = fmtAmt(amt);
             });
         }
         document.getElementById('cpCartTotQty').textContent = totQ.toLocaleString('en-US', { maximumFractionDigits: 2 });
