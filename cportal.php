@@ -159,18 +159,16 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             flex-shrink: 0;
         }
         .cp-top-brand .cp-cust-name {
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 700;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.25;
+            word-break: break-word;
         }
         .cp-top-brand .cp-comp-sub {
             font-size: 11px;
-            color: rgba(255,255,255,0.8);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            color: rgba(255,255,255,0.85);
+            line-height: 1.2;
+            word-break: break-word;
         }
         .cp-logout-btn {
             background: rgba(255,255,255,0.16);
@@ -524,6 +522,12 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         @media (max-width: 768px) {
             .cp-desktop-tabs { display: none; }
             .cp-bottom-nav { display: flex; }
+            .cp-topbar { padding: 8px 10px; gap: 8px; }
+            .cp-top-brand img { height: 32px; }
+            .cp-top-brand .cp-cust-name { font-size: 12px; }
+            .cp-top-brand .cp-comp-sub { font-size: 10px; }
+            .cp-logout-btn { padding: 5px 8px; font-size: 11px; }
+            .cp-bell-btn { width: 30px; height: 30px; font-size: 13px; }
             #cpAppView { padding-bottom: 88px; }
             .cp-container { padding: 10px 10px; }
             .cp-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -860,8 +864,7 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         cpCurCustId = cust.customer_id || 0;
         document.getElementById('cpLoginView').style.display = 'none';
         document.getElementById('cpAppView').style.display = 'flex';
-        var fullCust = (cust.customer_code ? cust.customer_code + ' - ' : '') + (cust.customer_name || 'Customer');
-        document.getElementById('cpHeaderCustName').textContent = fullCust;
+        document.getElementById('cpHeaderCustName').textContent = cust.customer_name || 'Customer';
         var heroEl = document.getElementById('cpHeroCustTitle');
         if (heroEl) heroEl.textContent = cust.customer_name || 'Customer Dashboard';
         if (cust.company_name) document.getElementById('cpHeaderCompName').textContent = cust.company_name;
@@ -1107,12 +1110,9 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 var amt = c.qty * c.rate;
                 totQ += c.qty; totW += wt; totA += amt;
                 return `<div class="cp-cart-card" style="padding:8px 10px; margin-bottom:7px;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:6px;">
-                        <div style="min-width:0;">
-                            <div style="font-weight:700; font-size:12.5px; color:#0f172a; line-height:1.25;">${esc(c.name)}</div>
-                            <div style="font-size:11px; color:#64748b;">${esc(c.code)} (${esc(c.unit)})</div>
-                        </div>
-                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:4px 7px; font-size:11px; cursor:pointer; flex-shrink:0;"><i class="fas fa-trash"></i></button>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                        <div style="min-width:0; font-weight:600; font-size:11.5px; color:#0f172a; line-height:1.25;">${esc(c.name)}</div>
+                        <button type="button" onclick="window.cpRemoveCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:3px 7px; font-size:11px; cursor:pointer; flex-shrink:0;"><i class="fas fa-trash"></i></button>
                     </div>
                     <div class="cp-cart-fields" style="display:grid; grid-template-columns:0.85fr 0.95fr 0.95fr 1.25fr; gap:5px; align-items:end;">
                         <div>
