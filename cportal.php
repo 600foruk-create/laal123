@@ -254,18 +254,95 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         /* KPI CARDS */
         .cp-kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
             gap: 10px;
             margin-bottom: 14px;
         }
         .cp-kpi {
             background: #fff;
             border: 1px solid var(--cp-border);
+            border-left: 4px solid var(--cp-primary);
             border-radius: 10px;
             padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+        .cp-kpi-icon {
+            width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 16px;
         }
         .cp-kpi-lbl { font-size: 11.5px; color: var(--cp-muted); font-weight: 600; }
-        .cp-kpi-val { font-size: 18px; font-weight: 800; color: var(--cp-text); margin-top: 4px; }
+        .cp-kpi-val { font-size: 18px; font-weight: 800; color: var(--cp-text); margin-top: 3px; }
+
+        /* MODERN DASHBOARD HERO & 2-COL GRID */
+        .cp-hero-card {
+            background: linear-gradient(135deg, var(--cp-primary) 0%, #0f172a 100%);
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+        }
+        .cp-dash-grid {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 14px;
+            align-items: start;
+        }
+        @media (max-width: 900px) {
+            .cp-dash-grid { grid-template-columns: 1fr; }
+        }
+
+        /* NOTIFICATION BELL & TOASTS */
+        .cp-bell-wrap { position: relative; }
+        .cp-bell-btn {
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.3);
+            width: 34px; height: 34px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 15px;
+            position: relative;
+        }
+        .cp-bell-badge {
+            position: absolute; top: -5px; right: -5px;
+            background: #ef4444; color: #fff;
+            font-size: 10px; font-weight: 800;
+            min-width: 17px; height: 17px; border-radius: 99px;
+            display: none; align-items: center; justify-content: center; padding: 0 4px;
+            border: 1.5px solid var(--cp-primary);
+        }
+        .cp-notif-panel {
+            display: none; position: absolute; right: 0; top: calc(100% + 8px);
+            width: 310px; max-width: calc(100vw - 24px); max-height: 360px; overflow-y: auto;
+            background: #fff; color: #0f172a; border: 1px solid #cbd5e1;
+            border-radius: 10px; box-shadow: 0 14px 35px rgba(0,0,0,0.22); z-index: 120;
+        }
+        .cp-notif-panel.open { display: block; }
+        .cp-toast-wrap {
+            position: fixed; right: 16px; bottom: 20px; z-index: 9999;
+            display: flex; flex-direction: column; gap: 8px; max-width: 330px;
+        }
+        @media (max-width: 768px) {
+            .cp-toast-wrap { bottom: 72px; right: 10px; left: 10px; max-width: none; }
+        }
+        .cp-toast {
+            background: #0f172a; color: #fff; border-left: 4px solid #10b981;
+            padding: 11px 14px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+            font-size: 12.5px; display: flex; align-items: flex-start; gap: 10px;
+            animation: cpSlideIn 0.25s ease;
+        }
+        @keyframes cpSlideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
         .cp-card {
             background: #fff;
@@ -509,9 +586,24 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                     <div class="cp-comp-sub" id="cpHeaderCompName"><?php echo htmlspecialchars($companyName); ?></div>
                 </div>
             </div>
-            <button type="button" class="cp-logout-btn" onclick="window.cpDoLogout()">
-                <i class="fas fa-sign-out-alt"></i> Logout
-            </button>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <div class="cp-bell-wrap">
+                    <button type="button" class="cp-bell-btn" onclick="window.cpToggleNotifPanel(event)" title="Order Notifications">
+                        <i class="fas fa-bell"></i>
+                        <span id="cpBellBadge" class="cp-bell-badge">0</span>
+                    </button>
+                    <div id="cpNotifPanel" class="cp-notif-panel">
+                        <div style="padding:10px 12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
+                            <strong style="font-size:12.5px; color:var(--cp-primary);"><i class="fas fa-bell"></i> Order Notifications</strong>
+                            <button type="button" onclick="window.cpMarkAllNotifsRead()" style="background:none; border:none; color:#0284c7; font-size:11px; font-weight:700; cursor:pointer;">Mark Read</button>
+                        </div>
+                        <div id="cpNotifPanelList" style="padding:8px 10px; font-size:12px; color:#475569;">No notifications yet.</div>
+                    </div>
+                </div>
+                <button type="button" class="cp-logout-btn" onclick="window.cpDoLogout()">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
         </div>
 
         <div class="cp-desktop-tabs">
@@ -524,43 +616,75 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         <div class="cp-container">
             <!-- PANE: HOME -->
             <div id="cpPaneHome" class="cp-pane active">
-                <div class="cp-kpi-grid">
-                    <div class="cp-kpi">
-                        <div class="cp-kpi-lbl">Account Balance</div>
-                        <div class="cp-kpi-val" id="cpKpiBalance" style="color:var(--cp-primary);">Rs. 0</div>
+                <div class="cp-hero-card">
+                    <div>
+                        <div style="font-size:11.5px; color:#a7f3d0; font-weight:600; margin-bottom:2px;">Welcome back to Customer Portal</div>
+                        <h2 id="cpHeroCustTitle" style="margin:0; font-size:18px; font-weight:800;">Customer Dashboard</h2>
                     </div>
-                    <div class="cp-kpi">
-                        <div class="cp-kpi-lbl">Pending Orders</div>
-                        <div class="cp-kpi-val" id="cpKpiPending" style="color:#b45309;">0</div>
-                    </div>
-                    <div class="cp-kpi">
-                        <div class="cp-kpi-lbl">In Progress</div>
-                        <div class="cp-kpi-val" id="cpKpiProgress" style="color:#1d4ed8;">0</div>
-                    </div>
-                    <div class="cp-kpi">
-                        <div class="cp-kpi-lbl">Delivered / Completed</div>
-                        <div class="cp-kpi-val" id="cpKpiDelivered" style="color:#15803d;">0</div>
-                    </div>
-                </div>
-
-                <div class="cp-card">
-                    <div class="cp-card-title"><span>Quick Actions</span></div>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                        <button type="button" onclick="window.cpSwitchPane('order')" class="cp-btn-primary" style="height:46px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <button type="button" onclick="window.cpSwitchPane('order')" style="background:#10b981; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                             <i class="fas fa-cart-plus"></i> Place New Order
                         </button>
-                        <button type="button" onclick="window.cpSwitchPane('ledger')" class="cp-btn-primary" style="height:46px; background:#0284c7;">
-                            <i class="fas fa-book"></i> View My Ledger
-                        </button>
-                        <button type="button" onclick="window.cpSwitchPane('orders')" class="cp-btn-primary" style="height:46px; background:#475569;">
-                            <i class="fas fa-truck"></i> Track My Orders
+                        <button type="button" onclick="window.cpSwitchPane('ledger')" style="background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.3); padding:9px 14px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-book"></i> My Ledger
                         </button>
                     </div>
                 </div>
 
-                <div class="cp-card">
-                    <div class="cp-card-title"><span>Recent Orders</span></div>
-                    <div id="cpHomeRecentOrders" style="color:var(--cp-muted); font-size:13px;">Loading...</div>
+                <div class="cp-kpi-grid">
+                    <div class="cp-kpi" style="border-left-color:#0f766e; cursor:pointer;" onclick="window.cpSwitchPane('ledger')">
+                        <div>
+                            <div class="cp-kpi-lbl">Account Balance</div>
+                            <div class="cp-kpi-val" id="cpKpiBalance" style="color:#0f766e;">Rs. 0</div>
+                        </div>
+                        <div class="cp-kpi-icon" style="background:#f0fdfa; color:#0f766e;"><i class="fas fa-wallet"></i></div>
+                    </div>
+                    <div class="cp-kpi" style="border-left-color:#f59e0b; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                        <div>
+                            <div class="cp-kpi-lbl">Pending Orders</div>
+                            <div class="cp-kpi-val" id="cpKpiPending" style="color:#b45309;">0</div>
+                        </div>
+                        <div class="cp-kpi-icon" style="background:#fffbeb; color:#d97706;"><i class="fas fa-clock"></i></div>
+                    </div>
+                    <div class="cp-kpi" style="border-left-color:#2563eb; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                        <div>
+                            <div class="cp-kpi-lbl">In Progress</div>
+                            <div class="cp-kpi-val" id="cpKpiProgress" style="color:#1d4ed8;">0</div>
+                        </div>
+                        <div class="cp-kpi-icon" style="background:#eff6ff; color:#2563eb;"><i class="fas fa-cogs"></i></div>
+                    </div>
+                    <div class="cp-kpi" style="border-left-color:#16a34a; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                        <div>
+                            <div class="cp-kpi-lbl">Delivered / Completed</div>
+                            <div class="cp-kpi-val" id="cpKpiDelivered" style="color:#15803d;">0</div>
+                        </div>
+                        <div class="cp-kpi-icon" style="background:#f0fdf4; color:#16a34a;"><i class="fas fa-truck"></i></div>
+                    </div>
+                </div>
+
+                <div class="cp-dash-grid">
+                    <div class="cp-card">
+                        <div class="cp-card-title">
+                            <span><i class="fas fa-shipping-fast"></i> Recent Orders &amp; Tracking</span>
+                            <button type="button" onclick="window.cpSwitchPane('orders')" style="background:none; border:none; color:#0284c7; font-size:12px; font-weight:700; cursor:pointer;">View All &rarr;</button>
+                        </div>
+                        <div id="cpHomeRecentOrders" style="color:var(--cp-muted); font-size:13px;">Loading...</div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="cp-card" style="margin-bottom:0;">
+                            <div class="cp-card-title"><span><i class="fas fa-bell"></i> Order Notifications</span></div>
+                            <div id="cpHomeNotifFeed" style="font-size:12.5px; color:#475569;">Checking updates...</div>
+                        </div>
+
+                        <div class="cp-card" style="margin-bottom:0;">
+                            <div class="cp-card-title">
+                                <span><i class="fas fa-file-invoice-dollar"></i> Recent Activity</span>
+                                <button type="button" onclick="window.cpSwitchPane('ledger')" style="background:none; border:none; color:#0284c7; font-size:12px; font-weight:700; cursor:pointer;">Full Ledger &rarr;</button>
+                            </div>
+                            <div id="cpHomeRecentTx" style="font-size:12px; color:#475569;">Loading...</div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -689,6 +813,8 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             <button type="button" class="cp-bnav-btn" data-pane="orders" onclick="window.cpSwitchPane('orders')"><i class="fas fa-clipboard-list"></i><span>Orders</span></button>
             <button type="button" class="cp-bnav-btn" data-pane="ledger" onclick="window.cpSwitchPane('ledger')"><i class="fas fa-book"></i><span>Ledger</span></button>
         </div>
+
+        <div id="cpToastContainer" class="cp-toast-wrap"></div>
     </div>
 
 <script>
@@ -697,6 +823,8 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
     var cpMainCats = [];
     var cpSubCats = [];
     var cpCart = [];
+    var cpCurCustId = 0;
+    var cpPollTimer = null;
 
     function fmtAmt(v) {
         return parseFloat(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -717,9 +845,13 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
     }
 
     function showApp(cust) {
+        cpCurCustId = cust.customer_id || 0;
         document.getElementById('cpLoginView').style.display = 'none';
         document.getElementById('cpAppView').style.display = 'flex';
-        document.getElementById('cpHeaderCustName').textContent = (cust.customer_code ? cust.customer_code + ' - ' : '') + (cust.customer_name || 'Customer');
+        var fullCust = (cust.customer_code ? cust.customer_code + ' - ' : '') + (cust.customer_name || 'Customer');
+        document.getElementById('cpHeaderCustName').textContent = fullCust;
+        var heroEl = document.getElementById('cpHeroCustTitle');
+        if (heroEl) heroEl.textContent = cust.customer_name || 'Customer Dashboard';
         if (cust.company_name) document.getElementById('cpHeaderCompName').textContent = cust.company_name;
 
         var now = new Date();
@@ -730,7 +862,45 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         window.cpLoadItems();
         window.cpLoadOrders();
         window.cpLoadLedger();
+
+        if (cpPollTimer) clearInterval(cpPollTimer);
+        cpPollTimer = setInterval(function() {
+            window.cpLoadOrders(true);
+        }, 20000);
     }
+
+    function showToast(title, body, color) {
+        var wrap = document.getElementById('cpToastContainer');
+        if (!wrap) return;
+        var div = document.createElement('div');
+        div.className = 'cp-toast';
+        div.style.borderLeftColor = color || '#10b981';
+        div.innerHTML = `<i class="fas fa-bell" style="color:${color || '#10b981'}; margin-top:2px;"></i>
+            <div style="flex:1;"><strong style="display:block; margin-bottom:2px;">${esc(title)}</strong><span style="color:#cbd5e1; font-size:12px;">${esc(body)}</span></div>`;
+        wrap.appendChild(div);
+        setTimeout(() => { if (div.parentNode) div.remove(); }, 6000);
+    }
+
+    window.cpToggleNotifPanel = function(e) {
+        e.stopPropagation();
+        var p = document.getElementById('cpNotifPanel');
+        if (p) p.classList.toggle('open');
+    };
+
+    window.cpMarkAllNotifsRead = function() {
+        var badge = document.getElementById('cpBellBadge');
+        if (badge) { badge.textContent = '0'; badge.style.display = 'none'; }
+        if (cpCurCustId) localStorage.setItem('cp_notif_unread_' + cpCurCustId, '0');
+        var p = document.getElementById('cpNotifPanel');
+        if (p) p.classList.remove('open');
+    };
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.cp-bell-wrap')) {
+            var p = document.getElementById('cpNotifPanel');
+            if (p) p.classList.remove('open');
+        }
+    });
 
     window.cpDoLogin = async function(e) {
         e.preventDefault();
@@ -1013,12 +1183,62 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         return '<span class="cp-badge cp-b-rejected">' + esc(st) + '</span>';
     }
 
-    window.cpLoadOrders = async function() {
+    window.cpLoadOrders = async function(isSilent) {
         try {
             var res = await fetch('api/customer_portal.php?action=portal_my_orders&_t=' + Date.now(), { credentials: 'same-origin' });
             var json = await res.json();
             if (json.status !== 'success') return;
             var orders = json.data || [];
+
+            // Detect status transitions for live notifications
+            var storageKey = 'cp_last_statuses_' + (cpCurCustId || 0);
+            var prevMap = {};
+            try { prevMap = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (e) {}
+            var isFirstLoad = Object.keys(prevMap).length === 0;
+            var newMap = {};
+            var unreadCount = parseInt(localStorage.getItem('cp_notif_unread_' + (cpCurCustId || 0)) || '0', 10) || 0;
+
+            orders.forEach(o => {
+                var st = o.display_status || o.status;
+                newMap[o.id] = st;
+                if (!isFirstLoad && prevMap[o.id] && prevMap[o.id] !== st) {
+                    unreadCount++;
+                    var col = st === 'Delivered' || st === 'Completed' ? '#10b981' : (st === 'In Progress' ? '#3b82f6' : '#ef4444');
+                    showToast('Order ' + o.order_no + ' Updated', 'Status changed to: ' + st, col);
+                }
+            });
+            localStorage.setItem(storageKey, JSON.stringify(newMap));
+            localStorage.setItem('cp_notif_unread_' + (cpCurCustId || 0), String(unreadCount));
+
+            var badge = document.getElementById('cpBellBadge');
+            if (badge) {
+                badge.textContent = String(unreadCount);
+                badge.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
+            }
+
+            // Build Notification Feed items
+            var notifHtml = !orders.length
+                ? '<div style="color:#64748b;">No order notifications yet.</div>'
+                : orders.slice(0, 6).map(o => {
+                    var st = o.display_status || o.status;
+                    var msg = st === 'Pending' ? 'Order placed — waiting for approval'
+                        : (st === 'In Progress' ? 'Approved & currently in process'
+                        : (st === 'Delivered' ? 'Dispatched / Invoice generated'
+                        : (st === 'Completed' ? 'Order completed' : 'Order rejected')));
+                    var dotCol = st === 'Delivered' || st === 'Completed' ? '#16a34a' : (st === 'In Progress' ? '#2563eb' : (st === 'Pending' ? '#d97706' : '#dc2626'));
+                    return `<div style="padding:7px 0; border-bottom:1px dashed #e2e8f0; display:flex; gap:8px; align-items:flex-start;">
+                        <span style="width:8px; height:8px; border-radius:50%; background:${dotCol}; margin-top:5px; flex-shrink:0;"></span>
+                        <div>
+                            <div><strong style="color:#0f172a;">${esc(o.order_no)}</strong> &bull; <span style="color:${dotCol}; font-weight:700;">${esc(st)}</span></div>
+                            <div style="font-size:11.5px; color:#64748b;">${msg}</div>
+                        </div>
+                    </div>`;
+                }).join('');
+
+            var panelList = document.getElementById('cpNotifPanelList');
+            var homeFeed = document.getElementById('cpHomeNotifFeed');
+            if (panelList) panelList.innerHTML = notifHtml;
+            if (homeFeed) homeFeed.innerHTML = notifHtml;
 
             var pCnt = 0, iCnt = 0, dCnt = 0;
             orders.forEach(o => {
@@ -1122,6 +1342,23 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             document.getElementById('cpKpiBalance').textContent = 'Rs. ' + fmtAmt(json.closing_balance);
 
             var rows = json.rows || [];
+            var homeTx = document.getElementById('cpHomeRecentTx');
+            if (homeTx) {
+                var recent = rows.slice(-4).reverse();
+                homeTx.innerHTML = !recent.length
+                    ? '<div style="color:#64748b;">No recent transactions.</div>'
+                    : recent.map(r => {
+                        var isCr = parseFloat(r.credit || 0) > 0;
+                        var amt = isCr ? parseFloat(r.credit) : parseFloat(r.debit || 0);
+                        return `<div style="padding:6px 0; border-bottom:1px dashed #e2e8f0; display:flex; justify-content:space-between; gap:8px;">
+                            <div>
+                                <strong style="color:#0f172a;">${esc(r.ref_no)}</strong> <span style="color:#64748b;">(${fmtDate(r.tx_date)})</span>
+                                <div style="font-size:11px; color:#64748b;">${esc(r.description)}</div>
+                            </div>
+                            <strong style="color:${isCr ? '#15803d' : '#dc2626'}; white-space:nowrap;">${isCr ? '+' : ''}Rs. ${fmtAmt(amt)}</strong>
+                        </div>`;
+                    }).join('');
+            }
             if (!rows.length) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:#64748b;">No transactions in this period.</td></tr>';
                 return;
