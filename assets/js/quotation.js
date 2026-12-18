@@ -430,10 +430,7 @@
             this.data.currentId = null;
             document.getElementById('q_sn').value = '';
             document.getElementById('q_date').value = new Date().toISOString().split('T')[0];
-            
-            const nextWeek = new Date();
-            nextWeek.setDate(nextWeek.getDate() + 7);
-            document.getElementById('q_valid_till').value = nextWeek.toISOString().split('T')[0];
+            document.getElementById('q_valid_till').value = '';
             
             document.getElementById('q_terms_payment').value = 'Cash';
             document.getElementById('q_subject').value = 'QUOTATION';

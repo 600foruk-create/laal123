@@ -13,7 +13,7 @@ if (!in_array($action, ['get_all_inventory', 'get_customers_and_vendors'])) {
             company_id INT NOT NULL,
             serial_no INT NOT NULL,
             date DATE,
-            valid_till DATE,
+            valid_till VARCHAR(100) NULL,
             subject_line VARCHAR(255) DEFAULT 'QUOTATION',
             customer_coa_id INT,
             job_id INT,
@@ -34,6 +34,13 @@ if (!in_array($action, ['get_all_inventory', 'get_customers_and_vendors'])) {
             INDEX (customer_coa_id),
             INDEX (serial_no)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        try {
+            $vtCol = $pdo->query("SHOW COLUMNS FROM quotations LIKE 'valid_till'")->fetch(PDO::FETCH_ASSOC);
+            if ($vtCol && stripos($vtCol['Type'] ?? '', 'date') !== false) {
+                $pdo->exec("ALTER TABLE quotations MODIFY COLUMN valid_till VARCHAR(100) NULL");
+            }
+        } catch (Exception $eVt) {}
 
         // Ensure table exists
         $pdo->exec("CREATE TABLE IF NOT EXISTS quotation_items (
@@ -115,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($action === 'get_all_quotations') {
         $stmt = $pdo->prepare("
             SELECT q.serial_no, DATE_FORMAT(q.date, '%d-%m-%Y') as formatted_date, q.date, 
-                   DATE_FORMAT(q.valid_till, '%d-%m-%Y') as formatted_valid_till,
+                   CASE WHEN q.valid_till REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN DATE_FORMAT(STR_TO_DATE(q.valid_till, '%Y-%m-%d'), '%d-%m-%Y') ELSE COALESCE(q.valid_till, '') END as formatted_valid_till,
                    cl.name as customer_name, q.terms_of_payment,
                    e.name as employee_name, q.total_amount,
                    CASE WHEN q.is_cancelled = 1 THEN 'Cancelled' WHEN q.is_converted = 1 THEN 'Converted' ELSE '' END as status,
