@@ -259,14 +259,12 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
         .cp-kpi {
             background: #fff;
             border: 1px solid var(--cp-border);
-            border-left: 4px solid var(--cp-primary);
             border-radius: 10px;
             padding: 12px 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
         }
         .cp-kpi-icon {
             width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0;
@@ -287,7 +285,6 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             align-items: center;
             flex-wrap: wrap;
             gap: 12px;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
         }
         .cp-dash-grid {
             display: grid;
@@ -537,6 +534,12 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
             .cp-date-short { display: inline; }
             .cp-col-amt { width: 64px; }
             .cp-mob-dr { display: block; font-size: 8.5px; font-weight: 700; margin-top: 1px; }
+            .cp-led-filter-row { flex-wrap: nowrap !important; gap: 4px !important; }
+            .cp-led-filter-row .cp-led-lbl { font-size: 11px !important; gap: 3px !important; flex-shrink: 0; }
+            .cp-led-filter-row .cp-led-lbl span { display: none; }
+            .cp-led-filter-row .cp-input { width: auto !important; flex: 1 1 0 !important; min-width: 0 !important; height: 30px !important; font-size: 10.5px !important; padding: 0 3px !important; }
+            .cp-led-filter-row .cp-led-to { font-size: 11px !important; flex-shrink: 0; }
+            .cp-led-filter-row .cp-led-disp-btn { height: 30px !important; padding: 0 8px !important; font-size: 11px !important; flex-shrink: 0; }
             .cp-desktop-tabs { display: none; }
             .cp-bottom-nav { display: flex; }
             .cp-topbar { padding: 8px 10px; gap: 8px; }
@@ -665,28 +668,28 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                 </div>
 
                 <div class="cp-kpi-grid">
-                    <div class="cp-kpi" style="border-left-color:#0f766e; cursor:pointer;" onclick="window.cpSwitchPane('ledger')">
+                    <div class="cp-kpi" style="cursor:pointer;" onclick="window.cpSwitchPane('ledger')">
                         <div>
                             <div class="cp-kpi-lbl">Account Balance</div>
                             <div class="cp-kpi-val" id="cpKpiBalance" style="color:#0f766e;">Rs. 0</div>
                         </div>
                         <div class="cp-kpi-icon" style="background:#f0fdfa; color:#0f766e;"><i class="fas fa-wallet"></i></div>
                     </div>
-                    <div class="cp-kpi" style="border-left-color:#f59e0b; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                    <div class="cp-kpi" style="cursor:pointer;" onclick="window.cpSwitchPane('orders')">
                         <div>
                             <div class="cp-kpi-lbl">Pending Orders</div>
                             <div class="cp-kpi-val" id="cpKpiPending" style="color:#b45309;">0</div>
                         </div>
                         <div class="cp-kpi-icon" style="background:#fffbeb; color:#d97706;"><i class="fas fa-clock"></i></div>
                     </div>
-                    <div class="cp-kpi" style="border-left-color:#2563eb; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                    <div class="cp-kpi" style="cursor:pointer;" onclick="window.cpSwitchPane('orders')">
                         <div>
                             <div class="cp-kpi-lbl">In Progress</div>
                             <div class="cp-kpi-val" id="cpKpiProgress" style="color:#1d4ed8;">0</div>
                         </div>
                         <div class="cp-kpi-icon" style="background:#eff6ff; color:#2563eb;"><i class="fas fa-cogs"></i></div>
                     </div>
-                    <div class="cp-kpi" style="border-left-color:#16a34a; cursor:pointer;" onclick="window.cpSwitchPane('orders')">
+                    <div class="cp-kpi" style="cursor:pointer;" onclick="window.cpSwitchPane('orders')">
                         <div>
                             <div class="cp-kpi-lbl">Delivered / Completed</div>
                             <div class="cp-kpi-val" id="cpKpiDelivered" style="color:#15803d;">0</div>
@@ -796,24 +799,24 @@ if (!$companyLogo && file_exists(__DIR__ . '/assets/logos/logo.png')) {
                         </button>
                     </div>
 
-                    <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                        <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:12.5px; color:#334155; cursor:pointer;">
+                    <div class="no-print cp-led-filter-row" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                        <label class="cp-led-lbl" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:12.5px; color:#334155; cursor:pointer;" title="Filter by Date">
                             <input type="checkbox" id="cpLedChkPeriod" onchange="window.cpToggleLedgerPeriod(this.checked)" style="width:15px; height:15px; cursor:pointer;">
                             <span>Period From</span>
                         </label>
                         <input type="date" id="cpLedFrom" class="cp-input" style="width:140px; height:34px; font-size:12.5px;" disabled>
-                        <span style="font-weight:600; color:var(--cp-muted);">to</span>
+                        <span class="cp-led-to" style="font-weight:600; color:var(--cp-muted);">to</span>
                         <input type="date" id="cpLedTo" class="cp-input" style="width:140px; height:34px; font-size:12.5px;" disabled>
-                        <button type="button" onclick="window.cpLoadLedger()" style="background:var(--cp-primary); color:#fff; border:none; height:34px; padding:0 14px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                        <button type="button" class="cp-led-disp-btn" onclick="window.cpLoadLedger()" style="background:var(--cp-primary); color:#fff; border:none; height:34px; padding:0 14px; border-radius:6px; font-size:12.5px; font-weight:700; cursor:pointer;">
                             Display
                         </button>
                     </div>
 
                     <div class="cp-kpi-grid" style="margin-bottom:12px;">
                         <div class="cp-kpi" style="display:block;"><div class="cp-kpi-lbl">Opening</div><div class="cp-kpi-val" id="cpLedOpen" style="font-size:14.5px;">Rs. 0</div></div>
-                        <div class="cp-kpi" style="display:block; border-left-color:#dc2626;"><div class="cp-kpi-lbl">Total Debit</div><div class="cp-kpi-val" id="cpLedDeb" style="font-size:14.5px; color:#dc2626;">Rs. 0</div></div>
-                        <div class="cp-kpi" style="display:block; border-left-color:#16a34a;"><div class="cp-kpi-lbl">Total Credit</div><div class="cp-kpi-val" id="cpLedCred" style="font-size:14.5px; color:#15803d;">Rs. 0</div></div>
-                        <div class="cp-kpi" style="display:block; border-left-color:var(--cp-primary);"><div class="cp-kpi-lbl">Closing Balance</div><div class="cp-kpi-val" id="cpLedClose" style="font-size:14.5px; color:var(--cp-primary);">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block;"><div class="cp-kpi-lbl">Total Debit</div><div class="cp-kpi-val" id="cpLedDeb" style="font-size:14.5px; color:#dc2626;">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block;"><div class="cp-kpi-lbl">Total Credit</div><div class="cp-kpi-val" id="cpLedCred" style="font-size:14.5px; color:#15803d;">Rs. 0</div></div>
+                        <div class="cp-kpi" style="display:block;"><div class="cp-kpi-lbl">Closing Balance</div><div class="cp-kpi-val" id="cpLedClose" style="font-size:14.5px; color:var(--cp-primary);">Rs. 0</div></div>
                     </div>
 
                     <div class="cp-table-wrap">
