@@ -135,6 +135,8 @@ window.CustomerPortalOrdersModule = {
                 }
                 if (typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
                 this.renderTable();
+            } else {
+                if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#dc2626;">${json.error || 'Failed to load orders.'}</td></tr>`;
             }
         } catch (e) {
             if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#dc2626;">${e.message}</td></tr>`;
@@ -297,4 +299,9 @@ window.CustomerPortalOrdersModule = {
         } catch (e) { alert(e.message); }
     }
 };
+setTimeout(function() {
+    if (window.CustomerPortalOrdersModule && document.getElementById('cpo_tbody')) {
+        window.CustomerPortalOrdersModule.init();
+    }
+}, 20);
 </script>
