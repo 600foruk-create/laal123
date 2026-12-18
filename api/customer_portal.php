@@ -223,6 +223,14 @@ try {
         } catch (Exception $e) {}
     };
 
+    if ($action === 'get_pending_count') {
+        $company_id = intval($_GET['company_id'] ?? ($_SESSION['company_id'] ?? 1));
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM customer_portal_orders WHERE company_id = ? AND status = 'Pending'");
+        $stmt->execute([$company_id]);
+        echo json_encode(['status' => 'success', 'pending_count' => intval($stmt->fetchColumn())]);
+        exit;
+    }
+
     if ($action === 'get_portal_orders') {
         $company_id = intval($_GET['company_id'] ?? ($_SESSION['company_id'] ?? 1));
         $syncDeliveredFromSaleOrders($company_id);

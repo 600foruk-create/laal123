@@ -133,6 +133,7 @@ window.CustomerPortalOrdersModule = {
                     badge.textContent = pend + ' Pending';
                     badge.style.display = pend > 0 ? 'inline-block' : 'none';
                 }
+                if (typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
                 this.renderTable();
             }
         } catch (e) {

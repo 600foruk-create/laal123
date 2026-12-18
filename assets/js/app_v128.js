@@ -4864,6 +4864,42 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             updateNames();
 
 
+            window.syncPortalOrdersBadge = async function(silent) {
+                try {
+                    const sess = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
+                    if ((sess.role || '').toUpperCase() === 'POS') return;
+                    const compId = window.selectedCompanyId || window.currentCompanyId || sess.company_id || 1;
+                    const res = await fetch(`api/customer_portal.php?action=get_pending_count&company_id=${compId}&_t=${Date.now()}`, { credentials: 'same-origin' });
+                    if (!res || !res.ok) return;
+                    const data = await res.json().catch(() => ({}));
+                    if (data.status !== 'success') return;
+                    const cnt = parseInt(data.pending_count || 0, 10) || 0;
+                    const badge = document.getElementById('navPortalOrdersBadge');
+                    if (badge) {
+                        badge.textContent = String(cnt);
+                        badge.style.display = cnt > 0 ? 'inline-block' : 'none';
+                    }
+                    if (!silent && window._lastPortalPendingCnt !== undefined && cnt > window._lastPortalPendingCnt) {
+                        const t = document.createElement('div');
+                        t.style.cssText = 'position:fixed; right:18px; bottom:18px; z-index:999999; background:#0f172a; color:#fff; border-left:4px solid #F5A623; padding:11px 15px; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.3); font-size:12.5px; cursor:pointer; display:flex; align-items:center; gap:9px;';
+                        t.innerHTML = `<i class="fas fa-shopping-basket" style="color:#F5A623; font-size:15px;"></i><div><strong>New Customer Portal Order!</strong><div style="font-size:11.5px; color:#cbd5e1;">${cnt} pending order(s) waiting for approval.</div></div>`;
+                        t.onclick = () => {
+                            t.remove();
+                            document.getElementById('navPortalOrdersBtn')?.click();
+                        };
+                        document.body.appendChild(t);
+                        setTimeout(() => { if (t.parentNode) t.remove(); }, 6000);
+                    }
+                    window._lastPortalPendingCnt = cnt;
+                } catch (e) {}
+            };
+            setTimeout(() => window.syncPortalOrdersBadge(true), 2000);
+            if (!window._portalOrdersPoll) {
+                window._portalOrdersPoll = setInterval(() => {
+                    if (!document.hidden) window.syncPortalOrdersBadge(false);
+                }, 20000);
+            }
+
             const today = new Date();
             const yyyy = today.getFullYear();
             const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -5619,6 +5655,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (userSessionsNav) userSessionsNav.style.display = isAdmin ? 'block' : 'none';
             const custPortalProfNav = document.getElementById('navCustomerPortalProfilesBtn');
             if (custPortalProfNav) custPortalProfNav.style.display = isAdmin ? 'block' : 'none';
+            if (typeof window.syncPortalOrdersBadge === 'function') window.syncPortalOrdersBadge(true);
             const isSuperAdmin = (parseInt(sessionUserId || sessionObj.id || 0, 10) === 1 || sessionUsername === 'administrator');
             document.querySelectorAll('.super-admin-only-item').forEach(el => {
                 el.style.display = isSuperAdmin ? 'block' : 'none';
