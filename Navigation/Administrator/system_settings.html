@@ -573,6 +573,17 @@
 
                         </div>
 
+                        <!-- Single Active Session Lock Toggle -->
+                        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;">
+                            <label style="font-weight: 700; color: #92400e; font-size: 12.5px; display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 4px;">
+                                <input type="checkbox" id="setting_login_single_session_lock" checked style="cursor: pointer; accent-color: #d97706; width: 17px; height: 17px;">
+                                <span><i class="fas fa-user-lock" style="margin-right: 4px;"></i> <strong>Single Active Session Lock (Block Login on Another System)</strong></span>
+                            </label>
+                            <p style="margin: 0; color: #78350f; font-size: 11.5px; padding-left: 25px;">
+                                Checked: Ek user ek waqt mein sirf 1 system par login reh sakega (2nd system block hoga aur live Security Alert aayega). Uncheck karne par multiple systems par login allow hoga.
+                            </p>
+                        </div>
+
                         <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
                             <button class="btn btn-primary" onclick="window.saveSystemSettings()" style="padding: 5px 16px; font-weight: 700; font-size: 12px;">
                                 <i class="fas fa-save"></i> Save Theme Settings
@@ -854,6 +865,17 @@
                             <div style="font-size: 11.5px; color: #475569; margin-top: 10px; background: #eff6ff; border-left: 3px solid #3b82f6; padding: 7px 12px; border-radius: 4px;">
                                 <i class="fas fa-info-circle" style="color: #2563eb;"></i> <strong>Note:</strong> Agar sirf <strong>User Name</strong> check hoga to login page par sirf User Name aur Password show honge; Company aur Financial Year automatically default/active use honge.
                             </div>
+                        </div>
+
+                        <!-- Single Active Session Lock Toggle -->
+                        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;">
+                            <label style="font-weight: 700; color: #92400e; font-size: 12.5px; display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 4px;">
+                                <input type="checkbox" id="setting_login_single_session_lock" checked style="cursor: pointer; accent-color: #d97706; width: 17px; height: 17px;">
+                                <span><i class="fas fa-user-lock" style="margin-right: 4px;"></i> <strong>Single Active Session Lock (Block Login on Another System)</strong></span>
+                            </label>
+                            <p style="margin: 0; color: #78350f; font-size: 11.5px; padding-left: 25px;">
+                                Checked: Ek user ek waqt mein sirf 1 system par login reh sakega (2nd system block hoga aur live Security Alert aayega). Uncheck karne par multiple systems par login allow hoga.
+                            </p>
                         </div>
 
                         <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
@@ -1465,6 +1487,17 @@
                             </div>
                         </div>
 
+                        <!-- Single Active Session Lock Toggle -->
+                        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;">
+                            <label style="font-weight: 700; color: #92400e; font-size: 12.5px; display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 4px;">
+                                <input type="checkbox" id="setting_login_single_session_lock" checked style="cursor: pointer; accent-color: #d97706; width: 17px; height: 17px;">
+                                <span><i class="fas fa-user-lock" style="margin-right: 4px;"></i> <strong>Single Active Session Lock (Block Login on Another System)</strong></span>
+                            </label>
+                            <p style="margin: 0; color: #78350f; font-size: 11.5px; padding-left: 25px;">
+                                Checked: Ek user ek waqt mein sirf 1 system par login reh sakega (2nd system block hoga aur live Security Alert aayega). Uncheck karne par multiple systems par login allow hoga.
+                            </p>
+                        </div>
+
                         <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
                             <button class="btn btn-primary" onclick="window.saveSystemSettings()" style="padding: 5px 16px; font-weight: 700; font-size: 12px;">
                                 <i class="fas fa-save"></i> Save Settings
@@ -1668,6 +1701,17 @@
                                 <i class="fas fa-arrow-right" style="color: #94a3b8; font-size: 11px;"></i>
                                 <span id="preview_lbl_list" style="background: #e0f2fe; padding: 3px 10px; border-radius: 4px; border: 1px solid #bae6fd;">List</span>
                             </div>
+                        </div>
+
+                        <!-- Single Active Session Lock Toggle -->
+                        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;">
+                            <label style="font-weight: 700; color: #92400e; font-size: 12.5px; display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 4px;">
+                                <input type="checkbox" id="setting_login_single_session_lock" checked style="cursor: pointer; accent-color: #d97706; width: 17px; height: 17px;">
+                                <span><i class="fas fa-user-lock" style="margin-right: 4px;"></i> <strong>Single Active Session Lock (Block Login on Another System)</strong></span>
+                            </label>
+                            <p style="margin: 0; color: #78350f; font-size: 11.5px; padding-left: 25px;">
+                                Checked: Ek user ek waqt mein sirf 1 system par login reh sakega (2nd system block hoga aur live Security Alert aayega). Uncheck karne par multiple systems par login allow hoga.
+                            </p>
                         </div>
 
                         <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
@@ -2774,17 +2818,20 @@
             const chkUser = document.getElementById('setting_login_show_username');
             const chkCompany = document.getElementById('setting_login_show_company');
             const chkYear = document.getElementById('setting_login_show_financial_year');
+            const chkSingleLock = document.getElementById('setting_login_single_session_lock');
 
             if (cfg) {
                 if (chkDropdown) chkDropdown.checked = (cfg.login_user_dropdown !== '0');
                 if (chkUser) chkUser.checked = (cfg.login_show_username !== '0');
                 if (chkCompany) chkCompany.checked = (cfg.login_show_company !== '0');
                 if (chkYear) chkYear.checked = (cfg.login_show_financial_year !== '0');
+                if (chkSingleLock) chkSingleLock.checked = (cfg.login_single_session_lock !== '0');
             } else {
                 if (chkDropdown) chkDropdown.checked = true;
                 if (chkUser) chkUser.checked = true;
                 if (chkCompany) chkCompany.checked = true;
                 if (chkYear) chkYear.checked = true;
+                if (chkSingleLock) chkSingleLock.checked = true;
             }
 
             if (chkDropdown && window.onLoginUserDropdownChange) {
@@ -2804,17 +2851,20 @@
             const chkUser = document.getElementById('setting_login_show_username');
             const chkCompany = document.getElementById('setting_login_show_company');
             const chkYear = document.getElementById('setting_login_show_financial_year');
+            const chkSingleLock = document.getElementById('setting_login_single_session_lock');
 
             const valDropdown = chkDropdown ? (chkDropdown.checked ? '1' : '0') : '1';
             const valUser = chkUser ? (chkUser.checked ? '1' : '0') : '1';
             const valCompany = chkCompany ? (chkCompany.checked ? '1' : '0') : '1';
             const valYear = chkYear ? (chkYear.checked ? '1' : '0') : '1';
+            const valSingleLock = chkSingleLock ? (chkSingleLock.checked ? '1' : '0') : '1';
 
             const loginSettingsObj = {
                 login_user_dropdown: valDropdown,
                 login_show_username: valUser,
                 login_show_company: valCompany,
-                login_show_financial_year: valYear
+                login_show_financial_year: valYear,
+                login_single_session_lock: valSingleLock
             };
 
             // Immediate 0ms local storage persistence
@@ -2848,11 +2898,13 @@
                     const chkUser = document.getElementById('setting_login_show_username');
                     const chkCompany = document.getElementById('setting_login_show_company');
                     const chkYear = document.getElementById('setting_login_show_financial_year');
+                    const chkSingleLock = document.getElementById('setting_login_single_session_lock');
 
                     if (chkDropdown && s.login_user_dropdown !== undefined) chkDropdown.checked = (s.login_user_dropdown !== '0');
                     if (chkUser && s.login_show_username !== undefined) chkUser.checked = (s.login_show_username !== '0');
                     if (chkCompany && s.login_show_company !== undefined) chkCompany.checked = (s.login_show_company !== '0');
                     if (chkYear && s.login_show_financial_year !== undefined) chkYear.checked = (s.login_show_financial_year !== '0');
+                    if (chkSingleLock && s.login_single_session_lock !== undefined) chkSingleLock.checked = (s.login_single_session_lock !== '0');
 
                     if (chkDropdown && window.onLoginUserDropdownChange) {
                         window.onLoginUserDropdownChange(chkDropdown.checked);
@@ -2862,7 +2914,8 @@
                         login_user_dropdown: chkDropdown ? (chkDropdown.checked ? '1' : '0') : '1',
                         login_show_username: chkUser ? (chkUser.checked ? '1' : '0') : '1',
                         login_show_company: chkCompany ? (chkCompany.checked ? '1' : '0') : '1',
-                        login_show_financial_year: chkYear ? (chkYear.checked ? '1' : '0') : '1'
+                        login_show_financial_year: chkYear ? (chkYear.checked ? '1' : '0') : '1',
+                        login_single_session_lock: chkSingleLock ? (chkSingleLock.checked ? '1' : '0') : '1'
                     }));
                 }
             }).catch(e => console.warn(e));

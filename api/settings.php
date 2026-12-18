@@ -49,6 +49,7 @@ switch ($action) {
             'login_show_username' => '1',
             'login_show_company' => '1',
             'login_show_financial_year' => '1',
+            'login_single_session_lock' => '1',
             'security_404_active' => '1',
             'security_404_code' => 'open',
             'security_404_timeout' => '3',
@@ -177,7 +178,8 @@ switch ($action) {
             'login_user_dropdown',
             'login_show_username',
             'login_show_company',
-            'login_show_financial_year'
+            'login_show_financial_year',
+            'login_single_session_lock'
         ];
         foreach ($keys as $k) {
             if (isset($settings[$k])) {
@@ -206,6 +208,7 @@ switch ($action) {
             'login_show_username',
             'login_show_company',
             'login_show_financial_year',
+            'login_single_session_lock',
             'security_404_active',
             'security_404_target_erp',
             'security_404_target_pos',
@@ -220,7 +223,8 @@ switch ($action) {
             'login_user_dropdown' => '1',
             'login_show_username' => '1',
             'login_show_company' => '1',
-            'login_show_financial_year' => '1'
+            'login_show_financial_year' => '1',
+            'login_single_session_lock' => '1'
         ];
         $settings = array_merge($defaults, $fetched);
         echo json_encode(['status' => 'success', 'settings' => $settings]);

@@ -434,8 +434,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Single Active Session Lock: block concurrent login if another system has an active heartbeat within 120s
+            // Single Active Session Lock: block concurrent login if enabled in System Settings and another system has an active heartbeat within 120s
             try {
+                $lockEnabled = true;
+                try {
+                    $lkSt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'login_single_session_lock' ORDER BY id DESC LIMIT 1");
+                    $lkSt->execute();
+                    $lkVal = $lkSt->fetchColumn();
+                    if ($lkVal !== false && strval($lkVal) === '0') {
+                        $lockEnabled = false;
+                    }
+                } catch (Exception $eLk) {}
+
+                if ($lockEnabled) {
                 $pdo->exec("
                     CREATE TABLE IF NOT EXISTS user_intrusion_alerts (
                         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -481,6 +492,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'session_locked' => true,
                         'error' => "Security Block: User '{$user['username']}' is already logged in on another system (IP: {$activeIp}).\nPlease logout from that system first, or wait 2 minutes if its browser was closed."
                     ], 409);
+                }
                 }
             } catch (Exception $e) {
                 error_log("Single session check error: " . $e->getMessage());
