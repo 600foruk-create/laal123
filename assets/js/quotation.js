@@ -1486,6 +1486,14 @@
                 customLogo = 'assets/logos/logo.png';
             }
             
+            const fmtPrintDate = (d) => {
+                if (!d) return '';
+                const p = String(d).trim().split(' ')[0].split('-');
+                return (p.length === 3) ? `${p[2]}-${p[1]}-${p[0]}` : d;
+            };
+            const fmtNum = (n) => parseFloat(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const preparedBy = (session.full_name || session.username || 'Administrator').toUpperCase();
+
             let headerHtml = '';
             if (!noHeader) {
                 headerHtml = `
@@ -1496,71 +1504,76 @@
                         <div class="company-info">
                             <h1 class="company-name">${coName}</h1>
                             <div class="company-contacts">
-                                <div><i class="fas fa-map-marker-alt"></i> ${coAddress}</div>
-                                <div><i class="fas fa-phone"></i> ${coPhone}</div>
-                                <div><i class="fas fa-envelope"></i> ${coEmail}</div>
+                                <span><i class="fas fa-map-marker-alt"></i> ${coAddress}</span>
+                                <span><i class="fas fa-phone"></i> ${coPhone}</span>
+                                <span><i class="fas fa-envelope"></i> ${coEmail}</span>
                             </div>
                         </div>
                     </div>
                 `;
             } else {
-                headerHtml = `<div style="height: 120px;"></div>`;
+                headerHtml = `<div style="height: 110px;"></div>`;
             }
 
             let itemsHtml = '';
-            document.querySelectorAll('#qGridBody tr').forEach((tr, index) => {
+            let sumExcl = 0, sumSt = 0, sumFt = 0, sumIncl = 0;
+            let rowNum = 0;
+            document.querySelectorAll('#qGridBody tr').forEach((tr) => {
                 const code = tr.querySelector('.item-code-search').value;
                 if (!code) return;
-                
+                rowNum++;
+
                 const hsCode = tr.querySelector('.hs-code').value;
                 const desc = tr.querySelector('.si-description').value;
-                const pieces = parseFloat(tr.querySelector('.pieces').value || 0).toFixed(2);
-                const qty = parseFloat(tr.querySelector('.qty').value || 0).toFixed(2);
-                const unit = tr.querySelector('.si-unit').value;
-                const rate = parseFloat(tr.querySelector('.rate').value || 0).toFixed(2);
-                const valExcl = parseFloat(tr.querySelector('.val-excl').value || 0).toFixed(2);
-                const valIncl = parseFloat(tr.querySelector('.val-incl').value || 0).toFixed(2);
+                const pieces = parseFloat(tr.querySelector('.pieces').value || 0);
+                const qty = parseFloat(tr.querySelector('.qty').value || 0);
+                const unit = tr.querySelector('.si-unit').value || '';
+                const rate = parseFloat(tr.querySelector('.rate').value || 0);
+                const valExcl = parseFloat(tr.querySelector('.val-excl').value || 0);
+                const valIncl = parseFloat(tr.querySelector('.val-incl').value || 0);
+
+                sumExcl += valExcl;
+                sumIncl += valIncl;
 
                 if (printTax) {
-                    const stRate = parseFloat(tr.querySelector('.stax-rate').value || 0).toFixed(2);
-                    const stAmt = parseFloat(tr.querySelector('.stax-amt').value || 0).toFixed(2);
-                    const ftRate = parseFloat(tr.querySelector('.ftax-rate').value || 0).toFixed(2);
-                    const ftAmt = parseFloat(tr.querySelector('.ftax-amt').value || 0).toFixed(2);
-                    
+                    const stRate = parseFloat(tr.querySelector('.stax-rate').value || 0);
+                    const stAmt = parseFloat(tr.querySelector('.stax-amt').value || 0);
+                    const ftRate = parseFloat(tr.querySelector('.ftax-rate').value || 0);
+                    const ftAmt = parseFloat(tr.querySelector('.ftax-amt').value || 0);
+                    sumSt += stAmt;
+                    sumFt += ftAmt;
+
                     itemsHtml += `
                         <tr>
-                            <td style="text-align: center;">${index + 1}</td>
-                            ${printHs ? `<td>${hsCode}</td>` : ''}
+                            <td style="text-align: center;">${rowNum}</td>
+                            ${printHs ? `<td style="text-align:center;">${hsCode}</td>` : ''}
                             <td>${desc}</td>
-                            <td style="text-align: right;">${pieces}</td>
-                            <td style="text-align: right;">${qty}</td>
-                            <td style="text-align: center;">${unit}</td>
-                            <td style="text-align: right;">${rate}</td>
-                            <td style="text-align: right;">${valExcl}</td>
-                            <td style="text-align: right;">${stRate}</td>
-                            <td style="text-align: right;">${stAmt}</td>
-                            <td style="text-align: right;">${ftRate}</td>
-                            <td style="text-align: right;">${ftAmt}</td>
-                            <td style="text-align: right;">${valIncl}</td>
+                            <td style="text-align: right; white-space: nowrap;">${fmtNum(qty)} ${unit}</td>
+                            <td style="text-align: right;">${fmtNum(rate)}</td>
+                            <td style="text-align: right;">${fmtNum(valExcl)}</td>
+                            <td style="text-align: right; white-space: nowrap;">${stRate % 1 === 0 ? stRate.toFixed(0) : stRate.toFixed(2)} %</td>
+                            <td style="text-align: right;">${fmtNum(stAmt)}</td>
+                            <td style="text-align: right; white-space: nowrap;">${ftRate % 1 === 0 ? ftRate.toFixed(0) : ftRate.toFixed(2)} %</td>
+                            <td style="text-align: right;">${fmtNum(ftAmt)}</td>
+                            <td style="text-align: right;">${fmtNum(valIncl)}</td>
                         </tr>
                     `;
                 } else {
                     itemsHtml += `
                         <tr>
-                            <td style="text-align: center;">${index + 1}</td>
-                            ${printHs ? `<td>${hsCode}</td>` : ''}
+                            <td style="text-align: center;">${rowNum}</td>
+                            ${printHs ? `<td style="text-align:center;">${hsCode}</td>` : ''}
                             <td>${desc}</td>
-                            <td style="text-align: right;">${pieces}</td>
-                            <td style="text-align: right;">${qty}</td>
-                            <td style="text-align: center;">${unit}</td>
-                            <td style="text-align: right;">${rate}</td>
-                            <td style="text-align: right;">${valIncl}</td>
+                            <td style="text-align: right;">${fmtNum(pieces)}</td>
+                            <td style="text-align: right; white-space: nowrap;">${fmtNum(qty)} ${unit}</td>
+                            <td style="text-align: right;">${fmtNum(rate)}</td>
+                            <td style="text-align: right;">${fmtNum(valIncl)}</td>
                         </tr>
                     `;
                 }
             });
 
-            const printWindow = window.open('', '_blank', 'width=900,height=600');
+            const printWindow = window.open('', '_blank', 'width=950,height=650');
             const html = `
                 <html>
                 <head>
@@ -1568,47 +1581,57 @@
                     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
                     <script src="assets/js/html2pdf.bundle.min.js"></script>
                     <style>
-                        @page { margin: 0; size: auto; }
-                        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; color: #000; margin: 10mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        @page { margin: 10mm; size: A4 portrait; }
+                        body { font-family: Arial, 'Segoe UI', sans-serif; font-size: 11px; color: #111; margin: 10mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                         @media screen {
-                            body { margin: 55px auto 25px auto; max-width: 215mm; padding: 10mm; background: #fff; box-shadow: 0 0 15px rgba(0,0,0,0.15); border-radius: 4px; }
+                            body { margin: 58px auto 25px auto; max-width: 215mm; padding: 12mm; background: #fff; box-shadow: 0 0 15px rgba(0,0,0,0.15); border-radius: 4px; }
                         }
                         @media print {
                             body { margin: 0; padding: 0; }
                             .no-print { display: none !important; }
                         }
                         .page-container { padding: 0; position: relative; box-sizing: border-box; }
-                        
-                        .header-area { display: flex; justify-content: space-between; border-bottom: 2px solid #1F4E79; padding-bottom: 10px; margin-bottom: 15px; }
-                        .logo-box { width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
+
+                        .header-area { display: flex; align-items: center; border-bottom: 3px solid #7f8c8d; padding-bottom: 10px; margin-bottom: 14px; }
+                        .logo-box { width: 82px; height: 70px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
                         .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
-                        
-                        .company-info { flex: 1; padding-left: 20px; display: flex; flex-direction: column; justify-content: center; }
-                        .company-name { color: #1F4E79; font-size: 22px; font-weight: bold; margin: 0 0 10px 0; text-transform: uppercase; }
-                        .company-contacts { font-size: 9px; line-height: 1.6; }
-                        .company-contacts i { color: #1F4E79; width: 12px; text-align: center; margin-right: 3px; }
-                        
-                        .doc-title-container { display: flex; justify-content: center; margin-bottom: 15px; }
-                        .doc-title { background: #1F4E79; color: #fff; padding: 5px 30px; font-size: 16px; font-weight: bold; border-radius: 4px; letter-spacing: 2px; }
-                        
-                        .meta-info { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 10px; }
-                        .meta-info td { padding: 4px 8px; vertical-align: top; border: 1px solid #ccc; }
-                        .meta-info .label { font-weight: bold; width: 100px; background: #f0f0f0; }
-                        
-                        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9px; }
-                        .items-table th { background: #1F4E79; color: #fff; padding: 6px 4px; text-align: center; border: 1px solid #1F4E79; font-size: 9px; }
-                        .items-table td { padding: 4px; border: 1px solid #000; }
-                        
-                        .totals-row td { font-weight: bold; background: #f0f0f0; }
-                        
-                        .footer-section { margin-top: 15px; border: 1px solid #000; padding: 8px; border-radius: 4px; }
-                        .amount-words { font-weight: bold; font-size: 11px; margin-bottom: 5px; }
-                        
-                        .remarks-box { margin-top: 10px; min-height: 40px; }
-                        .terms-box { margin-top: 10px; font-size: 9px; white-space: pre-wrap; }
-                        
-                        .signatures { margin-top: 40px; display: flex; justify-content: space-between; padding: 0 20px; }
-                        .sig-line { width: 150px; border-top: 1px solid #000; text-align: center; padding-top: 5px; font-weight: bold; font-size: 10px; }
+                        .company-info { flex: 1; padding-left: 14px; }
+                        .company-name { color: #111; font-size: 19px; font-weight: 800; margin: 0 0 4px 0; text-transform: uppercase; letter-spacing: 0.3px; }
+                        .company-contacts { font-size: 9.5px; color: #333; display: flex; flex-wrap: wrap; gap: 12px; line-height: 1.4; }
+                        .company-contacts i { color: #475569; margin-right: 3px; }
+
+                        .two-box-grid { display: flex; gap: 16px; margin-bottom: 14px; align-items: stretch; }
+                        .info-box { border: 1px solid #9ca3af; padding: 9px 12px; font-size: 10.5px; line-height: 1.55; }
+                        .info-box-left { flex: 1.55; }
+                        .info-box-right { flex: 1; }
+                        .info-row { display: flex; margin-bottom: 2px; }
+                        .info-lbl { width: 105px; font-style: italic; color: #222; flex-shrink: 0; }
+                        .info-val { flex: 1; font-weight: 700; color: #000; }
+                        .info-val-normal { flex: 1; font-weight: 600; color: #000; }
+
+                        .doc-title-container { text-align: center; margin: 10px 0 12px 0; }
+                        .doc-title { display: inline-block; font-size: 16px; font-weight: 800; font-style: italic; text-decoration: underline; letter-spacing: 1px; color: #000; }
+
+                        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; border-top: 3px solid #7f8c8d; border-bottom: 3px solid #7f8c8d; }
+                        .items-table th { padding: 6px 5px; font-weight: 700; font-style: italic; color: #000; border-bottom: 1px solid #9ca3af; background: transparent; vertical-align: bottom; }
+                        .items-table th.sub-th { font-size: 9.5px; padding-top: 2px; border-top: none; }
+                        .items-table td { padding: 6px 5px; vertical-align: top; color: #111; border: none; }
+                        .items-table tbody tr:last-child td { padding-bottom: 10px; }
+                        .items-table tfoot td { padding: 7px 5px; font-weight: 800; font-size: 10.5px; border-top: 1px solid #9ca3af; color: #000; }
+
+                        .words-row { display: flex; gap: 10px; margin: 10px 0 12px 0; font-size: 10.5px; align-items: baseline; }
+                        .words-lbl { font-weight: 700; font-style: italic; white-space: nowrap; min-width: 115px; }
+                        .words-val { flex: 1; color: #111; }
+
+                        .terms-row { display: flex; gap: 10px; margin: 8px 0 14px 0; font-size: 10px; align-items: flex-start; }
+                        .terms-lbl { font-weight: 700; font-style: italic; white-space: nowrap; min-width: 115px; }
+                        .terms-val { flex: 1; white-space: pre-wrap; line-height: 1.5; color: #111; }
+
+                        .sig-area { margin-top: 34px; display: flex; align-items: flex-end; gap: 18px; font-size: 10.5px; }
+                        .sig-left { min-width: 150px; }
+                        .sig-title { font-weight: 700; font-style: italic; margin-bottom: 4px; }
+                        .sig-prep { font-style: italic; font-size: 10px; color: #222; }
+                        .sig-line { width: 190px; border-bottom: 1px solid #9ca3af; margin-bottom: 14px; }
                     </style>
                 </head>
                 <body>
@@ -1622,22 +1645,15 @@
                             ${(cTel || cContact) ? `<span style="font-size: 11px; color: #94a3b8;"><i class="fas fa-phone-alt"></i> ${cTel || cContact}</span>` : ''}
                         </div>
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <!-- Print Button -->
                             <button type="button" onclick="window.print()" style="background: #2563eb; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-print"></i> Print
                             </button>
-
-                            <!-- Download PDF Button -->
                             <button type="button" onclick="downloadQuotationPdf()" style="background: #0284c7; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-file-pdf"></i> Download PDF
                             </button>
-
-                            <!-- WhatsApp PDF Button -->
                             <button type="button" onclick="shareQuotationWhatsApp()" style="background: #25D366; color: white; border: none; padding: 6px 16px; border-radius: 4px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(37,211,102,0.3);">
                                 <i class="fab fa-whatsapp" style="font-size: 15px;"></i> Send on WhatsApp (PDF)
                             </button>
-
-                            <!-- Close Button -->
                             <button type="button" onclick="window.close()" style="background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 6px 12px; border-radius: 4px; font-weight: 600; font-size: 12px; cursor: pointer;">
                                 Close
                             </button>
@@ -1653,84 +1669,102 @@
 
                     <div class="page-container">
                         ${headerHtml}
-                        
+
+                        <div class="two-box-grid">
+                            <div class="info-box info-box-left">
+                                <div class="info-row"><span class="info-lbl">To: M/s</span><span class="info-val">${cName || ''}</span></div>
+                                <div class="info-row"><span class="info-lbl">Attention</span><span class="info-val">${cContact || (emp && emp !== 'Select Employee' ? emp : '')}</span></div>
+                                <div class="info-row"><span class="info-lbl">Address</span><span class="info-val">${cAddress || ''}</span></div>
+                                <div class="info-row" style="margin-top:6px;"><span class="info-lbl">Telephone</span><span class="info-val-normal">${cTel || ''}</span></div>
+                            </div>
+                            <div class="info-box info-box-right">
+                                <div class="info-row"><span class="info-lbl">Reference. No.</span><span class="info-val">${sn}</span></div>
+                                <div class="info-row"><span class="info-lbl">Date</span><span class="info-val">${fmtPrintDate(date)}</span></div>
+                                <div class="info-row"><span class="info-lbl">Terms of Payment</span><span class="info-val-normal">${terms || ''}</span></div>
+                                <div class="info-row"><span class="info-lbl">Valid Till</span><span class="info-val">${fmtPrintDate(validTill)}</span></div>
+                            </div>
+                        </div>
+
                         <div class="doc-title-container">
                             <div class="doc-title">${subject || 'QUOTATION'}</div>
                         </div>
-                        
-                        <table class="meta-info">
-                            <tr>
-                                <td class="label">Serial No:</td>
-                                <td>${sn}</td>
-                                <td class="label">Date:</td>
-                                <td>${date}</td>
-                            </tr>
-                            <tr>
-                                <td class="label">Customer Name:</td>
-                                <td><b>${cName}</b><br>${cAddress}<br>${cContact ? 'Contact: ' + cContact : ''}<br>${cTel ? 'Tel: ' + cTel : ''}</td>
-                                <td class="label">Valid Till:<br><br>Terms of Payment:<br><br>Employee:</td>
-                                <td>${validTill}<br><br>${terms}<br><br>${emp}</td>
-                            </tr>
-                        </table>
-                        
+
                         <table class="items-table">
                             <thead>
-                                <tr>
-                                    ${printTax ? `
-                                        <th style="width:20px;">#</th>
-                                        ${printHs ? '<th>HS CODE</th>' : ''}
-                                        <th>DESCRIPTION</th>
-                                        <th>PIECES</th>
-                                        <th>QUANTITY</th>
-                                        <th>UNIT</th>
-                                        <th>RATE</th>
-                                        <th>VALUE EXCL. TAX</th>
-                                        <th>SALES TAX RATE</th>
-                                        <th>SALES TAX AMOUNT</th>
-                                        <th>FURTHER TAX RATE</th>
-                                        <th>FURTHER TAX AMOUNT</th>
-                                        <th>VALUE INCL. TAX</th>
-                                    ` : `
-                                        <th style="width:20px;">#</th>
-                                        ${printHs ? '<th>HS CODE</th>' : ''}
-                                        <th>DESCRIPTION</th>
-                                        <th>PIECES</th>
-                                        <th>QUANTITY</th>
-                                        <th>UNIT</th>
-                                        <th>RATE</th>
-                                        <th>VALUE</th>
-                                    `}
-                                </tr>
+                                ${printTax ? `
+                                    <tr>
+                                        <th rowspan="2" style="width:36px; text-align:left;">S. No.</th>
+                                        ${printHs ? '<th rowspan="2" style="width:65px; text-align:center;">HS Code</th>' : ''}
+                                        <th rowspan="2" style="text-align:left;">Description</th>
+                                        <th rowspan="2" style="width:70px; text-align:right;">Quantity</th>
+                                        <th rowspan="2" style="width:62px; text-align:right;">Rate</th>
+                                        <th rowspan="2" style="width:78px; text-align:right;">Value Excl.<br>Tax</th>
+                                        <th colspan="2" style="text-align:center; border-bottom:none; padding-bottom:1px;">Sales Tax</th>
+                                        <th colspan="2" style="text-align:center; border-bottom:none; padding-bottom:1px;">Further Tax</th>
+                                        <th rowspan="2" style="width:78px; text-align:right;">Value Incl.<br>Tax</th>
+                                    </tr>
+                                    <tr>
+                                        <th class="sub-th" style="width:38px; text-align:right;">Rate</th>
+                                        <th class="sub-th" style="width:58px; text-align:right;">Amount</th>
+                                        <th class="sub-th" style="width:38px; text-align:right;">Rate</th>
+                                        <th class="sub-th" style="width:58px; text-align:right;">Amount</th>
+                                    </tr>
+                                ` : `
+                                    <tr>
+                                        <th style="width:40px; text-align:left;">S. No.</th>
+                                        ${printHs ? '<th style="width:75px; text-align:center;">HS Code</th>' : ''}
+                                        <th style="text-align:left;">Description</th>
+                                        <th style="width:70px; text-align:right;">Pieces</th>
+                                        <th style="width:85px; text-align:right;">Quantity</th>
+                                        <th style="width:75px; text-align:right;">Rate</th>
+                                        <th style="width:90px; text-align:right;">Value</th>
+                                    </tr>
+                                `}
                             </thead>
                             <tbody>
                                 ${itemsHtml}
                             </tbody>
                             <tfoot>
-                                <tr class="totals-row">
+                                <tr>
                                     ${printTax ? `
-                                        <td colspan="${printHs ? '12' : '11'}" style="text-align: right;">GRAND TOTAL</td>
+                                        <td colspan="${printHs ? '5' : '4'}" style="text-align: right; font-style: italic;">Total &nbsp; Rs.</td>
+                                        <td style="text-align: right;">${fmtNum(sumExcl)}</td>
+                                        <td></td>
+                                        <td style="text-align: right;">${fmtNum(sumSt)}</td>
+                                        <td></td>
+                                        <td style="text-align: right;">${fmtNum(sumFt)}</td>
+                                        <td style="text-align: right;">${fmtNum(sumIncl)}</td>
                                     ` : `
-                                        <td colspan="${printHs ? '7' : '6'}" style="text-align: right;">GRAND TOTAL</td>
+                                        <td colspan="${printHs ? '6' : '5'}" style="text-align: right; font-style: italic;">Total &nbsp; Rs.</td>
+                                        <td style="text-align: right;">${fmtNum(sumIncl)}</td>
                                     `}
-                                    <td style="text-align: right;">${totNet}</td>
                                 </tr>
                             </tfoot>
                         </table>
-                        
-                        <div class="footer-section">
-                            <div class="amount-words">Amount in Words: ${amtWords}</div>
-                            <div class="remarks-box"><b>Remarks:</b> ${remarks}</div>
+
+                        <div class="words-row">
+                            <div class="words-lbl">Amount in Words :</div>
+                            <div class="words-val">${amtWords}</div>
                         </div>
-                        
-                        <div class="footer-section">
-                            <b>Terms & Conditions:</b>
-                            <div class="terms-box">${termsCond}</div>
-                        </div>
-                        
-                        <div class="signatures">
-                            <div class="sig-line">Prepared By</div>
-                            <div class="sig-line">Checked By</div>
-                            <div class="sig-line">Authorized Signatory</div>
+
+                        ${remarks ? `
+                        <div class="terms-row" style="margin-bottom:6px;">
+                            <div class="terms-lbl">Remarks :</div>
+                            <div class="terms-val">${remarks}</div>
+                        </div>` : ''}
+
+                        ${termsCond ? `
+                        <div class="terms-row">
+                            <div class="terms-lbl">Terms &amp; Conditions :</div>
+                            <div class="terms-val">${termsCond}</div>
+                        </div>` : ''}
+
+                        <div class="sig-area">
+                            <div class="sig-left">
+                                <div class="sig-title">Authorized Signatures</div>
+                                <div class="sig-prep">Prepared By: ${preparedBy}</div>
+                            </div>
+                            <div class="sig-line"></div>
                         </div>
                     </div>
 
