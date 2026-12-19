@@ -647,11 +647,8 @@ window.SaleReportModule = {
                 if (!row || !window.openModularPopup) return;
                 const isPosInv = String(row.invoice_no || '').toUpperCase().includes('POS');
                 if (isPosInv && row.invoice_id) {
-                    openModularPopup('Navigation/POS/pos_sale.html', 'fa-cash-register', 'POS Sale', () => {
-                        if (window.POSModule && window.POSModule.init) {
-                            window.POSModule.init(row.invoice_id);
-                        }
-                    }, 'POS Sale', true, true);
+                    window.editingPosInvoiceId = row.invoice_id;
+                    openModularPopup('Navigation/POS/pos_sale.html', 'fa-cash-register', 'POS Sale', null, 'POS Sale', true, true);
                     return;
                 }
                 openModularPopup('Navigation/Sales/sale_invoice.html', 'fa-file-invoice-dollar', 'Sale Invoice', () => {
