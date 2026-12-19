@@ -235,7 +235,11 @@ window.DigitalInvoiceModule = (function () {
                 const invIdToLoad = window.pendingFbrInvoiceIdToLoad;
                 window.pendingFbrInvoiceIdToLoad = null;
                 window.hasConvertedFbr = false;
+                window._diLoadingInvoiceLock = true;
+                window._diLastLoadedAt = Date.now();
                 await selectSearchInvoice(invIdToLoad);
+            } else if (window._diLoadingInvoiceLock || (Date.now() - (window._diLastLoadedAt || 0)) < 4000) {
+                // Skip newInvoice() when a target FBR invoice just started loading
             } else {
                 window.hasConvertedFbr = false;
                 await newInvoice();
@@ -5940,6 +5944,8 @@ window.DigitalInvoiceModule = (function () {
     }
 
     async function selectSearchInvoice(id) {
+        window._diLoadingInvoiceLock = true;
+        window._diLastLoadedAt = Date.now();
         try {
             if (!companyId) companyId = getCompanyId();
             const res = await fetch(`api/digital_invoice.php?action=get_invoice&company_id=${companyId}&id=${id}`);
@@ -5950,6 +5956,8 @@ window.DigitalInvoiceModule = (function () {
             }
         } catch (e) {
             showAlert('Error loading invoice: ' + e.message, 'error');
+        } finally {
+            window._diLoadingInvoiceLock = false;
         }
     }
 
