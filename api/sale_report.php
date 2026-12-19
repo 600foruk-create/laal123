@@ -87,9 +87,12 @@ if ($action === 'get_data') {
             SUM(sii.sales_tax_amount) as sales_tax,
             SUM(sii.further_tax_amount) as further_tax,
             si.carriage_freight as carriage_fr,
-            si.net_total as amount_incl_tax
+            si.net_total as amount_incl_tax,
+            si.fbr_digital_invoice_id,
+            fdi.serial_no as fbr_serial_no
         FROM sale_invoices si
         LEFT JOIN sale_invoice_items sii ON si.id = sii.invoice_id
+        LEFT JOIN fbr_digital_invoices fdi ON fdi.id = si.fbr_digital_invoice_id
         LEFT JOIN coa_list cl ON si.customer_coa_id = cl.id
         LEFT JOIN customers c ON c.coa_list_id = cl.id
         LEFT JOIN employees emp ON emp.id = COALESCE(NULLIF(si.employee_ref, ''), c.acc_manager_id)
@@ -99,7 +102,7 @@ if ($action === 'get_data') {
     $params = [$company_id];
     applySaleReportFilters($sql, $params);
 
-    $sql .= " GROUP BY si.id, si.serial_no, si.pos_invoice_no, si.invoice_date, si.is_tax_invoice, cl.name, si.additional_discount, si.carriage_freight, si.net_total ORDER BY si.invoice_date DESC, si.id DESC";
+    $sql .= " GROUP BY si.id, si.serial_no, si.pos_invoice_no, si.invoice_date, si.is_tax_invoice, cl.name, si.additional_discount, si.carriage_freight, si.net_total, si.fbr_digital_invoice_id, fdi.serial_no ORDER BY si.invoice_date DESC, si.id DESC";
 
     try {
         $stmt = $pdo->prepare($sql);

@@ -570,10 +570,13 @@ window.SaleReportModule = {
 
             const dispDate = fmtDispDate(row.date || '');
             const custName = self.escapeHtml(custRaw);
+            const fbrBtn = row.fbr_serial_no
+                ? ` <button type="button" class="sr-fbr-open-btn" data-fbr-sn="${self.escapeHtml(row.fbr_serial_no)}" title="Open FBR Digital Invoice #${self.escapeHtml(row.fbr_serial_no)}" style="background:#0284c7; color:#fff; border:none; border-radius:3px; padding:1px 5px; font-size:9.5px; font-weight:700; cursor:pointer; margin-left:4px;">FBR</button>`
+                : '';
 
             return `<tr data-idx="${idx}" ${parentGrpAttr}>
                 <td style="width: 25px; text-align:center;"></td>
-                <td style="width: 145px; text-align: center;">${self.escapeHtml(invNoDisp)}</td>
+                <td style="width: 145px; text-align: center;">${self.escapeHtml(invNoDisp)}${fbrBtn}</td>
                 <td style="width: 65px; text-align: center;">${self.escapeHtml(dispDate)}</td>
                 <td title="${custName}">${custName}</td>
                 <td style="width: 100px; text-align: right;">${fmt(amt)}</td>
@@ -634,6 +637,23 @@ window.SaleReportModule = {
         if (!tbody.dataset.delegatedBound) {
             tbody.dataset.delegatedBound = '1';
             tbody.addEventListener('click', (e) => {
+                const fbrBtn = e.target.closest('.sr-fbr-open-btn');
+                if (fbrBtn) {
+                    e.stopPropagation();
+                    const fbrSn = fbrBtn.dataset.fbrSn;
+                    if (fbrSn && window.openModularPopup) {
+                        window.openModularPopup('Navigation/DigitalInvoicing/digital_invoice.html', 'fa-file-invoice', 'FBR Digital Invoice', () => {
+                            if (window.DigitalInvoiceModule && typeof window.DigitalInvoiceModule.onSerialNoChange === 'function') {
+                                const sInput = document.getElementById('di_serial_no');
+                                if (sInput) {
+                                    sInput.value = fbrSn;
+                                    window.DigitalInvoiceModule.onSerialNoChange();
+                                }
+                            }
+                        }, 'FBR Digital Invoice', true, true);
+                    }
+                    return;
+                }
                 const tr = e.target.closest('tr[data-idx]');
                 if (!tr) return;
                 self.selectedIndex = parseInt(tr.dataset.idx, 10);

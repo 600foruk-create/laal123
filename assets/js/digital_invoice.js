@@ -1003,6 +1003,20 @@ window.DigitalInvoiceModule = (function () {
 
         tbody.appendChild(tr);
 
+        if (hasData) {
+            const dGross = parseFloat(data.gross_amount || data.val_excl_tax || 0) || 0;
+            const dStAmt = parseFloat(data.sales_tax_amount || 0) || 0;
+            const dStRate = parseFloat(data.tax_rate !== undefined ? data.tax_rate : (data.sales_tax_rate || 0)) || 0;
+            if (dStAmt > 0 && (dStRate === 0 || Math.abs(dStAmt - (dGross * dStRate / 100)) > 0.05)) {
+                tr.dataset.manualStAmt = "true";
+            }
+            const dFurAmt = parseFloat(data.further_tax_amount || 0) || 0;
+            const dFurRate = parseFloat(data.further_tax_rate || 0) || 0;
+            if (dFurAmt > 0 && (dFurRate === 0 || Math.abs(dFurAmt - (dGross * dFurRate / 100)) > 0.05)) {
+                tr.dataset.manualFurAmt = "true";
+            }
+        }
+
         bindRowEvents(tr);
         if (hasData) {
             calculateRow(tr);
