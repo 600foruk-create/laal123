@@ -3,7 +3,7 @@
     <div class="component-header" style="flex-shrink: 0; margin-bottom: 20px; border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
             <div>
-                <h2 style="margin: 0; color: #1F4E79; font-size: 24px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
+                <h2 style="margin: 0; color: var(--theme-primary, #1F4E79); font-size: 24px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
                     <i class="fas fa-history" style="color: #F5A623;"></i> User Activity History
                 </h2>
                 <p style="color: #666; font-size: 13px; margin: 5px 0 0 0;">Comprehensive audit trails, delta comparisons, and data modification logs.</p>
@@ -13,7 +13,7 @@
             <div style="display: flex; gap: 15px; flex-wrap: wrap;">
                 <div id="activity-card-total" style="background: rgba(31, 78, 121, 0.08); border: 1px solid rgba(31, 78, 121, 0.15); border-radius: 8px; padding: 8px 16px; min-width: 110px; text-align: center; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.filterByAction('ALL')">
                     <div style="font-size: 11px; text-transform: uppercase; color: #666; font-weight: 600;">Total Logs</div>
-                    <div id="activity-stats-total" style="font-size: 18px; font-weight: bold; color: #1F4E79; margin-top: 2px;">0</div>
+                    <div id="activity-stats-total" style="font-size: 18px; font-weight: bold; color: var(--theme-primary, #1F4E79); margin-top: 2px;">0</div>
                 </div>
                 <div id="activity-card-insert" style="background: rgba(40, 167, 69, 0.08); border: 1px solid rgba(40, 167, 69, 0.15); border-radius: 8px; padding: 8px 16px; min-width: 110px; text-align: center; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.filterByAction('INSERT')">
                     <div style="font-size: 11px; text-transform: uppercase; color: #666; font-weight: 600;">Created</div>
@@ -42,7 +42,7 @@
             <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                 <span style="font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 2px;">Time Scope:</span>
                 <div style="display: flex; background: rgba(0, 0, 0, 0.05); padding: 3px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.05);">
-                    <button id="quick-filter-all" class="btn-filter-pill active" style="border: none; background: #1F4E79; color: white; padding: 4px 12px; border-radius: 16px; font-size: 11px; font-weight: bold; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.setQuickFilter('all')">All History</button>
+                    <button id="quick-filter-all" class="btn-filter-pill active" style="border: none; background: var(--theme-primary, #1F4E79); color: white; padding: 4px 12px; border-radius: 16px; font-size: 11px; font-weight: bold; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.setQuickFilter('all')">All History</button>
                     <button id="quick-filter-today" class="btn-filter-pill" style="border: none; background: transparent; color: #444; padding: 4px 12px; border-radius: 16px; font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.setQuickFilter('today')">Today</button>
                     <button id="quick-filter-range" class="btn-filter-pill" style="border: none; background: transparent; color: #444; padding: 4px 12px; border-radius: 16px; font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onclick="window.ActivityLogModule.setQuickFilter('date_range')">Date Range</button>
                 </div>
@@ -106,7 +106,7 @@
                 </div>
 
                 <!-- Refresh Button -->
-                <button class="btn btn-outline" style="border: 1px solid #1F4E79; color: #1F4E79; background: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s;" onclick="window.ActivityLogModule.loadLogs()">
+                <button class="btn btn-outline" style="border: 1px solid var(--theme-primary, #1F4E79); color: var(--theme-primary, #1F4E79); background: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s;" onclick="window.ActivityLogModule.loadLogs()">
                     <i class="fas fa-sync-alt" id="activity-refresh-icon"></i> Refresh
                 </button>
 
@@ -123,7 +123,7 @@
         <div id="activity-log-scroll-area" tabindex="0" style="flex: 1; overflow-x: auto; overflow-y: auto; outline: none;">
             <table class="table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
             <thead>
-                <tr style="background: #e9eff5; color: #1F4E79; border-bottom: 2px solid rgba(31, 78, 121, 0.12); position: sticky; top: 0; z-index: 10;">
+                <tr style="background: var(--theme-primary, #1F4E79); color: #ffffff; border-bottom: 2px solid rgba(0, 0, 0, 0.12); position: sticky; top: 0; z-index: 10;">
                     <th style="padding: 6px 8px; font-size: 12px; font-weight: 600;">Timestamp</th>
                     <th style="padding: 6px 8px; font-size: 12px; font-weight: 600;">User</th>
                     <th style="padding: 6px 8px; font-size: 12px; font-weight: 600;">Category / Module</th>
@@ -135,7 +135,7 @@
             <tbody id="activity-logs-tbody">
                 <tr>
                     <td colspan="6" style="padding: 40px; text-align: center; color: #888;">
-                        <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #1F4E79; margin-bottom: 10px; display: block;"></i>
+                        <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: var(--theme-primary, #1F4E79); margin-bottom: 10px; display: block;"></i>
                         Retrieving secure activity logs...
                     </td>
                 </tr>

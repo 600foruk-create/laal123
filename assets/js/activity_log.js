@@ -411,7 +411,7 @@
                 if (mod.includes('Invoice')) {
                     categoryHtml = `<span style="color: #28a745; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-file-invoice-dollar" style="opacity: 0.8;"></i> ${mod}</span>`;
                 } else if (mod.includes('Journal')) {
-                    categoryHtml = `<span style="color: #1F4E79; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-book" style="opacity: 0.8;"></i> ${mod}</span>`;
+                    categoryHtml = `<span style="color: var(--theme-primary, #1F4E79); font-weight: 500; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-book" style="opacity: 0.8;"></i> ${mod}</span>`;
                 } else if (mod.includes('Payment')) {
                     categoryHtml = `<span style="color: #dc3545; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-money-bill-wave" style="opacity: 0.8;"></i> ${mod}</span>`;
                 } else if (mod.includes('Receipt')) {
@@ -434,9 +434,9 @@
                         </td>
                         <td style="padding: 4px 8px; font-size: 11px;">${categoryHtml}</td>
                         <td style="padding: 4px 8px; text-align: center;">${actionBadge}</td>
-                        <td style="padding: 4px 8px; font-weight: bold; color: #1F4E79; font-size: 11px;">${log.record_title || 'N/A'}</td>
+                        <td style="padding: 4px 8px; font-weight: bold; color: var(--theme-primary, #1F4E79); font-size: 11px;">${log.record_title || 'N/A'}</td>
                         <td style="padding: 4px 8px; text-align: center;">
-                            <button class="btn" style="background: rgba(31,78,121,0.08); border: 1px solid rgba(31,78,121,0.15); border-radius: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: #1F4E79; cursor: pointer; transition: all 0.2s;" title="Trace Audit Comparison" onclick="window.ActivityLogModule.viewDetails(${log.id})">
+                            <button class="btn" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: var(--theme-primary, #1F4E79); cursor: pointer; transition: all 0.2s;" title="Trace Audit Comparison" onclick="window.ActivityLogModule.viewDetails(${log.id})">
                                 <i class="fas fa-search-plus" style="font-size: 11px;"></i>
                             </button>
                         </td>
@@ -565,17 +565,22 @@
 
             // Main Info Header
             let diffHtml = `
-                <div style="font-family: 'Segoe UI', sans-serif; color: #333;">
-                    <div style="background: linear-gradient(135deg, #1F4E79 0%, #153552 100%); color: white; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div id="audit_print_root" style="font-family: 'Segoe UI', sans-serif; color: #333;">
+                    <div style="background: linear-gradient(135deg, var(--theme-primary, #1F4E79) 0%, var(--theme-toolbar, #153552) 100%); color: white; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                         <div>
                             <span style="font-size: 11px; text-transform: uppercase; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px; font-weight: bold;">Audit Session Context</span>
                             <h3 style="margin: 5px 0 0 0; font-size: 18px; font-weight: 500;">
                                 <i class="fas fa-user-shield" style="margin-right: 6px;"></i> ${log.username} performed <strong style="color: #F5A623;">${log.action_type}</strong> on ${log.module_name}
                             </h3>
                         </div>
-                        <div style="text-align: right; font-size: 12px; opacity: 0.9;">
-                            <div><i class="far fa-clock"></i> ${new Date(log.created_at).toLocaleString()}</div>
-                            <div>ID: #${log.record_id || 'N/A'}</div>
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <button type="button" class="no-print" onclick="window.ActivityLogModule.printAuditDetail('${String(log.record_title || 'Audit').replace(/'/g, '')}')" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.35); padding:5px 11px; border-radius:5px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                                <i class="fas fa-print"></i> Print Audit
+                            </button>
+                            <div style="text-align: right; font-size: 12px; opacity: 0.9;">
+                                <div><i class="far fa-clock"></i> ${new Date(log.created_at).toLocaleString()}</div>
+                                <div>ID: #${log.record_id || 'N/A'}</div>
+                            </div>
                         </div>
                     </div>
             `;
@@ -586,7 +591,7 @@
             // SECTION 1: HEADER FIELD MODIFICATIONS
             diffHtml += `
                 <div style="background: white; border: 1px solid rgba(0,0,0,0.08); border-radius: 8px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
-                    <h4 style="margin: 0 0 12px 0; color: #1F4E79; font-size: 15px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+                    <h4 style="margin: 0 0 12px 0; color: var(--theme-primary, #1F4E79); font-size: 15px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                         <i class="fas fa-heading"></i> Main Header & Document Data
                     </h4>
             `;
@@ -740,7 +745,7 @@
             // SECTION 2: GRID ROWS (ITEMS) MODIFICATIONS
             diffHtml += `
                 <div style="background: white; border: 1px solid rgba(0,0,0,0.08); border-radius: 8px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
-                    <h4 style="margin: 0 0 12px 0; color: #1F4E79; font-size: 15px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+                    <h4 style="margin: 0 0 12px 0; color: var(--theme-primary, #1F4E79); font-size: 15px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                         <i class="fas fa-th-list"></i> Document Grid Rows & Items
                     </h4>
             `;
@@ -918,6 +923,17 @@
                 null,
                 false // isFull (false, standard overlay so they can compare logs list)
             );
+        },
+
+        printAuditDetail: function(title) {
+            const root = document.getElementById('audit_print_root');
+            if (!root) return;
+            const themePri = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#1F4E79';
+            const themeTb = getComputedStyle(document.documentElement).getPropertyValue('--theme-toolbar').trim() || themePri;
+            const w = window.open('', '_blank', 'width=900,height=700');
+            if (!w) return;
+            w.document.write(`<!DOCTYPE html><html><head><title>${title || 'Audit Comparison'}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"><style>:root{--theme-primary:${themePri};--theme-toolbar:${themeTb};}body{font-family:'Segoe UI',Arial,sans-serif;margin:16px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}@media print{.no-print{display:none!important;}}</style></head><body>${root.outerHTML}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+            w.document.close();
         },
 
         clearHistory: async function() {

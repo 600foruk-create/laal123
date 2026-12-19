@@ -114,6 +114,65 @@ if ($action === 'get_logs') {
         $stmt->execute($params);
         $logs = $stmt->fetchAll();
 
+        // Build lookup maps to resolve COA / Item / Employee IDs into readable names
+        $coaMap = [];
+        $itemMap = [];
+        $empMap = [];
+        try {
+            $sCoa = $pdo->prepare("SELECT id, code, name FROM coa_list WHERE company_id = ?");
+            $sCoa->execute([$company_id]);
+            foreach ($sCoa->fetchAll() as $c) {
+                $coaMap[intval($c['id'])] = trim(($c['code'] ? $c['code'] . ' - ' : '') . $c['name']);
+            }
+            $sIt = $pdo->prepare("SELECT id, code, name FROM inv_items WHERE company_id = ?");
+            $sIt->execute([$company_id]);
+            foreach ($sIt->fetchAll() as $it) {
+                $itemMap[intval($it['id'])] = trim(($it['code'] ? $it['code'] . ' - ' : '') . $it['name']);
+            }
+            $sEmp = $pdo->prepare("SELECT id, name FROM employees WHERE company_id = ?");
+            $sEmp->execute([$company_id]);
+            foreach ($sEmp->fetchAll() as $em) {
+                $empMap[intval($em['id'])] = $em['name'];
+            }
+        } catch (Exception $eMap) {}
+
+        $enrichSnapshot = function(&$arr) use (&$enrichSnapshot, $coaMap, $itemMap, $empMap) {
+            if (!is_array($arr)) return;
+            $coaKeys = ['coa_id', 'cash_account_coa_id', 'bank_account_coa_id', 'customer_coa_id', 'vendor_coa_id', 'received_from_coa_id', 'paid_to_coa_id', 'account_id'];
+            foreach ($arr as $k => &$v) {
+                if (is_array($v)) {
+                    $enrichSnapshot($v);
+                } elseif ($v !== null && $v !== '' && is_numeric($v)) {
+                    $num = intval($v);
+                    if (in_array($k, $coaKeys, true) && isset($coaMap[$num])) {
+                        $v = $num . ' (' . $coaMap[$num] . ')';
+                    } elseif ($k === 'item_id' && isset($itemMap[$num])) {
+                        $v = $num . ' (' . $itemMap[$num] . ')';
+                    } elseif (($k === 'employee_id' || $k === 'employee_ref') && isset($empMap[$num])) {
+                        $v = $num . ' (' . $empMap[$num] . ')';
+                    }
+                }
+            }
+        };
+
+        foreach ($logs as &$lg) {
+            if (!empty($lg['before_data'])) {
+                $dec = json_decode($lg['before_data'], true);
+                if (is_array($dec)) {
+                    $enrichSnapshot($dec);
+                    $lg['before_data'] = json_encode($dec);
+                }
+            }
+            if (!empty($lg['after_data'])) {
+                $dec = json_decode($lg['after_data'], true);
+                if (is_array($dec)) {
+                    $enrichSnapshot($dec);
+                    $lg['after_data'] = json_encode($dec);
+                }
+            }
+        }
+        unset($lg);
+
         // Fetch all users for filter dropdown
         $userStmt = $pdo->prepare("SELECT id, username, role FROM users WHERE company_id = ?");
         $userStmt->execute([$company_id]);
