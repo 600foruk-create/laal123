@@ -570,8 +570,8 @@ window.SaleReportModule = {
 
             const dispDate = fmtDispDate(row.date || '');
             const custName = self.escapeHtml(custRaw);
-            const fbrBtn = row.fbr_serial_no
-                ? ` <button type="button" class="sr-fbr-open-btn" data-fbr-sn="${self.escapeHtml(row.fbr_serial_no)}" title="Open FBR Digital Invoice #${self.escapeHtml(row.fbr_serial_no)}" style="background:#0284c7; color:#fff; border:none; border-radius:3px; padding:1px 5px; font-size:9.5px; font-weight:700; cursor:pointer; margin-left:4px;">FBR</button>`
+            const fbrBtn = row.fbr_digital_invoice_id
+                ? ` <button type="button" class="sr-fbr-open-btn" data-fbr-id="${self.escapeHtml(row.fbr_digital_invoice_id)}" title="Open FBR Digital Invoice #${self.escapeHtml(row.fbr_serial_no || '')}" style="background:#0284c7; color:#fff; border:none; border-radius:3px; padding:1px 5px; font-size:9.5px; font-weight:700; cursor:pointer; margin-left:4px;">FBR</button>`
                 : '';
 
             return `<tr data-idx="${idx}" ${parentGrpAttr}>
@@ -634,17 +634,10 @@ window.SaleReportModule = {
             tbody.innerHTML = outHtml.join('');
         }
 
-        const openFbrDigitalInvoice = (fbrSn) => {
-            if (!fbrSn || !window.openModularPopup) return;
-            window.openModularPopup('Navigation/DigitalInvoicing/digital_invoice.html', 'fa-file-invoice', 'FBR Digital Invoice', () => {
-                if (window.DigitalInvoiceModule && typeof window.DigitalInvoiceModule.onSerialNoChange === 'function') {
-                    const sInput = document.getElementById('di_serial_no');
-                    if (sInput) {
-                        sInput.value = fbrSn;
-                        window.DigitalInvoiceModule.onSerialNoChange();
-                    }
-                }
-            }, 'FBR Digital Invoice', true, true);
+        const openFbrDigitalInvoice = (fbrId) => {
+            if (!fbrId || !window.openModularPopup) return;
+            window.pendingFbrInvoiceIdToLoad = fbrId;
+            window.openModularPopup('Navigation/DigitalInvoicing/digital_invoice.html', 'fa-file-invoice', 'FBR Digital Invoice', null, 'FBR Digital Invoice', true, true);
         };
 
         if (!tbody.dataset.delegatedBound) {
@@ -653,7 +646,7 @@ window.SaleReportModule = {
                 const fbrBtn = e.target.closest('.sr-fbr-open-btn');
                 if (fbrBtn) {
                     e.stopPropagation();
-                    openFbrDigitalInvoice(fbrBtn.dataset.fbrSn);
+                    openFbrDigitalInvoice(fbrBtn.dataset.fbrId);
                     return;
                 }
                 const tr = e.target.closest('tr[data-idx]');
@@ -667,8 +660,8 @@ window.SaleReportModule = {
                 const idx = parseInt(tr.dataset.idx, 10);
                 const row = self.reportData[idx];
                 if (!row || !window.openModularPopup) return;
-                if (row.fbr_serial_no) {
-                    openFbrDigitalInvoice(row.fbr_serial_no);
+                if (row.fbr_digital_invoice_id) {
+                    openFbrDigitalInvoice(row.fbr_digital_invoice_id);
                     return;
                 }
                 const isPosInv = String(row.invoice_no || '').toUpperCase().includes('POS');
