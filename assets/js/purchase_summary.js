@@ -446,54 +446,157 @@ window.PurchaseSummaryReport = {
 
             self.reportData = Array.isArray(data) ? data : [];
             self.selectedIndex = -1;
-
-            if (self.reportData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:20px; color:#64748b;">No records found.</td></tr>';
-                self.updateTotals();
-                return;
-            }
-
-            let tAmt = 0, tDisc = 0, tExcl = 0, tSales = 0, tFurther = 0, tCarr = 0, tIncl = 0;
-            const rowsHtml = new Array(self.reportData.length);
-
-            for (let index = 0; index < self.reportData.length; index++) {
-                const row = self.reportData[index];
-                const amt = parseFloat(row.amount) || 0;
-                const disc = parseFloat(row.discount) || 0;
-                const excl = parseFloat(row.amount_excl_tax) || 0;
-                const stax = parseFloat(row.sales_tax) || 0;
-                const ftax = parseFloat(row.further_tax) || 0;
-                const carr = parseFloat(row.carriage_freight) || 0;
-                const incl = parseFloat(row.amount_incl_tax) || 0;
-
-                tAmt += amt; tDisc += disc; tExcl += excl;
-                tSales += stax; tFurther += ftax; tCarr += carr; tIncl += incl;
-
-                rowsHtml[index] = `
-                    <tr data-index="${index}" data-serial="${self.escapeHtml(row.invoice_no)}">
-                        <td style="text-align: center;"><span class="ps-row-pointer"></span></td>
-                        <td>${self.escapeHtml(row.invoice_no)}</td>
-                        <td>${self.escapeHtml(row.invoice_date)}</td>
-                        <td title="${self.escapeHtml(row.vendor_name || '')}">${self.escapeHtml(row.vendor_name || '')}</td>
-                        <td style="text-align:right;">${self.formatNumber(amt)}</td>
-                        <td style="text-align:right;">${self.formatNumber(disc)}</td>
-                        <td style="text-align:right;">${self.formatNumber(excl)}</td>
-                        <td style="text-align:right;">${self.formatNumber(stax)}</td>
-                        <td style="text-align:right;">${self.formatNumber(ftax)}</td>
-                        <td style="text-align:right;">${self.formatNumber(carr)}</td>
-                        <td style="text-align:right;">${self.formatNumber(incl)}</td>
-                    </tr>
-                `;
-            }
-
-            tbody.innerHTML = rowsHtml.join('');
-            self.updateTotals(tAmt, tDisc, tExcl, tSales, tFurther, tCarr, tIncl);
+            self.renderMainGrid();
         } catch (e) {
             if (e.name === 'AbortError') return;
             console.error('Fetch error:', e);
             tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:20px; color:red;">Error loading data: ${self.escapeHtml(e.message)}</td></tr>`;
             self.updateTotals();
         }
+    },
+
+    toggleFilterBox: function() {
+        const grid = document.getElementById('ps_filter_cols');
+        const btn = document.getElementById('ps_toggle_filters_btn');
+        if (!grid || !btn) return;
+        const isHidden = (grid.style.display === 'none');
+        grid.style.display = isHidden ? '' : 'none';
+        btn.innerHTML = isHidden
+            ? '<i class="fas fa-chevron-up"></i><span>Hide Filters</span>'
+            : '<i class="fas fa-chevron-down"></i><span>Show Filters</span>';
+    },
+
+    toggleGroup: function(groupKey) {
+        const tbody = document.getElementById('ps_tbody');
+        if (!tbody) return;
+        const hdr = tbody.querySelector(`tr.ps-group-row[data-group-key="${CSS.escape(groupKey)}"]`);
+        if (!hdr) return;
+        const nextCollapsed = hdr.dataset.collapsed !== '1';
+        hdr.dataset.collapsed = nextCollapsed ? '1' : '0';
+        const icon = hdr.querySelector('.ps-grp-icon');
+        if (icon) icon.className = `fas ${nextCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'} ps-grp-icon`;
+        tbody.querySelectorAll(`tr[data-parent-group="${CSS.escape(groupKey)}"]`).forEach(r => {
+            r.style.display = nextCollapsed ? 'none' : '';
+        });
+    },
+
+    toggleAllGroups: function(expand) {
+        const tbody = document.getElementById('ps_tbody');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr.ps-group-row').forEach(hdr => {
+            hdr.dataset.collapsed = expand ? '0' : '1';
+            const icon = hdr.querySelector('.ps-grp-icon');
+            if (icon) icon.className = `fas ${expand ? 'fa-chevron-down' : 'fa-chevron-right'} ps-grp-icon`;
+        });
+        tbody.querySelectorAll('tr[data-parent-group]').forEach(r => {
+            r.style.display = expand ? '' : 'none';
+        });
+    },
+
+    renderMainGrid: function() {
+        const self = window.PurchaseSummaryReport;
+        const tbody = document.getElementById('ps_tbody');
+        if (!tbody) return;
+
+        const groupBy = document.getElementById('ps_group_by')?.value || 'none';
+        const quickQ = (document.getElementById('ps_quick_search')?.value || '').trim().toLowerCase();
+        const btnExp = document.getElementById('ps_btn_expand_all');
+        const btnCol = document.getElementById('ps_btn_collapse_all');
+        if (btnExp) btnExp.style.display = (groupBy !== 'none') ? 'inline-block' : 'none';
+        if (btnCol) btnCol.style.display = (groupBy !== 'none') ? 'inline-block' : 'none';
+
+        const filteredRows = [];
+        for (let index = 0; index < self.reportData.length; index++) {
+            const row = self.reportData[index];
+            const invStr = String(row.invoice_no || '');
+            const vendStr = String(row.vendor_name || '');
+            if (quickQ && !invStr.toLowerCase().includes(quickQ) && !vendStr.toLowerCase().includes(quickQ)) {
+                continue;
+            }
+            filteredRows.push({ index, row });
+        }
+
+        if (filteredRows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:20px; color:#64748b;">No records found.</td></tr>';
+            self.updateTotals();
+            return;
+        }
+
+        let tAmt = 0, tDisc = 0, tExcl = 0, tSales = 0, tFurther = 0, tCarr = 0, tIncl = 0;
+        const buildRowHtml = ({ index, row }, parentAttr = '') => {
+            const amt = parseFloat(row.amount) || 0;
+            const disc = parseFloat(row.discount) || 0;
+            const excl = parseFloat(row.amount_excl_tax) || 0;
+            const stax = parseFloat(row.sales_tax) || 0;
+            const ftax = parseFloat(row.further_tax) || 0;
+            const carr = parseFloat(row.carriage_freight) || 0;
+            const incl = parseFloat(row.amount_incl_tax) || 0;
+
+            tAmt += amt; tDisc += disc; tExcl += excl;
+            tSales += stax; tFurther += ftax; tCarr += carr; tIncl += incl;
+
+            return `
+                <tr data-index="${index}" data-serial="${self.escapeHtml(row.invoice_no)}" ${parentAttr}>
+                    <td style="text-align: center;"><span class="ps-row-pointer"></span></td>
+                    <td>${self.escapeHtml(row.invoice_no)}</td>
+                    <td>${self.escapeHtml(row.invoice_date)}</td>
+                    <td title="${self.escapeHtml(row.vendor_name || '')}">${self.escapeHtml(row.vendor_name || '')}</td>
+                    <td style="text-align:right;">${self.formatNumber(amt)}</td>
+                    <td style="text-align:right;">${self.formatNumber(disc)}</td>
+                    <td style="text-align:right;">${self.formatNumber(excl)}</td>
+                    <td style="text-align:right;">${self.formatNumber(stax)}</td>
+                    <td style="text-align:right;">${self.formatNumber(ftax)}</td>
+                    <td style="text-align:right;">${self.formatNumber(carr)}</td>
+                    <td style="text-align:right;">${self.formatNumber(incl)}</td>
+                </tr>
+            `;
+        };
+
+        if (groupBy === 'none') {
+            tbody.innerHTML = filteredRows.map(it => buildRowHtml(it)).join('');
+        } else {
+            const groups = new Map();
+            filteredRows.forEach(it => {
+                const key = (groupBy === 'vendor')
+                    ? (String(it.row.vendor_name || '') || 'Unknown Vendor')
+                    : (String(it.row.invoice_date || '') || 'No Date');
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(it);
+            });
+
+            const outHtml = [];
+            groups.forEach((items, key) => {
+                let gAmt = 0, gDisc = 0, gExcl = 0, gSales = 0, gFurther = 0, gCarr = 0, gIncl = 0;
+                const childrenHtml = items.map(it => {
+                    gAmt += parseFloat(it.row.amount) || 0;
+                    gDisc += parseFloat(it.row.discount) || 0;
+                    gExcl += parseFloat(it.row.amount_excl_tax) || 0;
+                    gSales += parseFloat(it.row.sales_tax) || 0;
+                    gFurther += parseFloat(it.row.further_tax) || 0;
+                    gCarr += parseFloat(it.row.carriage_freight) || 0;
+                    gIncl += parseFloat(it.row.amount_incl_tax) || 0;
+                    return buildRowHtml(it, `data-parent-group="${self.escapeHtml(key)}"`);
+                }).join('');
+
+                outHtml.push(`
+                    <tr class="ps-group-row" data-group-key="${self.escapeHtml(key)}" data-collapsed="0" onclick="window.PurchaseSummaryReport.toggleGroup(this.dataset.groupKey)">
+                        <td style="text-align:center;"><i class="fas fa-chevron-down ps-grp-icon" style="font-size:10px; color:var(--theme-primary,#1F4E79);"></i></td>
+                        <td colspan="3" style="padding:5px 8px;">${self.escapeHtml(key)} <span style="background:#dbeafe; color:#1e40af; font-size:10px; padding:1px 6px; border-radius:10px; margin-left:6px;">${items.length} Inv</span></td>
+                        <td style="text-align:right;">${self.formatNumber(gAmt)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gDisc)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gExcl)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gSales)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gFurther)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gCarr)}</td>
+                        <td style="text-align:right;">${self.formatNumber(gIncl)}</td>
+                    </tr>
+                    ${childrenHtml}
+                `);
+            });
+            tbody.innerHTML = outHtml.join('');
+        }
+
+        self.updateTotals(tAmt, tDisc, tExcl, tSales, tFurther, tCarr, tIncl, filteredRows.length);
     },
 
     selectRow: function(index) {
@@ -724,7 +827,7 @@ window.PurchaseSummaryReport = {
         document.body.removeChild(link);
     },
 
-    updateTotals: function(amt = 0, disc = 0, excl = 0, sales = 0, further = 0, carr = 0, incl = 0) {
+    updateTotals: function(amt = 0, disc = 0, excl = 0, sales = 0, further = 0, carr = 0, incl = 0, count = 0) {
         const self = window.PurchaseSummaryReport;
         document.getElementById('ps_tot_amount').textContent = self.formatNumber(amt);
         document.getElementById('ps_tot_discount').textContent = self.formatNumber(disc);
@@ -733,6 +836,14 @@ window.PurchaseSummaryReport = {
         document.getElementById('ps_tot_further').textContent = self.formatNumber(further);
         document.getElementById('ps_tot_carriage').textContent = self.formatNumber(carr);
         document.getElementById('ps_tot_incl').textContent = self.formatNumber(incl);
+        const kpiCnt = document.getElementById('ps_kpi_cnt');
+        const kpiExcl = document.getElementById('ps_kpi_excl');
+        const kpiStax = document.getElementById('ps_kpi_stax');
+        const kpiIncl = document.getElementById('ps_kpi_incl');
+        if (kpiCnt) kpiCnt.textContent = String(count || 0);
+        if (kpiExcl) kpiExcl.textContent = self.formatNumber(excl);
+        if (kpiStax) kpiStax.textContent = self.formatNumber(sales);
+        if (kpiIncl) kpiIncl.textContent = self.formatNumber(incl);
     },
 
     formatNumber: function(num) {
