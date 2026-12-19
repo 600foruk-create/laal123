@@ -1,5 +1,23 @@
 
-window.alert = function(msg) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#dc3545;color:white;padding:15px 30px;z-index:999999;border-radius:5px;font-size:16px;font-weight:bold;box-shadow:0 4px 6px rgba(0,0,0,0.3);'; d.innerText = msg; document.body.appendChild(d); setTimeout(()=>d.remove(), 4000); };
+window.toastNotification = function(msg, type = 'info') {
+    const t = String(type || 'info').toLowerCase();
+    let bg = '#0284c7'; // info blue
+    if (t === 'success') bg = '#16a34a';
+    else if (t === 'error' || t === 'danger') bg = '#dc3545';
+    else if (t === 'warning' || t === 'warn') bg = '#d97706';
+    const d = document.createElement('div');
+    d.style.cssText = `position:fixed;top:20px;left:50%;transform:translateX(-50%);background:${bg};color:white;padding:13px 26px;z-index:999999;border-radius:6px;font-size:15px;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,0.28);max-width:90vw;text-align:center;`;
+    d.innerText = msg;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 4000);
+};
+window.alert = function(msg) {
+    const txt = String(msg || '').toLowerCase();
+    const isErr = /\b(error|fail|failed|invalid|cannot|can't|unable|denied|blocked|not found|required|missing|must|wrong)\b/.test(txt);
+    const isOk = !isErr && /\b(success|successfully|saved|approved|updated|posted|submitted|verified|connected|copied|converted|completed|deleted)\b/.test(txt);
+    const type = isOk ? 'success' : (isErr ? 'error' : 'warning');
+    window.toastNotification(msg, type);
+};
 
 // ==========================================================================
 // GLOBAL BROWSER AUTOCOMPLETE & AUTOFILL SUPPRESSOR
