@@ -227,7 +227,10 @@ window.DigitalInvoiceModule = (function () {
                 const payload = window.pendingFbrConversion;
                 window.pendingFbrConversion = null;
                 window.hasConvertedFbr = true;
+                window._diLastConvertedAt = Date.now();
                 await convertFromSaleInvoice(payload);
+            } else if (window._diConvertingLock || (window.hasConvertedFbr && (Date.now() - (window._diLastConvertedAt || 0)) < 4000)) {
+                // Skip newInvoice() when a Sale Invoice -> FBR conversion just ran
             } else if (window.pendingFbrInvoiceIdToLoad) {
                 const invIdToLoad = window.pendingFbrInvoiceIdToLoad;
                 window.pendingFbrInvoiceIdToLoad = null;
@@ -702,7 +705,10 @@ window.DigitalInvoiceModule = (function () {
     async function convertFromSaleInvoice(payload) {
         if (!payload) return;
         window.hasConvertedFbr = true;
+        window._diConvertingLock = true;
+        window._diLastConvertedAt = Date.now();
         window.pendingFbrConversion = null;
+        try {
 
         companyId = getCompanyId();
         if (!customersList || customersList.length === 0) {
@@ -866,6 +872,9 @@ window.DigitalInvoiceModule = (function () {
 
         setValidationBox(false, 'Converted from Sale Invoice #' + siSn + ' - Click "Validate FBR Data" before submission.');
         showAlert('Sale Invoice #' + siSn + ' converted to FBR Digital Invoice successfully!', 'success');
+        } finally {
+            window._diConvertingLock = false;
+        }
     }
 
     // Add Dynamic Item Row (Matching Sale Tax Invoice layout & spreadsheet style)
