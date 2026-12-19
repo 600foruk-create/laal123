@@ -683,7 +683,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
                         customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
                         posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
-                        digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                        digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), posFbrSubmitted: parseInt(summary.pos_fbr_submitted || 0), posFbrPending: parseInt(summary.pos_fbr_pending || 0), posFbrFailed: parseInt(summary.pos_fbr_failed || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                     };
                     window.dailySummary = dailySummary;
                     try {
@@ -909,7 +909,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0),
                     posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
                     digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0),
-                    digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0),
+                    digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), posFbrSubmitted: parseInt(summary.pos_fbr_submitted || 0), posFbrPending: parseInt(summary.pos_fbr_pending || 0), posFbrFailed: parseInt(summary.pos_fbr_failed || 0),
                     digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                 });
                 window.dailySummary = dailySummary;
@@ -3133,7 +3133,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                             payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
                             customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
                             posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
-                            digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                            digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), posFbrSubmitted: parseInt(summary.pos_fbr_submitted || 0), posFbrPending: parseInt(summary.pos_fbr_pending || 0), posFbrFailed: parseInt(summary.pos_fbr_failed || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                         };
                         window.dailySummary = dailySummary;
                         updateDashboardSummary();
@@ -3155,6 +3155,10 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             if (hdr) {
                 hdr.textContent = period === 'this_week' ? "This Week's Summary" : (period === 'this_month' ? "This Month's Summary" : "Today's Summary");
             }
+            ['sidebarSummaryPeriod', 'selPosSummaryPeriod', 'selFbrSummaryPeriod'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.value !== window._sidebarSummaryPeriod) el.value = window._sidebarSummaryPeriod;
+            });
             const dateInp = document.getElementById('dailyReportDate');
             if (dateInp && !dateInp.value) {
                 dateInp.value = new Date().toISOString().split('T')[0];

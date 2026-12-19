@@ -787,13 +787,28 @@
                 `;
             }
 
+            const curPer = window._sidebarSummaryPeriod || 'today';
+            const perOptions = `
+                <option value="today" ${curPer === 'today' ? 'selected' : ''}>Today</option>
+                <option value="this_week" ${curPer === 'this_week' ? 'selected' : ''}>This Week</option>
+                <option value="this_month" ${curPer === 'this_month' ? 'selected' : ''}>This Month</option>
+            `;
+
             if (allowed.includes('pos_activity')) {
                 html += `
-                    <div class="summary-card" data-summary-id="pos_activity">
-                        <h4><i class="fas fa-cash-register" style="color:#7c3aed;"></i> POS Activity</h4>
+                    <div class="summary-card" data-summary-id="pos_activity" onclick="if(window.openModularPopup) openModularPopup('Navigation/POS/pos_sale_register.html', 'fa-receipt', 'POS Sales Register', () => window.POSRegisterModule && window.POSRegisterModule.init(), 'POS Sales Register', true, true)" style="cursor:pointer;" title="Click to open POS Sales Register">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:4px;">
+                            <h4 style="margin:0;"><i class="fas fa-cash-register" style="color:#7c3aed;"></i> POS Activity</h4>
+                            <select id="selPosSummaryPeriod" onclick="event.stopPropagation();" onchange="event.stopPropagation(); window.changeSidebarSummaryPeriod && window.changeSidebarSummaryPeriod(this.value);" style="font-size:10px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; border-radius:4px; padding:0 4px; cursor:pointer; outline:none; height:18px;">
+                                ${perOptions}
+                            </select>
+                        </div>
                         <div class="summary-row"><span>Counter Bills:</span> <span class="value" id="summaryPosBills">0</span></div>
                         <div class="summary-row"><span>POS Net Cash:</span> <span class="value money" id="summaryPosCash">Rs. 0</span></div>
                         <div class="summary-row"><span>POS Returns:</span> <span class="value money" id="summaryPosReturns">Rs. 0</span></div>
+                        <div class="summary-row" style="border-top:1px dashed #e2e8f0; padding-top:3px; margin-top:2px;"><span>FBR Posted:</span> <span class="value" id="summaryPosFbrSubmitted" style="color:#15803d; font-weight:700;">0</span></div>
+                        <div class="summary-row"><span>Pending FBR:</span> <span class="value" id="summaryPosFbrPending" style="color:#b45309; font-weight:700;">0</span></div>
+                        <div class="summary-row" id="summaryPosFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="value" id="summaryPosFbrFailed" style="color:#dc2626; font-weight:700;">0</span></div>
                     </div>
                 `;
             }
@@ -801,7 +816,12 @@
             if (allowed.includes('digital_activity')) {
                 html += `
                     <div class="summary-card" data-summary-id="digital_activity" onclick="if(window.openModularPopup) openModularPopup('Navigation/DigitalInvoicing/digital_sale_register.html', 'fa-list-alt', 'Digital Invoice Sales Register', () => window.DigitalSaleRegisterModule && window.DigitalSaleRegisterModule.init(), 'Digital Invoice Sales Register', true, true)" style="cursor:pointer;" title="Click to open Digital Invoice Sales Register">
-                        <h4><i class="fas fa-shield-alt" style="color:#16a34a;"></i> FBR Digital Invoicing</h4>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:4px;">
+                            <h4 style="margin:0;"><i class="fas fa-shield-alt" style="color:#16a34a;"></i> FBR Digital Invoicing</h4>
+                            <select id="selFbrSummaryPeriod" onclick="event.stopPropagation();" onchange="event.stopPropagation(); window.changeSidebarSummaryPeriod && window.changeSidebarSummaryPeriod(this.value);" style="font-size:10px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; border-radius:4px; padding:0 4px; cursor:pointer; outline:none; height:18px;">
+                                ${perOptions}
+                            </select>
+                        </div>
                         <div class="summary-row"><span>Sync Status:</span> <span class="alert-badge" id="summaryFbrSyncBadge" style="background:#fee2e2; color:#b91c1c;">Not Configured</span></div>
                         <div class="summary-row"><span>Submitted / Valid:</span> <span class="value" id="summaryFbrSubmitted" style="color:#15803d; font-weight:700;">0</span></div>
                         <div class="summary-row"><span>Pending FBR:</span> <span class="value" id="summaryFbrPending" style="color:#b45309; font-weight:700;">0</span></div>
@@ -1029,6 +1049,15 @@
                 posReturnsSummaryEl.textContent = fmt(pRet);
                 if (typeof window.applyValueColor === 'function') window.applyValueColor(posReturnsSummaryEl, pRet);
             }
+            const posFbrSubEl = document.getElementById('summaryPosFbrSubmitted');
+            if (posFbrSubEl) posFbrSubEl.textContent = String(dailySummary.posFbrSubmitted !== undefined ? dailySummary.posFbrSubmitted : (dailySummary.pos_fbr_submitted || 0));
+            const posFbrPendEl = document.getElementById('summaryPosFbrPending');
+            if (posFbrPendEl) posFbrPendEl.textContent = String(dailySummary.posFbrPending !== undefined ? dailySummary.posFbrPending : (dailySummary.pos_fbr_pending || 0));
+            const posFbrFailCnt = dailySummary.posFbrFailed !== undefined ? dailySummary.posFbrFailed : (dailySummary.pos_fbr_failed || 0);
+            const posFbrFailRow = document.getElementById('summaryPosFbrFailedRow');
+            const posFbrFailEl = document.getElementById('summaryPosFbrFailed');
+            if (posFbrFailRow) posFbrFailRow.style.display = posFbrFailCnt > 0 ? '' : 'none';
+            if (posFbrFailEl) posFbrFailEl.textContent = String(posFbrFailCnt);
 
             const fbrSyncBadge = document.getElementById('summaryFbrSyncBadge');
             if (fbrSyncBadge) {

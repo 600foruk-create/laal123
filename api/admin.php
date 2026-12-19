@@ -287,6 +287,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $posReturnsTotal = 0.0;
             $posNetTotal = 0.0;
 
+            $posFbrSubmitted = 0;
+            $posFbrPending = 0;
+            $posFbrFailed = 0;
+
             try {
                 $posCond = "si.company_id = ? AND si.is_cancelled = 0 AND (si.invoice_type = 'POS' OR (si.pos_invoice_no IS NOT NULL AND si.pos_invoice_no != ''))";
                 $posParams = [$company_id];
@@ -297,6 +301,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 $posParams[] = $periodStart;
                 $posParams[] = $periodEnd;
 
+                $hasSiFbrCol = false;
+                try {
+                    $hasSiFbrCol = (bool)$pdo->query("SHOW COLUMNS FROM sale_invoices LIKE 'fbr_status'")->fetch();
+                } catch (Exception $eCol) {}
+
+                $fbrSelectSql = $hasSiFbrCol
+                    ? ",
+                        COUNT(CASE WHEN si.fbr_status IN ('Submitted','Valid') THEN 1 END) as pos_fbr_submitted,
+                        COUNT(CASE WHEN si.fbr_status IN ('Failed','Error','Rejected','Invalid') THEN 1 END) as pos_fbr_failed,
+                        COUNT(CASE WHEN si.fbr_status IS NULL OR si.fbr_status NOT IN ('Submitted','Valid','Failed','Error','Rejected','Invalid') THEN 1 END) as pos_fbr_pending"
+                    : ", 0 as pos_fbr_submitted, 0 as pos_fbr_failed, COUNT(si.id) as pos_fbr_pending";
+
                 $stmtPos = $pdo->prepare("
                     SELECT 
                         COUNT(si.id) as pos_inv_count,
@@ -304,6 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                         COALESCE(SUM(COALESCE(sii.st, 0)), 0) as pos_tax_total,
                         COALESCE(SUM(CASE WHEN si.payment_terms = 'Cash' OR si.payment_terms IS NULL OR si.payment_terms = '' THEN COALESCE(NULLIF(si.amount_received, 0), si.net_total) ELSE 0 END), 0) as pos_cash_sales,
                         COALESCE(SUM(CASE WHEN si.payment_terms != 'Cash' AND si.payment_terms IS NOT NULL AND si.payment_terms != '' THEN si.net_total ELSE 0 END), 0) as pos_card_sales
+                        {$fbrSelectSql}
                     FROM sale_invoices si
                     LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount + further_tax_amount) as st FROM sale_invoice_items GROUP BY invoice_id) sii ON sii.invoice_id = si.id
                     WHERE $posCond AND DATE(si.invoice_date) BETWEEN ? AND ?
@@ -316,6 +333,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 $posCashSales = floatval($posRow['pos_cash_sales'] ?? 0);
                 $posCardSales = floatval($posRow['pos_card_sales'] ?? 0);
                 $posTaxTotal = floatval($posRow['pos_tax_total'] ?? 0);
+                $posFbrSubmitted = intval($posRow['pos_fbr_submitted'] ?? 0);
+                $posFbrPending = intval($posRow['pos_fbr_pending'] ?? 0);
+                $posFbrFailed = intval($posRow['pos_fbr_failed'] ?? 0);
             } catch (Exception $ePos) {
                 // If POS sales query encounters an issue, defaults to 0 without breaking dashboard
             }
@@ -388,8 +408,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                         COALESCE(SUM(net_payable), 0) as total_fbr_amount,
                         COALESCE(SUM(total_sales_tax), 0) as total_fbr_tax,
                         COUNT(CASE WHEN fbr_status IN ('Submitted','Valid') THEN 1 END) as fbr_submitted_count,
-                        COUNT(CASE WHEN fbr_status IS NULL OR fbr_status IN ('','Pending','Draft','Pending FBR') THEN 1 END) as fbr_pending_count,
                         COUNT(CASE WHEN fbr_status IN ('Failed','Error','Rejected','Invalid') THEN 1 END) as fbr_failed_count,
+                        COUNT(CASE WHEN fbr_status IS NULL OR fbr_status NOT IN ('Submitted','Valid','Failed','Error','Rejected','Invalid') THEN 1 END) as fbr_pending_count,
                         COALESCE(SUM(CASE WHEN fbr_status IN ('Submitted','Valid') THEN total_sales_tax ELSE 0 END), 0) as fbr_tax_uploaded
                     FROM fbr_digital_invoices 
                     WHERE company_id = ? AND is_cancelled = 0 AND (workflow_status IS NULL OR workflow_status != 'Cancelled')
@@ -453,6 +473,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $summary['digital_submitted_count'] = $fbrSubmittedCount;
             $summary['digital_pending_count'] = $fbrPendingCount;
             $summary['digital_failed_count'] = $fbrFailedCount;
+            $summary['pos_fbr_submitted'] = $posFbrSubmitted;
+            $summary['pos_fbr_pending'] = $posFbrPending;
+            $summary['pos_fbr_failed'] = $posFbrFailed;
             $summary['digital_notes'] = $fbrNotesCount;
             $summary['period'] = $period;
             $summary['digital_connected'] = $fbrConnected;
