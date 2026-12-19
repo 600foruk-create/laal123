@@ -656,8 +656,11 @@ window.SaleReportModule = {
 
                             const session = JSON.parse(localStorage.getItem('softifyx_session') || '{}');
                             const companyId = window.selectedCompanyId || session.company_id || 1;
+                            const invQuery = row.invoice_id
+                                ? `id=${encodeURIComponent(row.invoice_id)}`
+                                : `serial_no=${encodeURIComponent(row.invoice_no)}&is_tax=${row.is_tax_invoice}`;
 
-                            fetch(`api/sale_invoice.php?action=get_invoice&company_id=${companyId}&serial_no=${row.invoice_no}&is_tax=${row.is_tax_invoice}`)
+                            fetch(`api/sale_invoice.php?action=get_invoice&company_id=${companyId}&${invQuery}`)
                             .then(r => r.json())
                             .then(d => { if(d && d.id) window.SIModule.loadInvoiceData(d); });
                         });
