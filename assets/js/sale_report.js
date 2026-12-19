@@ -576,13 +576,13 @@ window.SaleReportModule = {
                 <td style="width: 145px; text-align: center;">${self.escapeHtml(invNoDisp)}</td>
                 <td style="width: 65px; text-align: center;">${self.escapeHtml(dispDate)}</td>
                 <td title="${custName}">${custName}</td>
-                <td style="width: 80px; text-align: right;">${fmt(amt)}</td>
-                <td style="width: 70px; text-align: right;">${fmt(disc)}</td>
-                <td style="width: 95px; text-align: right;">${fmt(excl)}</td>
+                <td style="width: 100px; text-align: right;">${fmt(amt)}</td>
+                <td style="width: 88px; text-align: right;">${fmt(disc)}</td>
+                <td style="width: 105px; text-align: right;">${fmt(excl)}</td>
                 <td style="width: 75px; text-align: right;">${fmt(stax)}</td>
                 <td style="width: 75px; text-align: right;">${fmt(ftax)}</td>
                 <td style="width: 75px; text-align: right;">${fmt(carr)}</td>
-                <td style="width: 95px; text-align: right;">${fmt(incl)}</td>
+                <td style="width: 105px; text-align: right;">${fmt(incl)}</td>
             </tr>`;
         };
 
@@ -617,13 +617,13 @@ window.SaleReportModule = {
                     <tr class="sr-group-row" data-group-key="${self.escapeHtml(key)}" data-collapsed="0" onclick="window.SaleReportModule.toggleGroup(this.dataset.groupKey)">
                         <td style="width: 25px; text-align:center;"><i class="fas fa-chevron-down sr-grp-icon" style="font-size:10px; color:var(--theme-primary,#1F4E79);"></i></td>
                         <td colspan="3" style="padding:5px 8px;">${self.escapeHtml(key)} <span style="background:#dbeafe; color:#1e40af; font-size:10px; padding:1px 6px; border-radius:10px; margin-left:6px;">${items.length} Inv</span></td>
-                        <td style="width: 80px; text-align: right;">${fmt(gAmt)}</td>
-                        <td style="width: 70px; text-align: right;">${fmt(gDisc)}</td>
-                        <td style="width: 95px; text-align: right;">${fmt(gExcl)}</td>
+                        <td style="width: 100px; text-align: right;">${fmt(gAmt)}</td>
+                        <td style="width: 88px; text-align: right;">${fmt(gDisc)}</td>
+                        <td style="width: 105px; text-align: right;">${fmt(gExcl)}</td>
                         <td style="width: 75px; text-align: right;">${fmt(gStax)}</td>
                         <td style="width: 75px; text-align: right;">${fmt(gFtax)}</td>
                         <td style="width: 75px; text-align: right;">${fmt(gCarr)}</td>
-                        <td style="width: 95px; text-align: right;">${fmt(gIncl)}</td>
+                        <td style="width: 105px; text-align: right;">${fmt(gIncl)}</td>
                     </tr>
                     ${childHtml}
                 `);
