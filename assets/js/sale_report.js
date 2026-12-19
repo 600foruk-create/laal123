@@ -634,24 +634,26 @@ window.SaleReportModule = {
             tbody.innerHTML = outHtml.join('');
         }
 
+        const openFbrDigitalInvoice = (fbrSn) => {
+            if (!fbrSn || !window.openModularPopup) return;
+            window.openModularPopup('Navigation/DigitalInvoicing/digital_invoice.html', 'fa-file-invoice', 'FBR Digital Invoice', () => {
+                if (window.DigitalInvoiceModule && typeof window.DigitalInvoiceModule.onSerialNoChange === 'function') {
+                    const sInput = document.getElementById('di_serial_no');
+                    if (sInput) {
+                        sInput.value = fbrSn;
+                        window.DigitalInvoiceModule.onSerialNoChange();
+                    }
+                }
+            }, 'FBR Digital Invoice', true, true);
+        };
+
         if (!tbody.dataset.delegatedBound) {
             tbody.dataset.delegatedBound = '1';
             tbody.addEventListener('click', (e) => {
                 const fbrBtn = e.target.closest('.sr-fbr-open-btn');
                 if (fbrBtn) {
                     e.stopPropagation();
-                    const fbrSn = fbrBtn.dataset.fbrSn;
-                    if (fbrSn && window.openModularPopup) {
-                        window.openModularPopup('Navigation/DigitalInvoicing/digital_invoice.html', 'fa-file-invoice', 'FBR Digital Invoice', () => {
-                            if (window.DigitalInvoiceModule && typeof window.DigitalInvoiceModule.onSerialNoChange === 'function') {
-                                const sInput = document.getElementById('di_serial_no');
-                                if (sInput) {
-                                    sInput.value = fbrSn;
-                                    window.DigitalInvoiceModule.onSerialNoChange();
-                                }
-                            }
-                        }, 'FBR Digital Invoice', true, true);
-                    }
+                    openFbrDigitalInvoice(fbrBtn.dataset.fbrSn);
                     return;
                 }
                 const tr = e.target.closest('tr[data-idx]');
@@ -665,6 +667,10 @@ window.SaleReportModule = {
                 const idx = parseInt(tr.dataset.idx, 10);
                 const row = self.reportData[idx];
                 if (!row || !window.openModularPopup) return;
+                if (row.fbr_serial_no) {
+                    openFbrDigitalInvoice(row.fbr_serial_no);
+                    return;
+                }
                 const isPosInv = String(row.invoice_no || '').toUpperCase().includes('POS');
                 if (isPosInv && row.invoice_id) {
                     window.editingPosInvoiceId = row.invoice_id;
