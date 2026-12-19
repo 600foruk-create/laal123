@@ -806,9 +806,9 @@
                         <div class="summary-row"><span>Counter Bills:</span> <span class="value" id="summaryPosBills">0</span></div>
                         <div class="summary-row"><span>POS Net Cash:</span> <span class="value money" id="summaryPosCash">Rs. 0</span></div>
                         <div class="summary-row"><span>POS Returns:</span> <span class="value money" id="summaryPosReturns">Rs. 0</span></div>
-                        <div class="summary-row" style="border-top:1px dashed #e2e8f0; padding-top:3px; margin-top:2px;"><span>FBR Posted:</span> <span class="value" id="summaryPosFbrSubmitted" style="color:#15803d; font-weight:700;">0</span></div>
-                        <div class="summary-row"><span>Pending FBR:</span> <span class="value" id="summaryPosFbrPending" style="color:#b45309; font-weight:700;">0</span></div>
-                        <div class="summary-row" id="summaryPosFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="value" id="summaryPosFbrFailed" style="color:#dc2626; font-weight:700;">0</span></div>
+                        <div class="summary-row" style="border-top:1px dashed #e2e8f0; padding-top:4px; margin-top:2px;"><span>FBR Posted:</span> <span class="alert-badge" id="summaryPosFbrSubmitted" style="background:#dcfce7 !important; color:#15803d !important; font-weight:700;">0</span></div>
+                        <div class="summary-row"><span>Pending FBR:</span> <span class="alert-badge" id="summaryPosFbrPending" style="background:#fef3c7 !important; color:#b45309 !important; font-weight:700;">0</span></div>
+                        <div class="summary-row" id="summaryPosFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="alert-badge" id="summaryPosFbrFailed" style="background:#fee2e2 !important; color:#b91c1c !important; font-weight:700;">0</span></div>
                     </div>
                 `;
             }
@@ -823,9 +823,9 @@
                             </select>
                         </div>
                         <div class="summary-row"><span>Sync Status:</span> <span class="alert-badge" id="summaryFbrSyncBadge" style="background:#fee2e2; color:#b91c1c;">Not Configured</span></div>
-                        <div class="summary-row"><span>Submitted / Valid:</span> <span class="value" id="summaryFbrSubmitted" style="color:#15803d; font-weight:700;">0</span></div>
-                        <div class="summary-row"><span>Pending FBR:</span> <span class="value" id="summaryFbrPending" style="color:#b45309; font-weight:700;">0</span></div>
-                        <div class="summary-row" id="summaryFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="value" id="summaryFbrFailed" style="color:#dc2626; font-weight:700;">0</span></div>
+                        <div class="summary-row"><span>Submitted / Valid:</span> <span class="alert-badge" id="summaryFbrSubmitted" style="background:#dcfce7 !important; color:#15803d !important; font-weight:700;">0</span></div>
+                        <div class="summary-row"><span>Pending FBR:</span> <span class="alert-badge" id="summaryFbrPending" style="background:#fef3c7 !important; color:#b45309 !important; font-weight:700;">0</span></div>
+                        <div class="summary-row" id="summaryFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="alert-badge" id="summaryFbrFailed" style="background:#fee2e2 !important; color:#b91c1c !important; font-weight:700;">0</span></div>
                         <div class="summary-row"><span>Tax Uploaded:</span> <span class="value money" id="summaryFbrTax">Rs. 0</span></div>
                         <div class="summary-row"><span>Total Invoices:</span> <span class="value" id="summaryFbrCount">0</span></div>
                     </div>
