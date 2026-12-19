@@ -482,16 +482,81 @@ window.SaleReportModule = {
         }
     },
 
+    toggleFilterBox: function() {
+        const grid = document.getElementById('sr_filter_grid');
+        const btn = document.getElementById('sr_toggle_filters_btn');
+        if (!grid || !btn) return;
+        const isHidden = (grid.style.display === 'none');
+        grid.style.display = isHidden ? '' : 'none';
+        btn.innerHTML = isHidden
+            ? '<i class="fas fa-chevron-up"></i> Hide Filters'
+            : '<i class="fas fa-chevron-down"></i> Show Filters';
+    },
+
+    toggleGroup: function(groupKey) {
+        const tbody = document.getElementById('sr_tbody');
+        if (!tbody) return;
+        const hdr = tbody.querySelector(`tr.sr-group-row[data-group-key="${CSS.escape(groupKey)}"]`);
+        if (!hdr) return;
+        const isCollapsed = hdr.dataset.collapsed === '1';
+        const nextCollapsed = !isCollapsed;
+        hdr.dataset.collapsed = nextCollapsed ? '1' : '0';
+        const icon = hdr.querySelector('.sr-grp-icon');
+        if (icon) icon.className = `fas ${nextCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'} sr-grp-icon`;
+        tbody.querySelectorAll(`tr[data-parent-group="${CSS.escape(groupKey)}"]`).forEach(r => {
+            r.style.display = nextCollapsed ? 'none' : '';
+        });
+    },
+
+    toggleAllGroups: function(expand) {
+        const tbody = document.getElementById('sr_tbody');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr.sr-group-row').forEach(hdr => {
+            hdr.dataset.collapsed = expand ? '0' : '1';
+            const icon = hdr.querySelector('.sr-grp-icon');
+            if (icon) icon.className = `fas ${expand ? 'fa-chevron-down' : 'fa-chevron-right'} sr-grp-icon`;
+        });
+        tbody.querySelectorAll('tr[data-parent-group]').forEach(r => {
+            r.style.display = expand ? '' : 'none';
+        });
+    },
+
     renderMainGrid: function() {
         const self = window.SaleReportModule;
         const tbody = document.getElementById('sr_tbody');
         tbody.innerHTML = '';
-        
+
+        const groupBy = document.getElementById('sr_group_by')?.value || 'none';
+        const quickQ = (document.getElementById('sr_quick_search')?.value || '').trim().toLowerCase();
+        const btnExp = document.getElementById('sr_btn_expand_all');
+        const btnCol = document.getElementById('sr_btn_collapse_all');
+        if (btnExp) btnExp.style.display = (groupBy !== 'none') ? 'inline-block' : 'none';
+        if (btnCol) btnCol.style.display = (groupBy !== 'none') ? 'inline-block' : 'none';
+
+        const fmt = (v) => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtDispDate = (d) => {
+            if (!d) return '';
+            const parts = d.split('-');
+            return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0].substring(2)}` : d;
+        };
+
         let tAmt = 0, tDisc = 0, tExcl = 0, tStax = 0, tFtax = 0, tCarr = 0, tIncl = 0;
-        const rowsHtml = new Array(self.reportData.length);
+        let visibleCount = 0;
+        const filteredRows = [];
 
         for (let idx = 0; idx < self.reportData.length; idx++) {
             const row = self.reportData[idx];
+            const prefix = row.is_tax_invoice == 1 ? 'STI' : 'SV';
+            const invNoDisp = `${prefix} ${row.invoice_no}`;
+            const custRaw = String(row.customer_name || '');
+            if (quickQ && !invNoDisp.toLowerCase().includes(quickQ) && !custRaw.toLowerCase().includes(quickQ)) {
+                continue;
+            }
+            filteredRows.push({ idx, row, invNoDisp, custRaw });
+        }
+
+        const buildItemRowHtml = (item, parentGrpAttr = '') => {
+            const { idx, row, invNoDisp, custRaw } = item;
             const amt = parseFloat(row.amount || 0);
             const disc = parseFloat(row.discount || 0);
             const excl = parseFloat(row.amount_excl_tax || 0);
@@ -500,41 +565,71 @@ window.SaleReportModule = {
             const carr = parseFloat(row.carriage_fr || 0);
             const incl = parseFloat(row.amount_incl_tax || 0);
 
-            let dispDate = row.date || '';
-            if (dispDate) {
-                const parts = dispDate.split('-');
-                if (parts.length === 3) {
-                    dispDate = `${parts[2]}-${parts[1]}-${parts[0].substring(2)}`;
-                }
-            }
+            tAmt += amt; tDisc += disc; tExcl += excl; tStax += stax; tFtax += ftax; tCarr += carr; tIncl += incl;
+            visibleCount++;
 
-            const prefix = row.is_tax_invoice == 1 ? 'STI' : 'SV';
-            const invNoDisp = `${prefix} ${row.invoice_no}`;
-            const custName = self.escapeHtml(row.customer_name || '');
+            const dispDate = fmtDispDate(row.date || '');
+            const custName = self.escapeHtml(custRaw);
 
-            rowsHtml[idx] = `<tr data-idx="${idx}">
+            return `<tr data-idx="${idx}" ${parentGrpAttr}>
                 <td style="width: 25px; text-align:center;"></td>
                 <td style="width: 145px; text-align: center;">${self.escapeHtml(invNoDisp)}</td>
                 <td style="width: 65px; text-align: center;">${self.escapeHtml(dispDate)}</td>
                 <td title="${custName}">${custName}</td>
-                <td style="width: 80px; text-align: right;">${amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 70px; text-align: right;">${disc.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 95px; text-align: right;">${excl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 75px; text-align: right;">${stax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 75px; text-align: right;">${ftax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 75px; text-align: right;">${carr.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td style="width: 95px; text-align: right;">${incl.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td style="width: 80px; text-align: right;">${fmt(amt)}</td>
+                <td style="width: 70px; text-align: right;">${fmt(disc)}</td>
+                <td style="width: 95px; text-align: right;">${fmt(excl)}</td>
+                <td style="width: 75px; text-align: right;">${fmt(stax)}</td>
+                <td style="width: 75px; text-align: right;">${fmt(ftax)}</td>
+                <td style="width: 75px; text-align: right;">${fmt(carr)}</td>
+                <td style="width: 95px; text-align: right;">${fmt(incl)}</td>
             </tr>`;
+        };
 
-            tAmt += amt;
-            tDisc += disc;
-            tExcl += excl;
-            tStax += stax;
-            tFtax += ftax;
-            tCarr += carr;
-            tIncl += incl;
+        if (groupBy === 'none') {
+            tbody.innerHTML = filteredRows.map(it => buildItemRowHtml(it)).join('');
+        } else {
+            const groups = new Map();
+            filteredRows.forEach(it => {
+                let key = '';
+                if (groupBy === 'customer') key = it.custRaw || 'Walk-in / Unknown';
+                else if (groupBy === 'date') key = fmtDispDate(it.row.date || '') || 'No Date';
+                else if (groupBy === 'type') key = (it.row.is_tax_invoice == 1) ? 'Sales Tax Invoices (STI)' : 'Non-Tax / POS / Service (SV)';
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(it);
+            });
+
+            const outHtml = [];
+            groups.forEach((items, key) => {
+                let gAmt = 0, gDisc = 0, gExcl = 0, gStax = 0, gFtax = 0, gCarr = 0, gIncl = 0;
+                const childHtml = items.map(it => {
+                    gAmt += parseFloat(it.row.amount || 0);
+                    gDisc += parseFloat(it.row.discount || 0);
+                    gExcl += parseFloat(it.row.amount_excl_tax || 0);
+                    gStax += parseFloat(it.row.sales_tax || 0);
+                    gFtax += parseFloat(it.row.further_tax || 0);
+                    gCarr += parseFloat(it.row.carriage_fr || 0);
+                    gIncl += parseFloat(it.row.amount_incl_tax || 0);
+                    return buildItemRowHtml(it, `data-parent-group="${self.escapeHtml(key)}"`);
+                }).join('');
+
+                outHtml.push(`
+                    <tr class="sr-group-row" data-group-key="${self.escapeHtml(key)}" data-collapsed="0" onclick="window.SaleReportModule.toggleGroup(this.dataset.groupKey)">
+                        <td style="width: 25px; text-align:center;"><i class="fas fa-chevron-down sr-grp-icon" style="font-size:10px; color:var(--theme-primary,#1F4E79);"></i></td>
+                        <td colspan="3" style="padding:5px 8px;">${self.escapeHtml(key)} <span style="background:#dbeafe; color:#1e40af; font-size:10px; padding:1px 6px; border-radius:10px; margin-left:6px;">${items.length} Inv</span></td>
+                        <td style="width: 80px; text-align: right;">${fmt(gAmt)}</td>
+                        <td style="width: 70px; text-align: right;">${fmt(gDisc)}</td>
+                        <td style="width: 95px; text-align: right;">${fmt(gExcl)}</td>
+                        <td style="width: 75px; text-align: right;">${fmt(gStax)}</td>
+                        <td style="width: 75px; text-align: right;">${fmt(gFtax)}</td>
+                        <td style="width: 75px; text-align: right;">${fmt(gCarr)}</td>
+                        <td style="width: 95px; text-align: right;">${fmt(gIncl)}</td>
+                    </tr>
+                    ${childHtml}
+                `);
+            });
+            tbody.innerHTML = outHtml.join('');
         }
-        tbody.innerHTML = rowsHtml.join('');
 
         if (!tbody.dataset.delegatedBound) {
             tbody.dataset.delegatedBound = '1';
@@ -571,8 +666,6 @@ window.SaleReportModule = {
             });
         }
 
-        const fmt = (v) => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        
         document.getElementById('sr_tot_amount').innerText = fmt(tAmt);
         document.getElementById('sr_tot_discount').innerText = fmt(tDisc);
         document.getElementById('sr_tot_excl').innerText = fmt(tExcl);
@@ -580,14 +673,23 @@ window.SaleReportModule = {
         document.getElementById('sr_tot_ftax').innerText = fmt(tFtax);
         document.getElementById('sr_tot_carr').innerText = fmt(tCarr);
         document.getElementById('sr_tot_incl').innerText = fmt(tIncl);
+
+        const kpiCnt = document.getElementById('sr_kpi_cnt');
+        const kpiExcl = document.getElementById('sr_kpi_excl');
+        const kpiStax = document.getElementById('sr_kpi_stax');
+        const kpiIncl = document.getElementById('sr_kpi_incl');
+        if (kpiCnt) kpiCnt.textContent = String(visibleCount);
+        if (kpiExcl) kpiExcl.textContent = fmt(tExcl);
+        if (kpiStax) kpiStax.textContent = fmt(tStax);
+        if (kpiIncl) kpiIncl.textContent = fmt(tIncl);
     },
 
     updateGridSelection: function() {
         const self = window.SaleReportModule;
         const tbody = document.getElementById('sr_tbody');
-        const rows = tbody.querySelectorAll('tr');
-        rows.forEach((r, idx) => {
-            if (idx === self.selectedIndex) {
+        const rows = tbody.querySelectorAll('tr[data-idx]');
+        rows.forEach((r) => {
+            if (parseInt(r.dataset.idx, 10) === self.selectedIndex) {
                 r.classList.add('selected');
                 r.cells[0].innerHTML = '<div class="sr-row-pointer"></div>';
             } else {

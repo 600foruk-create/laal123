@@ -189,6 +189,28 @@
             margin-left: 2px;
         }
         #sr_tbody tr.selected .sr-row-pointer { border-left-color: white; }
+        #sr_tbody tr.sr-group-row {
+            background: #f1f5f9 !important;
+            font-weight: 700;
+            color: #0f172a;
+            cursor: pointer;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+        }
+        #sr_tbody tr.sr-group-row:hover { background: #e2e8f0 !important; }
+        .sr-toolbar-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 5px 10px;
+            margin-bottom: 6px;
+            flex-shrink: 0;
+        }
     </style>
 
     <!-- Filter Section -->
@@ -206,10 +228,13 @@
                 <button id="sr_btn_display" class="gj-tool-btn gj-btn-info"><i class="fas fa-search"></i> Display</button>
                 <button id="sr_btn_excel" class="gj-tool-btn gj-btn-info"><i class="fas fa-file-excel"></i> Excel</button>
                 <button id="sr_btn_print" class="gj-tool-btn gj-btn-info"><i class="fas fa-print"></i> Print</button>
+                <button type="button" id="sr_toggle_filters_btn" class="gj-tool-btn" onclick="window.SaleReportModule && window.SaleReportModule.toggleFilterBox()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;" title="Collapse / Expand Filters">
+                    <i class="fas fa-chevron-up"></i> Hide Filters
+                </button>
             </div>
         </div>
 
-        <div class="sr-filter-grid">
+        <div id="sr_filter_grid" class="sr-filter-grid">
             <div class="sr-filter-item">
                 <label><input type="checkbox" id="sr_use_cust_type"> Customer Type</label>
                 <select id="sr_cust_type" disabled>
@@ -270,6 +295,32 @@
                     <input type="date" id="sr_date_to" class="sr-input" disabled onclick="this.select()">
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Compact Group, Collapse & Quick Summary Strip -->
+    <div id="sr_toolbar_strip" class="sr-toolbar-strip">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <span style="font-size:11px; font-weight:700; color:#475569;"><i class="fas fa-layer-group" style="margin-right:3px;"></i>Group:</span>
+            <select id="sr_group_by" onchange="window.SaleReportModule && window.SaleReportModule.renderMainGrid()" style="height:26px; font-size:11.5px; padding:0 8px; border:1px solid #cbd5e1; border-radius:4px; background:#fff; font-weight:600; color:#1e293b;">
+                <option value="none">None (All Invoices)</option>
+                <option value="customer">Customer-Wise</option>
+                <option value="date">Date-Wise</option>
+                <option value="type">Invoice Type (STI / SV)</option>
+            </select>
+            <button type="button" id="sr_btn_expand_all" onclick="window.SaleReportModule && window.SaleReportModule.toggleAllGroups(true)" style="display:none; height:26px; padding:0 8px; font-size:11px; font-weight:600; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#1e293b; cursor:pointer;">
+                <i class="fas fa-plus-square"></i> Expand All
+            </button>
+            <button type="button" id="sr_btn_collapse_all" onclick="window.SaleReportModule && window.SaleReportModule.toggleAllGroups(false)" style="display:none; height:26px; padding:0 8px; font-size:11px; font-weight:600; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#1e293b; cursor:pointer;">
+                <i class="fas fa-minus-square"></i> Collapse All
+            </button>
+            <input type="text" id="sr_quick_search" placeholder="Quick search invoice or customer..." oninput="window.SaleReportModule && window.SaleReportModule.renderMainGrid()" style="height:26px; width:210px; padding:0 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; background:#fff;">
+        </div>
+        <div id="sr_quick_kpi" style="display:flex; align-items:center; gap:10px; font-size:11px; font-weight:700; color:#334155; flex-wrap:wrap;">
+            <span>Invoices: <strong id="sr_kpi_cnt" style="color:#0284c7;">0</strong></span>
+            <span>Excl. Tax: <strong id="sr_kpi_excl">0.00</strong></span>
+            <span>Sales Tax: <strong id="sr_kpi_stax" style="color:#b45309;">0.00</strong></span>
+            <span>Net Sales: <strong id="sr_kpi_incl" style="color:#15803d;">0.00</strong></span>
         </div>
     </div>
 
