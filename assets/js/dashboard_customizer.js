@@ -791,7 +791,7 @@
                 html += `
                     <div class="summary-card" data-summary-id="pos_activity">
                         <h4><i class="fas fa-cash-register" style="color:#7c3aed;"></i> POS Activity</h4>
-                        <div class="summary-row"><span>Today's Counter Bills:</span> <span class="value" id="summaryPosBills">0</span></div>
+                        <div class="summary-row"><span>Counter Bills:</span> <span class="value" id="summaryPosBills">0</span></div>
                         <div class="summary-row"><span>POS Net Cash:</span> <span class="value money" id="summaryPosCash">Rs. 0</span></div>
                         <div class="summary-row"><span>POS Returns:</span> <span class="value money" id="summaryPosReturns">Rs. 0</span></div>
                     </div>
@@ -800,11 +800,14 @@
 
             if (allowed.includes('digital_activity')) {
                 html += `
-                    <div class="summary-card" data-summary-id="digital_activity">
+                    <div class="summary-card" data-summary-id="digital_activity" onclick="if(window.openModularPopup) openModularPopup('Navigation/DigitalInvoicing/digital_sale_register.html', 'fa-list-alt', 'Digital Invoice Sales Register', () => window.DigitalSaleRegisterModule && window.DigitalSaleRegisterModule.init(), 'Digital Invoice Sales Register', true, true)" style="cursor:pointer;" title="Click to open Digital Invoice Sales Register">
                         <h4><i class="fas fa-shield-alt" style="color:#16a34a;"></i> FBR Digital Invoicing</h4>
                         <div class="summary-row"><span>Sync Status:</span> <span class="alert-badge" id="summaryFbrSyncBadge" style="background:#fee2e2; color:#b91c1c;">Not Configured</span></div>
+                        <div class="summary-row"><span>Submitted / Valid:</span> <span class="value" id="summaryFbrSubmitted" style="color:#15803d; font-weight:700;">0</span></div>
+                        <div class="summary-row"><span>Pending FBR:</span> <span class="value" id="summaryFbrPending" style="color:#b45309; font-weight:700;">0</span></div>
+                        <div class="summary-row" id="summaryFbrFailedRow" style="display:none;"><span>Failed / Error:</span> <span class="value" id="summaryFbrFailed" style="color:#dc2626; font-weight:700;">0</span></div>
                         <div class="summary-row"><span>Tax Uploaded:</span> <span class="value money" id="summaryFbrTax">Rs. 0</span></div>
-                        <div class="summary-row"><span>FBR Invoices:</span> <span class="value" id="summaryFbrCount">0</span></div>
+                        <div class="summary-row"><span>Total Invoices:</span> <span class="value" id="summaryFbrCount">0</span></div>
                     </div>
                 `;
             }
@@ -1047,8 +1050,17 @@
                 fbrTaxSummaryEl.textContent = fmt(ftTax);
                 if (typeof window.applyValueColor === 'function') window.applyValueColor(fbrTaxSummaryEl, ftTax);
             }
+            const fbrSubEl = document.getElementById('summaryFbrSubmitted');
+            if (fbrSubEl) fbrSubEl.textContent = String(dailySummary.digitalSubmittedCount !== undefined ? dailySummary.digitalSubmittedCount : (dailySummary.digital_submitted_count || 0));
+            const fbrPendEl = document.getElementById('summaryFbrPending');
+            if (fbrPendEl) fbrPendEl.textContent = String(dailySummary.digitalPendingCount !== undefined ? dailySummary.digitalPendingCount : (dailySummary.digital_pending_count || 0));
+            const fbrFailCnt = dailySummary.digitalFailedCount !== undefined ? dailySummary.digitalFailedCount : (dailySummary.digital_failed_count || 0);
+            const fbrFailRow = document.getElementById('summaryFbrFailedRow');
+            const fbrFailEl = document.getElementById('summaryFbrFailed');
+            if (fbrFailRow) fbrFailRow.style.display = fbrFailCnt > 0 ? '' : 'none';
+            if (fbrFailEl) fbrFailEl.textContent = String(fbrFailCnt);
             const fbrCountSummaryEl = document.getElementById('summaryFbrCount');
-            if (fbrCountSummaryEl) fbrCountSummaryEl.textContent = String(dailySummary.digitalSubmittedCount !== undefined ? dailySummary.digitalSubmittedCount : (dailySummary.digital_submitted_count || dailySummary.digitalInvoices || dailySummary.digital_invoices || 0));
+            if (fbrCountSummaryEl) fbrCountSummaryEl.textContent = String(dailySummary.digitalInvoices !== undefined ? dailySummary.digitalInvoices : (dailySummary.digital_invoices || 0));
 
             if (typeof window.highlightAllNegativeValues === 'function') {
                 window.highlightAllNegativeValues();

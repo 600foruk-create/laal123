@@ -199,7 +199,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         try {
             date_default_timezone_set('Asia/Karachi');
             $report_date = $_GET['report_date'] ?? date('Y-m-d');
-            $bulkSummaryTotals = fetchBulkAccountTotals($pdo, $company_id, $report_date, $report_date);
+            $period = strtolower(trim($_GET['period'] ?? 'today'));
+            $periodEnd = $report_date ?: date('Y-m-d');
+            if ($period === 'this_week') {
+                $ts = strtotime($periodEnd);
+                $dow = intval(date('N', $ts)); // 1 (Mon) .. 7 (Sun)
+                $periodStart = date('Y-m-d', strtotime('-' . ($dow - 1) . ' days', $ts));
+            } elseif ($period === 'this_month') {
+                $periodStart = date('Y-m-01', strtotime($periodEnd));
+            } else {
+                $periodStart = $periodEnd;
+                $period = 'today';
+            }
+            $bulkSummaryTotals = fetchBulkAccountTotals($pdo, $company_id, $periodStart, $periodEnd);
 
             if (!function_exists('aggregateGroup')) {
                 function aggregateGroup($pdo, $company_id, $prefix, &$opening, &$debits, &$credits, $report_date = null, $bulkTotals = null) {
@@ -221,18 +233,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             }
 
             // Cash (100...)
-            aggregateGroup($pdo, $company_id, '100%', $summary['cash_opening'], $summary['cash_receipts'], $summary['cash_payments'], $report_date, $bulkSummaryTotals);
+            aggregateGroup($pdo, $company_id, '100%', $summary['cash_opening'], $summary['cash_receipts'], $summary['cash_payments'], $periodEnd, $bulkSummaryTotals);
             
             // Bank (110...)
-            aggregateGroup($pdo, $company_id, '110%', $summary['bank_opening'], $summary['bank_receipts'], $summary['bank_payments'], $report_date, $bulkSummaryTotals);
+            aggregateGroup($pdo, $company_id, '110%', $summary['bank_opening'], $summary['bank_receipts'], $summary['bank_payments'], $periodEnd, $bulkSummaryTotals);
             $summary['bank_balance'] = $summary['bank_opening'] + $summary['bank_receipts'] - $summary['bank_payments'];
             
             // Customers (120...)
-            aggregateGroup($pdo, $company_id, '120%', $summary['rec_opening'], $summary['rec_sales'], $summary['rec_receipts'], $report_date, $bulkSummaryTotals);
+            aggregateGroup($pdo, $company_id, '120%', $summary['rec_opening'], $summary['rec_sales'], $summary['rec_receipts'], $periodEnd, $bulkSummaryTotals);
             
             // Vendors (210...)
             $p_op = 0;
-            aggregateGroup($pdo, $company_id, '210%', $p_op, $summary['pay_payments'], $summary['pay_purchases'], $report_date, $bulkSummaryTotals);
+            aggregateGroup($pdo, $company_id, '210%', $p_op, $summary['pay_payments'], $summary['pay_purchases'], $periodEnd, $bulkSummaryTotals);
             // Vendor OB is naturally credit, but our aggregator does debit - credit. Multiply by -1
             $summary['pay_opening'] = -$p_op;
 
@@ -243,14 +255,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             if ($sess_role === 'POS' && $sess_branch > 0) {
                 $bSql = " AND COALESCE(branch_id, inventory_location_id) = " . $sess_branch;
             }
-            $stmt = $pdo->prepare("SELECT SUM(CASE WHEN DATE(invoice_date) = ? THEN 1 ELSE 0 END) as new_inv, SUM(CASE WHEN DATE(invoice_date) = ? THEN net_total ELSE 0 END) as today_sales FROM sale_invoices WHERE company_id = ? AND is_cancelled = 0" . $bSql);
-            $stmt->execute([$report_date ?: date('Y-m-d'), $report_date ?: date('Y-m-d'), $company_id]);
+            $stmt = $pdo->prepare("SELECT SUM(CASE WHEN DATE(invoice_date) BETWEEN ? AND ? THEN 1 ELSE 0 END) as new_inv, SUM(CASE WHEN DATE(invoice_date) BETWEEN ? AND ? THEN net_total ELSE 0 END) as today_sales FROM sale_invoices WHERE company_id = ? AND is_cancelled = 0" . $bSql);
+            $stmt->execute([$periodStart, $periodEnd, $periodStart, $periodEnd, $company_id]);
             $sRes = $stmt->fetch();
             $summary['new_invoices'] = (int)$sRes['new_inv'];
 
             // Purchases & New Purchases
-            $stmt = $pdo->prepare("SELECT SUM(CASE WHEN DATE(invoice_date) = ? THEN 1 ELSE 0 END) as new_pur FROM purchase_invoices WHERE company_id = ? AND is_cancelled = 0");
-            $stmt->execute([$report_date ?: date('Y-m-d'), $company_id]);
+            $stmt = $pdo->prepare("SELECT SUM(CASE WHEN DATE(invoice_date) BETWEEN ? AND ? THEN 1 ELSE 0 END) as new_pur FROM purchase_invoices WHERE company_id = ? AND is_cancelled = 0");
+            $stmt->execute([$periodStart, $periodEnd, $company_id]);
             $pRes = $stmt->fetch();
             $summary['new_purchases'] = (int)$pRes['new_pur'];
 
@@ -282,7 +294,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                     $posCond .= " AND COALESCE(si.branch_id, si.inventory_location_id) = ?";
                     $posParams[] = $sess_branch;
                 }
-                $posParams[] = $targetDate;
+                $posParams[] = $periodStart;
+                $posParams[] = $periodEnd;
 
                 $stmtPos = $pdo->prepare("
                     SELECT 
@@ -293,7 +306,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                         COALESCE(SUM(CASE WHEN si.payment_terms != 'Cash' AND si.payment_terms IS NOT NULL AND si.payment_terms != '' THEN si.net_total ELSE 0 END), 0) as pos_card_sales
                     FROM sale_invoices si
                     LEFT JOIN (SELECT invoice_id, SUM(sales_tax_amount + further_tax_amount) as st FROM sale_invoice_items GROUP BY invoice_id) sii ON sii.invoice_id = si.id
-                    WHERE $posCond AND DATE(si.invoice_date) = ?
+                    WHERE $posCond AND DATE(si.invoice_date) BETWEEN ? AND ?
                 ");
                 $stmtPos->execute($posParams);
                 $posRow = $stmtPos->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -310,8 +323,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             // POS Returns (Today) - Dynamically checks columns in sale_returns to prevent SQL crash
             try {
                 if ($pdo->query("SHOW TABLES LIKE 'sale_returns'")->fetch()) {
-                    $retWhere = ["company_id = ?", "is_cancelled = 0", "DATE(return_date) = ?"];
-                    $retParams = [$company_id, $targetDate];
+                    $retWhere = ["company_id = ?", "is_cancelled = 0", "DATE(return_date) BETWEEN ? AND ?"];
+                    $retParams = [$company_id, $periodStart, $periodEnd];
                     if ($sess_role === 'POS' && $sess_branch > 0) {
                         $retWhere[] = "COALESCE(branch_id, inventory_location_id) = ?";
                         $retParams[] = $sess_branch;
@@ -366,38 +379,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $fbrSubmittedCount = 0;
             $fbrNotesCount = 0;
 
+            $fbrPendingCount = 0;
+            $fbrFailedCount = 0;
             if ($hasFbrTable) {
                 $stmtFbr = $pdo->prepare("
                     SELECT 
                         COUNT(id) as total_fbr_inv,
                         COALESCE(SUM(net_payable), 0) as total_fbr_amount,
                         COALESCE(SUM(total_sales_tax), 0) as total_fbr_tax,
-                        COUNT(CASE WHEN fbr_status = 'Submitted' THEN 1 END) as fbr_submitted_count,
-                        COALESCE(SUM(CASE WHEN fbr_status = 'Submitted' THEN total_sales_tax ELSE 0 END), 0) as fbr_tax_uploaded
+                        COUNT(CASE WHEN fbr_status IN ('Submitted','Valid') THEN 1 END) as fbr_submitted_count,
+                        COUNT(CASE WHEN fbr_status IS NULL OR fbr_status IN ('','Pending','Draft','Pending FBR') THEN 1 END) as fbr_pending_count,
+                        COUNT(CASE WHEN fbr_status IN ('Failed','Error','Rejected','Invalid') THEN 1 END) as fbr_failed_count,
+                        COALESCE(SUM(CASE WHEN fbr_status IN ('Submitted','Valid') THEN total_sales_tax ELSE 0 END), 0) as fbr_tax_uploaded
                     FROM fbr_digital_invoices 
                     WHERE company_id = ? AND is_cancelled = 0 AND (workflow_status IS NULL OR workflow_status != 'Cancelled')
-                      AND DATE(invoice_date) = ?
+                      AND DATE(invoice_date) BETWEEN ? AND ?
                 ");
-                $stmtFbr->execute([$company_id, $targetDate]);
+                $stmtFbr->execute([$company_id, $periodStart, $periodEnd]);
                 $fbrRow = $stmtFbr->fetch(PDO::FETCH_ASSOC) ?: [];
 
                 $fbrActiveInvoices = intval($fbrRow['total_fbr_inv'] ?? 0);
                 $fbrSalesTotal = floatval($fbrRow['total_fbr_amount'] ?? 0);
                 $fbrTaxTotal = floatval($fbrRow['total_fbr_tax'] ?? 0);
                 $fbrSubmittedCount = intval($fbrRow['fbr_submitted_count'] ?? 0);
+                $fbrPendingCount = intval($fbrRow['fbr_pending_count'] ?? 0);
+                $fbrFailedCount = intval($fbrRow['fbr_failed_count'] ?? 0);
                 $fbrTaxUploaded = floatval($fbrRow['fbr_tax_uploaded'] ?? 0);
 
                 try {
                     $cnCount = 0;
                     $dnCount = 0;
                     if ($pdo->query("SHOW TABLES LIKE 'fbr_digital_credit_notes'")->fetch()) {
-                        $sCn = $pdo->prepare("SELECT COUNT(id) FROM fbr_digital_credit_notes WHERE company_id = ? AND is_cancelled = 0 AND DATE(note_date) = ?");
-                        $sCn->execute([$company_id, $targetDate]);
+                        $sCn = $pdo->prepare("SELECT COUNT(id) FROM fbr_digital_credit_notes WHERE company_id = ? AND is_cancelled = 0 AND DATE(note_date) BETWEEN ? AND ?");
+                        $sCn->execute([$company_id, $periodStart, $periodEnd]);
                         $cnCount = intval($sCn->fetchColumn() ?: 0);
                     }
                     if ($pdo->query("SHOW TABLES LIKE 'fbr_digital_debit_notes'")->fetch()) {
-                        $sDn = $pdo->prepare("SELECT COUNT(id) FROM fbr_digital_debit_notes WHERE company_id = ? AND is_cancelled = 0 AND DATE(note_date) = ?");
-                        $sDn->execute([$company_id, $targetDate]);
+                        $sDn = $pdo->prepare("SELECT COUNT(id) FROM fbr_digital_debit_notes WHERE company_id = ? AND is_cancelled = 0 AND DATE(note_date) BETWEEN ? AND ?");
+                        $sDn->execute([$company_id, $periodStart, $periodEnd]);
                         $dnCount = intval($sDn->fetchColumn() ?: 0);
                     }
                     $fbrNotesCount = $cnCount + $dnCount;
@@ -432,7 +451,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $summary['digital_tax'] = $fbrTaxTotal;
             $summary['digital_tax_uploaded'] = $fbrTaxUploaded;
             $summary['digital_submitted_count'] = $fbrSubmittedCount;
+            $summary['digital_pending_count'] = $fbrPendingCount;
+            $summary['digital_failed_count'] = $fbrFailedCount;
             $summary['digital_notes'] = $fbrNotesCount;
+            $summary['period'] = $period;
             $summary['digital_connected'] = $fbrConnected;
             $summary['digital_status'] = $fbrStatusText;
 

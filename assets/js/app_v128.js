@@ -624,7 +624,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 // PHASE 1: Primary UI Data (Fast, Instant Render)
                 const primaryRequests = [
                     { key: 'company', url: `api/admin.php?action=get_company&company_id=${companyId}&${cb}` },
-                    { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&${cb}` },
+                    { key: 'summary', url: `api/admin.php?action=get_summary&company_id=${companyId}&report_date=${new Date().toISOString().split('T')[0]}&period=${encodeURIComponent(window._sidebarSummaryPeriod || 'today')}&${cb}` },
                     { key: 'profile', url: `api/admin.php?action=get_profile_photo&user_id=${encodeURIComponent(currentUserId || '')}&${cb}` },
                     { key: 'note', url: `api/admin.php?action=get_note&company_id=${companyId}&user_id=${(JSON.parse(localStorage.getItem('softifyx_session') || '{}').user_id || 0)}&${cb}` },
                     { key: 'weeklysales', url: `api/admin.php?action=get_weekly_sales&company_id=${companyId}&${cb}` },
@@ -683,7 +683,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                         payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
                         customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
                         posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
-                        digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                        digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                     };
                     window.dailySummary = dailySummary;
                     try {
@@ -909,7 +909,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                     posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0),
                     posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
                     digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0),
-                    digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0),
+                    digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0),
                     digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                 });
                 window.dailySummary = dailySummary;
@@ -3122,7 +3122,8 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
             if (!companyId) return;
             try {
                 const cb = `_cb=${Date.now()}`;
-                const res = await fetch(`api/admin.php?action=get_summary&company_id=${companyId}&report_date=${date}&${cb}`);
+                const per = encodeURIComponent(window._sidebarSummaryPeriod || 'today');
+                const res = await fetch(`api/admin.php?action=get_summary&company_id=${companyId}&report_date=${date}&period=${per}&${cb}`);
                 if (res.ok) {
                     const summary = await res.json();
                     if (summary && !summary.error) {
@@ -3132,7 +3133,7 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                             payOpening: parseFloat(summary.pay_opening || 0), payPurchases: parseFloat(summary.pay_purchases || 0), payPayments: parseFloat(summary.pay_payments || 0), newInvoices: parseInt(summary.new_invoices || 0),
                             customerReceipts: parseFloat(summary.customer_receipts || 0), overdue: parseFloat(summary.overdue || 0), newPurchases: parseInt(summary.new_purchases || 0), vendorPayments: parseFloat(summary.vendor_payments || 0), outstanding: parseFloat(summary.outstanding || 0),
                             posInvoices: parseInt(summary.pos_invoices || 0), posSales: parseFloat(summary.pos_sales || 0), posCashSales: parseFloat(summary.pos_cash_sales || 0), posCardSales: parseFloat(summary.pos_card_sales || 0), posTaxTotal: parseFloat(summary.pos_tax_total || 0), posReturns: parseFloat(summary.pos_returns || 0), posNetTotal: parseFloat(summary.pos_net_total || 0),
-                            digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
+                            digitalInvoices: parseInt(summary.digital_invoices || 0), digitalSales: parseFloat(summary.digital_sales || 0), digitalTax: parseFloat(summary.digital_tax || 0), digitalTaxUploaded: parseFloat(summary.digital_tax_uploaded || 0), digitalSubmittedCount: parseInt(summary.digital_submitted_count || 0), digitalPendingCount: parseInt(summary.digital_pending_count || 0), digitalFailedCount: parseInt(summary.digital_failed_count || 0), digitalNotes: parseInt(summary.digital_notes || 0), digitalConnected: !!summary.digital_connected, digitalStatus: summary.digital_status || 'Not Configured'
                         };
                         window.dailySummary = dailySummary;
                         updateDashboardSummary();
@@ -3147,6 +3148,19 @@ window.promptDeleteOrInactivate = async function(errData, inactivateEndpoint, on
                 console.error("Failed to fetch updated summary:", e);
             }
         }
+
+        window.changeSidebarSummaryPeriod = function(period) {
+            window._sidebarSummaryPeriod = period || 'today';
+            const hdr = document.getElementById('sidebarSummaryHeading');
+            if (hdr) {
+                hdr.textContent = period === 'this_week' ? "This Week's Summary" : (period === 'this_month' ? "This Month's Summary" : "Today's Summary");
+            }
+            const dateInp = document.getElementById('dailyReportDate');
+            if (dateInp && !dateInp.value) {
+                dateInp.value = new Date().toISOString().split('T')[0];
+            }
+            onDateChange();
+        };
 
         function setupMenuButtons() {
             const bindOnce = (id, handler) => {
